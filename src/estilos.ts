@@ -32,9 +32,9 @@ function lente(id: string, frecuencia: string, fuerza: [number, number, number],
 /** Los filtros del líquido. Van una vez en cada página, justo al abrir el cuerpo. */
 export const LENTES =
   `<svg class="lentes" aria-hidden="true" focusable="false" width="0" height="0">` +
-  lente("liquido", "0.008 0.021", [58, 44, 30], true) +
-  lente("liquido-quieto", "0.008 0.021", [58, 44, 30], false) +
-  lente("liquido-suave", "0.005 0.012", [40, 30, 20], false) +
+  lente("liquido", "0.008 0.021", [74, 52, 30], true) +
+  lente("liquido-quieto", "0.008 0.021", [74, 52, 30], false) +
+  lente("liquido-suave", "0.005 0.012", [56, 40, 24], false) +
   `</svg>`;
 
 export const ESTILOS = `
@@ -44,6 +44,8 @@ export const ESTILOS = `
 --fondo:#161718;--tinta:#ededec;--tenue:#989a9c;--apagado:#6c6e70;
 --naranja:#ff8c42;--agua:#5fe0cf;
 --liquido:linear-gradient(155deg,rgba(255,255,255,.075),rgba(255,255,255,.028) 62%);
+/* El volumen de una gota: luz suave por dentro, arriba y abajo. No es un borde: no dibuja ninguna línea. */
+--gota:inset 0 30px 36px -32px rgba(255,255,255,.20),inset 0 -22px 30px -28px rgba(255,255,255,.07);
 --hueco:rgba(0,0,0,.26);--raya:rgba(255,255,255,.06);--radio:28px}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%;background:var(--fondo)}
@@ -56,10 +58,10 @@ code{font:.88em ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow-wr
 strong{font-weight:600}
 
 /* ---- Líquido: sin borde ni sombra. Un relleno muy leve que dobla lo que pasa detrás. ---- */
-.tarjeta,.filtros,.desliza,nav,.marca{position:relative;border:0;background:var(--liquido);
+.tarjeta,.filtros,.desliza,nav,.marca{position:relative;border:0;background:var(--liquido);box-shadow:var(--gota);
 -webkit-backdrop-filter:blur(22px) saturate(140%);backdrop-filter:blur(22px) saturate(140%)}
 @supports (backdrop-filter:url(#a)){
-.tarjeta,.filtros,.desliza{backdrop-filter:url(#liquido-suave) blur(9px) saturate(150%)}
+.tarjeta,.filtros,.desliza{backdrop-filter:url(#liquido-suave) blur(6px) saturate(160%) brightness(1.06)}
 /* En la barra el líquido va en una capa más grande que la pastilla y recortada a su forma: así el filtro tiene de
    dónde traer lo que dobla y no deja un hueco en la orilla. */
 nav,.marca{isolation:isolate;background:none;-webkit-backdrop-filter:none;backdrop-filter:none}
@@ -203,6 +205,21 @@ a.hilo h2{font-size:1.15rem;margin:8px 0;line-height:1.3}
 .secreto{display:block;padding:14px 16px;border-radius:14px;background:var(--hueco);font-size:1rem;user-select:all;color:var(--agua)}
 .libro{list-style:none;margin:0;padding:0}.libro li{padding:9px 0;border-bottom:1px solid var(--raya);color:var(--tenue)}.libro li:last-child{border:0}.libro strong{color:var(--tinta)}
 
+/* ---- Más líquido: todo lo que se toca tiene volumen de gota y cambia de forma al pasar por encima ---- */
+.burbuja,.cifras span,nav a[aria-current=page],button.suave,select,input,textarea{box-shadow:var(--gota)}
+select,input,textarea{box-shadow:inset 0 12px 16px -14px rgba(0,0,0,.6),inset 0 -14px 18px -18px rgba(255,255,255,.10)}
+button{box-shadow:inset 0 14px 16px -12px rgba(255,255,255,.55),inset 0 -12px 14px -12px rgba(120,50,0,.45)}
+button.suave{box-shadow:var(--gota);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+.enlace{box-shadow:none}
+.cifras span{padding:14px 16px;border-radius:22px;background:rgba(255,255,255,.03)}
+.tarjeta,.burbuja,button,nav a{transition:border-radius .6s cubic-bezier(.34,1.56,.64,1),transform .35s cubic-bezier(.34,1.56,.64,1),opacity .2s,color .2s,background .2s}
+a.hilo:hover,a.franja:hover{border-radius:36px 24px 34px 26px;transform:translateY(-2px) scale(1.006)}
+button:hover{border-radius:26px 999px 999px 26px}
+button:active{transform:scale(.96)}
+.burbuja:hover{border-radius:30px 22px 28px 10px}
+.burbuja.mia{box-shadow:inset 0 30px 36px -32px rgba(255,190,140,.30),inset 0 -22px 30px -28px rgba(255,140,66,.12)}
+progress{height:6px;box-shadow:inset 0 2px 3px rgba(0,0,0,.5)}
+progress::-webkit-progress-value{box-shadow:inset 0 2px 2px rgba(255,255,255,.5)}
 @media (max-width:640px){main{padding:14px 14px 56px}.cabecera{padding:10px 14px;gap:8px}.marca{padding:8px 14px;font-size:1.05rem}nav{flex:1 1 100%}.tarjeta{padding:22px}a.hilo,.responder,.franja{padding:20px 22px}.nuevo{padding:16px 22px}.filtros label{flex:1 1 140px}nav a,.enlace{padding:7px 12px}.cifras strong{font-size:1.4rem}.burbuja{max-width:94%}.franja .ir{margin-left:0;flex:1 1 100%}button{min-height:46px}.botones button{flex:1 1 auto}nav::before,.marca::after{background:linear-gradient(155deg,rgba(34,35,37,.86),rgba(28,29,30,.74))}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 /* Sin desenfoque disponible, o si la persona pide menos transparencia: superficies sólidas, mismo orden visual. */
