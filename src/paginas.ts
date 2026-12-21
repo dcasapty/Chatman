@@ -93,6 +93,8 @@ function marco(titulo: string, actual: string, cuerpo: string, conMenu = true): 
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#05070d">
 <title>${h(titulo)} · Chatman</title>
 <link rel="stylesheet" href="/estilos.css">
 </head>
@@ -197,8 +199,8 @@ function bloqueDeResumen(sistema: string, tipo: Tipo, nombre: string, resumen: R
   const tiene = resumen.total - resumen.porEstado.falta - resumen.porEstado.no_aplica;
   return `<div class="resumen">
 <h3>${h(nombre)}: tiene ${tiene} de ${resumen.total}</h3>
+<p class="paridad"><b>${resumen.paridad}%</b> <span class="tenue">de paridad: lo que tiene sin diferencias, de todo lo conocido</span></p>
 <progress max="100" value="${resumen.paridad}" aria-label="Paridad ${resumen.paridad} por ciento"></progress>
-<p class="tenue">Paridad: ${resumen.paridad}% de lo conocido lo tiene sin diferencias</p>
 <p class="cuentas">${(["igual", "unica", "atrasada", "distinta", "falta", "no_aplica"] as Estado[]).map(enlace).join("")}</p>
 </div>`;
 }

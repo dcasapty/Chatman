@@ -296,8 +296,12 @@ el pull request en borrador para que lo revises en la mañana. **Desplegar sigue
 
 ## 10. Diseño y experiencia del panel
 
-Principios: español sencillo, se entiende en 5 segundos, sirve en el celular, plano y sin adornos, contraste AA.
+Principios: español sencillo, se entiende en 5 segundos, sirve en el celular, contraste AA.
 Marca propia y neutra (no es de ningún cliente).
+
+**Estilo: Liquid Glass Dark** (decisión del 2026-12-21; la primera versión, plana y clara, no gustó): fondo oscuro con
+luces de color, paneles de vidrio translúcido con desenfoque, bordes de luz, esquinas redondas y botones en forma de
+pastilla. Todo en `src/estilos.ts`, sin recursos de terceros. Quien pide menos transparencia recibe superficies sólidas.
 
 | Pantalla | Qué ves | La pregunta que contesta |
 |---|---|---|
