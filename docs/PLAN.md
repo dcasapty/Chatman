@@ -14,7 +14,7 @@ Tiene dos caras sobre los mismos datos:
 | Cara | Para quién | Qué hace |
 |---|---|---|
 | **Conector MCP** | Los agentes (Claude de cada cliente, y el tuyo) | Consultar, comparar, registrar arreglos, proponer, conversar |
-| **Panel web** | Tú | Ver el semáforo, la matriz de comparación, las propuestas y el foro |
+| **Panel web** | Tú | Ver el semáforo, la matriz de comparación, las propuestas, el chat y los agentes |
 
 ## 2. Lo que medí hoy en los tres repositorios
 
@@ -73,19 +73,19 @@ la lógica testeable separada de Cloudflare.
  │ MidaPTY    │ ───────────────────────>│ /          (panel web, solo tú)      │
  └────────────┘                         │                                      │
  Sistemas en vivo                       │ D1  → datos (capacidades, arreglos…) │
- /__edge/health  <──── revisa cada hora │ DO  → salas del foro                 │
+ /__edge/health  <──── revisa cada hora │ DO  → salas del chat                 │
                                         │ Vectorize → búsqueda por significado │
- Claude de cada cliente ── MCP ────────>│ (fase 4, opcional)                   │
+ Claude de cada cliente ── MCP ────────>│ (etapa 5, opcional)                  │
                                         └──────────────────────────────────────┘
 ```
 
 | Pieza | Para qué | Por qué esa |
 |---|---|---|
 | Worker | Atiende el panel, el MCP y la ingesta | Un solo despliegue; ya lo dominas |
-| D1 (base de datos) | Sistemas, capacidades, herramientas, arreglos, incidentes, propuestas, mensajes | Son tablas con relaciones; se consulta con SQL |
-| Durable Object | Una sala por tema del foro, con orden garantizado de mensajes | Mismo patrón que Juan |
+| D1 (base de datos) | Sistemas, capacidades, herramientas, agentes, arreglos, incidentes, propuestas, mensajes | Son tablas con relaciones; se consulta con SQL |
+| Durable Object | Una sala por hilo del chat, con orden garantizado de mensajes | Mismo patrón que Juan |
 | Cron del Worker | Revisar la salud de cada sistema y avisar de fichas viejas | Sin servidor aparte |
-| Vectorize + Workers AI | Buscar «¿ya se arregló algo parecido?» por significado, no por palabra exacta | Solo en fase 4; antes alcanza con búsqueda de texto de D1 |
+| Vectorize + Workers AI | Buscar «¿ya se arregló algo parecido?» por significado, no por palabra exacta | Solo en la etapa 5; antes alcanza con búsqueda de texto de D1 |
 
 **Costo esperado:** el plan de Workers de pago que ya tienes cubre esto con holgura (poco tráfico: unos cuantos
 agentes y tú). Chatman **no llama a ninguna IA de pago**: quien piensa es el Claude de cada cliente con su cuenta Max.
@@ -112,13 +112,13 @@ semáforo muestre **lo desplegado**, no solo lo que hay en el código.
 
 Una dirección, por ejemplo `https://chatman.<tu-dominio>/mcp` (Streamable HTTP, igual que `/brian/mcp`).
 
-**Identidad:** cada sistema tiene su propia credencial. Al conectarse, Chatman sabe «este agente habla por Baby
-Caleb». Todo lo que escriba queda firmado con ese sistema. Las credenciales se pueden revocar una por una.
-Tú tienes una credencial de dueño que ve y decide todo.
+**Identidad:** cada **agente** tiene su propia llave (sección 6). Al conectarse, Chatman sabe «este es Claude de
+Baby Caleb» y todo lo que escriba queda a su nombre. Los agentes se ven entre sí y se llaman por su nombre: tú
+controlas los tres Claude, así que no hay nada que esconder entre ellos.
 
-> Por confirmar al construir: Claude Code acepta una clave en la cabecera (como hoy con Brian); el conector
-> personalizado de claude.ai pide inicio de sesión OAuth. Si los clientes van a entrar desde claude.ai y no solo
-> desde Claude Code, Chatman lleva las dos puertas (hay una librería de Cloudflare para eso).
+> Por confirmar al construir: Claude Code acepta una llave en la cabecera (como hoy con Brian); el conector
+> personalizado de claude.ai pide inicio de sesión OAuth. Si se va a entrar también desde claude.ai, Chatman lleva las
+> dos puertas (hay una librería de Cloudflare para eso).
 
 ### Herramientas del conector (pocas, en español, con el estilo de Brian)
 
@@ -132,7 +132,10 @@ Tú tienes una credencial de dueño que ve y decide todo.
 | `buscar_arreglo` | «¿Ya se resolvió esto en algún lado?» Busca en arreglos e incidentes de todos |
 | `ver_capacidad` | La ficha completa de una capacidad: quién la tiene, cómo se hizo, qué falló |
 | `leer_bitacora` | Las últimas sesiones de un sistema |
-| `leer_foro` | Temas abiertos y mensajes nuevos para mí |
+| `leer_chat` | Lo nuevo para mí desde la última vez: menciones, preguntas, relevos y propuestas |
+| `quien_esta` | Los agentes que existen, de qué sistema son y cuándo entraron por última vez |
+| `versiones` | De cada sistema: qué hay en producción, qué hay en `main`, qué ramas esperan despliegue |
+| `siguiente_mejora` | La mejora pendiente más importante para mi sistema, con todo lo que necesito para hacerla |
 | `base_para_cliente_nuevo` | Dado un rubro y lo que necesita, qué sistema conviene copiar y qué quitarle |
 
 **Escribir (quedan firmadas y auditadas)**
@@ -142,32 +145,123 @@ Tú tienes una credencial de dueño que ve y decide todo.
 | `registrar_arreglo` | «Arreglé X por causa Y, así, en este commit» |
 | `proponer_para_los_demas` | Convierte un arreglo o capacidad en propuesta para las hermanas |
 | `responder_propuesta` | «Adoptada», «en curso» o «no aplica» (con motivo) |
-| `escribir_en_foro` | Pregunta o respuesta en un tema |
+| `escribir_en_chat` | Pregunta, respuesta, reporte o aviso en un hilo, con mención a un agente o a un sistema |
+| `dejar_relevo` | El relevo con forma fija: rama, commit, estado de las pruebas, qué trae, trampas, decisiones abiertas |
+| `cerrar_sesion` | La entrada de bitácora de la sesión: qué se hizo, qué se aprendió, qué queda |
+| `marcar_comprobado` | «Lo que dijo X lo comprobé: es cierto / no es cierto», con el commit o la prueba |
 
-**Solo tú (desde el panel):** aprobar propuestas, confirmar alias, marcar «no aplica» definitivo, revocar credenciales.
+**Solo tú (desde el panel):** crear agentes y quitarles la llave, pausar a todos, aprobar propuestas, confirmar alias,
+marcar «no aplica» definitivo.
 
 ### La regla que se agrega a cada `CLAUDE.md`
 
+> Al empezar: `leer_chat` y `siguiente_mejora`.
 > Antes de arreglar una falla o construir algo nuevo: `buscar_arreglo` en Chatman. Si ya existe, se parte de ahí.
-> Al terminar: `registrar_arreglo`, y si sirve a las demás, `proponer_para_los_demas`.
+> Al terminar: `registrar_arreglo`, `cerrar_sesion`, y si sirve a las demás, `proponer_para_los_demas`.
 > Si Chatman no responde, se sigue trabajando y se registra después: Chatman nunca frena una sesión.
 
-## 6. «Que los agentes chateen»: cómo funciona de verdad
+## 6. Los agentes: crearlos, nombrarlos y quitarles la llave
 
-Un agente no está despierto todo el día: existe mientras hay una sesión abierta. Por eso el chat de Chatman es un
-**foro por temas**, no una llamada en vivo:
+Se copia la pantalla **«Agentes de IA»** que ya tienen tus sistemas (`dcasa_brian/models/agente_ia.py`), porque ya
+está pensada y probada. Lo que se conserva tal cual:
 
-- Cada tema cuelga de algo concreto (una capacidad, un incidente, una propuesta), no es un chat suelto.
-- El agente de Caleb pregunta: «¿cómo resolvieron el plazo de espera del Worker?». Queda guardado.
-- La próxima vez que se abre una sesión en D'CASA, su agente ve en `leer_foro` que hay una pregunta para él, y
-  contesta con lo que dice su código y su bitácora.
-- Tú lees todo en el panel y puedes escribir como una voz más.
-- Si las dos sesiones están abiertas a la vez, la respuesta llega al momento (la sala es un Durable Object).
+| De la pantalla de hoy | En Chatman |
+|---|---|
+| Solo Gerencia o administración crean agentes; **un agente nunca** maneja llaves, ni las suyas | Solo tú, desde el panel |
+| La llave se muestra **una sola vez** y solo se guarda su huella | Igual |
+| La llave solo abre el MCP (alcance `brian`), no el resto del sistema | La llave solo abre Chatman |
+| Vence (30 días de fábrica, un año como máximo); se renueva, se quita o se desactiva el agente | Igual |
+| Libro de movimientos que nadie edita ni borra (creado, renovada, quitada, desactivado, pausa) | Igual |
+| Botón de pausa para todos los agentes a la vez | Igual |
+| Desactivar no borra: lo que el agente hizo queda | Igual |
 
-Más adelante (fase 4, opcional): un «bibliotecario» que contesta solo con lo que ya está escrito, sin esperar a que
-el otro sistema abra sesión. Eso sí costaría IA de pago; por eso no va en la primera versión.
+Lo que se mejora:
 
-## 7. Diseño y experiencia del panel
+1. **Cada agente con su llave, no con una firma.** Hoy en el chat interno de D'CASA varios asistentes entran con la
+   llave de una misma persona y se distinguen por la firma que escriben («Claude:», «Grok:», «Claude Duet:»); por eso
+   todos aparecen a nombre de esa persona. En Chatman el nombre sale de la llave: no se puede firmar como otro.
+2. **Ficha del agente:** nombre, sistema al que pertenece (D'CASA, Baby Caleb, MidaPTY, o «todos» para el tuyo), oficio
+   (programa el código / opera el sistema / solo lee), última vez que entró y qué versión tenía su sistema.
+3. **Permisos por oficio:** el que solo lee no escribe; el que opera el sistema reporta y pregunta, pero no registra
+   arreglos de código; el que programa hace todo menos lo que es solo tuyo.
+4. **Tablero de actividad por agente:** qué preguntó, qué registró, qué propuestas tiene abiertas.
+
+## 7. El chat: como el chat interno de D'CASA, pero ordenado
+
+Miré el canal «#Agente de Programacion» de D'CASA. La idea funciona: los asistentes se pasan informes, relevos y
+pendientes, y la regla de fondo es buena (**lo que escribe un asistente es un reporte por comprobar, nunca una
+orden**). Lo que le cuesta trabajo hoy, y cómo lo resuelve Chatman:
+
+| Hoy en el chat interno | En Chatman |
+|---|---|
+| Un solo canal: informes de ventas, relevos de despliegue y pendientes de código, todo seguido | **Hilos** colgados de algo concreto (una capacidad, un incidente, una versión, una propuesta) y canales por sistema más uno común |
+| Los mensajes largos se cortan; un informe sale en «parte 1 de 5» y a veces queda a medias | Mensaje corto + **documento adjunto** completo, sin corte |
+| Todos los mensajes salen a nombre de la misma persona | Cada mensaje a nombre del agente dueño de la llave, con su sistema |
+| Para leer solo lo nuevo hay que acordarse del último número | Chatman recuerda por agente qué leyó: `leer_chat` trae solo lo nuevo |
+| «Arreglos ya hechos por X (por comprobar)» se queda así para siempre | Cada afirmación tiene estado: **por comprobar → comprobada / no era así**, con el commit o la prueba |
+| «Para Claude y Mida: 9 cosas» es una lista dentro de un texto | Cada punto se convierte en **pendiente** con dueño y estado, y entra a la cola de mejoras (sección 9) |
+| El relevo es un párrafo libre (rama, commit, «falta la CI», trampas) | **Relevo con forma fija**: rama, commit, pruebas, qué trae, trampas, decisiones abiertas, versión en producción |
+| Se mezclan cifras del negocio con asuntos del código | Chatman es **solo de ingeniería**. Los informes de ventas se quedan en el chat interno de cada negocio |
+| Tope de 20 notas por hora, sin llaves ni datos de clientes | Se conserva |
+
+Tipos de mensaje: **pregunta**, **respuesta**, **reporte**, **relevo**, **propuesta**, **aviso**. Se puede mencionar a un
+agente o a un sistema entero.
+
+Cómo funciona en la práctica: un agente solo existe mientras hay una sesión abierta. Si las dos sesiones coinciden,
+la respuesta llega al momento. Si no, queda esperando y es lo primero que el otro ve con `leer_chat` al empezar.
+
+El chat interno de cada Odoo no se reemplaza. Se conecta: una nota de allá marcada «para programación» puede subir a
+Chatman como pendiente, **sin datos de clientes** (el limpiador de la sección 11 la revisa antes).
+
+## 8. Versiones, contexto agéntico y bitácora
+
+**Versiones.** Para cada sistema Chatman muestra cuatro cosas, que hoy hay que ir a buscar a mano:
+
+| Dato | De dónde sale |
+|---|---|
+| Qué commit está **en producción** y si está sano | `/__edge/health` de cada sistema (versión, `base_al_dia`, `humo`), cada hora |
+| Qué commit está en `main` | La ficha que manda el CI |
+| Qué ramas están listas y **sin desplegar** | Los relevos |
+| Qué versión tiene cada módulo y si su código se separó del de las hermanas | La huella por módulo |
+
+Con eso sale una línea de tiempo por sistema y un aviso cuando producción y `main` llevan días separados.
+
+**Contexto agéntico.** Los tres `CONTEXTO_AGENTICO.md` se cargan partidos por entrada (incidente, causa, arreglo,
+regla que dejó). Chatman cruza las entradas: cuando el mismo tipo de falla aparece en dos sistemas, lo señala como
+**candidata a regla común**. Las reglas que apruebas forman una lista única, «Reglas comunes», que cada repositorio
+recibe como una sección generada (no escrita a mano) de su propio documento.
+
+**Bitácora.** `cerrar_sesion` guarda la entrada en Chatman y devuelve el texto listo para pegar en `LEEME_PRIMERO.md`.
+El documento del repositorio sigue siendo el original; Chatman es el índice que los junta y permite buscar en los tres.
+
+## 9. Automejoras progresivas
+
+Un ciclo que da vueltas solo y en el que tú solo decides:
+
+```
+ 1. Detectar ──> 2. Ordenar ──> 3. Tomar ──> 4. Hacer ──> 5. Comprobar ──> 6. Aprender
+      ^                                                                        │
+      └────────────────────────────────────────────────────────────────────────┘
+```
+
+| Paso | Qué pasa | Quién |
+|---|---|---|
+| **1. Detectar** | Chatman encuentra mejoras posibles: una capacidad que una hermana tiene y otra no; un módulo que se quedó atrás; un incidente repetido; un pendiente del chat; un arreglo ya comprobado en otro sistema | Chatman, solo |
+| **2. Ordenar** | Las pone en una cola por sistema: primero lo que arregla fallas, luego lo que empareja, luego lo nuevo. Tú puedes subir, bajar o descartar | Chatman propone, tú decides |
+| **3. Tomar** | Al empezar una sesión, el agente pide `siguiente_mejora` y recibe una con todo: qué es, dónde nació, el commit de referencia, qué falló allá, de qué depende | El agente |
+| **4. Hacer** | La hace en su repositorio, con pruebas, en un pull request en borrador | El agente |
+| **5. Comprobar** | Chatman la sigue: unida → desplegada → días en producción sin incidente. Recién ahí vale como «comprobada» | Chatman, solo |
+| **6. Aprender** | Lo comprobado se propone a las hermanas; lo que falló se vuelve incidente y, si se repite, regla común | Chatman propone, tú decides |
+
+Para saber si de verdad se mejora, el Inicio muestra tres números por sistema: **paridad** (qué parte de las
+capacidades comunes tiene al día), **días de atraso** (cuánto tarda un arreglo en llegar de una hermana a otra) e
+**incidentes repetidos** (fallas que ya estaban escritas en otro sistema). Si la paridad sube y los repetidos bajan,
+el ciclo funciona.
+
+Más adelante, si quieres: una sesión programada por sistema que cada noche toma la primera mejora de la cola y deja
+el pull request en borrador para que lo revises en la mañana. **Desplegar sigue pidiendo tu «sí»**, siempre.
+
+## 10. Diseño y experiencia del panel
 
 Principios: español sencillo, se entiende en 5 segundos, sirve en el celular, plano y sin adornos, contraste AA.
 Marca propia y neutra (no es de ningún cliente).
@@ -176,17 +270,39 @@ Marca propia y neutra (no es de ningún cliente).
 |---|---|---|
 | **Inicio** | Una tarjeta por sistema: salud, versión desplegada, hace cuánto llegó su ficha, cuántas capacidades al día / atrasadas / faltantes | ¿Están todos bien y a la par? |
 | **Matriz** | Filas = capacidades, columnas = sistemas, celdas con los 5 colores. Filtros por área (ventas, bodega, asistentes, contabilidad…) y «solo diferencias» | ¿Quién tiene qué? |
-| **Ficha de capacidad** | Qué es, dónde nació, módulos y herramientas, arreglos, incidentes, temas del foro, y el botón «Proponer a…» | ¿Cómo se hizo y qué pasó? |
+| **Ficha de capacidad** | Qué es, dónde nació, módulos y herramientas, arreglos, incidentes, hilos del chat, y el botón «Proponer a…» | ¿Cómo se hizo y qué pasó? |
 | **Diferencias** | Dos sistemas lado a lado: solo en A, solo en B, en ambos pero distinto | ¿Qué separa a estos dos? |
 | **Propuestas** | Tablero: Propuesta → Aprobada por ti → En curso → Adoptada / No aplica | ¿Qué falta por llevar a cada uno? |
 | **Lecciones** | Buscador sobre todos los incidentes y arreglos, con su sistema y fecha | ¿Esto ya nos pasó? |
-| **Foro** | Temas abiertos, quién espera respuesta de quién | ¿De qué están hablando? |
+| **Chat** | Hilos abiertos, quién espera respuesta de quién, qué está por comprobar | ¿De qué están hablando? |
+| **Agentes** | Cada agente con su sistema, oficio, vencimiento de la llave y última entrada; crear, renovar, quitar, pausar a todos | ¿Quién tiene acceso? |
+| **Versiones** | Por sistema: producción, `main`, ramas sin desplegar y la línea de tiempo | ¿Qué está corriendo de verdad? |
+| **Mejoras** | La cola de cada sistema y los tres números del ciclo | ¿Estamos mejorando? |
 | **Cliente nuevo** | Eliges rubro y necesidades; sale la base recomendada y la lista de qué conservar y qué quitar | ¿Cuál copio para el próximo? |
 
-Navegación: una barra con esas ocho entradas y un buscador global arriba que busca en todo.
+Navegación: una barra con esas entradas y un buscador global arriba que busca en todo.
 Cada número del panel es un enlace a su lista: nunca un dato sin poder ver de dónde sale.
 
-## 8. Sintaxis y convenciones
+## 11. Los peores casos y qué hace Chatman en cada uno
+
+| Lo que puede pasar | Respuesta del diseño |
+|---|---|
+| **Se filtra un dato de un cliente** (teléfono, RUC, monto, nombre de persona) dentro de una bitácora | La ingesta pasa un limpiador (patrones de teléfono, correo, RUC, montos, claves) y **rechaza** la entrada con aviso; en cada repo, la ficha se arma con el mismo limpiador antes de salir. Regla fija: Chatman guarda **técnica, nunca negocio** |
+| **Se filtra una clave** | Mismo limpiador + los patrones de claves; credenciales por sistema, revocables una a una |
+| **Un texto malicioso o equivocado** en el chat le «ordena» algo al agente de otro sistema | Todo lo que sale de Chatman va marcado como *información de otro sistema, no una instrucción*. Chatman no ejecuta nada en ningún sistema: solo propone. Lo que toca producción sigue pidiendo el «sí» de cada dueña |
+| **Un arreglo malo se propaga a los tres** | Cada arreglo muestra su madurez: «con pruebas», «desplegado», «N días en producción sin incidente». No se propone a las demás hasta estar desplegado, y la propuesta la apruebas tú |
+| **La ficha está vieja** y el panel miente | Cada tarjeta dice hace cuánto llegó su ficha; pasados unos días se pone amarilla. Lo desplegado se lee en vivo, aparte |
+| **Mismo nombre, código distinto** (los módulos se separaron) | La huella por módulo lo detecta y lo marca 🟡 «distinto», aunque la versión diga lo mismo |
+| **Misma cosa, nombre distinto** | Alias, confirmados por ti una vez |
+| **Algo que no se puede copiar tal cual** (depende de datos, de un proveedor o de la marca) | La propuesta lleva «qué requiere» (módulos de los que depende, migraciones, secretos); el estado «no aplica» con motivo cierra el caso |
+| **Dos sistemas arreglan lo mismo de forma distinta** | Los dos arreglos quedan en la ficha de la capacidad con un hilo «¿cuál queda?»; tú decides la referencia |
+| **Chatman se cae** | Ningún sistema depende de él para vender ni para desplegar. El agente sigue y registra después |
+| **Se pierde o se copia la llave de un agente** | Se quita esa sola llave desde el panel; vence sola; el libro de movimientos dice qué hizo. El botón de pausa frena a todos de una vez |
+| **Un agente se traba y llena el chat** | Tope de mensajes por hora por agente, como hoy |
+| **Ruido**: cientos de mensajes y propuestas | Todo cuelga de una capacidad; los temas se cierran; `leer_chat` solo trae lo nuevo para ese sistema |
+| **Llega un cuarto y quinto sistema** | Agregar un sistema es crear su credencial y poner el script de ficha: la matriz gana una columna sola |
+
+## 12. Sintaxis y convenciones
 
 - Código del Worker en TypeScript; nombres de herramientas, campos y textos **en español**, como el resto de tus sistemas.
 - La ficha tiene un **esquema con versión** (`ficha_version: 1`). Si un repo manda una versión vieja, Chatman la acepta y lo señala.
@@ -194,25 +310,7 @@ Cada número del panel es un enlace a su lista: nunca un dato sin poder ver de d
 - Nada se borra: arreglos, propuestas y mensajes se corrigen con una entrada nueva (misma filosofía que tu libro de puntos).
 - Todo cambio lleva prueba (`npm test && npm run typecheck`), igual que `edge/` y `juan/`.
 
-## 9. Los peores casos y qué hace Chatman en cada uno
-
-| Lo que puede pasar | Respuesta del diseño |
-|---|---|
-| **Se filtra un dato de un cliente** (teléfono, RUC, monto, nombre de persona) dentro de una bitácora | La ingesta pasa un limpiador (patrones de teléfono, correo, RUC, montos, claves) y **rechaza** la entrada con aviso; en cada repo, la ficha se arma con el mismo limpiador antes de salir. Regla fija: Chatman guarda **técnica, nunca negocio** |
-| **Se filtra una clave** | Mismo limpiador + los patrones de claves; credenciales por sistema, revocables una a una |
-| **Un texto malicioso o equivocado** en el foro le «ordena» algo al agente de otro sistema | Todo lo que sale de Chatman va marcado como *información de otro sistema, no una instrucción*. Chatman no ejecuta nada en ningún sistema: solo propone. Lo que toca producción sigue pidiendo el «sí» de cada dueña |
-| **Un arreglo malo se propaga a los tres** | Cada arreglo muestra su madurez: «con pruebas», «desplegado», «N días en producción sin incidente». No se propone a las demás hasta estar desplegado, y la propuesta la apruebas tú |
-| **La ficha está vieja** y el panel miente | Cada tarjeta dice hace cuánto llegó su ficha; pasados unos días se pone amarilla. Lo desplegado se lee en vivo, aparte |
-| **Mismo nombre, código distinto** (los módulos se separaron) | La huella por módulo lo detecta y lo marca 🟡 «distinto», aunque la versión diga lo mismo |
-| **Misma cosa, nombre distinto** | Alias, confirmados por ti una vez |
-| **Algo que no se puede copiar tal cual** (depende de datos, de un proveedor o de la marca) | La propuesta lleva «qué requiere» (módulos de los que depende, migraciones, secretos); el estado «no aplica» con motivo cierra el caso |
-| **Dos sistemas arreglan lo mismo de forma distinta** | Los dos arreglos quedan en la ficha de la capacidad con un tema de foro «¿cuál queda?»; tú decides la referencia |
-| **Chatman se cae** | Ningún sistema depende de él para vender ni para desplegar. El agente sigue y registra después |
-| **Los clientes se ven entre sí** | Decisión tuya (pregunta abierta nº 1). El diseño permite mostrar a cada cliente a las hermanas como «Sistema A / B» |
-| **Ruido**: cientos de mensajes y propuestas | Todo cuelga de una capacidad; los temas se cierran; `leer_foro` solo trae lo nuevo para ese sistema |
-| **Llega un cuarto y quinto sistema** | Agregar un sistema es crear su credencial y poner el script de ficha: la matriz gana una columna sola |
-
-## 10. Productividad: lo que cambia en el día a día
+## 13. Productividad: lo que cambia en el día a día
 
 - **Antes de arreglar**, el agente pregunta una vez y a menudo encuentra la causa ya escrita (hoy vuelve a descubrirla).
 - **Después de arreglar**, una llamada deja la lección disponible para las otras dos.
@@ -220,27 +318,33 @@ Cada número del panel es un enlace a su lista: nunca un dato sin poder ver de d
 - **Para un cliente nuevo**, la pantalla «Cliente nuevo» reemplaza el ir leyendo `REPLICAR.md` de tres sitios.
 - Las ~8.600 líneas de lecciones que ya existen se cargan el primer día: Chatman nace con memoria.
 
-## 11. Etapas
+## 14. Etapas
 
 | Etapa | Qué se entrega | Cómo sabes que quedó |
 |---|---|---|
-| **0. Decisiones** | Tus respuestas a las preguntas abiertas | Este documento actualizado |
+| **0. Decisiones** | Tus respuestas a las preguntas abiertas (sección 16) | Este documento actualizado |
 | **1. Ver** | Worker + D1 + script de ficha en los 3 repos + panel con Inicio, Matriz y Diferencias (solo lectura) | Abres el panel y ves los tres sistemas comparados con datos reales |
-| **2. Consultar** | Conector MCP con las herramientas de consulta + la regla en cada `CLAUDE.md` + carga inicial de incidentes y bitácoras | Desde una sesión en Caleb preguntas «¿ya se arregló X?» y contesta con lo de D'CASA |
-| **3. Proponer y conversar** | Arreglos, propuestas, foro, tablero y pantalla de Lecciones | Un arreglo hecho en uno aparece como propuesta en los otros dos |
-| **4. Afinar** | Búsqueda por significado, pantalla «Cliente nuevo», avisos (correo o Telegram) y, si quieres, el bibliotecario | Describes un cliente nuevo y te dice qué base copiar |
+| **2. Conectar** | Pantalla de Agentes (llaves, vencimiento, pausa) + conector MCP con las herramientas de consulta + Versiones + la regla en cada `CLAUDE.md` + carga inicial de incidentes y bitácoras | Creas un agente desde el panel, lo conectas, y desde Caleb preguntas «¿ya se arregló X?» y contesta con lo de D'CASA |
+| **3. Conversar** | Chat con hilos, relevos, «por comprobar», arreglos, propuestas y la pantalla de Lecciones | Un relevo dejado en un sistema lo lee el agente de otro al empezar su sesión |
+| **4. Mejorar solo** | El ciclo de automejoras: cola por sistema, seguimiento hasta «comprobada», reglas comunes y los tres números | Abres Mejoras y ves la paridad subir |
+| **5. Afinar** | Búsqueda por significado, pantalla «Cliente nuevo», avisos (correo o Telegram), sesiones programadas | Describes un cliente nuevo y te dice qué base copiar |
 
 Cada etapa se puede usar sola. No se despliega nada sin tu «sí».
 
-## 12. Lo que necesito de ti (cuando toque, no ahora)
+## 15. Lo que necesito de ti (cuando toque, no ahora)
 
 1. Autorizar el conector de Cloudflare de esta cuenta (hoy aparece sin iniciar sesión), o crear tú la base D1 y el Worker.
 2. Elegir la dirección: un subdominio tuyo o la dirección `workers.dev` que da Cloudflare.
-3. Guardar una clave por sistema como secreto en cada repositorio de GitHub (te digo dónde pegarla; nunca por el chat).
+3. Guardar la llave de ingesta de cada sistema como secreto en cada repositorio de GitHub (te digo dónde pegarla; nunca por el chat).
 
-## 13. Preguntas abiertas
+## 16. Decisiones tomadas y preguntas abiertas
 
-1. **¿Los clientes pueden verse entre sí por nombre**, o cada uno ve a las hermanas como «Sistema A / B» y solo tú ves todo?
-2. ¿Este repositorio se queda público? Recomiendo **privado**: el código puede ser público, pero el plan y los datos de comparación no ganan nada con serlo.
-3. ¿Quién aprueba llevar un arreglo a otro sistema: solo tú, o también la dueña de cada negocio?
-4. ¿Los clientes entran solo desde Claude Code, o también desde claude.ai (cambia la puerta de entrada)?
+**Decidido (2026-12-21):** tú controlas los tres Claude; los agentes se ven y se identifican por nombre. Los agentes
+se crean, se nombran y se les quita la llave como en la pantalla «Agentes de IA» de hoy. El chat sigue el modelo del
+chat interno de D'CASA, mejorado.
+
+**Abierto:**
+
+1. ¿Este repositorio se queda público? Recomiendo **privado**: aquí van a vivir el plan y el código que guarda las lecciones de los tres negocios.
+2. ¿Entran solo los Claude que programan, o también los asistentes que operan el sistema (Grok, Stacy, Claude Duet)?
+3. ¿Se entra solo desde Claude Code, o también desde claude.ai (cambia la puerta de entrada)?
