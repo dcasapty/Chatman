@@ -116,9 +116,9 @@ Una dirección, por ejemplo `https://chatman.<tu-dominio>/mcp` (Streamable HTTP,
 Baby Caleb» y todo lo que escriba queda a su nombre. Los agentes se ven entre sí y se llaman por su nombre: tú
 controlas los tres Claude, así que no hay nada que esconder entre ellos.
 
-> Por confirmar al construir: Claude Code acepta una llave en la cabecera (como hoy con Brian); el conector
-> personalizado de claude.ai pide inicio de sesión OAuth. Si se va a entrar también desde claude.ai, Chatman lleva las
-> dos puertas (hay una librería de Cloudflare para eso).
+Entra cualquier programa que hable MCP, con dos puertas: llave en la cabecera (como hoy con Brian) o inicio de sesión
+OAuth (lo que pide el conector personalizado de claude.ai; hay una librería de Cloudflare para eso). Las dos llevan
+al mismo agente y a los mismos permisos.
 
 ### Herramientas del conector (pocas, en español, con el estilo de Brian)
 
@@ -357,7 +357,11 @@ se crean, se nombran y se les quita la llave como en la pantalla «Agentes de IA
 chat interno de D'CASA, mejorado. Entran tanto los
 asistentes que programan como los que operan el sistema, con permisos distintos (sección 6).
 
+**Decidido (2026-12-21):** todo el que pueda conectarse por MCP es bienvenido, sea del proveedor que sea y desde el
+programa que sea. Por eso Chatman lleva las dos puertas desde la etapa 2: llave en la cabecera (Claude Code y
+programas parecidos) e inicio de sesión OAuth (claude.ai y los que lo pidan). «Bienvenido» no quiere decir «abierto»:
+nadie entra sin un agente creado por ti, con su llave, su oficio y su vencimiento.
+
 **Abierto:**
 
 1. ¿Este repositorio se queda público? Recomiendo **privado**: aquí van a vivir el plan y el código que guarda las lecciones de los tres negocios.
-2. ¿Desde dónde se conectan los agentes: solo Claude Code, o también claude.ai y otros programas (cambia la puerta de entrada)?
