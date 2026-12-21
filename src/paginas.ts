@@ -1,4 +1,5 @@
 /** Las pantallas del panel: HTML armado en el servidor, sin JavaScript. Todo texto que viene de fuera se escapa. */
+import { LENTES } from "./estilos";
 import type { HerramientaGuardada, PiezaConArchivos, Salud, UltimaFicha } from "./almacen";
 import { compararArchivos, type Estado, type Fila, type Resumen } from "./comparar";
 import type { Sistema } from "./tipos";
@@ -99,6 +100,7 @@ function marco(titulo: string, actual: string, cuerpo: string, conMenu = true): 
 <link rel="stylesheet" href="/estilos.css">
 </head>
 <body>
+${LENTES}
 <header class="cabecera"><a class="marca" href="/">Chatman</a>${menu}</header>
 <main>
 ${cuerpo}

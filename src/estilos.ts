@@ -1,9 +1,41 @@
 /**
  * La hoja de estilos del panel: «Liquid Glass Dark» (decisión del 2026-12-21).
- * Fondo oscuro con luces de color, superficies de vidrio translúcido con desenfoque, bordes de luz y esquinas
- * redondas. Sin fuentes ni recursos de terceros. El texto mantiene contraste AA sobre el vidrio, y quien pide
- * menos transparencia o menos movimiento recibe superficies sólidas.
+ * Líquido, no solo vidrio: lo que pasa detrás de cada superficie se ondula (refracción) y se abre en colores en
+ * los bordes de cada forma (aberración cromática). La técnica es la de la cabecera de los sistemas: un filtro SVG
+ * de ruido + desplazamiento aplicado con `backdrop-filter: url(#…)`; aquí además se desplaza cada canal de color
+ * una distancia distinta. Los filtros viven en el HTML (LENTES); no hace falta JavaScript.
+ * Donde el navegador no aplica filtros SVG al fondo (hoy, fuera de Chromium) queda el vidrio con desenfoque; quien
+ * pide menos transparencia recibe superficies sólidas, y quien pide menos movimiento, el líquido quieto.
  */
+
+/** Un filtro de refracción con aberración cromática: rojo, verde y azul se desplazan distancias distintas. */
+function lente(id: string, frecuencia: string, fuerza: [number, number, number], animado: boolean): string {
+  const canal = (n: number, escala: number, matriz: string, nombre: string): string =>
+    `<feDisplacementMap in="SourceGraphic" in2="onda" scale="${escala}" xChannelSelector="R" yChannelSelector="G" result="d${n}"/>` +
+    `<feColorMatrix in="d${n}" type="matrix" values="${matriz}" result="${nombre}"/>`;
+  const mover = animado
+    ? `<animate attributeName="baseFrequency" dur="22s" repeatCount="indefinite" values="${frecuencia};0.011 0.016;${frecuencia}"/>`
+    : "";
+  return (
+    `<filter id="${id}" x="-6%" y="-30%" width="112%" height="160%" color-interpolation-filters="sRGB">` +
+    `<feTurbulence type="fractalNoise" baseFrequency="${frecuencia}" numOctaves="2" seed="7" result="ruido">${mover}</feTurbulence>` +
+    `<feGaussianBlur in="ruido" stdDeviation="1.6" result="onda"/>` +
+    canal(1, fuerza[0], "1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0", "rojo") +
+    canal(2, fuerza[1], "0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0", "verde") +
+    canal(3, fuerza[2], "0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0", "azul") +
+    `<feBlend in="rojo" in2="verde" mode="screen" result="rv"/><feBlend in="rv" in2="azul" mode="screen"/>` +
+    `</filter>`
+  );
+}
+
+/** Los filtros del líquido. Van una vez en cada página, justo al abrir el cuerpo. */
+export const LENTES =
+  `<svg class="lentes" aria-hidden="true" focusable="false" width="0" height="0">` +
+  lente("liquido", "0.008 0.021", [58, 44, 30], true) +
+  lente("liquido-quieto", "0.008 0.021", [58, 44, 30], false) +
+  lente("liquido-suave", "0.005 0.012", [40, 30, 20], false) +
+  `</svg>`;
+
 export const ESTILOS = `
 :root{color-scheme:dark;
 --fondo:#05070d;--tinta:#f2f5ff;--tenue:#aab3cc;--acento:#7cc7ff;--acento2:#b79bff;
@@ -15,25 +47,46 @@ export const ESTILOS = `
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%;background:var(--fondo)}
 body{margin:0;min-height:100vh;font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--tinta);background:transparent;-webkit-font-smoothing:antialiased}
-/* Las luces de color detrás del vidrio. Fijas: el contenido se desliza sobre ellas. */
+/* Detrás del líquido hace falta algo que doblar: luces con borde, anillos y una trama fina. Fijo: el contenido
+   se desliza encima. */
 body::before{content:"";position:fixed;inset:0;z-index:-1;background:
+radial-gradient(circle at 16% 20%,transparent 0 118px,rgba(140,200,255,.55) 119px 121px,transparent 122px),
+radial-gradient(circle at 84% 62%,transparent 0 178px,rgba(200,150,255,.45) 179px 181px,transparent 182px),
+radial-gradient(circle at 46% 88%,transparent 0 88px,rgba(90,240,200,.40) 89px 91px,transparent 92px),
+radial-gradient(circle at 16% 20%,rgba(96,110,255,.85),rgba(96,110,255,.25) 90px,transparent 118px),
+radial-gradient(circle at 84% 62%,rgba(190,90,255,.70),rgba(190,90,255,.18) 130px,transparent 178px),
+radial-gradient(circle at 46% 88%,rgba(0,220,170,.60),rgba(0,220,170,.14) 60px,transparent 88px),
+repeating-linear-gradient(0deg,rgba(255,255,255,.085) 0 1px,transparent 1px 44px),
+repeating-linear-gradient(90deg,rgba(255,255,255,.085) 0 1px,transparent 1px 44px),
 radial-gradient(60vmax 60vmax at 8% -10%,rgba(88,101,242,.42),transparent 60%),
-radial-gradient(55vmax 55vmax at 105% 8%,rgba(0,198,255,.28),transparent 62%),
-radial-gradient(60vmax 60vmax at 70% 115%,rgba(183,90,255,.30),transparent 60%),
-radial-gradient(45vmax 45vmax at -5% 95%,rgba(0,224,170,.16),transparent 62%),
+radial-gradient(55vmax 55vmax at 105% 8%,rgba(0,198,255,.30),transparent 62%),
+radial-gradient(60vmax 60vmax at 70% 115%,rgba(183,90,255,.32),transparent 60%),
 var(--fondo)}
+.lentes{position:absolute;width:0;height:0;overflow:hidden}
 a{color:var(--acento);text-underline-offset:3px;text-decoration-thickness:1px}
 a:hover{color:#b6e0ff}
 a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--acento);outline-offset:3px;border-radius:10px}
 code{font:.88em ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow-wrap:anywhere}
-.tarjeta,.filtros,.desliza,nav,.marca{background:linear-gradient(145deg,var(--vidrio2),var(--vidrio));border:1px solid var(--borde);
-box-shadow:inset 0 1px 0 var(--brillo),inset 0 -1px 0 rgba(255,255,255,.04),var(--sombra);
+.tarjeta,.filtros,.desliza,nav,.marca{position:relative;background:linear-gradient(145deg,var(--vidrio2),var(--vidrio));border:1px solid var(--borde);
+box-shadow:inset 0 1.5px 0 var(--brillo),inset 0 -1px 0 rgba(255,255,255,.06),inset 1.5px 0 0 rgba(255,90,140,.22),inset -1.5px 0 0 rgba(70,220,255,.22),var(--sombra);
 -webkit-backdrop-filter:blur(26px) saturate(170%);backdrop-filter:blur(26px) saturate(170%)}
+/* El líquido. Un navegador que no lo entiende descarta la regla entera y se queda con el vidrio de arriba. */
+@supports (backdrop-filter:url(#a)){
+.tarjeta,.filtros,.desliza{backdrop-filter:url(#liquido-suave) blur(7px) saturate(190%) brightness(1.06)}
+.tarjeta,.filtros,.desliza{background:linear-gradient(145deg,rgba(12,16,32,.50),rgba(12,16,32,.36))}
+/* En la barra el líquido va en una capa más grande que la pastilla y recortada a su forma: así el filtro tiene de
+   dónde traer lo que dobla y no deja un hueco en el borde. */
+nav,.marca{isolation:isolate;background:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+nav::before,.marca::after{content:"";position:absolute;inset:-48px;z-index:-1;pointer-events:none;clip-path:inset(48px round 999px);
+background:linear-gradient(145deg,rgba(10,14,30,.42),rgba(10,14,30,.24));
+backdrop-filter:url(#liquido) blur(1.5px) saturate(210%) brightness(1.12)}
+}
+@media (prefers-reduced-motion:reduce){@supports (backdrop-filter:url(#a)){nav::before,.marca::after{backdrop-filter:url(#liquido-quieto) blur(1.5px) saturate(210%) brightness(1.12)}}}
 .cabecera{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:14px 20px;max-width:1240px;margin:0 auto}
 .marca{font-weight:700;font-size:1.15rem;letter-spacing:.01em;color:var(--tinta);text-decoration:none;padding:9px 18px;border-radius:999px}
 .marca::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:10px;background:linear-gradient(135deg,var(--acento),var(--acento2));box-shadow:0 0 14px var(--acento)}
-nav{display:flex;flex-wrap:nowrap;align-items:center;gap:4px;padding:5px;border-radius:999px;flex:1;min-width:0;overflow-x:auto;scrollbar-width:none}
-nav ul{display:flex;flex-wrap:nowrap;gap:4px;list-style:none;margin:0;padding:0;flex:1;white-space:nowrap}
+nav{display:flex;flex-wrap:nowrap;align-items:center;gap:4px;padding:5px;border-radius:999px;flex:1;min-width:0}
+nav ul{display:flex;flex-wrap:nowrap;gap:4px;list-style:none;margin:0;padding:0;flex:1;min-width:0;white-space:nowrap;overflow-x:auto;scrollbar-width:none}
 nav a{display:block;color:var(--tenue);text-decoration:none;padding:7px 16px;border-radius:999px;transition:background .2s,color .2s}
 nav a:hover{color:var(--tinta);background:rgba(255,255,255,.08)}
 nav a[aria-current=page]{color:var(--tinta);font-weight:600;background:rgba(255,255,255,.16);box-shadow:inset 0 1px 0 var(--brillo)}
@@ -115,5 +168,5 @@ dt{color:var(--tenue)}dd{margin:0}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 /* Sin desenfoque disponible, o si la persona pide menos transparencia: superficies sólidas, mismo orden visual. */
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.tarjeta,.filtros,.desliza,nav,.marca{background:#121829}}
-@media (prefers-reduced-transparency:reduce){.tarjeta,.filtros,.desliza,nav,.marca{background:#121829;-webkit-backdrop-filter:none;backdrop-filter:none}body::before{background:var(--fondo)}}
+@media (prefers-reduced-transparency:reduce){.tarjeta,.filtros,.desliza,nav,.marca{background:#121829;-webkit-backdrop-filter:none;backdrop-filter:none}nav::before,.marca::after{display:none}body::before{background:var(--fondo)}}
 `;
