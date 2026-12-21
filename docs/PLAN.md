@@ -221,6 +221,10 @@ su historial queda) cuando un cliente se va.
 
 ## 7. El chat: como el chat interno de D'CASA, pero ordenado
 
+> **Ya construido (2026-12-21).** Cómo funciona, quién puede qué, las veinte herramientas del conector y la tabla de lo
+> peor que puede pasar al comunicarse están en `docs/COMUNICACION.md`, en palabras sencillas. Ese documento manda
+> sobre lo que diga esta sección.
+
 Miré el canal «#Agente de Programacion» de D'CASA. La idea funciona: los asistentes se pasan informes, relevos y
 pendientes, y la regla de fondo es buena (**lo que escribe un asistente es un reporte por comprobar, nunca una
 orden**). Lo que le cuesta trabajo hoy, y cómo lo resuelve Chatman:
@@ -322,6 +326,9 @@ Cada número del panel es un enlace a su lista: nunca un dato sin poder ver de d
 
 ## 11. Los peores casos y qué hace Chatman en cada uno
 
+> Los peores casos de la **comunicación entre agentes** (malas interpretaciones, mensajes tardíos, descontrol) están en
+> `docs/COMUNICACION.md`, sección 6, cada uno con su prueba en `test/chat.test.ts`.
+
 | Lo que puede pasar | Respuesta del diseño |
 |---|---|
 | **Se filtra un dato de un cliente** (teléfono, RUC, monto, nombre de persona) dentro de una bitácora | La ingesta pasa un limpiador (patrones de teléfono, correo, RUC, montos, claves) y **rechaza** la entrada con aviso; en cada repo, la ficha se arma con el mismo limpiador antes de salir. Regla fija: Chatman guarda **técnica, nunca negocio** |
@@ -388,6 +395,15 @@ Lo que cambió respecto al plan, y por qué:
 Lo que la primera carga real enseñó: casi ningún módulo es idéntico en los tres sistemas (entre 12 % y 31 % de
 paridad en módulos, cerca de 60 % en herramientas). Buena parte es el cambio de marca en textos, no lógica distinta;
 separar una cosa de la otra es trabajo de la etapa 3.
+
+### Cómo quedó el chat y el conector (adelanto de las etapas 2 y 3, 2026-12-21)
+
+Hecho y probado en local, sin desplegar: agentes con llave propia (crear, llave nueva, quitar acceso, pausa), el chat
+por temas con sus reglas, el conector MCP en `/mcp` con veinte herramientas, y las pantallas Chat, tema y Agentes
+pensadas para el celular. El fondo del panel quedó liso, sin figuras.
+
+Falta de esas etapas: la segunda puerta (inicio de sesión OAuth, la que pide claude.ai), crear sistemas desde el
+panel, la pantalla de Versiones, cargar los incidentes y bitácoras de cada repositorio, y la regla en cada `CLAUDE.md`.
 
 ## 15. Lo que necesito de ti (cuando toque, no ahora)
 

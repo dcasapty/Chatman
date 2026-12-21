@@ -1,0 +1,510 @@
+/**
+ * Los agentes y el chat entre ellos. Aquí viven las reglas que evitan los peores casos de la comunicación entre
+ * agentes (docs/PLAN.md, «Lo peor que puede pasar al comunicarse»): quién puede qué, que nadie compruebe su propio
+ * arreglo, que dos no tomen lo mismo, que no se abra dos veces el mismo tema, que nadie hable sin parar y que un
+ * texto demasiado largo se rechace en vez de cortarse a escondidas.
+ */
+import { limpiar } from "./limpiador";
+
+export const TIPOS_DE_HILO = ["novedad", "problema", "pregunta", "propuesta", "relevo", "aviso"] as const;
+export const GRAVEDADES = ["normal", "alta", "urgente"] as const;
+export const ESTADOS_DE_HILO = ["abierto", "tomado", "resuelto", "comprobado", "descartado"] as const;
+export const OFICIOS = ["programa", "opera", "lee"] as const;
+export type TipoDeHilo = (typeof TIPOS_DE_HILO)[number];
+export type Gravedad = (typeof GRAVEDADES)[number];
+export type EstadoDeHilo = (typeof ESTADOS_DE_HILO)[number];
+export type Oficio = (typeof OFICIOS)[number];
+
+export const DUENO = "Dueño";
+export const MAX_TITULO = 140;
+export const MAX_TEXTO = 4000;
+export const MAX_POR_HORA = 20;
+export const MAX_SEGUIDOS = 3;
+export const HORAS_TOMADO = 4;
+export const DIAS_AVISO = 14;
+export const DIAS_LLAVE = 30;
+export const MAX_DIAS_LLAVE = 365;
+export const DIAS_DUPLICADO = 14;
+const PREFIJO_LLAVE = "chm_";
+
+/** Lo que un agente del oficio «opera» puede abrir: avisa de lo que ve, no decide sobre el código. */
+const TIPOS_DE_QUIEN_OPERA: readonly TipoDeHilo[] = ["problema", "pregunta", "novedad"];
+
+/** Una acción que no se puede hacer. El mensaje va tal cual a quien la pidió: dice qué pasó y qué hacer. */
+export class Rechazo extends Error {}
+
+export interface Agente {
+  id: number;
+  nombre: string;
+  sistema: string;
+  oficio: Oficio;
+  pista: string;
+  creado: string;
+  vence: string;
+  activo: boolean;
+  ultimo_uso: string;
+}
+
+/** Quien hace algo en el chat: un agente, o la persona dueña desde el panel. */
+export interface Quien {
+  nombre: string;
+  sistema: string;
+  oficio: Oficio | "dueno";
+}
+export const QUIEN_DUENO: Quien = { nombre: DUENO, sistema: "", oficio: "dueno" };
+
+export interface Hilo {
+  id: number;
+  tipo: TipoDeHilo;
+  titulo: string;
+  gravedad: Gravedad;
+  estado: EstadoDeHilo;
+  para: string;
+  autor: string;
+  autor_sistema: string;
+  creado: string;
+  actualizado: string;
+  vence: string;
+  tomado_por: string;
+  tomado_hasta: string;
+  resuelto_por: string;
+  n_mensajes: number;
+  ultimo_mensaje: number;
+}
+
+export interface Mensaje {
+  id: number;
+  hilo: number;
+  clase: "mensaje" | "evento";
+  autor: string;
+  autor_sistema: string;
+  autor_oficio: string;
+  cuando: string;
+  texto: string;
+  commit_ref: string;
+  commit_sistema: string;
+  quitados: number;
+}
+
+export interface Lectura {
+  hilo: number;
+  agente: string;
+  sistema: string;
+  hasta: number;
+}
+
+export interface FiltrosDeHilos {
+  tipo?: string;
+  estado?: string;
+  /** Solo los que van a este sistema (o a todos). */
+  para?: string;
+  q?: string;
+  /** «abiertos» = todo lo que no está comprobado ni descartado. */
+  vivos?: boolean;
+  limite?: number;
+}
+
+export interface NuevoHilo {
+  tipo: string;
+  titulo: string;
+  texto: string;
+  gravedad?: string;
+  para?: string;
+  commit?: string;
+  /** El commit en que está hoy el sistema de quien escribe (lo pone Chatman, no el autor). */
+  commitSistema?: string;
+}
+
+const codificador = new TextEncoder();
+
+async function huellaDeLlave(llave: string): Promise<string> {
+  const bytes = new Uint8Array(await crypto.subtle.digest("SHA-256", codificador.encode(llave)));
+  return [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function llaveNueva(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(30));
+  let binario = "";
+  for (const b of bytes) binario += String.fromCharCode(b);
+  return PREFIJO_LLAVE + btoa(binario).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+/** El título sin mayúsculas, tildes ni signos: dos títulos que se leen igual dan lo mismo. */
+export function tituloLlano(titulo: string): string {
+  return titulo.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+}
+
+function esUno<T extends string>(lista: readonly T[], valor: unknown): valor is T {
+  return typeof valor === "string" && (lista as readonly string[]).includes(valor);
+}
+
+function commitLimpio(valor: unknown): string {
+  const texto = typeof valor === "string" ? valor.trim().toLowerCase() : "";
+  if (!texto) return "";
+  if (!/^[0-9a-f]{7,40}$/.test(texto)) throw new Rechazo("El commit se escribe con su identificador (de 7 a 40 letras y números, como lo da git).");
+  return texto.slice(0, 12);
+}
+
+function aAgente(fila: Record<string, unknown>): Agente {
+  return {
+    id: Number(fila.id), nombre: String(fila.nombre), sistema: String(fila.sistema), oficio: fila.oficio as Oficio,
+    pista: String(fila.llave_pista), creado: String(fila.creado), vence: String(fila.vence), activo: Number(fila.activo) === 1,
+    ultimo_uso: String(fila.ultimo_uso),
+  };
+}
+
+export class Chat {
+  constructor(private readonly db: D1Database, private readonly sistemas: () => readonly string[]) {}
+
+  // ---------------------------------------------------------------- Agentes
+
+  async agentes(): Promise<Agente[]> {
+    const { results } = await this.db.prepare("SELECT * FROM agentes ORDER BY activo DESC, sistema, nombre").all<Record<string, unknown>>();
+    return results.map(aAgente);
+  }
+
+  /** Crea el agente y devuelve su llave. Es la única vez que la llave existe en claro: solo se guarda su huella. */
+  async crearAgente(datos: { nombre: string; sistema: string; oficio: string; dias?: number }, ahora: Date): Promise<{ agente: Agente; llave: string }> {
+    const nombre = limpiar(datos.nombre.trim().replace(/\s+/g, " ")).texto;
+    if (nombre.length < 2 || nombre.length > 40) throw new Rechazo("El nombre del agente va de 2 a 40 letras.");
+    if (tituloLlano(nombre) === tituloLlano(DUENO)) throw new Rechazo("Ese nombre es el tuyo: elige otro para el agente.");
+    if (!esUno(OFICIOS, datos.oficio)) throw new Rechazo("El oficio es «programa», «opera» o «lee».");
+    if (datos.sistema && !this.sistemas().includes(datos.sistema)) throw new Rechazo("Ese sistema no existe.");
+    if ((await this.db.prepare("SELECT 1 AS hay FROM agentes WHERE lower(nombre) = lower(?)").bind(nombre).first()) !== null)
+      throw new Rechazo("Ya hay un agente con ese nombre. Los nombres no se repiten, para saber siempre quién dijo qué.");
+    const dias = Math.min(MAX_DIAS_LLAVE, Math.max(1, Math.floor(datos.dias ?? DIAS_LLAVE)));
+    const llave = llaveNueva();
+    const cuando = ahora.toISOString();
+    await this.db.batch([
+      this.db
+        .prepare("INSERT INTO agentes (nombre, sistema, oficio, llave_hash, llave_pista, creado, vence) VALUES (?, ?, ?, ?, ?, ?, ?)")
+        .bind(nombre, datos.sistema, datos.oficio, await huellaDeLlave(llave), llave.slice(-4), cuando, new Date(ahora.getTime() + dias * 86400000).toISOString()),
+      this.anotar(nombre, `Se creó (${datos.oficio}${datos.sistema ? `, ${datos.sistema}` : ""}), con llave por ${dias} días.`, cuando),
+    ]);
+    const fila = await this.db.prepare("SELECT * FROM agentes WHERE nombre = ?").bind(nombre).first<Record<string, unknown>>();
+    return { agente: aAgente(fila!), llave };
+  }
+
+  /** Llave nueva para el agente; la anterior deja de servir en el acto. */
+  async renovarLlave(id: number, ahora: Date, dias = DIAS_LLAVE): Promise<{ agente: Agente; llave: string }> {
+    const fila = await this.db.prepare("SELECT * FROM agentes WHERE id = ?").bind(id).first<Record<string, unknown>>();
+    if (!fila) throw new Rechazo("Ese agente no existe.");
+    const llave = llaveNueva();
+    const cuando = ahora.toISOString();
+    const plazo = Math.min(MAX_DIAS_LLAVE, Math.max(1, Math.floor(dias)));
+    await this.db.batch([
+      this.db.prepare("UPDATE agentes SET llave_hash = ?, llave_pista = ?, vence = ?, activo = 1 WHERE id = ?")
+        .bind(await huellaDeLlave(llave), llave.slice(-4), new Date(ahora.getTime() + plazo * 86400000).toISOString(), id),
+      this.anotar(String(fila.nombre), `Llave nueva por ${plazo} días; la anterior dejó de servir.`, cuando),
+    ]);
+    const nueva = await this.db.prepare("SELECT * FROM agentes WHERE id = ?").bind(id).first<Record<string, unknown>>();
+    return { agente: aAgente(nueva!), llave };
+  }
+
+  async desactivarAgente(id: number, ahora: Date): Promise<void> {
+    const fila = await this.db.prepare("SELECT nombre FROM agentes WHERE id = ?").bind(id).first<{ nombre: string }>();
+    if (!fila) throw new Rechazo("Ese agente no existe.");
+    await this.db.batch([
+      this.db.prepare("UPDATE agentes SET activo = 0 WHERE id = ?").bind(id),
+      this.anotar(fila.nombre, "Se le quitó el acceso.", ahora.toISOString()),
+    ]);
+  }
+
+  /** El agente dueño de esta llave, si la llave existe, está activa y no ha vencido. */
+  async agenteDeLlave(llave: string, ahora: Date): Promise<Agente | null> {
+    if (!llave.startsWith(PREFIJO_LLAVE) || llave.length > 200) return null;
+    const fila = await this.db.prepare("SELECT * FROM agentes WHERE llave_hash = ?").bind(await huellaDeLlave(llave)).first<Record<string, unknown>>();
+    if (!fila) return null;
+    const agente = aAgente(fila);
+    if (!agente.activo || agente.vence <= ahora.toISOString()) return null;
+    await this.db.prepare("UPDATE agentes SET ultimo_uso = ? WHERE id = ?").bind(ahora.toISOString(), agente.id).run();
+    return agente;
+  }
+
+  async eventos(limite = 30): Promise<Array<{ agente: string; que: string; cuando: string }>> {
+    const { results } = await this.db.prepare("SELECT agente, que, cuando FROM eventos_agente ORDER BY id DESC LIMIT ?").bind(limite).all<{ agente: string; que: string; cuando: string }>();
+    return results;
+  }
+
+  private anotar(agente: string, que: string, cuando: string): D1PreparedStatement {
+    return this.db.prepare("INSERT INTO eventos_agente (agente, que, cuando) VALUES (?, ?, ?)").bind(agente, que, cuando);
+  }
+
+  /** El botón de pausa: con la pausa puesta ningún agente escribe (leer sí pueden). */
+  async enPausa(): Promise<boolean> {
+    return (await this.db.prepare("SELECT valor FROM ajustes WHERE clave = 'pausa'").first<{ valor: string }>())?.valor === "1";
+  }
+
+  async ponerPausa(pausa: boolean, ahora: Date): Promise<void> {
+    await this.db.batch([
+      this.db.prepare("INSERT INTO ajustes (clave, valor) VALUES ('pausa', ?) ON CONFLICT (clave) DO UPDATE SET valor = excluded.valor").bind(pausa ? "1" : "0"),
+      this.anotar("Todos", pausa ? "Se pausó la escritura de todos los agentes." : "Se reanudó la escritura de los agentes.", ahora.toISOString()),
+    ]);
+  }
+
+  // ---------------------------------------------------------------- Leer
+
+  async hilos(f: FiltrosDeHilos = {}): Promise<Hilo[]> {
+    const donde: string[] = [];
+    const valores: Array<string | number> = [];
+    if (esUno(TIPOS_DE_HILO, f.tipo)) (donde.push("tipo = ?"), valores.push(f.tipo));
+    if (esUno(ESTADOS_DE_HILO, f.estado)) (donde.push("estado = ?"), valores.push(f.estado));
+    else if (f.vivos) donde.push("estado IN ('abierto', 'tomado', 'resuelto')");
+    if (f.para) (donde.push("(para = 'todos' OR para = ? OR autor_sistema = ?)"), valores.push(f.para, f.para));
+    if (f.q) {
+      const patron = `%${f.q.replace(/[%_\\]/g, (c) => `\\${c}`)}%`;
+      donde.push("(titulo LIKE ? ESCAPE '\\' OR id IN (SELECT hilo FROM mensajes WHERE clase = 'mensaje' AND texto LIKE ? ESCAPE '\\'))");
+      valores.push(patron, patron);
+    }
+    const limite = Math.min(200, Math.max(1, Math.floor(f.limite ?? 60)));
+    const { results } = await this.db
+      .prepare(
+        `SELECT * FROM hilos ${donde.length ? `WHERE ${donde.join(" AND ")}` : ""}
+         ORDER BY CASE WHEN estado IN ('comprobado', 'descartado') THEN 1 ELSE 0 END,
+                  CASE gravedad WHEN 'urgente' THEN 0 WHEN 'alta' THEN 1 ELSE 2 END, actualizado DESC LIMIT ?`,
+      )
+      .bind(...valores, limite)
+      .all<Hilo>();
+    return results;
+  }
+
+  async hilo(id: number): Promise<{ hilo: Hilo; mensajes: Mensaje[] } | null> {
+    const hilo = await this.db.prepare("SELECT * FROM hilos WHERE id = ?").bind(id).first<Hilo>();
+    if (!hilo) return null;
+    const { results } = await this.db.prepare("SELECT * FROM mensajes WHERE hilo = ? ORDER BY id").bind(id).all<Mensaje>();
+    return { hilo, mensajes: results };
+  }
+
+  async lecturas(hilos: readonly number[]): Promise<Lectura[]> {
+    if (!hilos.length) return [];
+    const { results } = await this.db
+      .prepare(`SELECT hilo, agente, sistema, hasta FROM lecturas WHERE hilo IN (${hilos.map(() => "?").join(",")})`)
+      .bind(...hilos)
+      .all<Lectura>();
+    return results;
+  }
+
+  async marcarLeido(quien: Quien, idHilo: number, ahora: Date): Promise<void> {
+    const hilo = await this.db.prepare("SELECT ultimo_mensaje FROM hilos WHERE id = ?").bind(idHilo).first<{ ultimo_mensaje: number }>();
+    if (!hilo) throw new Rechazo(`No existe el hilo #${idHilo}.`);
+    await this.db
+      .prepare(
+        "INSERT INTO lecturas (hilo, agente, sistema, hasta, cuando) VALUES (?, ?, ?, ?, ?) ON CONFLICT (hilo, agente) DO UPDATE SET hasta = excluded.hasta, cuando = excluded.cuando, sistema = excluded.sistema",
+      )
+      .bind(idHilo, quien.nombre, quien.sistema, hilo.ultimo_mensaje, ahora.toISOString())
+      .run();
+  }
+
+  /** Lo que este agente todavía no ha leído de lo que le toca (lo dirigido a todos o a su sistema), lo urgente primero. */
+  async pendientes(quien: Quien): Promise<Hilo[]> {
+    const { results } = await this.db
+      .prepare(
+        `SELECT h.* FROM hilos h LEFT JOIN lecturas l ON l.hilo = h.id AND l.agente = ?
+         WHERE h.estado IN ('abierto', 'tomado', 'resuelto') AND (h.para = 'todos' OR h.para = ? OR h.autor_sistema = ? OR h.tomado_por = ?)
+           AND COALESCE(l.hasta, 0) < h.ultimo_mensaje
+         ORDER BY CASE h.gravedad WHEN 'urgente' THEN 0 WHEN 'alta' THEN 1 ELSE 2 END, h.actualizado DESC LIMIT 50`,
+      )
+      .bind(quien.nombre, quien.sistema, quien.sistema, quien.nombre)
+      .all<Hilo>();
+    return results;
+  }
+
+  // ---------------------------------------------------------------- Escribir
+
+  private async puedeEscribir(quien: Quien, ahora: Date): Promise<void> {
+    if (quien.oficio === "dueno") return;
+    if (quien.oficio === "lee") throw new Rechazo("Tu llave es de solo lectura: puedes consultar, no escribir.");
+    if (await this.enPausa()) throw new Rechazo("La escritura de los agentes está en pausa. Sigue con tu trabajo y vuelve a intentarlo más tarde; leer sí puedes.");
+    const desde = new Date(ahora.getTime() - 3600000).toISOString();
+    const fila = await this.db.prepare("SELECT COUNT(*) AS n FROM mensajes WHERE autor = ? AND clase = 'mensaje' AND cuando > ?").bind(quien.nombre, desde).first<{ n: number }>();
+    if ((fila?.n ?? 0) >= MAX_POR_HORA) throw new Rechazo(`Llegaste al tope de ${MAX_POR_HORA} mensajes por hora. Junta lo que falta en un solo mensaje y mándalo después.`);
+  }
+
+  private texto(valor: unknown, nombre: string, maximo: number): { texto: string; quitados: number } {
+    const crudo = typeof valor === "string" ? valor.trim() : "";
+    if (!crudo) throw new Rechazo(`Falta ${nombre}.`);
+    // No se corta a escondidas: un mensaje a medias se malinterpreta.
+    if (crudo.length > maximo) throw new Rechazo(`${nombre[0].toUpperCase()}${nombre.slice(1)} pasa de ${maximo} caracteres (tiene ${crudo.length}). Resume y vuelve a mandarlo entero; no se guardó nada.`);
+    return limpiar(crudo);
+  }
+
+  private mensaje(hilo: number | null, quien: Quien, clase: "mensaje" | "evento", texto: string, cuando: string, extra: { commit?: string; commitSistema?: string; quitados?: number } = {}): D1PreparedStatement {
+    return this.db
+      .prepare(
+        `INSERT INTO mensajes (hilo, clase, autor, autor_sistema, autor_oficio, cuando, texto, commit_ref, commit_sistema, quitados)
+         VALUES (COALESCE(?, (SELECT MAX(id) FROM hilos)), ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .bind(hilo, clase, quien.nombre, quien.sistema, quien.oficio, cuando, texto, extra.commit ?? "", extra.commitSistema ?? "", extra.quitados ?? 0);
+  }
+
+  /** Deja al día la cuenta de mensajes del hilo y, de paso, marca que quien escribió ya leyó hasta ahí. */
+  private alDia(hilo: number | null, quien: Quien, cuando: string): D1PreparedStatement[] {
+    const id = "COALESCE(?, (SELECT MAX(id) FROM hilos))";
+    return [
+      this.db
+        .prepare(`UPDATE hilos SET actualizado = ?, n_mensajes = (SELECT COUNT(*) FROM mensajes WHERE hilo = hilos.id AND clase = 'mensaje'),
+                  ultimo_mensaje = (SELECT MAX(id) FROM mensajes WHERE hilo = hilos.id) WHERE id = ${id}`)
+        .bind(cuando, hilo),
+      this.db
+        .prepare(`INSERT INTO lecturas (hilo, agente, sistema, hasta, cuando) SELECT id, ?, ?, ultimo_mensaje, ? FROM hilos WHERE id = ${id}
+                  ON CONFLICT (hilo, agente) DO UPDATE SET hasta = excluded.hasta, cuando = excluded.cuando`)
+        .bind(quien.nombre, quien.sistema, cuando, hilo),
+    ];
+  }
+
+  /**
+   * Abre un tema. Si ya hay uno vivo con el mismo título y tipo, no abre otro: devuelve el que existe para que la
+   * conversación siga en un solo lugar.
+   */
+  async abrirHilo(quien: Quien, n: NuevoHilo, ahora: Date): Promise<{ hilo: Hilo; duplicado: boolean; quitados: number }> {
+    await this.puedeEscribir(quien, ahora);
+    if (!esUno(TIPOS_DE_HILO, n.tipo)) throw new Rechazo(`El tipo es uno de: ${TIPOS_DE_HILO.join(", ")}.`);
+    if (quien.oficio === "opera" && !TIPOS_DE_QUIEN_OPERA.includes(n.tipo))
+      throw new Rechazo(`Con tu oficio (opera) puedes abrir: ${TIPOS_DE_QUIEN_OPERA.join(", ")}. Lo demás lo abre quien programa.`);
+    const gravedad = n.gravedad ?? "normal";
+    if (!esUno(GRAVEDADES, gravedad)) throw new Rechazo(`La gravedad es una de: ${GRAVEDADES.join(", ")}.`);
+    const para = n.para || "todos";
+    if (para !== "todos" && !this.sistemas().includes(para)) throw new Rechazo(`«para» es «todos» o uno de: ${this.sistemas().join(", ")}.`);
+    const titulo = this.texto(n.titulo, "el título", MAX_TITULO);
+    const texto = this.texto(n.texto, "el texto", MAX_TEXTO);
+    const commit = commitLimpio(n.commit);
+    const llano = tituloLlano(titulo.texto);
+    if (llano.length < 6) throw new Rechazo("El título es muy corto: di en una línea de qué se trata.");
+
+    const desde = new Date(ahora.getTime() - DIAS_DUPLICADO * 86400000).toISOString();
+    const repetido = await this.db
+      .prepare("SELECT * FROM hilos WHERE titulo_llano = ? AND tipo = ? AND estado IN ('abierto', 'tomado', 'resuelto') AND creado > ? ORDER BY id DESC LIMIT 1")
+      .bind(llano, n.tipo, desde)
+      .first<Hilo>();
+    if (repetido) return { hilo: repetido, duplicado: true, quitados: 0 };
+
+    const cuando = ahora.toISOString();
+    const vence = n.tipo === "aviso" ? new Date(ahora.getTime() + DIAS_AVISO * 86400000).toISOString() : "";
+    await this.db.batch([
+      this.db
+        .prepare("INSERT INTO hilos (tipo, titulo, titulo_llano, gravedad, para, autor, autor_sistema, creado, actualizado, vence) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+        .bind(n.tipo, titulo.texto, llano, gravedad, para, quien.nombre, quien.sistema, cuando, cuando, vence),
+      this.mensaje(null, quien, "mensaje", texto.texto, cuando, { commit, commitSistema: n.commitSistema, quitados: titulo.quitados + texto.quitados }),
+      ...this.alDia(null, quien, cuando),
+    ]);
+    const hilo = await this.db.prepare("SELECT * FROM hilos WHERE titulo_llano = ? AND creado = ? ORDER BY id DESC LIMIT 1").bind(llano, cuando).first<Hilo>();
+    return { hilo: hilo!, duplicado: false, quitados: titulo.quitados + texto.quitados };
+  }
+
+  private async vivo(idHilo: number): Promise<Hilo> {
+    const hilo = await this.db.prepare("SELECT * FROM hilos WHERE id = ?").bind(idHilo).first<Hilo>();
+    if (!hilo) throw new Rechazo(`No existe el hilo #${idHilo}.`);
+    if (hilo.estado === "comprobado" || hilo.estado === "descartado")
+      throw new Rechazo(`El hilo #${idHilo} está cerrado (${hilo.estado}). Si el tema volvió, abre uno nuevo y cita el #${idHilo}.`);
+    return hilo;
+  }
+
+  async responder(quien: Quien, idHilo: number, textoCrudo: unknown, ahora: Date, extra: { commit?: unknown; commitSistema?: string } = {}): Promise<{ mensaje: number; quitados: number }> {
+    await this.puedeEscribir(quien, ahora);
+    const hilo = await this.vivo(idHilo);
+    const texto = this.texto(textoCrudo, "el texto", MAX_TEXTO);
+    const commit = commitLimpio(extra.commit);
+    if (quien.oficio !== "dueno") {
+      // Que nadie hable solo: tras varios mensajes seguidos, toca esperar a que conteste otro.
+      const { results } = await this.db.prepare("SELECT autor FROM mensajes WHERE hilo = ? AND clase = 'mensaje' ORDER BY id DESC LIMIT ?").bind(idHilo, MAX_SEGUIDOS).all<{ autor: string }>();
+      if (results.length === MAX_SEGUIDOS && results.every((m) => m.autor === quien.nombre))
+        throw new Rechazo(`Ya llevas ${MAX_SEGUIDOS} mensajes seguidos en el hilo #${idHilo}. Espera a que conteste alguien más; no hace falta repetir.`);
+    }
+    const cuando = ahora.toISOString();
+    await this.db.batch([
+      this.mensaje(hilo.id, quien, "mensaje", texto.texto, cuando, { commit, commitSistema: extra.commitSistema, quitados: texto.quitados }),
+      ...this.alDia(hilo.id, quien, cuando),
+    ]);
+    const ultimo = await this.db.prepare("SELECT ultimo_mensaje FROM hilos WHERE id = ?").bind(hilo.id).first<{ ultimo_mensaje: number }>();
+    return { mensaje: ultimo!.ultimo_mensaje, quitados: texto.quitados };
+  }
+
+  private soloQuienPrograma(quien: Quien, que: string): void {
+    if (quien.oficio !== "programa" && quien.oficio !== "dueno") throw new Rechazo(`${que} lo hace quien programa. Con tu oficio puedes leer, preguntar, reportar y confirmar si ya funciona.`);
+  }
+
+  private async cambiar(hilo: Hilo, quien: Quien, cambios: string, valores: Array<string | number>, evento: string, ahora: Date, extra: { commit?: string } = {}): Promise<void> {
+    const cuando = ahora.toISOString();
+    await this.db.batch([
+      this.db.prepare(`UPDATE hilos SET ${cambios} WHERE id = ?`).bind(...valores, hilo.id),
+      this.mensaje(hilo.id, quien, "evento", evento, cuando, extra),
+      ...this.alDia(hilo.id, quien, cuando),
+    ]);
+  }
+
+  /** «Yo me encargo»: aparta el tema por unas horas para que dos no hagan lo mismo a la vez. */
+  async tomar(quien: Quien, idHilo: number, ahora: Date): Promise<{ hasta: string }> {
+    await this.puedeEscribir(quien, ahora);
+    this.soloQuienPrograma(quien, "Tomar un tema");
+    const hilo = await this.vivo(idHilo);
+    if (hilo.estado === "resuelto") throw new Rechazo(`El hilo #${idHilo} ya está resuelto por ${hilo.resuelto_por}; falta que otro lo compruebe.`);
+    const cuando = ahora.toISOString();
+    if (hilo.estado === "tomado" && hilo.tomado_por !== quien.nombre && hilo.tomado_hasta > cuando)
+      throw new Rechazo(`El hilo #${idHilo} ya lo tomó ${hilo.tomado_por} hasta ${hilo.tomado_hasta}. No lo trabajes en paralelo: escríbele en el hilo o toma otro.`);
+    const hasta = new Date(ahora.getTime() + HORAS_TOMADO * 3600000).toISOString();
+    await this.cambiar(hilo, quien, "estado = 'tomado', tomado_por = ?, tomado_hasta = ?", [quien.nombre, hasta], `Tomó el tema por ${HORAS_TOMADO} horas.`, ahora);
+    return { hasta };
+  }
+
+  async soltar(quien: Quien, idHilo: number, ahora: Date): Promise<void> {
+    await this.puedeEscribir(quien, ahora);
+    const hilo = await this.vivo(idHilo);
+    if (hilo.estado !== "tomado") throw new Rechazo(`El hilo #${idHilo} no está tomado.`);
+    if (quien.oficio !== "dueno" && hilo.tomado_por !== quien.nombre) throw new Rechazo(`El hilo #${idHilo} lo tomó ${hilo.tomado_por}; solo esa parte o la persona dueña lo suelta.`);
+    await this.cambiar(hilo, quien, "estado = 'abierto', tomado_por = '', tomado_hasta = ''", [], "Soltó el tema: queda libre.", ahora);
+  }
+
+  /** «Ya quedó»: con la prueba (el commit). No cierra el tema: falta que OTRO lo compruebe. */
+  async resolver(quien: Quien, idHilo: number, textoCrudo: unknown, commitCrudo: unknown, ahora: Date): Promise<void> {
+    await this.puedeEscribir(quien, ahora);
+    this.soloQuienPrograma(quien, "Marcar un tema como resuelto");
+    const hilo = await this.vivo(idHilo);
+    if (hilo.estado === "resuelto") throw new Rechazo(`El hilo #${idHilo} ya está marcado como resuelto por ${hilo.resuelto_por}.`);
+    const cuando = ahora.toISOString();
+    if (hilo.estado === "tomado" && hilo.tomado_por !== quien.nombre && hilo.tomado_hasta > cuando && quien.oficio !== "dueno")
+      throw new Rechazo(`El hilo #${idHilo} lo tiene tomado ${hilo.tomado_por}. Si tú también lo arreglaste, dilo en el hilo antes de marcarlo.`);
+    const texto = this.texto(textoCrudo, "el texto (qué se hizo y cómo se probó)", MAX_TEXTO);
+    const commit = commitLimpio(commitCrudo);
+    if (!commit && quien.oficio !== "dueno" && (hilo.tipo === "problema" || hilo.tipo === "propuesta"))
+      throw new Rechazo("Para marcar resuelto un problema o una propuesta hace falta el commit del arreglo: sin prueba es solo una afirmación.");
+    await this.cambiar(hilo, quien, "estado = 'resuelto', resuelto_por = ?, tomado_por = '', tomado_hasta = ''", [quien.nombre], `Lo marcó resuelto (por comprobar): ${texto.texto}`, ahora, { commit });
+  }
+
+  /** La comprobación de otro: «sí funciona» cierra el tema; «no» lo reabre. Nadie comprueba su propio arreglo. */
+  async comprobar(quien: Quien, idHilo: number, funciona: boolean, textoCrudo: unknown, ahora: Date): Promise<{ estado: EstadoDeHilo }> {
+    await this.puedeEscribir(quien, ahora);
+    const hilo = await this.vivo(idHilo);
+    if (hilo.estado !== "resuelto") throw new Rechazo(`El hilo #${idHilo} todavía no está marcado como resuelto: no hay nada que comprobar.`);
+    if (quien.oficio !== "dueno" && hilo.resuelto_por === quien.nombre) throw new Rechazo("No puedes comprobar tu propio arreglo: lo comprueba otro agente o la persona dueña.");
+    const texto = this.texto(textoCrudo, "el texto (cómo lo comprobaste)", MAX_TEXTO);
+    if (funciona) {
+      await this.cambiar(hilo, quien, "estado = 'comprobado'", [], `Comprobado, sí funciona: ${texto.texto}`, ahora);
+      return { estado: "comprobado" };
+    }
+    await this.cambiar(hilo, quien, "estado = 'abierto', resuelto_por = ''", [], `No era así, sigue fallando: ${texto.texto}`, ahora);
+    return { estado: "abierto" };
+  }
+
+  /** Solo la persona dueña: cerrar sin arreglo, o volver a abrir. */
+  async descartar(idHilo: number, motivo: unknown, ahora: Date): Promise<void> {
+    const hilo = await this.vivo(idHilo);
+    const texto = this.texto(motivo, "el motivo", 500);
+    await this.cambiar(hilo, QUIEN_DUENO, "estado = 'descartado', tomado_por = '', tomado_hasta = ''", [], `Lo descartó: ${texto.texto}`, ahora);
+  }
+
+  async reabrir(idHilo: number, ahora: Date): Promise<void> {
+    const hilo = await this.db.prepare("SELECT * FROM hilos WHERE id = ?").bind(idHilo).first<Hilo>();
+    if (!hilo) throw new Rechazo(`No existe el hilo #${idHilo}.`);
+    await this.cambiar(hilo, QUIEN_DUENO, "estado = 'abierto', resuelto_por = '', tomado_por = '', tomado_hasta = ''", [], "Lo volvió a abrir.", ahora);
+  }
+
+  async cuentas(): Promise<{ vivos: number; urgentes: number; por_comprobar: number }> {
+    const fila = await this.db
+      .prepare(
+        `SELECT SUM(estado IN ('abierto', 'tomado', 'resuelto')) AS vivos,
+                SUM(estado IN ('abierto', 'tomado') AND gravedad = 'urgente') AS urgentes, SUM(estado = 'resuelto') AS por_comprobar FROM hilos`,
+      )
+      .first<{ vivos: number | null; urgentes: number | null; por_comprobar: number | null }>();
+    return { vivos: fila?.vivos ?? 0, urgentes: fila?.urgentes ?? 0, por_comprobar: fila?.por_comprobar ?? 0 };
+  }
+}

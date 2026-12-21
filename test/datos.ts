@@ -1,5 +1,6 @@
 /** Datos inventados para las pruebas: sistemas «Alfa», «Beta» y «Zeta». Nada viene de un negocio real. */
 import { Almacen } from "../src/almacen";
+import { Chat } from "../src/chat";
 import type { Deps } from "../src/handler";
 import type { Sistema } from "../src/tipos";
 import { baseDePrueba } from "./d1";
@@ -44,8 +45,10 @@ export function ficha(sistema: string, modulos: unknown[], herramientas: unknown
 }
 
 export function depsDePrueba(cambios: Partial<Deps> = {}): Deps {
+  const base = baseDePrueba();
   return {
-    almacen: new Almacen(baseDePrueba()),
+    almacen: new Almacen(base),
+    chat: new Chat(base, () => SISTEMAS.map((s) => s.id)),
     sistemas: SISTEMAS,
     clavePanel: CLAVE,
     llaveIngesta: (s) => LLAVES[s],

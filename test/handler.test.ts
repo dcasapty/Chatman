@@ -159,9 +159,19 @@ describe("la puerta del panel", () => {
     expect((await entrar(deps, CLAVE, "198.51.100.9")).status).toBe(303);
   });
 
-  it("el panel solo acepta lecturas", async () => {
+  it("no acepta un formulario que venga de otro sitio", async () => {
     const deps = depsDePrueba();
-    const respuesta = await atender(new Request(`${BASE}/matriz`, { method: "POST", headers: { Cookie: await galleta(deps) } }), deps);
+    const cookie = await galleta(deps);
+    const sinOrigen = await atender(new Request(`${BASE}/agentes/pausa`, { method: "POST", headers: { Cookie: cookie }, body: "pausa=1" }), deps);
+    expect(sinOrigen.status).toBe(403);
+    const ajeno = await atender(new Request(`${BASE}/agentes/pausa`, { method: "POST", headers: { Cookie: cookie, Origin: "https://otro.example" }, body: "pausa=1" }), deps);
+    expect(ajeno.status).toBe(403);
+    expect(await deps.chat.enPausa()).toBe(false);
+  });
+
+  it("no acepta otros métodos", async () => {
+    const deps = depsDePrueba();
+    const respuesta = await atender(new Request(`${BASE}/matriz`, { method: "DELETE", headers: { Cookie: await galleta(deps) } }), deps);
     expect(respuesta.status).toBe(405);
   });
 

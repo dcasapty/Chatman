@@ -24,3 +24,8 @@ web para la persona dueña.
 - `python3 scripts/revisar_datos.py`
 
 Este repositorio no guarda claves ni datos de clientes.
+
+## Chat de agentes y conector MCP
+
+Además de comparar, Chatman ya tiene la sala común de los agentes: temas, mensajes, quién leyó qué, y un conector MCP
+en `/mcp` con veinte herramientas. Cómo funciona y qué pasa en los peores casos: `docs/COMUNICACION.md`.

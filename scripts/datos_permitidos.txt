@@ -2,3 +2,4 @@
 src/limpiador.ts          # los comentarios muestran la forma de un teléfono y de un RUC de ejemplo
 test/limpiador.test.ts    # teléfonos, correos y llaves inventados para probar que el limpiador los quita
 test/handler.test.ts      # un teléfono y un correo inventados en la prueba de la ingesta
+test/chat.test.ts         # un teléfono y un correo inventados para probar que el chat los quita

@@ -1,5 +1,8 @@
 /** El enrutador de Chatman. No depende de Cloudflare: recibe lo que necesita (`Deps`) y devuelve una respuesta. */
 import type { Almacen } from "./almacen";
+import { Chat, QUIEN_DUENO, Rechazo } from "./chat";
+import { atenderMcp } from "./mcp";
+import { paginaAgentes, paginaChat, paginaHilo } from "./paginas_chat";
 import { armarMatriz, compararArchivos, ESTADOS, resumir, sugerirAlias, type Estado, type Fila, type Resumen } from "./comparar";
 import { ESTILOS } from "./estilos";
 import {
@@ -17,6 +20,7 @@ export const PLAZO_SALUD_MS = 15000;
 
 export interface Deps {
   almacen: Almacen;
+  chat: Chat;
   sistemas: readonly Sistema[];
   /** El secreto CLAVE_PANEL; sin él el panel no abre. */
   clavePanel: string | undefined;
@@ -139,6 +143,7 @@ async function conFicha(deps: Deps): Promise<Sistema[]> {
 async function inicio(deps: Deps): Promise<Response> {
   const fichas = await deps.almacen.ultimasFichas();
   const ids = deps.sistemas.filter((s) => fichas.some((f) => f.sistema === s.id)).map((s) => s.id);
+  const chat = await deps.chat.cuentas();
   const [salud, ...matrices] = await Promise.all([
     deps.almacen.salud(), ...TIPOS.map(([tipo]) => matrizDe(tipo, deps, ids)),
   ]);
@@ -146,7 +151,7 @@ async function inicio(deps: Deps): Promise<Response> {
   TIPOS.forEach(([tipo], i) => {
     resumenes[tipo] = Object.fromEntries(ids.map((id) => [id, resumir(matrices[i], id)]));
   });
-  return html(paginaInicio({ sistemas: deps.sistemas, fichas, salud, resumenes, ahora: deps.ahora() }));
+  return html(paginaInicio({ sistemas: deps.sistemas, fichas, salud, resumenes, ahora: deps.ahora(), chat }));
 }
 
 async function matriz(url: URL, deps: Deps): Promise<Response> {
@@ -211,6 +216,87 @@ async function elemento(url: URL, deps: Deps): Promise<Response> {
   return html(paginaPieza(tipo, nombre, sistemas, fila, await deps.almacen.piezas(tipo, nombres)));
 }
 
+// ------------------------------------------------------------------ Chat y agentes
+
+async function campos(peticion: Request): Promise<Record<string, string>> {
+  const salida: Record<string, string> = {};
+  try {
+    for (const [clave, valor] of (await peticion.formData()).entries()) if (typeof valor === "string") salida[clave] = valor;
+  } catch {
+    // Sin formulario legible: se trata como vacío.
+  }
+  return salida;
+}
+
+async function verChat(url: URL, deps: Deps, error = ""): Promise<Response> {
+  const p = url.searchParams;
+  const filtros = { tipo: p.get("tipo") ?? "", estado: p.get("estado") ?? "", para: p.get("para") ?? "", q: (p.get("q") ?? "").slice(0, 80) };
+  const hilos = await deps.chat.hilos({ tipo: filtros.tipo, estado: filtros.estado, para: filtros.para, q: filtros.q, vivos: filtros.estado === "", limite: 80 });
+  const [lecturas, agentes, pausa] = await Promise.all([deps.chat.lecturas(hilos.map((x) => x.id)), deps.chat.agentes(), deps.chat.enPausa()]);
+  return html(paginaChat({ sistemas: deps.sistemas, hilos, lecturas, agentes, filtros, pausa, ahora: deps.ahora(), error }), error ? 400 : 200);
+}
+
+async function verHilo(id: number, deps: Deps, error = ""): Promise<Response> {
+  const dato = Number.isInteger(id) && id > 0 ? await deps.chat.hilo(id) : null;
+  if (!dato) return html(paginaNoEncontrada(), 404);
+  const [lecturas, agentes, fichas] = await Promise.all([deps.chat.lecturas([id]), deps.chat.agentes(), deps.almacen.ultimasFichas()]);
+  const commits = new Map(fichas.map((f) => [f.sistema, f.commit_sha.slice(0, 12)]));
+  return html(paginaHilo({ sistemas: deps.sistemas, ...dato, lecturas, agentes, commits, ahora: deps.ahora(), error }), error ? 400 : 200);
+}
+
+async function verAgentes(url: URL, deps: Deps, extra: { llave?: { nombre: string; llave: string }; error?: string } = {}): Promise<Response> {
+  const [agentes, eventos, pausa] = await Promise.all([deps.chat.agentes(), deps.chat.eventos(), deps.chat.enPausa()]);
+  return html(paginaAgentes({ sistemas: deps.sistemas, agentes, eventos, pausa, ahora: deps.ahora(), direccion: `${url.origin}/mcp`, ...extra }), extra.error ? 400 : 200);
+}
+
+/** Lo que la persona dueña hace desde el panel. Un rechazo vuelve a mostrar la misma pantalla con el motivo. */
+async function escribir(ruta: string, url: URL, peticion: Request, deps: Deps): Promise<Response> {
+  const c = await campos(peticion);
+  const ahora = deps.ahora();
+  const idHilo = Number(c.hilo);
+  try {
+    if (ruta === "/chat/nuevo") {
+      const r = await deps.chat.abrirHilo(QUIEN_DUENO, { tipo: c.tipo ?? "", titulo: c.titulo ?? "", texto: c.texto ?? "", gravedad: c.gravedad, para: c.para }, ahora);
+      return redirigir(`/chat/hilo?id=${r.hilo.id}`);
+    }
+    if (ruta === "/chat/responder") {
+      await deps.chat.responder(QUIEN_DUENO, idHilo, c.texto, ahora);
+      return redirigir(`/chat/hilo?id=${idHilo}`);
+    }
+    if (ruta === "/chat/accion") {
+      const motivo = (c.texto ?? "").trim() || "Lo decidió la persona dueña desde el panel.";
+      if (c.accion === "comprobar_si" || c.accion === "comprobar_no") await deps.chat.comprobar(QUIEN_DUENO, idHilo, c.accion === "comprobar_si", motivo, ahora);
+      else if (c.accion === "descartar") await deps.chat.descartar(idHilo, motivo, ahora);
+      else if (c.accion === "reabrir") await deps.chat.reabrir(idHilo, ahora);
+      else if (c.accion === "soltar") await deps.chat.soltar(QUIEN_DUENO, idHilo, ahora);
+      else return html(paginaNoEncontrada(), 400);
+      return redirigir(`/chat/hilo?id=${idHilo}`);
+    }
+    if (ruta === "/agentes/nuevo") {
+      const r = await deps.chat.crearAgente({ nombre: c.nombre ?? "", sistema: c.sistema ?? "", oficio: c.oficio ?? "", dias: Number(c.dias) || undefined }, ahora);
+      return verAgentes(url, deps, { llave: { nombre: r.agente.nombre, llave: r.llave } });
+    }
+    if (ruta === "/agentes/renovar") {
+      const r = await deps.chat.renovarLlave(Number(c.id), ahora);
+      return verAgentes(url, deps, { llave: { nombre: r.agente.nombre, llave: r.llave } });
+    }
+    if (ruta === "/agentes/quitar") {
+      await deps.chat.desactivarAgente(Number(c.id), ahora);
+      return redirigir("/agentes");
+    }
+    if (ruta === "/agentes/pausa") {
+      await deps.chat.ponerPausa(c.pausa === "1", ahora);
+      return redirigir("/agentes");
+    }
+  } catch (error) {
+    if (!(error instanceof Rechazo)) throw error;
+    if (ruta.startsWith("/agentes")) return verAgentes(url, deps, { error: error.message });
+    if (ruta === "/chat/nuevo") return verChat(url, deps, error.message);
+    return verHilo(idHilo, deps, error.message);
+  }
+  return html(paginaNoEncontrada(), 404);
+}
+
 // ------------------------------------------------------------------ Entrada
 
 export async function atender(peticion: Request, deps: Deps): Promise<Response> {
@@ -226,6 +312,8 @@ export async function atender(peticion: Request, deps: Deps): Promise<Response> 
   if (ruta === "/robots.txt") return new Response("User-agent: *\nDisallow: /\n", { headers: { "Content-Type": "text/plain; charset=utf-8" } });
   const coincide = /^\/ingesta\/([a-z][a-z0-9_]{0,29})$/.exec(ruta);
   if (coincide) return ingesta(peticion, coincide[1], deps);
+  // Los agentes entran por aquí, cada uno con su llave. No usa la sesión del panel.
+  if (ruta === "/mcp") return atenderMcp(peticion, deps);
 
   // De aquí en adelante, el panel: solo con la clave cargada y con sesión.
   if (!deps.clavePanel) return html(paginaSinConfigurar(), 503);
@@ -233,12 +321,20 @@ export async function atender(peticion: Request, deps: Deps): Promise<Response> 
   if (ruta === "/salir" && peticion.method === "POST") return redirigir("/entrar", { "Set-Cookie": GALLETA_BORRADA });
   const sesion = leerGalleta(peticion.headers.get("Cookie"), GALLETA);
   if (!(await sesionValida(deps.clavePanel, sesion, deps.ahora().getTime()))) return redirigir("/entrar");
+  if (peticion.method === "POST") {
+    // Solo formularios enviados desde el propio panel.
+    if (peticion.headers.get("Origin") !== url.origin) return html(paginaNoEncontrada(), 403);
+    return escribir(ruta, url, peticion, deps);
+  }
   if (peticion.method !== "GET" && peticion.method !== "HEAD") return html(paginaNoEncontrada(), 405);
 
   if (ruta === "/") return inicio(deps);
   if (ruta === "/matriz") return matriz(url, deps);
   if (ruta === "/diferencias") return diferencias(url, deps);
   if (ruta === "/elemento") return elemento(url, deps);
+  if (ruta === "/chat") return verChat(url, deps);
+  if (ruta === "/chat/hilo") return verHilo(Number(url.searchParams.get("id")), deps);
+  if (ruta === "/agentes") return verAgentes(url, deps);
   return html(paginaNoEncontrada(), 404);
 }
 

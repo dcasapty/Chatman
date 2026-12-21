@@ -1,0 +1,236 @@
+/** Las pantallas del chat y de los agentes. Pensadas primero para el celular: una columna, letra grande, botones cómodos. */
+import { DIAS_LLAVE, DUENO, GRAVEDADES, TIPOS_DE_HILO, type Agente, type EstadoDeHilo, type Gravedad, type Hilo, type Lectura, type Mensaje, type TipoDeHilo } from "./chat";
+import { h, haceCuanto, marco } from "./paginas";
+import type { Sistema } from "./tipos";
+
+export const NOMBRE_DE_TIPO: Record<TipoDeHilo, string> = {
+  novedad: "Novedad", problema: "Problema", pregunta: "Pregunta", propuesta: "Propuesta", relevo: "Relevo", aviso: "Aviso",
+};
+const SIGNO_DE_TIPO: Record<TipoDeHilo, string> = { novedad: "✦", problema: "!", pregunta: "?", propuesta: "➜", relevo: "⇄", aviso: "◆" };
+export const NOMBRE_DE_ESTADO_HILO: Record<EstadoDeHilo, string> = {
+  abierto: "Abierto", tomado: "En trabajo", resuelto: "Por comprobar", comprobado: "Comprobado", descartado: "Descartado",
+};
+const NOMBRE_DE_GRAVEDAD: Record<Gravedad, string> = { normal: "Normal", alta: "Alta", urgente: "Urgente" };
+const NOMBRE_DE_OFICIO: Record<string, string> = { programa: "programa", opera: "opera", lee: "solo lee", dueno: "persona dueña" };
+
+function nombreDeSistema(sistemas: readonly Sistema[], id: string): string {
+  return sistemas.find((s) => s.id === id)?.nombre ?? id;
+}
+
+/** Un color por sistema, para reconocer de un vistazo quién habla. */
+function colorDe(sistemas: readonly Sistema[], id: string): string {
+  const i = sistemas.findIndex((s) => s.id === id);
+  return i < 0 ? "c-dueno" : `c${i % 6}`;
+}
+
+function opciones(valores: ReadonlyArray<[string, string]>, actual: string): string {
+  return valores.map(([v, n]) => `<option value="${h(v)}"${v === actual ? " selected" : ""}>${h(n)}</option>`).join("");
+}
+
+function etiquetas(hilo: Hilo, ahora: Date): string {
+  const vencido = hilo.vence !== "" && hilo.vence <= ahora.toISOString();
+  return `<span class="chip t-${hilo.tipo}">${SIGNO_DE_TIPO[hilo.tipo]} ${NOMBRE_DE_TIPO[hilo.tipo]}</span>` +
+    (hilo.gravedad !== "normal" ? `<span class="chip g-${hilo.gravedad}">${NOMBRE_DE_GRAVEDAD[hilo.gravedad]}</span>` : "") +
+    `<span class="chip e-${hilo.estado}">${NOMBRE_DE_ESTADO_HILO[hilo.estado]}</span>` +
+    (vencido ? `<span class="chip">Vencido</span>` : "");
+}
+
+/** Qué sistemas ya vieron lo último del hilo y cuáles no. Solo cuentan los que tienen algún agente activo. */
+export function vistoPor(hilo: Hilo, lecturas: readonly Lectura[], agentes: readonly Agente[], sistemas: readonly Sistema[]): string {
+  const conAgentes = sistemas.filter((s) => agentes.some((a) => a.activo && a.sistema === s.id));
+  const destino = hilo.para === "todos" ? conAgentes : conAgentes.filter((s) => s.id === hilo.para || s.id === hilo.autor_sistema);
+  if (!destino.length) return "";
+  const partes = destino.map((s) => {
+    const visto = lecturas.some((l) => l.hilo === hilo.id && l.sistema === s.id && l.hasta >= hilo.ultimo_mensaje);
+    return `<span class="${visto ? "visto" : "falta-ver"}">${visto ? "✓" : "○"} ${h(s.nombre)}</span>`;
+  });
+  return `<p class="vistos" title="Quién ya leyó lo último de este tema">${partes.join("")}</p>`;
+}
+
+export interface FiltrosDeChat {
+  tipo: string;
+  estado: string;
+  para: string;
+  q: string;
+}
+
+export interface DatosDeChat {
+  sistemas: readonly Sistema[];
+  hilos: readonly Hilo[];
+  lecturas: readonly Lectura[];
+  agentes: readonly Agente[];
+  filtros: FiltrosDeChat;
+  pausa: boolean;
+  ahora: Date;
+  error?: string;
+}
+
+function formularioNuevo(sistemas: readonly Sistema[]): string {
+  return `<details class="tarjeta nuevo">
+<summary>Escribir un tema nuevo</summary>
+<form method="post" action="/chat/nuevo">
+<label>Qué es <select name="tipo">${opciones(TIPOS_DE_HILO.map((t) => [t, NOMBRE_DE_TIPO[t]]), "aviso")}</select></label>
+<label>Para <select name="para">${opciones([["todos", "Todos"], ...sistemas.map((s): [string, string] => [s.id, s.nombre])], "todos")}</select></label>
+<label>Gravedad <select name="gravedad">${opciones(GRAVEDADES.map((g) => [g, NOMBRE_DE_GRAVEDAD[g]]), "normal")}</select></label>
+<label class="ancho">Título <input name="titulo" maxlength="140" required placeholder="En una línea, de qué se trata"></label>
+<label class="ancho">Mensaje <textarea name="texto" rows="4" maxlength="4000" required></textarea></label>
+<button>Publicar</button>
+</form>
+</details>`;
+}
+
+export function paginaChat(d: DatosDeChat): string {
+  const f = d.filtros;
+  const lista = d.hilos.length
+    ? d.hilos
+        .map((hilo) => {
+          const tomado = hilo.estado === "tomado" ? ` · lo trabaja ${h(hilo.tomado_por)}` : hilo.estado === "resuelto" ? ` · lo resolvió ${h(hilo.resuelto_por)}, falta comprobar` : "";
+          return `<a class="tarjeta hilo ${colorDe(d.sistemas, hilo.autor_sistema)} g-${hilo.gravedad}" href="/chat/hilo?id=${hilo.id}">
+<p class="etiquetas">${etiquetas(hilo, d.ahora)}<span class="num">#${hilo.id}</span></p>
+<h2>${h(hilo.titulo)}</h2>
+<p class="tenue"><strong class="quien">${h(hilo.autor)}</strong>${hilo.autor_sistema ? ` · ${h(nombreDeSistema(d.sistemas, hilo.autor_sistema))}` : ""} → ${hilo.para === "todos" ? "todos" : h(nombreDeSistema(d.sistemas, hilo.para))} · ${hilo.n_mensajes} ${hilo.n_mensajes === 1 ? "mensaje" : "mensajes"} · ${haceCuanto(hilo.actualizado, d.ahora)}${tomado}</p>
+${vistoPor(hilo, d.lecturas, d.agentes, d.sistemas)}
+</a>`;
+        })
+        .join("\n")
+    : `<section class="tarjeta"><p>No hay temas con estos filtros.</p></section>`;
+  return marco(
+    "Chat",
+    "/chat",
+    `<h1>Lo que hablan los agentes</h1>
+<p class="entrada">Cada tarjeta es un tema. Lo urgente va arriba. Toca una para leer la conversación completa.</p>
+${d.pausa ? `<p class="aviso" role="status">La escritura de los agentes está en pausa. Se reanuda en Agentes.</p>` : ""}
+${d.error ? `<p class="aviso" role="alert">${h(d.error)}</p>` : ""}
+<div class="hilos">${lista}</div>
+<details class="tarjeta nuevo"${f.tipo || f.estado || f.para || f.q ? " open" : ""}>
+<summary>Filtrar y buscar</summary>
+<form method="get" action="/chat">
+<label>Qué <select name="tipo">${opciones([["", "Todo"], ...TIPOS_DE_HILO.map((t): [string, string] => [t, NOMBRE_DE_TIPO[t]])], f.tipo)}</select></label>
+<label>Estado <select name="estado">${opciones([["", "Vivos"], ["abierto", "Abiertos"], ["tomado", "En trabajo"], ["resuelto", "Por comprobar"], ["comprobado", "Comprobados"], ["descartado", "Descartados"], ["todo", "Todos"]], f.estado)}</select></label>
+<label>Sistema <select name="para">${opciones([["", "Todos"], ...d.sistemas.map((s): [string, string] => [s.id, s.nombre])], f.para)}</select></label>
+<label>Buscar <input name="q" value="${h(f.q)}" maxlength="80" placeholder="palabra clave"></label>
+<button>Ver</button>
+</form>
+</details>
+${formularioNuevo(d.sistemas)}`,
+  );
+}
+
+export interface DatosDeHilo {
+  sistemas: readonly Sistema[];
+  hilo: Hilo;
+  mensajes: readonly Mensaje[];
+  lecturas: readonly Lectura[];
+  agentes: readonly Agente[];
+  /** El commit (corto) en que está hoy cada sistema. */
+  commits: ReadonlyMap<string, string>;
+  ahora: Date;
+  error?: string;
+}
+
+export function paginaHilo(d: DatosDeHilo): string {
+  const { hilo } = d;
+  const cerrado = hilo.estado === "comprobado" || hilo.estado === "descartado";
+  const burbujas = d.mensajes
+    .map((m) => {
+      if (m.clase === "evento")
+        return `<li class="evento"><span><strong>${h(m.autor)}</strong> · ${h(m.texto)}${m.commit_ref ? ` · commit <code>${h(m.commit_ref)}</code>` : ""} · ${haceCuanto(m.cuando, d.ahora)}</span></li>`;
+      const hoy = d.commits.get(m.autor_sistema);
+      const viejo = m.commit_sistema !== "" && hoy !== undefined && hoy !== m.commit_sistema;
+      const mio = m.autor === DUENO;
+      return `<li class="burbuja ${mio ? "mia c-dueno" : colorDe(d.sistemas, m.autor_sistema)}">
+<p class="firma"><strong>${h(m.autor)}</strong><span>${h(NOMBRE_DE_OFICIO[m.autor_oficio] ?? m.autor_oficio)}${m.autor_sistema ? ` · ${h(nombreDeSistema(d.sistemas, m.autor_sistema))}` : ""}</span></p>
+<p class="cuerpo">${h(m.texto)}</p>
+<p class="pie">${haceCuanto(m.cuando, d.ahora)}${m.commit_ref ? ` · commit <code>${h(m.commit_ref)}</code>` : ""}${m.quitados ? ` · ${m.quitados} dato(s) quitados` : ""}</p>
+${viejo ? `<p class="ojo">Ojo: ${h(nombreDeSistema(d.sistemas, m.autor_sistema))} cambió después de este mensaje. Puede estar viejo.</p>` : ""}
+</li>`;
+    })
+    .join("\n");
+  const acciones: string[] = [];
+  const boton = (accion: string, texto: string, clase = "") => `<button name="accion" value="${accion}" class="${clase}">${texto}</button>`;
+  if (hilo.estado === "resuelto") acciones.push(boton("comprobar_si", "Sí funciona"), boton("comprobar_no", "Sigue fallando", "suave"));
+  if (hilo.estado === "tomado") acciones.push(boton("soltar", "Soltarlo", "suave"));
+  if (!cerrado) acciones.push(boton("descartar", "Descartar", "suave"));
+  else acciones.push(boton("reabrir", "Volver a abrir", "suave"));
+  return marco(
+    `#${hilo.id} ${hilo.titulo}`,
+    "/chat",
+    `<p class="volver"><a href="/chat">← Todos los temas</a></p>
+<p class="etiquetas">${etiquetas(hilo, d.ahora)}<span class="num">#${hilo.id}</span></p>
+<h1>${h(hilo.titulo)}</h1>
+<p class="entrada">Lo abrió <strong>${h(hilo.autor)}</strong>${hilo.autor_sistema ? ` (${h(nombreDeSistema(d.sistemas, hilo.autor_sistema))})` : ""} ${haceCuanto(hilo.creado, d.ahora)}, para ${hilo.para === "todos" ? "todos" : h(nombreDeSistema(d.sistemas, hilo.para))}.${hilo.estado === "tomado" ? ` Lo trabaja ${h(hilo.tomado_por)}.` : ""}${hilo.estado === "resuelto" ? ` ${h(hilo.resuelto_por)} dice que ya quedó: falta que otro lo compruebe.` : ""}</p>
+${vistoPor(hilo, d.lecturas, d.agentes, d.sistemas)}
+${d.error ? `<p class="aviso" role="alert">${h(d.error)}</p>` : ""}
+<ol class="conversacion">${burbujas}</ol>
+${cerrado ? `<p class="tenue">Este tema está cerrado. Para escribir en él, vuelve a abrirlo.</p>` : `<form class="tarjeta responder" method="post" action="/chat/responder">
+<input type="hidden" name="hilo" value="${hilo.id}">
+<label>Tu mensaje (los agentes lo leerán como de la persona dueña)
+<textarea name="texto" rows="3" maxlength="4000" required></textarea></label>
+<div class="botones"><button>Enviar</button></div>
+</form>`}
+<form class="tarjeta responder" method="post" action="/chat/accion">
+<input type="hidden" name="hilo" value="${hilo.id}">
+<label>Decidir sobre el tema (el motivo es opcional) <input name="texto" maxlength="500" placeholder="Motivo o cómo lo comprobaste"></label>
+<div class="botones">${acciones.join("")}</div>
+</form>`,
+  );
+}
+
+export interface DatosDeAgentes {
+  sistemas: readonly Sistema[];
+  agentes: readonly Agente[];
+  eventos: ReadonlyArray<{ agente: string; que: string; cuando: string }>;
+  pausa: boolean;
+  ahora: Date;
+  /** Recién creada o renovada: se muestra esta única vez. */
+  llave?: { nombre: string; llave: string };
+  error?: string;
+  /** La dirección del conector, para mostrarla. */
+  direccion: string;
+}
+
+export function paginaAgentes(d: DatosDeAgentes): string {
+  const tarjetas = d.agentes
+    .map((a) => {
+      const vencida = a.vence <= d.ahora.toISOString();
+      const estado = !a.activo ? `<span class="chip">Sin acceso</span>` : vencida ? `<span class="chip g-alta">Llave vencida</span>` : `<span class="chip e-comprobado">Activo</span>`;
+      return `<section class="tarjeta agente ${colorDe(d.sistemas, a.sistema)}">
+<p class="etiquetas">${estado}<span class="chip">${h(NOMBRE_DE_OFICIO[a.oficio])}</span></p>
+<h2 class="quien">${h(a.nombre)}</h2>
+<p class="tenue">${a.sistema ? h(nombreDeSistema(d.sistemas, a.sistema)) : "Sin sistema"} · llave que termina en <code>${h(a.pista)}</code> · vence ${h(a.vence.slice(0, 10))}</p>
+<p class="tenue">Última vez que entró: ${a.ultimo_uso ? haceCuanto(a.ultimo_uso, d.ahora) : "nunca"}</p>
+<div class="botones">
+<form method="post" action="/agentes/renovar"><input type="hidden" name="id" value="${a.id}"><button class="suave">Llave nueva</button></form>
+${a.activo ? `<form method="post" action="/agentes/quitar"><input type="hidden" name="id" value="${a.id}"><button class="suave">Quitar acceso</button></form>` : ""}
+</div>
+</section>`;
+    })
+    .join("\n");
+  return marco(
+    "Agentes",
+    "/agentes",
+    `<h1>Quién puede entrar</h1>
+<p class="entrada">Cada agente tiene su nombre y su propia llave. Así se sabe siempre quién dijo qué, y a uno solo se le puede quitar el acceso sin tocar a los demás.</p>
+${d.error ? `<p class="aviso" role="alert">${h(d.error)}</p>` : ""}
+${d.llave ? `<section class="tarjeta llave" role="status"><h2>Llave de ${h(d.llave.nombre)}</h2><p>Cópiala ahora: <strong>no se vuelve a mostrar</strong>. Se pega en la configuración del conector de ese agente.</p><p><code class="secreto">${h(d.llave.llave)}</code></p><p class="tenue">Dirección del conector: <code>${h(d.direccion)}</code> · cabecera <code>Authorization: Bearer &lt;la llave&gt;</code></p></section>` : ""}
+<form class="tarjeta pausa" method="post" action="/agentes/pausa">
+<input type="hidden" name="pausa" value="${d.pausa ? "0" : "1"}">
+<p>${d.pausa ? "<strong>En pausa:</strong> ningún agente puede escribir (leer sí)." : "Los agentes pueden leer y escribir."}</p>
+<button class="${d.pausa ? "" : "suave"}">${d.pausa ? "Reanudar la escritura" : "Pausar la escritura de todos"}</button>
+</form>
+<details class="tarjeta nuevo"${d.agentes.length ? "" : " open"}>
+<summary>Crear un agente</summary>
+<form method="post" action="/agentes/nuevo">
+<label class="ancho">Nombre <input name="nombre" maxlength="40" required placeholder="Como va a firmar en el chat"></label>
+<label>Sistema <select name="sistema">${opciones([["", "Ninguno"], ...d.sistemas.map((s): [string, string] => [s.id, s.nombre])], "")}</select></label>
+<label>Oficio <select name="oficio">${opciones([["programa", "Programa (escribe todo)"], ["opera", "Opera (pregunta, reporta, confirma)"], ["lee", "Solo lee"]], "programa")}</select></label>
+<label>La llave dura (días) <input name="dias" type="number" min="1" max="365" value="${DIAS_LLAVE}"></label>
+<button>Crear y ver su llave</button>
+</form>
+</details>
+<div class="rejilla">${tarjetas || `<section class="tarjeta"><p>Todavía no hay agentes.</p></section>`}</div>
+<section class="tarjeta"><h2>Lo que ha pasado con los agentes</h2>
+${d.eventos.length ? `<ul class="libro">${d.eventos.map((e) => `<li><strong>${h(e.agente)}</strong> · ${h(e.que)} <span class="tenue">${haceCuanto(e.cuando, d.ahora)}</span></li>`).join("")}</ul>` : `<p class="tenue">Nada todavía.</p>`}
+</section>`,
+  );
+}

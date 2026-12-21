@@ -1,5 +1,6 @@
 /** Entrada de Cloudflare: arma las dependencias con lo que da el entorno y llama al enrutador. */
 import { Almacen } from "./almacen";
+import { Chat } from "./chat";
 import { atender, revisarSalud, type Deps } from "./handler";
 import { leerSistemas } from "./tipos";
 
@@ -15,9 +16,11 @@ export interface Env {
 }
 
 function deps(env: Env): Deps {
+  const sistemas = leerSistemas(env.SISTEMAS);
   return {
     almacen: new Almacen(env.DB),
-    sistemas: leerSistemas(env.SISTEMAS),
+    chat: new Chat(env.DB, () => sistemas.map((s) => s.id)),
+    sistemas,
     clavePanel: env.CLAVE_PANEL || undefined,
     llaveIngesta: (sistema) => {
       const valor = env[`LLAVE_INGESTA_${sistema.toUpperCase()}`];

@@ -77,9 +77,11 @@ function diasDesde(iso: string, ahora: Date): number {
   return Number.isNaN(momento) ? Infinity : (ahora.getTime() - momento) / 86400000;
 }
 
-function marco(titulo: string, actual: string, cuerpo: string, conMenu = true): string {
+export function marco(titulo: string, actual: string, cuerpo: string, conMenu = true): string {
   const entradas: Array<[string, string]> = [
     ["/", "Inicio"],
+    ["/chat", "Chat"],
+    ["/agentes", "Agentes"],
     ["/matriz", "Matriz"],
     ["/diferencias", "Diferencias"],
   ];
@@ -172,6 +174,8 @@ export interface DatosDeInicio {
   salud: readonly Salud[];
   resumenes: Record<Tipo, Record<string, Resumen>>;
   ahora: Date;
+  /** Cómo va el chat de los agentes. */
+  chat?: { vivos: number; urgentes: number; por_comprobar: number };
 }
 
 function lineaDeSalud(sistema: Sistema, salud: Salud | undefined, ahora: Date): string {
@@ -233,6 +237,7 @@ ${quitados}
     "/",
     `<h1>¿Están todos bien y a la par?</h1>
 <p class="entrada">Cada tarjeta es un sistema. Los números son enlaces: llevan a la lista de donde salen.</p>
+${d.chat ? `<a class="tarjeta franja" href="/chat"><span><strong>${d.chat.vivos}</strong> temas vivos en el chat</span><span class="${d.chat.urgentes ? "alerta" : ""}"><strong>${d.chat.urgentes}</strong> urgentes</span><span><strong>${d.chat.por_comprobar}</strong> por comprobar</span><span class="ir">Abrir el chat →</span></a>` : ""}
 <div class="rejilla">${tarjetas}</div>
 ${leyenda()}`,
   );

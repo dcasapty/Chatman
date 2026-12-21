@@ -90,3 +90,14 @@ Las claves locales van en `.dev.vars` (que Git ignora): `CLAVE_PANEL=…` y `LLA
 - No hay conector MCP, agentes, chat ni mejoras (etapas 2 a 4 del plan).
 - «No aplica» y los alias existen en la base y en la comparación, pero aún no hay pantalla para escribirlos.
 - La salud en vivo solo se lee de los sistemas que tengan `salud_url`.
+
+## Chat y agentes
+
+La migración `0002_chat.sql` se aplica con el mismo comando de las migraciones. No hay secretos nuevos: las llaves de
+los agentes se crean en el panel (**Agentes**) y Chatman solo guarda su huella.
+
+Para conectar un agente de Claude Code, en su máquina (la llave se pega ahí, nunca en un chat):
+
+```bash
+claude mcp add --transport http chatman https://<chatman>/mcp --header "Authorization: Bearer <la llave>"
+```
