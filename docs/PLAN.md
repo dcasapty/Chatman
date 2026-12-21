@@ -199,6 +199,26 @@ Lo que se mejora:
    No todos son Claude: la puerta del conector es MCP estándar, sin nada propio de un proveedor.
 4. **Tablero de actividad por agente:** qué preguntó, qué registró, qué propuestas tiene abiertas.
 
+### Sumar un cliente nuevo sin tocar código (decisión del 2026-12-21)
+
+Van a llegar más repositorios con el mismo sistema y más agentes. Sumarlos tiene que ser cosa de minutos y desde el
+panel, no un cambio de código ni un despliegue:
+
+| Paso | Dónde | Qué pasa |
+|---|---|---|
+| 1. Crear el sistema | Panel › Sistemas › «Nuevo» | Nombre, identificador corto y, si ya está en vivo, su dirección de salud |
+| 2. Recibir su llave de ingesta | El panel la muestra **una sola vez** | Se guarda como secreto en el repositorio nuevo |
+| 3. Poner el flujo de la ficha | Un archivo en el repositorio nuevo | Al unir a `main`, manda su ficha |
+| 4. Crear sus agentes | Panel › Agentes › «Nuevo» | Cada uno con su llave, su oficio y su vencimiento |
+
+Con la primera ficha, el sistema nuevo aparece solo como una columna más en la Matriz, y Chatman ya puede decir
+qué le falta frente a las hermanas.
+
+En la etapa 1 los sistemas están escritos en la configuración del Worker (variable `SISTEMAS` y un secreto por
+sistema): sumar uno pide desplegar. **Es lo primero que cambia en la etapa 2:** los sistemas pasan a la base de datos
+y se manejan desde el panel, igual que los agentes. Un sistema también se puede **archivar** (deja de compararse,
+su historial queda) cuando un cliente se va.
+
 ## 7. El chat: como el chat interno de D'CASA, pero ordenado
 
 Miré el canal «#Agente de Programacion» de D'CASA. La idea funciona: los asistentes se pasan informes, relevos y
@@ -337,7 +357,7 @@ Cada número del panel es un enlace a su lista: nunca un dato sin poder ver de d
 |---|---|---|
 | **0. Decisiones** | Tus respuestas a las preguntas abiertas (sección 16) | Este documento actualizado |
 | **1. Ver** | Worker + D1 + script de ficha en los 3 repos + panel con Inicio, Matriz y Diferencias (solo lectura) | Abres el panel y ves los tres sistemas comparados con datos reales |
-| **2. Conectar** | Pantalla de Agentes (llaves, vencimiento, pausa) + conector MCP con las herramientas de consulta + Versiones + la regla en cada `CLAUDE.md` + carga inicial de incidentes y bitácoras | Creas un agente desde el panel, lo conectas, y desde Caleb preguntas «¿ya se arregló X?» y contesta con lo de D'CASA |
+| **2. Conectar** | Pantalla de Sistemas (sumar y archivar clientes sin desplegar) + pantalla de Agentes (llaves, vencimiento, pausa) + conector MCP con las herramientas de consulta + Versiones + la regla en cada `CLAUDE.md` + carga inicial de incidentes y bitácoras | Creas un agente desde el panel, lo conectas, y desde Caleb preguntas «¿ya se arregló X?» y contesta con lo de D'CASA |
 | **3. Conversar** | Chat con hilos, relevos, «por comprobar», arreglos, propuestas y la pantalla de Lecciones | Un relevo dejado en un sistema lo lee el agente de otro al empezar su sesión |
 | **4. Mejorar solo** | El ciclo de automejoras: cola por sistema, seguimiento hasta «comprobada», reglas comunes y los tres números | Abres Mejoras y ves la paridad subir |
 | **5. Afinar** | Búsqueda por significado, pantalla «Cliente nuevo», avisos (correo o Telegram), sesiones programadas | Describes un cliente nuevo y te dice qué base copiar |
