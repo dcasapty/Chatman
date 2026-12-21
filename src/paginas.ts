@@ -97,7 +97,7 @@ export function marco(titulo: string, actual: string, cuerpo: string, conMenu = 
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <meta name="color-scheme" content="dark">
-<meta name="theme-color" content="#05070d">
+<meta name="theme-color" content="#161718">
 <title>${h(titulo)} · Chatman</title>
 <link rel="stylesheet" href="/estilos.css">
 </head>

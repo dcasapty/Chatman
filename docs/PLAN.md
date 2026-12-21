@@ -405,6 +405,13 @@ pensadas para el celular. El fondo del panel quedó liso, sin figuras.
 Falta de esas etapas: la segunda puerta (inicio de sesión OAuth, la que pide claude.ai), crear sistemas desde el
 panel, la pantalla de Versiones, cargar los incidentes y bitácoras de cada repositorio, y la regla en cada `CLAUDE.md`.
 
+### El estilo del panel (decisión del 2026-12-21)
+
+Mínimo y líquido: fondo gris oscuro, y solo tres colores. **Gris** para el fondo y el texto, **naranja** para lo que
+pide atención y para la acción, **aguamarina** para lo que está bien y lo que se puede tocar. Las superficies no
+llevan borde ni sombra: son líquido abierto. Las etiquetas son solo la palabra en su color, sin pastilla. Nada de
+figuras de fondo.
+
 ## 15. Lo que necesito de ti (cuando toque, no ahora)
 
 1. Autorizar el conector de Cloudflare de esta cuenta (hoy aparece sin iniciar sesión), o crear tú la base D1 y el Worker.
