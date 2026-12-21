@@ -1,0 +1,92 @@
+# Cómo se despliega Chatman
+
+> **No se despliega sin el «sí» de quien administra.** Esto es la receta para cuando llegue.
+> Las claves nunca se pegan en un chat ni en un archivo del repositorio: se escriben en la terminal cuando
+> `wrangler` las pide, o en *Settings › Secrets* de GitHub.
+
+## Lo que hay que tener
+
+- La cuenta de Cloudflare con el plan de Workers de pago (el mismo que ya usan los sistemas).
+- `npm ci` corrido en este repositorio.
+
+## Pasos (una sola vez)
+
+1. **Crear la base de datos.**
+
+   ```bash
+   npx wrangler d1 create chatman
+   ```
+
+   Copiar el `database_id` que devuelve a `wrangler.jsonc` (reemplaza el de ceros).
+
+2. **Crear las tablas.**
+
+   ```bash
+   npx wrangler d1 migrations apply chatman --remote
+   ```
+
+3. **Cargar la clave del panel** (larga; es lo único que protege el panel en esta etapa).
+
+   ```bash
+   npx wrangler secret put CLAVE_PANEL
+   ```
+
+4. **Cargar una llave de ingesta por sistema** (24 letras o más, distinta para cada uno).
+
+   ```bash
+   npx wrangler secret put LLAVE_INGESTA_DCASA
+   ```
+
+   ```bash
+   npx wrangler secret put LLAVE_INGESTA_CALEB
+   ```
+
+   ```bash
+   npx wrangler secret put LLAVE_INGESTA_MIDA
+   ```
+
+5. **Desplegar.**
+
+   ```bash
+   npx wrangler deploy
+   ```
+
+6. **Comprobar.** `https://<la-dirección>/__salud` debe contestar `{"ok":true,…}`; luego abrir el panel y entrar.
+
+## Que cada sistema mande su ficha
+
+En cada repositorio hermano se guarda su llave como secreto `CHATMAN_LLAVE` y un flujo corre, al unir a `main`:
+
+```bash
+python3 ficha_chatman.py --sistema dcasa --repo . --enviar https://<la-dirección>/ingesta
+```
+
+El script es `cliente/ficha_chatman.py` de este repositorio, tomado **de un commit fijo** (no de `main`): así hay una
+sola copia y un cambio aquí no altera el CI de un sistema sin que alguien lo decida. El paso lleva
+`continue-on-error`: si Chatman no responde, el despliegue del sistema sigue igual.
+
+Mientras no exista ese flujo, la ficha se puede mandar a mano desde una copia del repositorio con el mismo comando.
+
+## Sumar un sistema nuevo
+
+1. Agregarlo a `SISTEMAS` en `wrangler.jsonc` (`id` en minúsculas, `nombre`, y `salud_url` si ya está en vivo).
+2. `npx wrangler secret put LLAVE_INGESTA_<ID>`.
+3. Desplegar, y poner el flujo de la ficha en su repositorio.
+
+## Probar en la propia máquina
+
+```bash
+npx wrangler d1 migrations apply chatman --local
+```
+
+```bash
+npx wrangler dev
+```
+
+Las claves locales van en `.dev.vars` (que Git ignora): `CLAVE_PANEL=…` y `LLAVE_INGESTA_<ID>=…`.
+
+## Lo que esta etapa NO hace todavía
+
+- No hay conector MCP, agentes, chat ni mejoras (etapas 2 a 4 del plan).
+- «No aplica» y los alias existen en la base y en la comparación, pero aún no hay pantalla para escribirlos.
+- La salud en vivo solo se lee de los sistemas que tengan `salud_url`.

@@ -1,6 +1,6 @@
 # Chatman — plan de diseño
 
-> Estado: **propuesta, sin construir**. Nada de esto está desplegado. Fecha: 2026-12-21.
+> Estado: **etapa 1 construida y probada en local (2026-12-21); nada desplegado.** Las etapas 2 a 5 siguen siendo propuesta.
 > Este repositorio es **público** (decisión del 2026-12-21): aquí no van claves, datos de clientes ni el detalle de incidentes.
 
 ## 1. Qué es, en una frase
@@ -343,6 +343,27 @@ Cada número del panel es un enlace a su lista: nunca un dato sin poder ver de d
 | **5. Afinar** | Búsqueda por significado, pantalla «Cliente nuevo», avisos (correo o Telegram), sesiones programadas | Describes un cliente nuevo y te dice qué base copiar |
 
 Cada etapa se puede usar sola. No se despliega nada sin tu «sí».
+
+### Cómo quedó la etapa 1 (2026-12-21)
+
+Construido: el Worker, las tablas, el script de la ficha, el panel (Inicio, Matriz, Diferencias y detalle), la lectura
+de salud y la puerta de datos del CI. Probado en local con las fichas reales de los tres sistemas.
+
+Lo que cambió respecto al plan, y por qué:
+
+- **Se comparan módulos, componentes y herramientas, todavía no «capacidades».** Agrupar en capacidades con palabras
+  sencillas necesita una pantalla para escribirlas; llega con la etapa 3. Los alias y el «no aplica» ya existen en la
+  base y en la comparación, sin pantalla.
+- **El script de la ficha vive solo aquí**, no copiado en los tres repositorios: tres copias se separarían, que es el
+  problema que Chatman resuelve. Cada sistema lo usará fijado a un commit.
+- **El envío automático desde cada repositorio queda para después del despliegue**: antes no hay a dónde enviar.
+- **Los estados son «igual / solo aquí / atrasada / distinta / no la tiene / no aplica».** «Atrasada» sale de la
+  versión del manifiesto; «distinta» es misma versión con código diferente. Chatman todavía no sabe cuál de dos
+  «distintas» es la buena: eso lo dirán los arreglos registrados (etapa 3).
+
+Lo que la primera carga real enseñó: casi ningún módulo es idéntico en los tres sistemas (entre 12 % y 31 % de
+paridad en módulos, cerca de 60 % en herramientas). Buena parte es el cambio de marca en textos, no lógica distinta;
+separar una cosa de la otra es trabajo de la etapa 3.
 
 ## 15. Lo que necesito de ti (cuando toque, no ahora)
 

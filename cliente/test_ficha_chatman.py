@@ -1,0 +1,134 @@
+"""Pruebas de la ficha: se arma sobre un repositorio inventado en una carpeta temporal.
+
+    python3 -m unittest discover -s cliente -p 'test_*.py'
+"""
+import json
+import os
+import tempfile
+import unittest
+
+import ficha_chatman as fc
+
+HERRAMIENTAS = '''
+from .registro import herramienta
+
+
+class Herramientas:
+    @herramienta(
+        nombre='buscar_cosas',
+        descripcion='Busca cosas por nombre '
+                    'o por código.',
+        parametros={'q': {'type': 'string'}, 'limite': {'type': 'integer'}},
+        nivel='lectura', categoria='ventas', agentes=True,
+    )
+    def _h_buscar_cosas(self, q, limite=10):
+        return []
+
+    @herramienta('crear_cosa', 'Crea una cosa.', nivel='construccion')
+    def _h_crear_cosa(self):
+        return 1
+
+    @herramienta(nombre=NOMBRE_QUE_NO_ES_LITERAL, descripcion='No se puede leer sin ejecutar.')
+    def _h_rara(self):
+        return None
+
+    def no_es_herramienta(self):
+        return None
+'''
+
+
+def escribir(raiz, ruta, contenido):
+    completa = os.path.join(raiz, ruta)
+    os.makedirs(os.path.dirname(completa), exist_ok=True)
+    with open(completa, 'w', encoding='utf-8', newline='') as f:
+        f.write(contenido)
+
+
+def repo_de_prueba(raiz, cuerpo_extra=''):
+    escribir(raiz, 'addons/mod_zeta/__manifest__.py',
+             "{'name': 'Zeta — Base', 'version': '19.0.1.2.0', 'depends': ['sale', 'base']}\n")
+    escribir(raiz, 'addons/mod_zeta/models/herramientas.py', HERRAMIENTAS + cuerpo_extra)
+    escribir(raiz, 'addons/mod_zeta/tests/test_algo.py', 'def test():\n    assert True\n')
+    escribir(raiz, 'addons/mod_zeta/migrations/19.0.1.2.0/post-migrate.py', 'def migrate(cr, v):\n    pass\n')
+    escribir(raiz, 'addons/mod_zeta/__pycache__/basura.pyc', 'x')
+    escribir(raiz, 'addons/no_es_modulo/leeme.txt', 'sin manifiesto')
+    escribir(raiz, 'edge/package.json', '{"name": "borde", "version": "1.4.0"}')
+    escribir(raiz, 'edge/src/index.ts', 'export default {};\n')
+    escribir(raiz, 'edge/node_modules/lib/index.js', 'no cuenta')
+    return raiz
+
+
+class TestFicha(unittest.TestCase):
+    def setUp(self):
+        self.carpeta = tempfile.TemporaryDirectory()
+        self.addCleanup(self.carpeta.cleanup)
+        self.repo = repo_de_prueba(self.carpeta.name)
+
+    def test_modulos_con_su_manifiesto_y_sus_cuentas(self):
+        ficha = fc.armar_ficha('zeta', self.repo)
+        self.assertEqual(ficha['ficha_version'], 1)
+        self.assertEqual([m['nombre'] for m in ficha['modulos']], ['mod_zeta'])
+        modulo = ficha['modulos'][0]
+        self.assertEqual(modulo['version'], '19.0.1.2.0')
+        self.assertEqual(modulo['titulo'], 'Zeta — Base')
+        self.assertEqual(modulo['depende'], ['base', 'sale'])
+        self.assertEqual((modulo['n_pruebas'], modulo['n_migraciones']), (1, 1))
+        self.assertNotIn('__pycache__/basura.pyc', modulo['archivos'])
+        self.assertEqual(modulo['n_archivos'], len(modulo['archivos']))
+
+    def test_herramientas_leidas_del_decorador_sin_ejecutar_nada(self):
+        herramientas = {h['nombre']: h for h in fc.armar_ficha('zeta', self.repo)['herramientas']}
+        self.assertEqual(sorted(herramientas), ['buscar_cosas', 'crear_cosa'])
+        buscar = herramientas['buscar_cosas']
+        self.assertEqual(buscar['descripcion'], 'Busca cosas por nombre o por código.')
+        self.assertEqual((buscar['nivel'], buscar['categoria'], buscar['agentes']), ('lectura', 'ventas', True))
+        self.assertEqual(buscar['parametros'], ['limite', 'q'])
+        self.assertEqual(buscar['modulo'], 'mod_zeta')
+        crear = herramientas['crear_cosa']
+        self.assertEqual((crear['descripcion'], crear['nivel'], crear['categoria']), ('Crea una cosa.', 'construccion', 'general'))
+
+    def test_componentes_sin_node_modules(self):
+        componentes = fc.armar_ficha('zeta', self.repo)['componentes']
+        self.assertEqual([c['nombre'] for c in componentes], ['edge'])
+        self.assertEqual(componentes[0]['version'], '1.4.0')
+        self.assertEqual(sorted(componentes[0]['archivos']), ['package.json', 'src/index.ts'])
+
+    def test_la_huella_cambia_solo_si_cambia_el_contenido(self):
+        antes = fc.armar_ficha('zeta', self.repo)
+        otra = tempfile.TemporaryDirectory()
+        self.addCleanup(otra.cleanup)
+        igual = fc.armar_ficha('zeta', repo_de_prueba(otra.name))
+        self.assertEqual(antes['modulos'][0]['huella'], igual['modulos'][0]['huella'])
+        self.assertEqual(antes['herramientas'], igual['herramientas'])
+
+        # Fines de línea de Windows y espacios al final: el mismo archivo.
+        escribir(otra.name, 'addons/mod_zeta/tests/test_algo.py', 'def test():  \r\n    assert True\r\n')
+        self.assertEqual(antes['modulos'][0]['huella'], fc.armar_ficha('zeta', otra.name)['modulos'][0]['huella'])
+
+        # Cambia el cuerpo de una herramienta: cambia su huella y la del módulo, no la de la otra herramienta.
+        escribir(otra.name, 'addons/mod_zeta/models/herramientas.py', HERRAMIENTAS.replace('return 1', 'return 2'))
+        despues = fc.armar_ficha('zeta', otra.name)
+        self.assertNotEqual(antes['modulos'][0]['huella'], despues['modulos'][0]['huella'])
+        por_nombre = lambda f: {h['nombre']: h['huella'] for h in f['herramientas']}  # noqa: E731
+        self.assertNotEqual(por_nombre(antes)['crear_cosa'], por_nombre(despues)['crear_cosa'])
+        self.assertEqual(por_nombre(antes)['buscar_cosas'], por_nombre(despues)['buscar_cosas'])
+
+    def test_un_archivo_con_error_de_sintaxis_no_tumba_la_ficha(self):
+        escribir(self.repo, 'addons/mod_zeta/models/roto.py', 'def (:\n')
+        self.assertEqual(len(fc.armar_ficha('zeta', self.repo)['herramientas']), 2)
+
+    def test_la_ficha_no_lleva_el_contenido_de_ningun_archivo(self):
+        escribir(self.repo, 'addons/mod_zeta/data/secreto.txt', 'ESTO-NO-DEBE-SALIR-DEL-REPOSITORIO')
+        self.assertNotIn('ESTO-NO-DEBE-SALIR', json.dumps(fc.armar_ficha('zeta', self.repo)))
+
+    def test_guarda_en_archivo_y_no_envia_sin_llave(self):
+        salida = os.path.join(self.carpeta.name, 'ficha.json')
+        self.assertEqual(fc.main(['--sistema', 'zeta', '--repo', self.repo, '--salida', salida]), 0)
+        with open(salida, encoding='utf-8') as f:
+            self.assertEqual(json.load(f)['sistema'], 'zeta')
+        os.environ.pop('CHATMAN_LLAVE', None)
+        self.assertEqual(fc.main(['--sistema', 'zeta', '--repo', self.repo, '--enviar', 'https://chatman.invalid/ingesta']), 2)
+
+
+if __name__ == '__main__':
+    unittest.main()

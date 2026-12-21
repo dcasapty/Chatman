@@ -1,0 +1,30 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "chatman",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-09-01",
+  "observability": { "enabled": true },
+
+  // La base de datos. El "database_id" se pone al crearla (docs/DESPLIEGUE.md); el de abajo es un marcador.
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "chatman",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+
+  // UTC. Cada hora, al minuto 23, se lee la salud en vivo de cada sistema.
+  // Lo comprueba test/tipos.test.ts.
+  "triggers": { "crons": ["23 * * * *"] },
+
+  // Valores no secretos. Los secretos se cargan con `wrangler secret put` (docs/DESPLIEGUE.md):
+  //   CLAVE_PANEL              la clave para entrar al panel (sin ella el panel no abre)
+  //   LLAVE_INGESTA_<ID>       una por sistema, en mayúsculas (LLAVE_INGESTA_DCASA…), de 24 letras o más
+  "vars": {
+    "APP_VERSION": "etapa-1",
+    // Los sistemas hermanos. "salud_url" vacío = todavía no se vigila en vivo.
+    "SISTEMAS": "[{\"id\":\"dcasa\",\"nombre\":\"D'CASA\",\"salud_url\":\"https://dcasapty.com/__edge/health\"},{\"id\":\"caleb\",\"nombre\":\"Baby Caleb\",\"salud_url\":\"\"},{\"id\":\"mida\",\"nombre\":\"MidaPTY\",\"salud_url\":\"\"}]"
+  }
+}

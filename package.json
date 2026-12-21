@@ -1,0 +1,19 @@
+{
+  "name": "chatman",
+  "private": true,
+  "description": "Chatman: un solo lugar para comparar sistemas hermanos y mantenerlos a la par (Worker de Cloudflare)",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261106.1",
+    "@types/node": "^22.0.0",
+    "typescript": "^7.0.2",
+    "vitest": "^5.0.5",
+    "wrangler": "^4.158.0"
+  }
+}

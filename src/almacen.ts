@@ -1,0 +1,238 @@
+/** Todo lo que Chatman lee y escribe en D1. El resto del código no conoce SQL. */
+import type { Elemento, NoAplica } from "./comparar";
+import type { Ficha, TipoPieza } from "./tipos";
+
+export interface UltimaFicha {
+  sistema: string;
+  commit_sha: string;
+  commit_fecha: string;
+  rama: string;
+  recibida: string;
+  n_modulos: number;
+  n_componentes: number;
+  n_herramientas: number;
+  n_pruebas: number;
+  quitados: number;
+}
+
+export interface Salud {
+  sistema: string;
+  cuando: string;
+  estado: string;
+  http: number;
+  version: string;
+  base_al_dia: string;
+  humo: string;
+  detalle: string;
+}
+
+export interface PiezaConArchivos {
+  sistema: string;
+  nombre: string;
+  version: string;
+  titulo: string;
+  huella: string;
+  n_archivos: number;
+  n_pruebas: number;
+  n_migraciones: number;
+  depende: string[];
+  archivos: Record<string, string>;
+}
+
+export interface HerramientaGuardada {
+  sistema: string;
+  nombre: string;
+  descripcion: string;
+  nivel: string;
+  categoria: string;
+  modulo: string;
+  agentes: boolean;
+  parametros: string[];
+  huella: string;
+}
+
+function lista(texto: unknown): string[] {
+  try {
+    const valor: unknown = JSON.parse(String(texto));
+    return Array.isArray(valor) ? valor.filter((v): v is string => typeof v === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+function mapa(texto: unknown): Record<string, string> {
+  try {
+    const valor: unknown = JSON.parse(String(texto));
+    return typeof valor === "object" && valor !== null && !Array.isArray(valor) ? (valor as Record<string, string>) : {};
+  } catch {
+    return {};
+  }
+}
+
+export class Almacen {
+  constructor(private readonly db: D1Database) {}
+
+  /** Reemplaza el estado actual del sistema por el de la ficha y deja la ficha en el historial. Todo o nada. */
+  async guardarFicha(ficha: Ficha, recibida: string): Promise<void> {
+    const s = ficha.sistema;
+    const modulos = ficha.piezas.filter((p) => p.tipo === "modulo");
+    const pasos: D1PreparedStatement[] = [
+      this.db.prepare("DELETE FROM piezas WHERE sistema = ?").bind(s),
+      this.db.prepare("DELETE FROM herramientas WHERE sistema = ?").bind(s),
+      this.db
+        .prepare(
+          `INSERT INTO fichas (sistema, ficha_version, commit_sha, commit_fecha, rama, generada, recibida,
+             n_modulos, n_componentes, n_herramientas, n_pruebas, quitados) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        )
+        .bind(
+          s, ficha.ficha_version, ficha.commit.sha, ficha.commit.fecha, ficha.commit.rama, ficha.generada, recibida,
+          modulos.length, ficha.piezas.length - modulos.length, ficha.herramientas.length,
+          ficha.piezas.reduce((suma, p) => suma + p.n_pruebas, 0), ficha.quitados,
+        ),
+    ];
+    const pieza = this.db.prepare(
+      `INSERT INTO piezas (sistema, tipo, nombre, version, titulo, huella, n_archivos, n_pruebas, n_migraciones,
+         depende, archivos) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    );
+    for (const p of ficha.piezas) {
+      pasos.push(
+        pieza.bind(s, p.tipo, p.nombre, p.version, p.titulo, p.huella, p.n_archivos, p.n_pruebas, p.n_migraciones,
+          JSON.stringify(p.depende), JSON.stringify(p.archivos)),
+      );
+    }
+    const herramienta = this.db.prepare(
+      `INSERT INTO herramientas (sistema, nombre, descripcion, nivel, categoria, modulo, agentes, parametros, huella)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    );
+    for (const h of ficha.herramientas) {
+      pasos.push(
+        herramienta.bind(s, h.nombre, h.descripcion, h.nivel, h.categoria, h.modulo, h.agentes ? 1 : 0,
+          JSON.stringify(h.parametros), h.huella),
+      );
+    }
+    await this.db.batch(pasos);
+  }
+
+  async ultimasFichas(): Promise<UltimaFicha[]> {
+    const { results } = await this.db
+      .prepare(
+        `SELECT f.sistema, f.commit_sha, f.commit_fecha, f.rama, f.recibida, f.n_modulos, f.n_componentes,
+                f.n_herramientas, f.n_pruebas, f.quitados
+           FROM fichas f JOIN (SELECT sistema, MAX(id) AS id FROM fichas GROUP BY sistema) u ON u.id = f.id`,
+      )
+      .all<UltimaFicha>();
+    return results;
+  }
+
+  /** Los elementos de un tipo, sin la lista de archivos (para la matriz). */
+  async elementos(tipo: TipoPieza | "herramienta"): Promise<Elemento[]> {
+    if (tipo === "herramienta") {
+      const { results } = await this.db
+        .prepare("SELECT sistema, nombre, '' AS version, huella, descripcion AS texto, categoria FROM herramientas")
+        .all<Elemento>();
+      return results;
+    }
+    const { results } = await this.db
+      .prepare("SELECT sistema, nombre, version, huella, titulo AS texto, '' AS categoria FROM piezas WHERE tipo = ?")
+      .bind(tipo)
+      .all<Elemento>();
+    return results;
+  }
+
+  async piezas(tipo: TipoPieza, nombres: readonly string[]): Promise<PiezaConArchivos[]> {
+    if (!nombres.length) return [];
+    const marcas = nombres.map(() => "?").join(", ");
+    const { results } = await this.db
+      .prepare(
+        `SELECT sistema, nombre, version, titulo, huella, n_archivos, n_pruebas, n_migraciones, depende, archivos
+           FROM piezas WHERE tipo = ? AND nombre IN (${marcas})`,
+      )
+      .bind(tipo, ...nombres)
+      .all<Record<string, unknown>>();
+    return results.map((r) => ({
+      sistema: String(r.sistema),
+      nombre: String(r.nombre),
+      version: String(r.version),
+      titulo: String(r.titulo),
+      huella: String(r.huella),
+      n_archivos: Number(r.n_archivos),
+      n_pruebas: Number(r.n_pruebas),
+      n_migraciones: Number(r.n_migraciones),
+      depende: lista(r.depende),
+      archivos: mapa(r.archivos),
+    }));
+  }
+
+  async herramientas(nombres: readonly string[]): Promise<HerramientaGuardada[]> {
+    if (!nombres.length) return [];
+    const marcas = nombres.map(() => "?").join(", ");
+    const { results } = await this.db
+      .prepare(
+        `SELECT sistema, nombre, descripcion, nivel, categoria, modulo, agentes, parametros, huella
+           FROM herramientas WHERE nombre IN (${marcas})`,
+      )
+      .bind(...nombres)
+      .all<Record<string, unknown>>();
+    return results.map((r) => ({
+      sistema: String(r.sistema),
+      nombre: String(r.nombre),
+      descripcion: String(r.descripcion),
+      nivel: String(r.nivel),
+      categoria: String(r.categoria),
+      modulo: String(r.modulo),
+      agentes: Number(r.agentes) === 1,
+      parametros: lista(r.parametros),
+      huella: String(r.huella),
+    }));
+  }
+
+  async alias(tipo: string): Promise<Map<string, string>> {
+    const { results } = await this.db
+      .prepare("SELECT nombre, canonico FROM alias WHERE tipo = ?")
+      .bind(tipo)
+      .all<{ nombre: string; canonico: string }>();
+    return new Map(results.map((r) => [r.nombre, r.canonico]));
+  }
+
+  async noAplica(tipo: string): Promise<NoAplica[]> {
+    const { results } = await this.db
+      .prepare("SELECT nombre, sistema, motivo FROM no_aplica WHERE tipo = ?")
+      .bind(tipo)
+      .all<NoAplica>();
+    return results;
+  }
+
+  async guardarSalud(salud: Salud): Promise<void> {
+    await this.db
+      .prepare(
+        `INSERT INTO salud (sistema, cuando, estado, http, version, base_al_dia, humo, detalle)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT (sistema) DO UPDATE SET cuando = excluded.cuando, estado = excluded.estado, http = excluded.http,
+           version = excluded.version, base_al_dia = excluded.base_al_dia, humo = excluded.humo,
+           detalle = excluded.detalle`,
+      )
+      .bind(salud.sistema, salud.cuando, salud.estado, salud.http, salud.version, salud.base_al_dia, salud.humo,
+        salud.detalle)
+      .run();
+  }
+
+  async salud(): Promise<Salud[]> {
+    const { results } = await this.db.prepare("SELECT * FROM salud").all<Salud>();
+    return results;
+  }
+
+  async intentosDesde(origen: string, desde: string): Promise<number> {
+    const fila = await this.db
+      .prepare("SELECT COUNT(*) AS n FROM intentos WHERE origen = ? AND cuando >= ?")
+      .bind(origen, desde)
+      .first<{ n: number }>();
+    return fila?.n ?? 0;
+  }
+
+  async anotarIntento(origen: string, cuando: string, borrarAntesDe: string): Promise<void> {
+    await this.db.batch([
+      this.db.prepare("DELETE FROM intentos WHERE cuando < ?").bind(borrarAntesDe),
+      this.db.prepare("INSERT INTO intentos (origen, cuando) VALUES (?, ?)").bind(origen, cuando),
+    ]);
+  }
+}
