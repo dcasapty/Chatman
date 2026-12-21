@@ -2,7 +2,8 @@
  * Las personas que entran al panel. Entran con su cuenta de Google, y solo si alguien con rol de dueño las invitó
  * antes con ese mismo correo: tener una cuenta de Google no basta.
  */
-import { Rechazo, tituloLlano } from "./chat";
+import { tituloLlano } from "./chat";
+import { Rechazo } from "./rechazo";
 import { firmar, iguales } from "./sesion";
 
 export const ROLES = ["dueno", "supervisor", "lector"] as const;
@@ -116,6 +117,15 @@ export class Usuarios {
     await this.db.prepare("UPDATE usuarios SET ultimo_ingreso = ? WHERE id = ?").bind(ahora.toISOString(), id).run();
   }
 
+  /** La vuelta de la entrada de emergencia: al subirla se cierran todas las sesiones abiertas con la clave. */
+  async vueltaDeClave(): Promise<number> {
+    return Number((await this.db.prepare("SELECT valor FROM ajustes WHERE clave = 'vuelta_clave'").first<{ valor: string }>())?.valor ?? 0) || 0;
+  }
+
+  async cerrarSesionesDeClave(): Promise<void> {
+    await this.db.prepare("INSERT INTO ajustes (clave, valor) VALUES ('vuelta_clave', '1') ON CONFLICT (clave) DO UPDATE SET valor = CAST(valor AS INTEGER) + 1").run();
+  }
+
   /** El tema de quien entra con la clave de emergencia (no tiene fila propia). */
   async temaDeClave(): Promise<Tema> {
     const f = await this.db.prepare("SELECT valor FROM ajustes WHERE clave = 'tema_clave'").first<{ valor: string }>();
@@ -140,7 +150,8 @@ export class Usuarios {
     } catch {
       firma = "Persona dueña";
     }
-    await this.db.prepare("INSERT INTO usuarios (correo, nombre, rol, creado) VALUES (?, ?, 'dueno', ?)").bind(correo, firma, ahora.toISOString()).run();
+    // «OR IGNORE»: si dos entradas llegan a la vez, la segunda no revienta.
+    await this.db.prepare("INSERT OR IGNORE INTO usuarios (correo, nombre, rol, creado) VALUES (?, ?, 'dueno', ?)").bind(correo, firma, ahora.toISOString()).run();
     return this.porCorreo(correo);
   }
 }

@@ -46,6 +46,11 @@ ${yo.id ? `<label class="ancho">Al entrar, abrir <select name="inicio">${opcione
 </form>
 </section>`;
 
+  const mas = `<section class="tarjeta">
+<h2>Más pantallas</h2>
+<div class="botones"><a class="boton suave" href="/agentes">Agentes y sus llaves</a><a class="boton suave" href="/diferencias">Diferencias entre sistemas</a></div>
+</section>`;
+
   const estado = `<section class="tarjeta">
 <h2>Qué está conectado</h2>
 <ul class="lista">
@@ -92,7 +97,9 @@ ${d.error ? `<p class="aviso" role="alert">${h(d.error)}</p>` : ""}
 ${d.aviso ? `<p class="aviso bien" role="status">${h(d.aviso)}</p>` : ""}
 ${perfil}
 ${personas}
+${mas}
 ${yo.rol === "dueno" ? estado : ""}
+${yo.rol === "dueno" ? `<section class="tarjeta"><h2>Entrada de emergencia</h2><p class="tenue">Es la clave que se teclea cuando Google no responde. Si crees que alguien más la usó, cierra aquí todas las sesiones abiertas con ella; después cámbiala en Cloudflare.</p><form method="post" action="/ajustes/persona"><input type="hidden" name="accion" value="cerrar_clave"><input type="hidden" name="id" value="0"><button class="suave">Cerrar las sesiones de la clave</button></form></section>` : ""}
 <form class="salir" method="post" action="/salir"><button class="suave">Cerrar sesión</button></form>`,
   );
 }

@@ -1,0 +1,207 @@
+/**
+ * Las herramientas de la memoria: lo que cada agente aprende queda para el siguiente, con su resultado y su prueba.
+ * Pensadas para un modelo pequeño: una sola llamada (`antes_de_empezar`) le dice qué hacer y qué no, sin que tenga
+ * que armar el rompecabezas.
+ */
+import { Rechazo } from "../chat";
+import { CLASES, LUGARES, RESULTADOS, VEREDICTOS } from "../memoria";
+import { leerRegistro, MAX_REGISTRO_ENTRADA } from "../registro";
+import { commits, entero, leccionCompleta, leccionCorta, NOTA, numero, P, quienEs, resumenDeHilo, texto, TIPOS_DE_ELEMENTO, type Herramienta } from "./base";
+
+export const HERRAMIENTAS_DE_MEMORIA: Herramienta[] = [
+  {
+    nombre: "antes_de_empezar", para: "todos", requeridos: ["pieza"],
+    propiedades: {
+      pieza: { type: "string", description: "El nombre técnico exacto de lo que vas a tocar (un módulo, una herramienta o un componente), como sale en la matriz. Ejemplo: mod_adjuntos." },
+      tarea: { type: "string", description: "En pocas palabras, qué vas a hacer. Sirve para buscar lecciones y temas parecidos." },
+    },
+    descripcion:
+      "LLÁMALA ANTES DE TOCAR UNA PIEZA. En una sola respuesta: las reglas de esa pieza, las fallas que ya le pasaron a otros (con su arreglo), cómo la implementaron las hermanas, " +
+      "los temas abiertos del chat sobre ella y quién la tiene tomada. Si hay una implementación comprobada, síguela tal cual. No la uses para buscar un error: para eso está buscar_error.",
+    hacer: async (a, q, d) => {
+      const pieza = texto(a, "pieza", 80).toLowerCase();
+      if (pieza.length < 2) throw new Rechazo("«pieza» es el nombre técnico de lo que vas a tocar. Si no lo sabes, búscalo con buscar_elemento.");
+      const tarea = texto(a, "tarea", 160);
+      const ahora = d.ahora();
+      const [de, generales, actual, hilos, parecidas] = await Promise.all([
+        d.memoria.deElemento(pieza),
+        d.memoria.reglasGenerales(5),
+        commits(d),
+        d.chat.hilos({ q: pieza.replace(/[_.:/-]+/g, " "), vivos: true, limite: 8 }),
+        tarea ? d.memoria.buscar({ q: `${pieza.replace(/[_.:/-]+/g, " ")} ${tarea}`, limite: 5 }) : Promise.resolve([]),
+      ]);
+      const vistas = new Set([...de.reglas, ...de.fallas, ...de.implementaciones].map((l) => l.id));
+      const corta = (l: (typeof de.reglas)[number]) => leccionCorta(l, ahora, actual);
+      const mejor = de.implementaciones.find((l) => l.resultado === "funciono" && l.n_fallo === 0);
+      const tomados = hilos.filter((h) => h.estado === "tomado" && h.tomado_por !== q.nombre && h.tomado_hasta > ahora.toISOString());
+      const nada = !vistas.size && !hilos.length && !parecidas.length;
+      return {
+        nota: NOTA,
+        pieza,
+        que_sigue: tomados.length
+          ? `ALTO: ${tomados[0].tomado_por} está trabajando el hilo #${tomados[0].id} sobre esta pieza. Léelo con ver_hilo y coordina ahí antes de tocar nada.`
+          : mejor
+            ? `Hay una implementación que funcionó (lección ${mejor.id}). Ábrela con ver_leccion y síguela tal cual. Al terminar, confirmar_leccion.`
+            : de.implementaciones.length && de.fallas.length
+              ? `Hay una implementación (lección ${de.implementaciones[0].id}), pero a alguien le falló al seguirla. Lee PRIMERO la falla (lección ${de.fallas[0].id}) con ver_leccion: dice por qué y cómo se arregló. Después sigue la implementación con ese arreglo.`
+              : de.fallas.length
+                ? "No hay una implementación comprobada, pero sí fallas conocidas: léelas con ver_leccion para no repetirlas."
+              : nada
+                ? "Nadie ha escrito nada sobre esta pieza. Vas primero: trabaja con cuidado y, al terminar, deja la lección con registrar_leccion para el que venga."
+                : "Revisa lo de abajo antes de empezar.",
+        reglas_de_esta_pieza: de.reglas.map(corta),
+        fallas_conocidas: de.fallas.map(corta),
+        como_lo_hicieron_otros: de.implementaciones.map(corta),
+        ...(parecidas.filter((l) => !vistas.has(l.id)).length ? { lecciones_parecidas: parecidas.filter((l) => !vistas.has(l.id)).map(corta) } : {}),
+        temas_abiertos_del_chat: hilos.map((h) => resumenDeHilo(h, ahora)),
+        reglas_generales: generales.map(corta),
+      };
+    },
+  },
+  {
+    nombre: "buscar_error", para: "todos", requeridos: ["error"],
+    propiedades: { error: { type: "string", description: "El mensaje de error copiado TAL CUAL (una o varias líneas). No lo resumas ni lo traduzcas: se reconoce por sus palabras exactas." } },
+    descripcion:
+      "CUANDO ALGO FALLA: pega el error tal cual y te dice si ya le pasó a otro sistema, por qué y cómo lo arregló. Reconoce el mismo error aunque cambien los números, las rutas o las fechas. " +
+      "Si lo que tienes es un registro largo, pásalo primero por leer_registro.",
+    hacer: async (a, _q, d) => {
+      const error = typeof a.error === "string" ? a.error.slice(0, 8000) : "";
+      if (error.trim().length < 8) throw new Rechazo("Pega el mensaje de error tal cual, al menos una línea completa.");
+      const ahora = d.ahora();
+      const [r, actual] = await Promise.all([d.memoria.porError(error), commits(d)]);
+      const hilos = r.firma ? await d.chat.hilos({ q: r.firma.split(" ").slice(0, 4).join(" "), limite: 5 }) : [];
+      return {
+        nota: NOTA,
+        firma_del_error: r.firma || "(no se reconoció una línea de error; revisa que lo pegaste completo)",
+        que_sigue: r.exactas.length
+          ? `Este mismo error ya está registrado (lección ${r.exactas[0].id}). Ábrela con ver_leccion: trae la causa y el arreglo.`
+          : r.parecidas.length
+            ? "No está el mismo error, pero hay parecidos. Míralos con ver_leccion y compara antes de darlos por iguales."
+            : "Nadie ha registrado este error. Cuando lo resuelvas, déjalo con registrar_leccion (clase «falla») con el error tal cual: el siguiente lo encontrará aquí.",
+        el_mismo_error: r.exactas.map((l) => leccionCorta(l, ahora, actual)),
+        errores_parecidos: r.parecidas.map((l) => leccionCorta(l, ahora, actual)),
+        temas_del_chat: hilos.map((h) => resumenDeHilo(h, ahora)),
+      };
+    },
+  },
+  {
+    nombre: "leer_registro", para: "todos", requeridos: ["registro"],
+    propiedades: { registro: { type: "string", description: "El registro (log) tal cual, completo o su parte final. Hasta unos 400 mil caracteres; si es más largo se lee el final." } },
+    descripcion:
+      "Lee un registro largo (de GitHub Actions, de Cloudflare, del arranque de Odoo o de unas pruebas) y devuelve solo lo que importa: la primera línea de fallo (suele ser la causa), " +
+      "la última (lo que se ve), de dónde viene y si ese error ya está en la memoria. No guarda nada. Los datos con forma de teléfono, correo, monto o llave se quitan.",
+    hacer: async (a, _q, d) => {
+      const crudo = typeof a.registro === "string" ? a.registro : "";
+      if (crudo.trim().length < 20) throw new Rechazo("Pega el registro tal cual en «registro».");
+      const l = leerRegistro(crudo);
+      const r = l.firma ? await d.memoria.porError(l.primer_fallo || l.ultimo_fallo || l.firma, 3) : { exactas: [], parecidas: [] };
+      return {
+        ...(crudo.length > MAX_REGISTRO_ENTRADA ? { ojo: "El registro era muy largo: se leyó solo el final." } : {}),
+        lineas: l.lineas, lineas_con_fallo: l.fallos,
+        viene_de: l.origen || "no se reconoce (ni GitHub, ni Cloudflare, ni Odoo, ni pruebas)",
+        primer_fallo: l.primer_fallo || "(no se encontró ninguna línea con señal de fallo; abajo va el final del registro)",
+        ultimo_fallo: l.ultimo_fallo,
+        firma_del_error: l.firma,
+        extracto: l.extracto,
+        ...(l.quitados ? { quitados: `${l.quitados} dato(s) se cambiaron por [quitado].` } : {}),
+        ya_registrado: [...r.exactas, ...r.parecidas].map((x) => leccionCorta(x, d.ahora())),
+        que_sigue: r.exactas.length
+          ? `Este error ya está en la memoria (lección ${r.exactas[0].id}): ábrela con ver_leccion.`
+          : "El primer fallo suele ser la causa; los de después, consecuencias. Arregla ese primero. Para guardar lo aprendido: registrar_leccion, con «sintoma» = el primer fallo y «registro» = el extracto.",
+      };
+    },
+  },
+  {
+    nombre: "buscar_lecciones", para: "todos", requeridos: [],
+    propiedades: {
+      q: { type: "string", description: "Palabras de lo que buscas (la pieza, lo que quieres hacer, parte del error). No hace falta la frase exacta." },
+      pieza: { type: "string", description: "Solo las de esta pieza (nombre técnico exacto)." },
+      clase: { type: "string", description: "Solo esta clase.", enum: CLASES },
+      resultado: { type: "string", description: "Solo las que terminaron así.", enum: RESULTADOS },
+      donde_fallo: { type: "string", description: "Solo las que fallaron en este lugar.", enum: LUGARES },
+      sistema: { type: "string", description: "Solo las que escribió este sistema.", sistemas: true },
+      limite: { type: "integer", description: "Cuántas traer (1 a 30). Por defecto 10." },
+    },
+    descripcion: "Busca en la memoria por palabras o por filtros. Las más parecidas primero. Para una pieza concreta es mejor antes_de_empezar; para un error, buscar_error.",
+    hacer: async (a, _q, d) => {
+      const limite = entero(a, "limite", 10, 1, 30);
+      const [lista, actual] = await Promise.all([
+        d.memoria.buscar({ q: texto(a, "q", 160), elemento: texto(a, "pieza", 80), clase: texto(a, "clase"), resultado: texto(a, "resultado"), donde_fallo: texto(a, "donde_fallo"), sistema: texto(a, "sistema"), limite: limite + 1 }),
+        commits(d),
+      ]);
+      return {
+        nota: NOTA,
+        cuantas: Math.min(lista.length, limite), hay_mas: lista.length > limite,
+        lecciones: lista.slice(0, limite).map((l) => leccionCorta(l, d.ahora(), actual)),
+        que_sigue: lista.length ? "Abre la que te sirva con ver_leccion. Prefiere las de confianza «comprobada»." : "No hay lecciones así. Prueba con otras palabras o sin filtros.",
+      };
+    },
+  },
+  {
+    nombre: "ver_leccion", para: "todos", requeridos: ["leccion"], propiedades: { leccion: P.leccion },
+    descripcion: "Una lección completa: qué se hizo, si funcionó y, si no, el error exacto, dónde falló, la causa y el arreglo. Trae lo que dijeron los otros sistemas que la siguieron.",
+    hacer: async (a, _q, d) => {
+      const id = numero(a, "leccion", "el número de la lección");
+      const l = await d.memoria.leccion(id);
+      if (!l) throw new Rechazo(`No existe la lección ${id}. Búscala con buscar_lecciones; no adivines el número.`);
+      const [ecos, sucesoras, actual] = await Promise.all([d.memoria.ecos(id), d.memoria.sucesoras(id), commits(d)]);
+      return leccionCompleta(l, ecos, sucesoras, d.ahora(), actual);
+    },
+  },
+  {
+    nombre: "registrar_leccion", para: "escribe", requeridos: ["clase", "titulo", "que_se_hizo", "resultado"],
+    propiedades: {
+      clase: { type: "string", description: "implementacion = cómo hiciste algo. falla = algo que falló (con o sin arreglo). regla = algo que siempre hay que respetar.", enum: CLASES },
+      titulo: { type: "string", description: "Una línea con el nombre de la pieza y lo que pasó. Ejemplo: «mod_adjuntos: el arranque falla si falta la variable del depósito»." },
+      pieza: { type: "string", description: "El nombre técnico exacto de la pieza (módulo, herramienta o componente). Vacío si es una regla general." },
+      tipo_de_pieza: { type: "string", description: "Qué es la pieza. Por defecto, modulo.", enum: TIPOS_DE_ELEMENTO },
+      que_se_hizo: { type: "string", description: "Los pasos, en orden y con los nombres de los archivos. Que otro pueda repetirlo sin preguntar. Máximo 4000." },
+      resultado: { type: "string", description: "funciono = lo probaste y sirve. fallo = no sirvió. a_medias = sirve con un pero.", enum: RESULTADOS },
+      donde_fallo: { type: "string", description: "Obligatorio si no funcionó del todo: dónde reventó.", enum: LUGARES },
+      sintoma: { type: "string", description: "Obligatorio si no funcionó del todo: el mensaje de error COPIADO TAL CUAL. Por él lo encontrará el siguiente." },
+      registro: { type: "string", description: "El pedazo del registro (log) que lo muestra. Usa el «extracto» de leer_registro. Máximo 6000." },
+      causa: { type: "string", description: "Por qué pasó, si lo sabes. Si no lo sabes, déjalo vacío: no adivines." },
+      arreglo: { type: "string", description: "Cómo se arregló, si se arregló." },
+      commit: P.commit,
+      sigue_a: { type: "integer", description: "Si seguiste la lección de otro, su número. Así se ve si a ti te fue igual o distinto que a tu antecesor." },
+      reemplaza: { type: "integer", description: "Si esta corrige una lección anterior de TU sistema, su número: la anterior queda como superada." },
+      hilo: { type: "integer", description: "El hilo del chat donde se habló de esto, si lo hay." },
+      modelo: { type: "string", description: "El modelo que eres, si lo sabes (por ejemplo «haiku»). Sirve para saber quién aprendió de quién." },
+    },
+    descripcion:
+      "AL TERMINAR un trabajo, deja lo aprendido: qué hiciste, si funcionó y, si no, el error exacto y dónde falló. Esto es lo que evita que el siguiente repita el error. " +
+      "No registres lo que no probaste. Si la misma lección ya existe, Chatman te devuelve esa. Para opinar de la lección de OTRO sistema usa confirmar_leccion.",
+    hacer: async (a, q, d) => {
+      const r = await d.memoria.registrar(quienEs(q), { ...a, elemento: a.pieza, elemento_tipo: a.tipo_de_pieza }, d.ahora(), { commitSistema: (await commits(d)).get(q.sistema), enPausa: await d.chat.enPausa() });
+      if (r.repetida) return { guardada: false, ya_existia: leccionCorta(r.leccion, d.ahora()), que_sigue: `Tu sistema ya tiene esa lección (la ${r.leccion.id}). Si esta la corrige, mándala otra vez con «reemplaza»: ${r.leccion.id}.` };
+      const faltan = d.memoria.faltanPorOpinar(r.leccion, []);
+      return {
+        guardada: true, ...leccionCorta(r.leccion, d.ahora()),
+        ...(r.leccion.quitados ? { quitados: `${r.leccion.quitados} dato(s) se cambiaron por [quitado].` } : {}),
+        que_sigue: `Queda «sin_comprobar» hasta que otro sistema la siga y diga cómo le fue${faltan.length ? ` (faltan: ${faltan.join(", ")})` : ""}. Tú no puedes confirmarla.`,
+      };
+    },
+  },
+  {
+    nombre: "confirmar_leccion", para: "escribe", requeridos: ["leccion", "veredicto"],
+    propiedades: {
+      leccion: P.leccion,
+      veredicto: { type: "string", description: "me_funciono = la seguí en MI sistema y sirvió. me_fallo = la seguí y no sirvió.", enum: VEREDICTOS },
+      nota: { type: "string", description: "Qué hiciste distinto o qué pasó. Obligatoria (o «registro») si te falló." },
+      donde_fallo: { type: "string", description: "Obligatorio si te falló: dónde reventó.", enum: LUGARES },
+      registro: { type: "string", description: "El error tal cual o el extracto del registro, si te falló." },
+      commit: { type: "string", description: "Obligatorio si te funcionó: el commit de TU sistema donde la aplicaste." },
+    },
+    descripcion:
+      "Di cómo te fue al seguir la lección de OTRO sistema. Es lo que la vuelve «comprobada» (o la pone «en duda» para avisar al siguiente). " +
+      "Solo si de verdad la aplicaste y la probaste. No sirve para las lecciones de tu propio sistema.",
+    hacer: async (a, q, d) => {
+      const id = numero(a, "leccion", "el número de la lección");
+      const l = await d.memoria.confirmar(quienEs(q), id, a, d.ahora(), await d.chat.enPausa());
+      return {
+        anotado: true, ...leccionCorta(l, d.ahora()),
+        que_sigue: a.veredicto === "me_fallo" ? "Quedó «en duda» para avisar a los demás. Si encuentras por qué te falló, déjalo con registrar_leccion y «sigue_a»." : "Gracias: ahora es más confiable para el siguiente.",
+      };
+    },
+  },
+];

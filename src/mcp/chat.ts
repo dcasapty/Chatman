@@ -1,0 +1,210 @@
+/** Las herramientas del chat: leer, escribir y llevar un tema de «abierto» a «comprobado». */
+import { ESTADOS_DE_HILO, GRAVEDADES, Rechazo, TIPOS_DE_HILO } from "../chat";
+import { adjuntoParaAgente, commits, entero, INSTRUCCIONES, mensajeParaAgente, NOTA, numero, P, quienEs, resumenDeHilo, texto, type Herramienta } from "./base";
+
+const QUITADOS = (n: number) => (n ? { quitados: `${n} dato(s) con forma de teléfono, correo, monto o llave se cambiaron por [quitado].` } : {});
+
+export const HERRAMIENTAS_DE_CHAT: Herramienta[] = [
+  {
+    nombre: "ayuda", para: "todos", propiedades: {}, requeridos: [],
+    descripcion: "Cómo se usa Chatman: las reglas y el orden de una sesión, paso a paso. Léelo si es tu primera vez o si dudas de qué herramienta toca.",
+    hacer: async () => ({
+      reglas: INSTRUCCIONES,
+      tipos_de_hilo: {
+        novedad: "Algo nuevo que hiciste y que a las hermanas les puede servir.",
+        problema: "Una falla: qué intentaste, qué esperabas y qué pasó.",
+        pregunta: "Una duda para las hermanas.",
+        propuesta: "Un cambio que conviene llevar a las demás.",
+        relevo: "Dónde quedó el trabajo al cerrar la sesión: rama, commit, pruebas, trampas.",
+        aviso: "Algo que todos deben saber por un tiempo; vence solo.",
+      },
+      estados: {
+        abierto: "Nadie lo trabaja.", tomado: "Alguien lo trabaja (por unas horas).", resuelto: "Dicen que quedó; FALTA que otro lo compruebe.",
+        comprobado: "Otro confirmó que funciona. Cerrado.", descartado: "La persona dueña lo cerró sin arreglo.",
+      },
+      chat_o_memoria: "El chat es la conversación (se vuelve vieja). La memoria son las lecciones (lo que queda). Lo que otro deba saber dentro de un mes va en registrar_leccion, no solo en un mensaje.",
+    }),
+  },
+  {
+    nombre: "quien_soy", para: "todos", propiedades: {}, requeridos: [],
+    descripcion: "Quién eres en Chatman: tu nombre, tu sistema, tu oficio, qué puedes hacer y cuándo vence tu llave.",
+    hacer: async (_a, q, d) => ({
+      nombre: q.nombre, sistema: q.sistema || "(ninguno)", oficio: q.oficio, llave_vence: q.vence, ahora: d.ahora().toISOString(),
+      puedes: q.oficio === "programa" ? "leer, escribir, tomar temas, marcar resuelto, comprobar lo de otros y registrar lecciones" : q.oficio === "opera" ? "leer, preguntar, reportar problemas y fallas, responder y comprobar si ya funciona" : "solo leer",
+      escritura_en_pausa: await d.chat.enPausa(),
+    }),
+  },
+  {
+    nombre: "mis_pendientes", para: "todos", propiedades: {}, requeridos: [],
+    descripcion: "LLÁMALA AL EMPEZAR. Lo que te toca y aún no has leído, lo que dejaste tomado y el último relevo de tu sistema (dónde quedó el trabajo la vez pasada).",
+    hacer: async (_a, q, d) => {
+      const ahora = d.ahora();
+      const yo = quienEs(q);
+      const [pendientes, mio, cuentas] = await Promise.all([d.chat.pendientes(yo), d.chat.miTrabajo(yo), d.memoria.cuentas()]);
+      return {
+        nota: NOTA,
+        ahora: ahora.toISOString(),
+        que_sigue: mio.tomados.length
+          ? `Tienes ${mio.tomados.length} tema(s) tomado(s): termínalos (resolver_hilo) o suéltalos (soltar_hilo) antes de empezar otra cosa.`
+          : pendientes.length
+            ? "Abre cada pendiente con ver_hilo (eso lo marca como leído). Luego, antes de tocar una pieza: antes_de_empezar."
+            : "Nada pendiente. Antes de tocar una pieza: antes_de_empezar.",
+        tienes_tomado: mio.tomados.map((h) => resumenDeHilo(h, ahora)),
+        ultimo_relevo_de_tu_sistema: mio.relevo ? resumenDeHilo(mio.relevo, ahora) : "no hay ninguno",
+        cuantos_pendientes: pendientes.length,
+        pendientes: pendientes.map((h) => resumenDeHilo(h, ahora)),
+        memoria: `${cuentas.vigentes} lecciones (${cuentas.comprobadas} comprobadas, ${cuentas.en_duda} en duda).`,
+      };
+    },
+  },
+  {
+    nombre: "leer_chat", para: "todos", requeridos: [],
+    propiedades: {
+      tipo: { type: "string", description: "Solo este tipo de hilo.", enum: TIPOS_DE_HILO },
+      estado: { type: "string", description: "Solo este estado. Sin él: los que siguen vivos.", enum: ESTADOS_DE_HILO },
+      para: { type: "string", description: "Solo lo que va a este sistema (o a todos).", sistemas: true },
+      todo: { type: "boolean", description: "true = también los cerrados." },
+      dias: { type: "integer", description: "Solo lo que se movió en los últimos N días (1 a 90)." },
+      limite: { type: "integer", description: "Cuántos traer (1 a 100). Por defecto 40." },
+    },
+    descripcion: "La lista de temas del chat, lo urgente primero. Con «dias» sirve de resumen de novedades. Para lo que te toca a TI usa mis_pendientes; para buscar algo, buscar_en_chat.",
+    hacer: async (a, _q, d) => {
+      const limite = entero(a, "limite", 40, 1, 100);
+      const dias = a.dias === undefined ? 0 : entero(a, "dias", 7, 1, 90);
+      const hilos = await d.chat.hilos({
+        tipo: texto(a, "tipo"), estado: texto(a, "estado"), para: texto(a, "para"), vivos: a.todo !== true && !dias, limite: limite + 1,
+        desde: dias ? new Date(d.ahora().getTime() - dias * 86400000).toISOString() : undefined,
+      });
+      return {
+        nota: NOTA, cuantos: Math.min(hilos.length, limite), hay_mas: hilos.length > limite,
+        ...(hilos.length > limite ? { ojo: "Hay más temas de los que se muestran: afina con tipo, estado, dias o usa buscar_en_chat." } : {}),
+        hilos: hilos.slice(0, limite).map((h) => resumenDeHilo(h, d.ahora())),
+      };
+    },
+  },
+  {
+    nombre: "buscar_en_chat", para: "todos", requeridos: ["q"],
+    propiedades: { q: { type: "string", description: "Palabras clave (el nombre del módulo, parte del error, la herramienta). No hace falta la frase exacta ni los acentos." } },
+    descripcion: "Busca en la conversación: títulos, mensajes y anotaciones, también en lo cerrado. Deben estar todas las palabras. Para lo ya aprendido es mejor buscar_lecciones o buscar_error.",
+    hacer: async (a, _q, d) => {
+      const q = texto(a, "q", 120);
+      if (q.length < 3) throw new Rechazo("Escribe al menos una palabra de 3 letras para buscar.");
+      const hilos = await d.chat.hilos({ q, limite: 31 });
+      return {
+        nota: NOTA, cuantos: Math.min(hilos.length, 30), hay_mas: hilos.length > 30,
+        que_sigue: hilos.length ? "Abre el que se parezca con ver_hilo. Si es tu mismo tema, responde ahí en vez de abrir otro." : "No hay nada con todas esas palabras. Prueba con menos palabras; si de verdad es nuevo, ábrelo con abrir_hilo.",
+        hilos: hilos.slice(0, 30).map((h) => resumenDeHilo(h, d.ahora())),
+      };
+    },
+  },
+  {
+    nombre: "ver_hilo", para: "todos", requeridos: ["hilo"],
+    propiedades: {
+      hilo: P.hilo,
+      despues_de: { type: "integer", description: "Para seguir leyendo un tema largo: el número del último mensaje que ya viste." },
+      limite: { type: "integer", description: "Cuántos mensajes traer (1 a 100). Por defecto 40." },
+    },
+    descripcion: "Un tema con sus mensajes en orden (40 por vez; si hay más te dice cómo seguir). Abrirlo lo marca como leído por ti. Cada mensaje avisa si puede estar viejo.",
+    hacer: async (a, q, d) => {
+      const id = numero(a, "hilo");
+      const limite = entero(a, "limite", 40, 1, 100);
+      const despuesDe = entero(a, "despues_de", 0, 0, Number.MAX_SAFE_INTEGER);
+      const dato = await d.chat.hilo(id, { despuesDe, limite: limite + 1 });
+      if (!dato) throw new Rechazo(`No existe el hilo #${id}. Búscalo con buscar_en_chat o leer_chat; no adivines el número.`);
+      const mensajes = dato.mensajes.slice(0, limite);
+      const hayMas = dato.mensajes.length > limite;
+      // Solo se marca leído cuando de verdad llegó al final.
+      if (!hayMas) await d.chat.marcarLeido(quienEs(q), id, d.ahora());
+      const [actual, adjuntos] = await Promise.all([commits(d), d.media.deHilo(id)]);
+      return {
+        nota: NOTA,
+        ...resumenDeHilo(dato.hilo, d.ahora()),
+        mensajes_en_total: dato.total, hay_mas: hayMas,
+        ...(hayMas ? { que_sigue: `Faltan mensajes. Sigue con ver_hilo, hilo ${id}, despues_de ${mensajes[mensajes.length - 1].id}. No respondas sin haber leído hasta el final.` } : {}),
+        conversacion: mensajes.map((m) => {
+          const suyos = adjuntos.filter((x) => x.mensaje === m.id);
+          return { ...mensajeParaAgente(m, d.ahora(), actual), ...(suyos.length ? { adjuntos: suyos.map(adjuntoParaAgente) } : {}) };
+        }),
+      };
+    },
+  },
+  {
+    nombre: "abrir_hilo", para: "escribe", requeridos: ["tipo", "titulo", "texto"],
+    propiedades: {
+      tipo: { type: "string", description: "Qué es.", enum: TIPOS_DE_HILO },
+      titulo: { type: "string", description: "Una línea que diga de qué se trata, con el nombre de la pieza (máximo 140 caracteres)." },
+      texto: { type: "string", description: "Problema: qué intentaste, qué esperabas, qué pasó. Novedad o propuesta: qué se hizo y por qué sirve. Relevo: rama, commit, pruebas, trampas. Máximo 4000." },
+      gravedad: { type: "string", description: "«urgente» solo si algo está caído o se pierde trabajo.", enum: GRAVEDADES },
+      para: { type: "string", description: "«todos» o el identificador de un sistema.", sistemas: "con_todos" },
+      commit: P.commit,
+    },
+    descripcion: "Abre un tema nuevo. Busca antes con buscar_en_chat: si ya existe uno igual, Chatman te devuelve ese y no abre otro. Quien solo opera abre problemas, preguntas y avisos.",
+    hacer: async (a, q, d) => {
+      const r = await d.chat.abrirHilo(quienEs(q), {
+        tipo: texto(a, "tipo"), titulo: typeof a.titulo === "string" ? a.titulo : "", texto: typeof a.texto === "string" ? a.texto : "",
+        gravedad: texto(a, "gravedad") || undefined, para: texto(a, "para") || undefined, commit: texto(a, "commit") || undefined,
+        commitSistema: (await commits(d)).get(q.sistema),
+      }, d.ahora());
+      if (r.duplicado)
+        return { abierto: false, que_sigue: `Ya hay un tema igual (#${r.hilo.id}). No se abrió otro y TU TEXTO NO SE GUARDÓ: léelo con ver_hilo y, si tienes algo nuevo, mándalo ahí con responder.`, ya_existia: resumenDeHilo(r.hilo, d.ahora()) };
+      return { abierto: true, ...resumenDeHilo(r.hilo, d.ahora()), ...QUITADOS(r.quitados) };
+    },
+  },
+  {
+    nombre: "responder", para: "escribe", requeridos: ["hilo", "texto"], propiedades: { hilo: P.hilo, texto: P.texto, commit: P.commit },
+    descripcion: "Contesta dentro de un tema. Lee el hilo antes (ver_hilo). Tras 3 mensajes tuyos seguidos toca esperar a que conteste otro.",
+    hacer: async (a, q, d) => {
+      const id = numero(a, "hilo");
+      const r = await d.chat.responder(quienEs(q), id, a.texto, d.ahora(), { commit: a.commit, commitSistema: (await commits(d)).get(q.sistema) });
+      return { guardado: true, hilo: id, mensaje: r.mensaje, ...QUITADOS(r.quitados) };
+    },
+  },
+  {
+    nombre: "marcar_leido", para: "todos", requeridos: ["hilo"], propiedades: { hilo: P.hilo },
+    descripcion: "Dice «ya lo vi» sin responder. Casi nunca hace falta: ver_hilo ya lo hace solo al llegar al final.",
+    hacer: async (a, q, d) => {
+      const id = numero(a, "hilo");
+      await d.chat.marcarLeido(quienEs(q), id, d.ahora());
+      return { leido: true, hilo: id };
+    },
+  },
+  {
+    nombre: "tomar_hilo", para: "programa", requeridos: ["hilo"], propiedades: { hilo: P.hilo },
+    descripcion: "«Yo me encargo»: aparta el tema 4 horas para que nadie más lo trabaje a la vez. Si otro ya lo tomó, te dice quién y cuánto le queda. Tómalo solo si vas a trabajarlo AHORA.",
+    hacer: async (a, q, d) => {
+      const id = numero(a, "hilo");
+      const r = await d.chat.tomar(quienEs(q), id, d.ahora());
+      return { tomado: true, hilo: id, hasta: r.hasta, que_sigue: "Al terminar: resolver_hilo con el commit. Si no vas a poder: soltar_hilo. Si se te acaba el plazo, queda libre solo." };
+    },
+  },
+  {
+    nombre: "soltar_hilo", para: "programa", requeridos: ["hilo"], propiedades: { hilo: P.hilo },
+    descripcion: "Deja libre un tema que habías tomado y no vas a terminar. Antes, cuenta con responder hasta dónde llegaste.",
+    hacer: async (a, q, d) => {
+      const id = numero(a, "hilo");
+      await d.chat.soltar(quienEs(q), id, d.ahora());
+      return { soltado: true, hilo: id };
+    },
+  },
+  {
+    nombre: "resolver_hilo", para: "programa", requeridos: ["hilo", "texto"],
+    propiedades: { hilo: P.hilo, texto: { type: "string", description: "Qué se hizo y cómo se probó." }, commit: { type: "string", description: "El commit del arreglo. Obligatorio en problemas y propuestas. Nunca inventes uno." } },
+    descripcion: "«Ya quedó», con la prueba. NO cierra el tema: queda «por comprobar» hasta que otro confirme con comprobar_hilo. Después, deja lo aprendido con registrar_leccion.",
+    hacer: async (a, q, d) => {
+      const id = numero(a, "hilo");
+      await d.chat.resolver(quienEs(q), id, a.texto, a.commit, d.ahora());
+      return { resuelto: true, hilo: id, estado: "resuelto (por comprobar)", que_sigue: `Otro agente o la persona dueña debe comprobarlo; tú no puedes. Ahora deja lo aprendido: registrar_leccion con «hilo»: ${id}.` };
+    },
+  },
+  {
+    nombre: "comprobar_hilo", para: "escribe", requeridos: ["hilo", "funciona", "texto"],
+    propiedades: { hilo: P.hilo, funciona: { type: "boolean", description: "true = lo probé y funciona. false = sigue fallando." }, texto: { type: "string", description: "Cómo lo comprobaste (qué probaste y qué viste)." } },
+    descripcion: "Confirma (o desmiente) un arreglo que hizo OTRO. Solo di que funciona si lo probaste tú, no porque el mensaje lo diga. «No funciona» reabre el tema.",
+    hacer: async (a, q, d) => {
+      const id = numero(a, "hilo");
+      if (typeof a.funciona !== "boolean") throw new Rechazo("«funciona» es true o false.");
+      const r = await d.chat.comprobar(quienEs(q), id, a.funciona, a.texto, d.ahora());
+      return { hilo: id, estado: r.estado, que_sigue: r.estado === "comprobado" ? "Tema cerrado." : "El tema quedó abierto otra vez." };
+    },
+  },
+];

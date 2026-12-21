@@ -1,9 +1,10 @@
 /** Entrada de Cloudflare: arma las dependencias con lo que da el entorno y llama al enrutador. */
 import { Almacen } from "./almacen";
+import { Memoria } from "./memoria";
 import { Chat } from "./chat";
 import { Media, type Deposito } from "./media";
 import { Usuarios } from "./usuarios";
-import { atender, revisarSalud, type Deps } from "./handler";
+import { atender, tareasDeCadaHora, type Deps } from "./handler";
 import { leerSistemas } from "./tipos";
 
 export interface Env {
@@ -15,6 +16,8 @@ export interface Env {
   MEDIA?: R2Bucket;
   /** Secreto: firma las sesiones y es la entrada de emergencia al panel. */
   CLAVE_PANEL?: string;
+  /** Secreto: 32 letras o más al azar; firma las sesiones. */
+  SECRETO_SESION?: string;
   /** Secretos de «Entrar con Google» (docs/DESPLIEGUE.md) y el correo de la primera persona dueña. */
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;
@@ -28,12 +31,15 @@ function deps(env: Env): Deps {
   return {
     almacen: new Almacen(env.DB),
     chat: new Chat(env.DB, () => sistemas.map((s) => s.id)),
+    memoria: new Memoria(env.DB, () => sistemas.map((s) => s.id)),
     usuarios: new Usuarios(env.DB),
     media: new Media(env.DB, env.MEDIA as unknown as Deposito | undefined),
     google: env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET ? { clienteId: env.GOOGLE_CLIENT_ID, secreto: env.GOOGLE_CLIENT_SECRET } : undefined,
     duenoCorreo: env.DUENO_CORREO || undefined,
     sistemas,
-    clavePanel: env.CLAVE_PANEL || undefined,
+    secretoSesion: env.SECRETO_SESION || undefined,
+    // La clave que se teclea: corta no vale.
+    clavePanel: env.CLAVE_PANEL && env.CLAVE_PANEL.length >= 16 ? env.CLAVE_PANEL : undefined,
     llaveIngesta: (sistema) => {
       const valor = env[`LLAVE_INGESTA_${sistema.toUpperCase()}`];
       return typeof valor === "string" && valor.length >= 24 ? valor : undefined;
@@ -54,6 +60,6 @@ export default {
     }
   },
   async scheduled(_evento: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
-    ctx.waitUntil(revisarSalud(deps(env)));
+    ctx.waitUntil(tareasDeCadaHora(deps(env)));
   },
 } satisfies ExportedHandler<Env>;

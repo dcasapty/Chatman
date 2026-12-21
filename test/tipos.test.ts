@@ -17,6 +17,7 @@ describe("leerFicha", () => {
     ["módulos no es una lista", { ficha_version: 1, sistema: "alfa", modulos: {} }],
     ["nombre de módulo con ruta", { ficha_version: 1, sistema: "alfa", modulos: [{ nombre: "../etc" }] }],
     ["módulo repetido", { ficha_version: 1, sistema: "alfa", modulos: [{ nombre: "m" }, { nombre: "m" }] }],
+    ["commit que no es un commit", { ficha_version: 1, sistema: "alfa", commit: { sha: "999-lo-mas-nuevo" } }],
     ["herramienta repetida", { ficha_version: 1, sistema: "alfa", herramientas: [{ nombre: "h" }, { nombre: "h" }] }],
   ])("rechaza: %s", (_caso, dato) => {
     expect(() => leerFicha(dato)).toThrow(FichaInvalida);

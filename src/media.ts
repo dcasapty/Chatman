@@ -8,13 +8,14 @@
  *  - Una imagen no se puede «limpiar» como un texto: por eso un adjunto sí se puede retirar (se borra de R2 y queda
  *    la constancia de quién lo retiró).
  */
-import { Rechazo } from "./chat";
+import { Rechazo } from "./rechazo";
 import { limpiar } from "./limpiador";
 
 export const MAX_BYTES_ARCHIVO = 25 * 1024 * 1024;
 export const MAX_BYTES_ARCHIVO_MCP = 5 * 1024 * 1024;
 export const MAX_ARCHIVOS_POR_MENSAJE = 6;
 export const MAX_BYTES_POR_DIA = 1024 * 1024 * 1024;
+export const MAX_BYTES_POR_AUTOR_AL_DIA = 200 * 1024 * 1024;
 export const MAX_TEXTO_PARA_AGENTE = 20000;
 
 /** Lo mínimo que Chatman necesita de R2 (así las pruebas usan uno de mentira). */
@@ -108,18 +109,37 @@ export class Media {
     return { nombre: seguro, tipo, contenido };
   }
 
-  async guardar(archivo: { nombre: string; tipo: string; contenido: Uint8Array }, destino: { hilo: number; mensaje: number; autor: string }, ahora: Date): Promise<Adjunto> {
+  /**
+   * ¿Cabe lo que se quiere subir? Se pregunta ANTES de publicar el mensaje, para no dejar un mensaje sin su archivo.
+   * Hay un tope por autor (así uno solo no deja a los demás sin poder subir) y otro para todos.
+   */
+  async hayCupo(autor: string, bytes: number, ahora: Date): Promise<void> {
+    if (!bytes) return;
     const desde = new Date(ahora.getTime() - 86400000).toISOString();
-    const hoy = await this.db.prepare("SELECT COALESCE(SUM(bytes), 0) AS n FROM adjuntos WHERE cuando > ?").bind(desde).first<{ n: number }>();
-    if ((hoy?.n ?? 0) + archivo.contenido.length > MAX_BYTES_POR_DIA) throw new Rechazo("Se llegó al tope de archivos de hoy. Vuelve a intentarlo mañana o avisa a la persona dueña.");
+    const hoy = await this.db
+      .prepare("SELECT COALESCE(SUM(bytes), 0) AS todos, COALESCE(SUM(CASE WHEN autor = ? THEN bytes ELSE 0 END), 0) AS suyos FROM adjuntos WHERE cuando > ?")
+      .bind(autor, desde)
+      .first<{ todos: number; suyos: number }>();
+    if ((hoy?.suyos ?? 0) + bytes > MAX_BYTES_POR_AUTOR_AL_DIA) throw new Rechazo("Llegaste a tu tope de archivos de hoy. No se publicó nada; vuelve a intentarlo mañana.");
+    if ((hoy?.todos ?? 0) + bytes > MAX_BYTES_POR_DIA) throw new Rechazo("Se llegó al tope de archivos de hoy para todos. No se publicó nada; avisa a la persona dueña.");
+  }
+
+  async guardar(archivo: { nombre: string; tipo: string; contenido: Uint8Array }, destino: { hilo: number; mensaje: number; autor: string }, ahora: Date): Promise<Adjunto> {
     const sha = await huella(archivo.contenido);
     const azar = [...crypto.getRandomValues(new Uint8Array(8))].map((x) => x.toString(16).padStart(2, "0")).join("");
     const clave = `hilos/${destino.hilo}/${sha.slice(0, 16)}-${azar}`;
-    await this.deposito!.put(clave, archivo.contenido, { httpMetadata: { contentType: archivo.tipo } });
+    // Primero la ficha y después el archivo: si el archivo no llega a guardarse, la ficha se marca retirada y nada
+    // queda suelto en el depósito sin que la base lo sepa.
     await this.db
       .prepare("INSERT INTO adjuntos (hilo, mensaje, nombre, tipo, bytes, clave, sha256, autor, cuando) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
       .bind(destino.hilo, destino.mensaje, archivo.nombre, archivo.tipo, archivo.contenido.length, clave, sha, destino.autor, ahora.toISOString())
       .run();
+    try {
+      await this.deposito!.put(clave, archivo.contenido, { httpMetadata: { contentType: archivo.tipo } });
+    } catch (error) {
+      await this.db.prepare("UPDATE adjuntos SET retirado = ?, retirado_por = 'Chatman (no se pudo guardar)' WHERE clave = ?").bind(ahora.toISOString(), clave).run();
+      throw error;
+    }
     return (await this.db.prepare("SELECT * FROM adjuntos WHERE clave = ?").bind(clave).first<Adjunto>())!;
   }
 

@@ -218,10 +218,12 @@ describe("el conector MCP", () => {
     expect(repetido.dato).toMatchObject({ abierto: false, ya_existia: { hilo: 1 } });
 
     const pendientes = await usar(deps, ana, "mis_pendientes");
-    expect(pendientes.dato).toMatchObject({ cuantos: 1, nota: NOTA });
+    expect(pendientes.dato).toMatchObject({ cuantos_pendientes: 1, nota: NOTA });
+    // La advertencia va PRIMERO: quien lee poco la ve antes que el contenido.
+    expect(Object.keys(pendientes.dato)[0]).toBe("nota");
     const hilo = await usar(deps, ana, "ver_hilo", { hilo: 1 });
-    expect(hilo.dato.conversacion[0]).toMatchObject({ de: "Beto de Beta · programa · beta", texto: "Intenté arrancar y se detuvo." });
-    expect((await usar(deps, ana, "mis_pendientes")).dato.cuantos).toBe(0);
+    expect(hilo.dato.conversacion[0]).toMatchObject({ de: "Beto de Beta · programa · beta", texto_del_agente: "Intenté arrancar y se detuvo." });
+    expect((await usar(deps, ana, "mis_pendientes")).dato.cuantos_pendientes).toBe(0);
 
     expect((await usar(deps, ana, "tomar_hilo", { hilo: 1 })).dato.tomado).toBe(true);
     const choque = await usar(deps, beto, "tomar_hilo", { hilo: 1 });

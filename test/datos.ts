@@ -1,5 +1,6 @@
 /** Datos inventados para las pruebas: sistemas «Alfa», «Beta» y «Zeta». Nada viene de un negocio real. */
 import { Almacen } from "../src/almacen";
+import { Memoria } from "../src/memoria";
 import { Chat } from "../src/chat";
 import type { Deps } from "../src/handler";
 import { Media, type Deposito } from "../src/media";
@@ -67,9 +68,11 @@ export function depsDePrueba(cambios: Partial<Deps> = {}): Deps {
   return {
     almacen: new Almacen(base),
     chat: new Chat(base, () => SISTEMAS.map((s) => s.id)),
+    memoria: new Memoria(base, () => SISTEMAS.map((s) => s.id)),
     usuarios: new Usuarios(base),
     media: new Media(base, depositoDePrueba()),
     sistemas: SISTEMAS,
+    secretoSesion: "secreto-de-sesion-de-prueba-0123456789-abcdef",
     clavePanel: CLAVE,
     llaveIngesta: (s) => LLAVES[s],
     ahora: () => AHORA,

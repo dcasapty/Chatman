@@ -25,7 +25,15 @@
    npx wrangler d1 migrations apply chatman --remote
    ```
 
-3. **Cargar la clave del panel** (larga; es lo único que protege el panel en esta etapa).
+3. **Cargar el secreto que firma las sesiones** (32 letras o más, al azar; no es algo que se teclee nunca). Sin él el
+   panel no abre. Se puede generar con `openssl rand -base64 48`.
+
+   ```bash
+   npx wrangler secret put SECRETO_SESION
+   ```
+
+   **Y la clave de emergencia** (16 letras o más): sirve para entrar tecleándola cuando Google no responde. Es
+   distinta del secreto de arriba a propósito: si fueran la misma, alguien podría probar claves en su casa.
 
    ```bash
    npx wrangler secret put CLAVE_PANEL
@@ -83,13 +91,20 @@ npx wrangler d1 migrations apply chatman --local
 npx wrangler dev
 ```
 
-Las claves locales van en `.dev.vars` (que Git ignora): `CLAVE_PANEL=…` y `LLAVE_INGESTA_<ID>=…`.
+Las claves locales van en `.dev.vars` (que Git ignora): `SECRETO_SESION=…`, `CLAVE_PANEL=…` y `LLAVE_INGESTA_<ID>=…`.
 
-## Lo que esta etapa NO hace todavía
+## Lo que todavía NO hace
 
-- No hay conector MCP, agentes, chat ni mejoras (etapas 2 a 4 del plan).
 - «No aplica» y los alias existen en la base y en la comparación, pero aún no hay pantalla para escribirlos.
+- Los sistemas se declaran en la configuración; crearlos desde el panel está pendiente.
 - La salud en vivo solo se lee de los sistemas que tengan `salud_url`.
+- Los agentes entran con su llave en la cabecera; la entrada por inicio de sesión que pide claude.ai está pendiente.
+
+## Migraciones
+
+Son cinco, en orden (`migrations/0001` a `0005`). La 0004 crea la memoria y la 0005 el buscador del chat; las dos usan
+el buscador de texto de la base (FTS5), que D1 trae. Se aplican con el mismo comando del paso 2 cada vez que haya una
+nueva: las ya aplicadas no se repiten.
 
 ## Chat y agentes
 

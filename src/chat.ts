@@ -4,6 +4,10 @@
  * arreglo, que dos no tomen lo mismo, que no se abra dos veces el mismo tema, que nadie hable sin parar y que un
  * texto demasiado largo se rechace en vez de cortarse a escondidas.
  */
+import { Rechazo } from "./rechazo";
+import { tituloLlano } from "./texto";
+
+export { tituloLlano };
 import { limpiar } from "./limpiador";
 
 export const TIPOS_DE_HILO = ["novedad", "problema", "pregunta", "propuesta", "relevo", "aviso"] as const;
@@ -30,8 +34,7 @@ const PREFIJO_LLAVE = "chm_";
 /** Lo que un agente del oficio «opera» puede abrir: avisa de lo que ve, no decide sobre el código. */
 const TIPOS_DE_QUIEN_OPERA: readonly TipoDeHilo[] = ["problema", "pregunta", "novedad"];
 
-/** Una acción que no se puede hacer. El mensaje va tal cual a quien la pidió: dice qué pasó y qué hacer. */
-export class Rechazo extends Error {}
+export { Rechazo } from "./rechazo";
 
 export interface Agente {
   id: number;
@@ -51,6 +54,8 @@ export interface Quien {
   sistema: string;
   oficio: Oficio | "dueno";
 }
+/** El texto de un mensaje que solo trae archivos. */
+export const SOLO_ADJUNTO = "(archivo adjunto)";
 export const QUIEN_DUENO: Quien = { nombre: DUENO, sistema: "", oficio: "dueno" };
 
 export interface Hilo {
@@ -102,6 +107,8 @@ export interface FiltrosDeHilos {
   /** «abiertos» = todo lo que no está comprobado ni descartado. */
   vivos?: boolean;
   limite?: number;
+  /** Solo los que se movieron desde esta fecha. */
+  desde?: string;
 }
 
 export interface NuevoHilo {
@@ -130,10 +137,6 @@ function llaveNueva(): string {
 }
 
 /** El título sin mayúsculas, tildes ni signos: dos títulos que se leen igual dan lo mismo. */
-export function tituloLlano(titulo: string): string {
-  return titulo.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
-}
-
 function esUno<T extends string>(lista: readonly T[], valor: unknown): valor is T {
   return typeof valor === "string" && (lista as readonly string[]).includes(valor);
 }
@@ -219,7 +222,9 @@ export class Chat {
     if (!fila) return null;
     const agente = aAgente(fila);
     if (!agente.activo || agente.vence <= ahora.toISOString()) return null;
-    await this.db.prepare("UPDATE agentes SET ultimo_uso = ? WHERE id = ?").bind(ahora.toISOString(), agente.id).run();
+    // Se anota como mucho cada cinco minutos: no hace falta una escritura por cada consulta.
+    if (agente.ultimo_uso < new Date(ahora.getTime() - 300000).toISOString())
+      await this.db.prepare("UPDATE agentes SET ultimo_uso = ? WHERE id = ?").bind(ahora.toISOString(), agente.id).run();
     return agente;
   }
 
@@ -253,10 +258,16 @@ export class Chat {
     if (esUno(ESTADOS_DE_HILO, f.estado)) (donde.push("estado = ?"), valores.push(f.estado));
     else if (f.vivos) donde.push("estado IN ('abierto', 'tomado', 'resuelto')");
     if (f.para) (donde.push("(para = 'todos' OR para = ? OR autor_sistema = ?)"), valores.push(f.para, f.para));
+    if (f.desde) (donde.push("actualizado >= ?"), valores.push(f.desde));
     if (f.q) {
-      const patron = `%${f.q.replace(/[%_\\]/g, (c) => `\\${c}`)}%`;
-      donde.push("(titulo LIKE ? ESCAPE '\\' OR id IN (SELECT hilo FROM mensajes WHERE clase = 'mensaje' AND texto LIKE ? ESCAPE '\\'))");
-      valores.push(patron, patron);
+      // Por palabras, con el buscador y no leyendo todo. Deben estar TODAS, cada una en el título o en algún mensaje
+      // o anotación del tema (no hace falta que estén juntas).
+      const palabras = [...new Set(tituloLlano(f.q).split(" ").filter((p) => p.length >= 3))].slice(0, 6);
+      if (!palabras.length) return [];
+      for (const palabra of palabras) {
+        donde.push("(id IN (SELECT rowid FROM hilos_buscar WHERE hilos_buscar MATCH ?) OR id IN (SELECT hilo FROM mensajes WHERE id IN (SELECT rowid FROM chat_buscar WHERE chat_buscar MATCH ? LIMIT 400)))");
+        valores.push(`"${palabra}"*`, `"${palabra}"*`);
+      }
     }
     const limite = Math.min(200, Math.max(1, Math.floor(f.limite ?? 60)));
     const { results } = await this.db
@@ -270,11 +281,33 @@ export class Chat {
     return results;
   }
 
-  async hilo(id: number): Promise<{ hilo: Hilo; mensajes: Mensaje[] } | null> {
+  /**
+   * Un tema con su conversación. Nunca sin tope: por defecto los primeros 400 mensajes; con `despuesDe` sigue desde
+   * ahí; con `ultimos` trae solo el primero (la pregunta) y los últimos N. `total` dice cuántos hay en realidad.
+   */
+  async hilo(id: number, o: { despuesDe?: number; limite?: number; ultimos?: number } = {}): Promise<{ hilo: Hilo; mensajes: Mensaje[]; total: number } | null> {
     const hilo = await this.db.prepare("SELECT * FROM hilos WHERE id = ?").bind(id).first<Hilo>();
     if (!hilo) return null;
-    const { results } = await this.db.prepare("SELECT * FROM mensajes WHERE hilo = ? ORDER BY id").bind(id).all<Mensaje>();
-    return { hilo, mensajes: results };
+    const total = (await this.db.prepare("SELECT COUNT(*) AS n FROM mensajes WHERE hilo = ?").bind(id).first<{ n: number }>())?.n ?? 0;
+    if (o.ultimos && total > o.ultimos + 1) {
+      const { results } = await this.db
+        .prepare("SELECT * FROM (SELECT * FROM mensajes WHERE hilo = ?1 ORDER BY id LIMIT 1) UNION SELECT * FROM (SELECT * FROM mensajes WHERE hilo = ?1 ORDER BY id DESC LIMIT ?2) ORDER BY id")
+        .bind(id, o.ultimos)
+        .all<Mensaje>();
+      return { hilo, mensajes: results, total };
+    }
+    const limite = Math.min(400, Math.max(1, o.limite ?? 400));
+    const { results } = await this.db.prepare("SELECT * FROM mensajes WHERE hilo = ? AND id > ? ORDER BY id LIMIT ?").bind(id, o.despuesDe ?? 0, limite).all<Mensaje>();
+    return { hilo, mensajes: results, total };
+  }
+
+  /** Lo que este agente dejó a medias: los temas que tiene tomados y el último relevo de su sistema. */
+  async miTrabajo(quien: Quien): Promise<{ tomados: Hilo[]; relevo: Hilo | null }> {
+    const [tomados, relevo] = await Promise.all([
+      this.db.prepare("SELECT * FROM hilos WHERE tomado_por = ? AND estado = 'tomado' ORDER BY actualizado DESC LIMIT 10").bind(quien.nombre).all<Hilo>(),
+      quien.sistema ? this.db.prepare("SELECT * FROM hilos WHERE tipo = 'relevo' AND autor_sistema = ? ORDER BY id DESC LIMIT 1").bind(quien.sistema).first<Hilo>() : Promise.resolve(null),
+    ]);
+    return { tomados: tomados.results, relevo };
   }
 
   async lecturas(hilos: readonly number[]): Promise<Lectura[]> {
@@ -318,7 +351,9 @@ export class Chat {
     if (quien.oficio === "lee") throw new Rechazo("Tu llave es de solo lectura: puedes consultar, no escribir.");
     if (await this.enPausa()) throw new Rechazo("La escritura de los agentes está en pausa. Sigue con tu trabajo y vuelve a intentarlo más tarde; leer sí puedes.");
     const desde = new Date(ahora.getTime() - 3600000).toISOString();
-    const fila = await this.db.prepare("SELECT COUNT(*) AS n FROM mensajes WHERE autor = ? AND clase = 'mensaje' AND cuando > ?").bind(quien.nombre, desde).first<{ n: number }>();
+    // Cuentan los mensajes y también las anotaciones (tomar, soltar…): si no, un bucle de tomar y soltar no tendría freno.
+    const fila = await this.db.prepare("SELECT COALESCE(SUM(clase = 'mensaje'), 0) AS n, COUNT(*) AS todo FROM mensajes WHERE autor = ? AND cuando > ?").bind(quien.nombre, desde).first<{ n: number; todo: number }>();
+    if ((fila?.todo ?? 0) >= MAX_POR_HORA * 3) throw new Rechazo("Hiciste demasiados movimientos en la última hora. Para, revisa si estás repitiendo lo mismo y vuelve más tarde.");
     if ((fila?.n ?? 0) >= MAX_POR_HORA) throw new Rechazo(`Llegaste al tope de ${MAX_POR_HORA} mensajes por hora. Junta lo que falta en un solo mensaje y mándalo después.`);
   }
 
@@ -406,7 +441,7 @@ export class Chat {
     const hilo = await this.vivo(idHilo);
     // Un mensaje puede ser solo un archivo: entonces el texto es opcional.
     const vacio = extra.conAdjuntos && (typeof textoCrudo !== "string" || !textoCrudo.trim());
-    const texto = vacio ? { texto: "(archivo adjunto)", quitados: 0 } : this.texto(textoCrudo, "el texto", MAX_TEXTO);
+    const texto = vacio ? { texto: SOLO_ADJUNTO, quitados: 0 } : this.texto(textoCrudo, "el texto", MAX_TEXTO);
     const commit = commitLimpio(extra.commit);
     if (quien.oficio !== "dueno") {
       // Que nadie hable solo: tras varios mensajes seguidos, toca esperar a que conteste otro.
@@ -429,11 +464,13 @@ export class Chat {
 
   private async cambiar(hilo: Hilo, quien: Quien, cambios: string, valores: Array<string | number>, evento: string, ahora: Date, extra: { commit?: string } = {}): Promise<void> {
     const cuando = ahora.toISOString();
-    await this.db.batch([
-      this.db.prepare(`UPDATE hilos SET ${cambios} WHERE id = ?`).bind(...valores, hilo.id),
-      this.mensaje(hilo.id, quien, "evento", evento, cuando, extra),
-      ...this.alDia(hilo.id, quien, cuando),
-    ]);
+    // El cambio solo entra si el tema sigue como lo leímos: si dos llegan a la vez, gana uno y al otro se le dice.
+    const hecho = await this.db
+      .prepare(`UPDATE hilos SET ${cambios} WHERE id = ? AND estado = ? AND tomado_por = ? AND tomado_hasta = ? AND resuelto_por = ? RETURNING id`)
+      .bind(...valores, hilo.id, hilo.estado, hilo.tomado_por, hilo.tomado_hasta, hilo.resuelto_por)
+      .first<{ id: number }>();
+    if (!hecho) throw new Rechazo(`Alguien cambió el hilo #${hilo.id} en este mismo momento y tu cambio no entró. Léelo de nuevo con ver_hilo antes de seguir.`);
+    await this.db.batch([this.mensaje(hilo.id, quien, "evento", evento, cuando, extra), ...this.alDia(hilo.id, quien, cuando)]);
   }
 
   /** «Yo me encargo»: aparta el tema por unas horas para que dos no hagan lo mismo a la vez. */
@@ -444,7 +481,7 @@ export class Chat {
     if (hilo.estado === "resuelto") throw new Rechazo(`El hilo #${idHilo} ya está resuelto por ${hilo.resuelto_por}; falta que otro lo compruebe.`);
     const cuando = ahora.toISOString();
     if (hilo.estado === "tomado" && hilo.tomado_por !== quien.nombre && hilo.tomado_hasta > cuando)
-      throw new Rechazo(`El hilo #${idHilo} ya lo tomó ${hilo.tomado_por} hasta ${hilo.tomado_hasta}. No lo trabajes en paralelo: escríbele en el hilo o toma otro.`);
+      throw new Rechazo(`El hilo #${idHilo} ya lo tomó ${hilo.tomado_por} (le quedan ${Math.max(1, Math.round((Date.parse(hilo.tomado_hasta) - ahora.getTime()) / 60000))} minutos). No lo trabajes en paralelo: escríbele en el hilo o toma otro.`);
     const hasta = new Date(ahora.getTime() + HORAS_TOMADO * 3600000).toISOString();
     await this.cambiar(hilo, quien, "estado = 'tomado', tomado_por = ?, tomado_hasta = ?", [quien.nombre, hasta], `Tomó el tema por ${HORAS_TOMADO} horas.`, ahora);
     return { hasta };
@@ -453,7 +490,7 @@ export class Chat {
   async soltar(quien: Quien, idHilo: number, ahora: Date): Promise<void> {
     await this.puedeEscribir(quien, ahora);
     const hilo = await this.vivo(idHilo);
-    if (hilo.estado !== "tomado") throw new Rechazo(`El hilo #${idHilo} no está tomado.`);
+    if (hilo.estado !== "tomado") throw new Rechazo(`El hilo #${idHilo} no está tomado: no hay nada que soltar. Sigue con lo tuyo.`);
     if (quien.oficio !== "dueno" && hilo.tomado_por !== quien.nombre) throw new Rechazo(`El hilo #${idHilo} lo tomó ${hilo.tomado_por}; solo esa parte o la persona dueña lo suelta.`);
     await this.cambiar(hilo, quien, "estado = 'abierto', tomado_por = '', tomado_hasta = ''", [], "Soltó el tema: queda libre.", ahora);
   }
@@ -470,7 +507,7 @@ export class Chat {
     const texto = this.texto(textoCrudo, "el texto (qué se hizo y cómo se probó)", MAX_TEXTO);
     const commit = commitLimpio(commitCrudo);
     if (!commit && quien.oficio !== "dueno" && (hilo.tipo === "problema" || hilo.tipo === "propuesta"))
-      throw new Rechazo("Para marcar resuelto un problema o una propuesta hace falta el commit del arreglo: sin prueba es solo una afirmación.");
+      throw new Rechazo("Para marcar resuelto un problema o una propuesta hace falta el commit del arreglo: sin prueba es solo una afirmación. No inventes uno: si el arreglo no fue en código (por ejemplo, un ajuste en un panel), cuéntalo con responder y pide a una persona que lo cierre.");
     await this.cambiar(hilo, quien, "estado = 'resuelto', resuelto_por = ?, tomado_por = '', tomado_hasta = ''", [quien.nombre], `Lo marcó resuelto (por comprobar): ${texto.texto}`, ahora, { commit });
   }
 
@@ -478,7 +515,7 @@ export class Chat {
   async comprobar(quien: Quien, idHilo: number, funciona: boolean, textoCrudo: unknown, ahora: Date): Promise<{ estado: EstadoDeHilo }> {
     await this.puedeEscribir(quien, ahora);
     const hilo = await this.vivo(idHilo);
-    if (hilo.estado !== "resuelto") throw new Rechazo(`El hilo #${idHilo} todavía no está marcado como resuelto: no hay nada que comprobar.`);
+    if (hilo.estado !== "resuelto") throw new Rechazo(`El hilo #${idHilo} todavía no está marcado como resuelto: no hay nada que comprobar. Si lo probaste, cuéntalo con responder.`);
     if (quien.oficio !== "dueno" && hilo.resuelto_por === quien.nombre) throw new Rechazo("No puedes comprobar tu propio arreglo: lo comprueba otro agente o la persona dueña.");
     const texto = this.texto(textoCrudo, "el texto (cómo lo comprobaste)", MAX_TEXTO);
     if (funciona) {
@@ -500,6 +537,43 @@ export class Chat {
     const hilo = await this.db.prepare("SELECT * FROM hilos WHERE id = ?").bind(idHilo).first<Hilo>();
     if (!hilo) throw new Rechazo(`No existe el hilo #${idHilo}.`);
     await this.cambiar(hilo, quien, "estado = 'abierto', resuelto_por = '', tomado_por = '', tomado_hasta = ''", [], "Lo volvió a abrir.", ahora);
+  }
+
+  /**
+   * La limpieza de cada hora: lo vencido deja de estorbar. Cierra los avisos vencidos, libera los temas tomados cuyo
+   * plazo pasó, y borra marcas de lectura y anotaciones viejas que ya nadie consulta. Cada paso con tope.
+   */
+  async limpieza(ahora: Date): Promise<{ avisos: number; liberados: number }> {
+    const cuando = ahora.toISOString();
+    const chatman: Quien = { nombre: "Chatman", sistema: "", oficio: "dueno" };
+    const vencidos = (await this.db.prepare("SELECT * FROM hilos WHERE tipo = 'aviso' AND estado IN ('abierto', 'tomado') AND vence <> '' AND vence < ? LIMIT 40").bind(cuando).all<Hilo>()).results;
+    const pasados = (await this.db.prepare("SELECT * FROM hilos WHERE estado = 'tomado' AND tomado_hasta < ? LIMIT 40").bind(cuando).all<Hilo>()).results;
+    let avisos = 0;
+    let liberados = 0;
+    for (const hilo of vencidos) {
+      try {
+        await this.cambiar(hilo, chatman, "estado = 'descartado', tomado_por = '', tomado_hasta = ''", [], "El aviso venció y se cerró solo.", ahora);
+        avisos += 1;
+      } catch (error) {
+        if (!(error instanceof Rechazo)) throw error;
+      }
+    }
+    for (const hilo of pasados) {
+      if (vencidos.some((v) => v.id === hilo.id)) continue;
+      try {
+        await this.cambiar(hilo, chatman, "estado = 'abierto', tomado_por = '', tomado_hasta = ''", [], `Se acabó el plazo de ${hilo.tomado_por} y el tema quedó libre.`, ahora);
+        liberados += 1;
+      } catch (error) {
+        if (!(error instanceof Rechazo)) throw error;
+      }
+    }
+    const hace30 = new Date(ahora.getTime() - 30 * 86400000).toISOString();
+    const hace180 = new Date(ahora.getTime() - 180 * 86400000).toISOString();
+    await this.db.batch([
+      this.db.prepare("DELETE FROM lecturas WHERE hilo IN (SELECT id FROM hilos WHERE estado IN ('comprobado', 'descartado') AND actualizado < ? LIMIT 500)").bind(hace30),
+      this.db.prepare("DELETE FROM eventos_agente WHERE cuando < ?").bind(hace180),
+    ]);
+    return { avisos, liberados };
   }
 
   async cuentas(): Promise<{ vivos: number; urgentes: number; por_comprobar: number }> {

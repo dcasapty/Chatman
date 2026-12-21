@@ -105,8 +105,15 @@ describe("ingesta", () => {
 });
 
 describe("la puerta del panel", () => {
-  it("sin la clave cargada el panel no abre (pero la salud y la ingesta sí)", async () => {
+  it("sin clave de emergencia no se entra tecleando una, aunque el panel esté armado", async () => {
     const deps = depsDePrueba({ clavePanel: undefined });
+    expect((await atender(new Request(`${BASE}/entrar`), deps)).status).toBe(200);
+    expect((await entrar(deps, "")).status).toBe(401);
+    expect((await entrar(deps, "undefined")).status).toBe(401);
+  });
+
+  it.each([undefined, "corto"])("sin un secreto de sesión largo el panel no abre (pero la salud sí): %s", async (secretoSesion) => {
+    const deps = depsDePrueba({ secretoSesion });
     expect((await atender(new Request(`${BASE}/`), deps)).status).toBe(503);
     expect((await atender(new Request(`${BASE}/entrar`), deps)).status).toBe(503);
     expect((await atender(new Request(`${BASE}/__salud`), deps)).status).toBe(200);
@@ -146,10 +153,14 @@ describe("la puerta del panel", () => {
     expect((await ver(despues, "/", buena)).status).toBe(303);
   });
 
-  it("la galleta de una clave no sirve si la clave cambia", async () => {
+  it("la sesión la firma un secreto aparte: cambiarlo saca a todos, y la clave tecleada no sirve para fabricar una", async () => {
     const deps = depsDePrueba();
     const buena = await galleta(deps);
-    expect((await ver(depsDePrueba({ almacen: deps.almacen, clavePanel: "clave-nueva" }), "/", buena)).status).toBe(303);
+    expect((await ver({ ...deps, secretoSesion: "otro-secreto-de-sesion-0123456789-abcdefgh" }, "/", buena)).status).toBe(303);
+    // Una galleta firmada con la clave que se teclea (lo que un atacante podría probar en su casa) no vale.
+    const { crearSesion } = await import("../src/sesion");
+    const falsa = `${GALLETA}=${await crearSesion(CLAVE, { uid: 0, ver: 0 }, AHORA.getTime())}`;
+    expect((await ver(deps, "/", falsa)).status).toBe(303);
   });
 
   it(`frena después de ${MAX_INTENTOS} claves malas desde el mismo origen, y no a los demás`, async () => {

@@ -23,7 +23,8 @@
   "triggers": { "crons": ["23 * * * *"] },
 
   // Valores no secretos. Los secretos se cargan con `wrangler secret put` (docs/DESPLIEGUE.md):
-  //   CLAVE_PANEL              firma las sesiones y es la entrada de emergencia (sin ella el panel no abre)
+  //   SECRETO_SESION           32+ letras al azar: firma las sesiones (sin él el panel no abre)
+  //   CLAVE_PANEL              16+ letras: la entrada de emergencia, tecleada, cuando Google no responde
   //   GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET   para «Entrar con Google»
   //   DUENO_CORREO             el correo de Google de la primera persona dueña
   //   LLAVE_INGESTA_<ID>       una por sistema, en mayúsculas (LLAVE_INGESTA_DCASA…), de 24 letras o más

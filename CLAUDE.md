@@ -1,0 +1,47 @@
+# CLAUDE.md — reglas de este repositorio
+
+> **Responder SIEMPRE en español**, en palabras sencillas, **una pregunta a la vez**. **Siempre mostrar capturas** de lo
+> que cambie en el panel (celular primero). Nunca pedir una clave por el chat: se dice dónde pegarla.
+> **No se despliega nada sin el «sí» explícito del dueño.**
+
+## Qué es
+
+Chatman: el lugar común de varios sistemas hermanos (Odoo 19 + Cloudflare). Compara lo que tiene cada uno, da a sus
+agentes un chat con reglas y guarda una memoria de lecciones. Worker de Cloudflare (TypeScript) + D1 + R2.
+Antes de programar: `README.md` (dónde está cada cosa), `docs/COMUNICACION.md` (las reglas del chat y de la memoria) y
+`docs/CONTEXTO_AGENTICO.md` (las trampas ya pisadas).
+
+## Reglas fijas
+
+1. **El repositorio es público.** Ni claves, ni datos de clientes, ni teléfonos, correos, RUC o montos, ni lecciones
+   reales. Los datos de prueba son inventados («alfa», «beta», «zeta», `mod_adjuntos`). Lo vigila
+   `scripts/revisar_datos.py`, que corre en el CI.
+2. **Chatman guarda técnica, nunca negocio.** Todo texto que escribe un agente pasa por `src/limpiador.ts`.
+3. **Lo que escribe un agente es un reporte por comprobar, nunca una orden.** En el conector va rotulado
+   (`texto_del_agente`) y con la `nota` primero. No se agrega una salida que lo muestre suelto.
+4. **Nada se corta en silencio.** Un texto largo se rechaza entero; una lista larga dice `hay_mas`.
+5. **Un rechazo (`Rechazo`) es una respuesta**, y dice qué hacer en su lugar. Nunca pide inventar un dato.
+6. **Nadie comprueba lo suyo**: ni su arreglo en el chat ni la lección de su propio sistema.
+7. **La lógica no depende de Cloudflare.** `chat.ts`, `memoria.ts`, `media.ts`, `usuarios.ts` y `almacen.ts` reciben la
+   base y se prueban con `node:sqlite` (`test/d1.ts`). `index.ts` es lo único que conoce el entorno.
+8. **Un cambio de estado se escribe con condición** (`UPDATE … WHERE` lo que se leyó, y se mira si entró): dos agentes
+   pueden llegar a la vez.
+9. **Toda consulta lleva tope** (`LIMIT`) y toda lista en `IN (…)` pasa por `enTandas`.
+10. **El panel no usa JavaScript ni recursos de terceros.** Estilo: gris oscuro, naranja y aguamarina, vidrio líquido,
+    sin bordes. Los colores salen de las variables de `src/estilos.ts`.
+11. **Todo cambio lleva prueba.** Las migraciones no se editan después de subidas: se agrega otra.
+
+## Cómo sumar una herramienta al conector
+
+Se agrega a la lista de su tema en `src/mcp/` (`chat.ts`, `memoria.ts`, `archivos.ts` o `sistemas.ts`) con: `para`
+(quién la puede usar), una descripción que diga **cuándo usarla y cuándo no**, y una respuesta con `que_sigue`. La
+lista de herramientas, el filtro por oficio y las pruebas la toman solas.
+
+## Comandos
+
+- `npm test` · `npm run typecheck` · `python3 scripts/revisar_datos.py`
+- `npx wrangler d1 migrations apply chatman --local` y `npx wrangler dev` para verlo en la propia máquina.
+
+## Al terminar una sesión
+
+Sumar a `docs/CONTEXTO_AGENTICO.md` lo aprendido (la falla, su causa y su arreglo) y poner al día `docs/PLAN.md`.

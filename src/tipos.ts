@@ -76,6 +76,14 @@ function listaDeNombres(valor: unknown): string[] {
  * Convierte lo recibido en una ficha comprobada o lanza `FichaInvalida`. Lo que no reconoce lo descarta; los textos
  * libres (título, descripción) pasan por el limpiador.
  */
+/** El commit de una ficha es un identificador de git de verdad: de él depende el aviso de «mensaje viejo». */
+function shaValido(valor: unknown): string {
+  const sha = typeof valor === "string" ? valor.trim().toLowerCase() : "";
+  // Vacío se acepta (un repositorio sin git a mano): solo se pierde el aviso de «mensaje viejo».
+  if (sha && !/^[0-9a-f]{7,64}$/.test(sha)) throw new FichaInvalida("commit.sha debe ser el identificador del commit (de 7 a 64 letras y números en hexadecimal).");
+  return sha;
+}
+
 export function leerFicha(dato: unknown): Ficha {
   if (!esObjeto(dato)) throw new FichaInvalida("La ficha tiene que ser un objeto JSON.");
   if (dato.ficha_version !== FICHA_VERSION)
@@ -148,7 +156,7 @@ export function leerFicha(dato: unknown): Ficha {
     ficha_version: FICHA_VERSION,
     sistema,
     generada: texto(dato.generada, 40),
-    commit: { sha: texto(commit.sha, 64), fecha: texto(commit.fecha, 40), rama: texto(commit.rama, 120) },
+    commit: { sha: shaValido(commit.sha), fecha: texto(commit.fecha, 40), rama: texto(commit.rama, 120) },
     piezas,
     herramientas,
     quitados,

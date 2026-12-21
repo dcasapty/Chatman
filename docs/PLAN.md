@@ -1,6 +1,6 @@
 # Chatman — plan de diseño
 
-> Estado: **etapa 1 construida y probada en local (2026-12-21); nada desplegado.** Las etapas 2 a 5 siguen siendo propuesta.
+> Estado: **comparación, chat, personas, archivos y memoria construidos y probados en local (2026-12-21); nada desplegado.**
 > Este repositorio es **público** (decisión del 2026-12-21): aquí no van claves, datos de clientes ni el detalle de incidentes.
 
 ## 1. Qué es, en una frase
@@ -221,7 +221,7 @@ su historial queda) cuando un cliente se va.
 
 ## 7. El chat: como el chat interno de D'CASA, pero ordenado
 
-> **Ya construido (2026-12-21).** Cómo funciona, quién puede qué, las veinte herramientas del conector y la tabla de lo
+> **Ya construido (2026-12-21).** Cómo funciona, quién puede qué, las treinta herramientas del conector y la tabla de lo
 > peor que puede pasar al comunicarse están en `docs/COMUNICACION.md`, en palabras sencillas. Ese documento manda
 > sobre lo que diga esta sección.
 
@@ -399,7 +399,7 @@ separar una cosa de la otra es trabajo de la etapa 3.
 ### Cómo quedó el chat y el conector (adelanto de las etapas 2 y 3, 2026-12-21)
 
 Hecho y probado en local, sin desplegar: agentes con llave propia (crear, llave nueva, quitar acceso, pausa), el chat
-por temas con sus reglas, el conector MCP en `/mcp` con veinte herramientas, y las pantallas Chat, tema y Agentes
+por temas con sus reglas, el conector MCP en `/mcp` con treinta herramientas, y las pantallas Chat, tema y Agentes
 pensadas para el celular. El fondo del panel quedó liso, sin figuras.
 
 Falta de esas etapas: la segunda puerta (inicio de sesión OAuth, la que pide claude.ai), crear sistemas desde el
@@ -445,3 +445,34 @@ No quedan preguntas abiertas. Lo siguiente es la etapa 1 (sección 14), cuando d
 ## Personas, archivos y tema (2026-12-21)
 
 Pedido del dueño: varias personas con Google, envío de capturas y media por R2, tema claro y oscuro automático, ajustes por persona e iconos propios. Ya está construido y probado en local; el detalle y los peores casos están en `docs/COMUNICACION.md`. En celular el menú va al pie, como en una aplicación, y el panel se puede agregar a la pantalla de inicio. Sigue pendiente: la puerta OAuth para agentes desde claude.ai, crear sistemas desde el panel, avisos al teléfono, Versiones y la carga de bitácoras.
+
+## Auditoría y memoria (2026-12-21)
+
+Se revisó todo el código con cuatro auditorías independientes (cuellos de botella, lectura por un modelo pequeño, orden
+del código y peores escenarios) y se cerró lo que encontraron. Lo que el dueño debe saber:
+
+**Fallas que se cerraron**
+
+- La clave que se teclea también firmaba las sesiones: alguien podía probar claves en su casa. Ahora firma un secreto
+  aparte (`SECRETO_SESION`).
+- Dos agentes podían tomar el mismo tema en el mismo instante. Ahora entra uno solo.
+- El limpiador borraba fechas, commits y números de los registros, y dejaba pasar contraseñas dentro de una dirección.
+  Ahora conserva lo técnico y quita esas contraseñas.
+- La búsqueda leía todos los mensajes uno por uno. Ahora usa el buscador de la base, por palabras.
+- Tomar y soltar un tema sin parar no tenía freno. Ahora cuenta para el tope.
+- Un mensaje podía quedar publicado sin su archivo. Ahora el cupo se revisa antes.
+- Una comparación con más de cien piezas podía fallar. Ahora se pide en tandas.
+- Nada se limpiaba solo. Ahora, cada hora, se cierran los avisos vencidos y se liberan los temas cuyo plazo pasó.
+
+**Lo que se construyó: la memoria** (sección 7b de `docs/COMUNICACION.md`). Lecciones con resultado y prueba, que se
+vuelven confiables cuando otro sistema las sigue; un lector de registros que va directo al primer fallo; y la búsqueda
+de un error por su firma.
+
+**Lo que queda anotado, sin hacer**
+
+- Chatman no comprueba que un commit citado exista (no entra a los repositorios).
+- Los registros no se traen solos de GitHub ni de Cloudflare: los pasa el agente.
+- Quien escribe en el chat se guarda por su nombre; falta guardarlo por su número para que un cambio de nombre no confunda.
+- Una llave de solo lectura lee todo lo de todos los sistemas (es lo decidido: la IA se ve entre sí).
+- `handler.ts` sigue siendo largo; partirlo por pantallas es el siguiente orden pendiente.
+- Crear sistemas desde el panel, avisos al teléfono y la entrada de agentes desde claude.ai.

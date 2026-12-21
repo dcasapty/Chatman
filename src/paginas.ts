@@ -81,6 +81,7 @@ function diasDesde(iso: string, ahora: Date): number {
 const TRAZOS: Record<string, string> = {
   inicio: '<path d="M4 11l8-6 8 6v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/>',
   chat: '<path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-5 4v-4H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/>',
+  memoria: '<path d="M5 5.5A1.5 1.5 0 0 1 6.5 4H12v15H6.5A1.5 1.5 0 0 0 5 20.5zM19 5.5A1.5 1.5 0 0 0 17.5 4H12v15h5.5a1.5 1.5 0 0 1 1.5 1.5z"/><path d="M8 8h1.5M8 11h1.5M14.5 8H16M14.5 11H16"/>',
   agentes: '<circle cx="12" cy="8" r="3.5"/><path d="M5 20c.6-3.5 3.4-5.5 7-5.5s6.4 2 7 5.5"/>',
   matriz: '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',
   diferencias: '<path d="M7 20V4M17 4v16M3 8l4-4 4 4M13 16l4 4 4-4"/>',
@@ -100,7 +101,8 @@ export function marco(titulo: string, actual: string, cuerpo: string, conMenu = 
   const entradas: Array<[ruta: string, nombre: string, dibujo: string, clase: string]> = [
     ["/", "Inicio", "inicio", ""],
     ["/chat", "Chat", "chat", ""],
-    ["/agentes", "Agentes", "agentes", ""],
+    ["/memoria", "Memoria", "memoria", ""],
+    ["/agentes", "Agentes", "agentes", "solo-ancho"],
     ["/matriz", "Matriz", "matriz", ""],
     ["/diferencias", "Diferencias", "diferencias", "solo-ancho"],
     ["/ajustes", "Ajustes", "ajustes", ""],

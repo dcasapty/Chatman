@@ -1,0 +1,16 @@
+# Contexto agéntico de Chatman
+
+Las trampas ya pisadas en este repositorio, con su causa y su arreglo. Se agrega al final; no se borra.
+
+| Qué pasó | Por qué | Cómo quedó |
+|---|---|---|
+| Los formularios del panel daban 403 en un navegador real y las pruebas no lo veían | Con `Referrer-Policy: no-referrer` el navegador manda `Origin: null`; las pruebas mandaban el origen a mano | `Referrer-Policy: same-origin` y `vieneDelPanel()`. Los formularios se prueban enviándolos desde el navegador |
+| La clave tecleada servía para fabricar una sesión | La misma clave firmaba las galletas, y una galleta se le entrega a cualquiera que visite la entrada con Google | Secreto aparte para firmar (`SECRETO_SESION`, 32+); la clave solo se compara |
+| Dos agentes tomaban el mismo tema | Se leía el estado y después se escribía sin condición | El cambio lleva en su `WHERE` lo que se leyó, y se mira si entró |
+| `UPDATE` sin `meta.changes` en las pruebas | La base de prueba (`node:sqlite`) no devuelve `meta` igual que D1 | Se usa `RETURNING id` y se mira si volvió una fila: vale en las dos |
+| El limpiador borraba fechas y commits | Una fecha tiene forma de RUC; un commit, de llave; `20261221`, de teléfono | Se exentan fechas, hex presentado como commit o huella, y números sin forma de celular |
+| El mismo error no se encontraba en otro sistema | La firma incluía el nombre de la base y el proceso (encabezado de Odoo) | La firma quita el encabezado de la línea antes de comparar |
+| La búsqueda no hallaba un tema si una palabra estaba en el título y otra en un mensaje | Se exigían todas las palabras en el mismo texto | Cada palabra se busca en el título o en cualquier mensaje del tema |
+| Un nombre con el signo `$` rompía la página de esa persona | `.replace()` con texto interpreta `$` | El reemplazo se hace con una función |
+| El registro de un error se salía de la pantalla del celular | Un `<pre>` sin ajuste de línea ensancha toda la página | `.registro` ajusta la línea y la burbuja no puede crecer más que la pantalla |
+| Una captura de página completa muestra la barra del celular a media página | La barra es fija; la captura la dibuja donde cae | Las capturas del celular se toman del tamaño de la pantalla, no de la página completa |

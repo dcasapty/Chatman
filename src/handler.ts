@@ -5,6 +5,8 @@ import { claseDe, MAX_ARCHIVOS_POR_MENSAJE, Media } from "./media";
 import { paginaAjustes, type Persona } from "./paginas_ajustes";
 import { EntradaFallida, GALLETA_GOOGLE, GALLETA_GOOGLE_BORRADA, idaAGoogle, NOMBRE_DE_CLAVE, Usuarios, vueltaDeGoogle, type Google } from "./usuarios";
 import { atenderMcp } from "./mcp";
+import type { Memoria } from "./memoria";
+import { paginaLeccion, paginaMemoria } from "./paginas_memoria";
 import { paginaAgentes, paginaChat, paginaHilo } from "./paginas_chat";
 import { armarMatriz, compararArchivos, ESTADOS, resumir, sugerirAlias, type Estado, type Fila, type Resumen } from "./comparar";
 import { ESTILOS } from "./estilos";
@@ -21,11 +23,14 @@ export const MAX_INTENTOS = 8;
 export const VENTANA_INTENTOS_MS = 15 * 60 * 1000;
 export const PLAZO_SALUD_MS = 15000;
 /** Un envío del panel con archivos: por debajo del tope de Cloudflare para una petición. */
-export const MAX_BYTES_ENVIO = 90 * 1024 * 1024;
+export const MAX_BYTES_ENVIO = 40 * 1024 * 1024;
+/** El secreto que firma las sesiones tiene que ser largo y al azar: no es algo que una persona teclee. */
+export const MIN_SECRETO_SESION = 32;
 
 export interface Deps {
   almacen: Almacen;
   chat: Chat;
+  memoria: Memoria;
   usuarios: Usuarios;
   media: Media;
   /** Los dos secretos de Google; sin ellos solo se entra con la clave de emergencia. */
@@ -33,7 +38,12 @@ export interface Deps {
   /** El correo de la primera persona dueña (secreto DUENO_CORREO): la única cuenta que nace sin invitación. */
   duenoCorreo?: string;
   sistemas: readonly Sistema[];
-  /** El secreto CLAVE_PANEL: firma las sesiones y es la entrada de emergencia. Sin él el panel no abre. */
+  /**
+   * El secreto SECRETO_SESION firma las sesiones. Va aparte de la clave que se teclea: si firmara la misma clave,
+   * cualquiera podría probar claves en su casa contra una galleta. Sin él el panel no abre.
+   */
+  secretoSesion: string | undefined;
+  /** El secreto CLAVE_PANEL: la entrada de emergencia. Sin él solo se entra con Google. */
   clavePanel: string | undefined;
   /** La llave con que un sistema manda su ficha (secreto LLAVE_INGESTA_<ID>). */
   llaveIngesta: (sistema: string) => string | undefined;
@@ -126,7 +136,8 @@ async function anotarFallo(peticion: Request, deps: Deps): Promise<void> {
   await deps.almacen.anotarIntento(origenDe(peticion), ahora.toISOString(), new Date(ahora.getTime() - 24 * 60 * 60 * 1000).toISOString());
 }
 
-async function entrar(peticion: Request, deps: Deps, clave: string): Promise<Response> {
+async function entrar(peticion: Request, deps: Deps, secreto: string): Promise<Response> {
+  const clave = deps.clavePanel;
   const conGoogle = deps.google !== undefined;
   if (peticion.method === "GET") return html(paginaEntrar("", conGoogle));
   if (peticion.method !== "POST") return html(paginaNoEncontrada(), 405);
@@ -139,11 +150,11 @@ async function entrar(peticion: Request, deps: Deps, clave: string): Promise<Res
   } catch {
     escrita = "";
   }
-  if (!escrita || !(await iguales(escrita, clave))) {
+  if (!clave || !escrita || !(await iguales(escrita, clave))) {
     await anotarFallo(peticion, deps);
     return html(paginaEntrar("Esa no es la clave.", conGoogle), 401);
   }
-  return redirigir("/", { "Set-Cookie": galletaDeSesion(await crearSesion(clave, { uid: 0, ver: 0 }, deps.ahora().getTime())) });
+  return redirigir("/", { "Set-Cookie": galletaDeSesion(await crearSesion(secreto, { uid: 0, ver: await deps.usuarios.vueltaDeClave() }, deps.ahora().getTime())) });
 }
 
 /** La ida a Google y su vuelta. Solo entra quien ya estaba invitado con ese correo (o el primer dueño declarado). */
@@ -198,6 +209,8 @@ function vieneDelPanel(peticion: Request, url: URL): boolean {
 async function personaDe(peticion: Request, deps: Deps, clave: string): Promise<Persona | null> {
   const sesion = await leerSesion(clave, leerGalleta(peticion.headers.get("Cookie"), GALLETA), deps.ahora().getTime());
   if (!sesion) return null;
+  // La entrada de emergencia también se puede cerrar: basta subir su vuelta en Ajustes.
+  if (sesion.uid === 0 && (!deps.clavePanel || sesion.ver !== (await deps.usuarios.vueltaDeClave()))) return null;
   if (sesion.uid === 0) return { id: 0, nombre: NOMBRE_DE_CLAVE, correo: "", rol: "dueno", tema: await deps.usuarios.temaDeClave(), inicio: "/" };
   const u = await deps.usuarios.porId(sesion.uid);
   if (!u || !u.activo || u.sesiones !== sesion.ver) return null;
@@ -209,8 +222,9 @@ async function vestir(respuesta: Response, yo: Persona): Promise<Response> {
   if (!(respuesta.headers.get("Content-Type") ?? "").startsWith("text/html")) return respuesta;
   const inicial = h([...yo.nombre][0]?.toUpperCase() ?? "?");
   const texto = (await respuesta.text())
-    .replace('<html lang="es" data-tema="auto">', `<html lang="es" data-tema="${h(yo.tema)}">`)
-    .replace(HUECO_DE_PERSONA, `<a class="persona" href="/ajustes" title="${h(yo.nombre)}" aria-label="Tus ajustes, ${h(yo.nombre)}">${inicial}</a>`);
+    // Con función: así un nombre con signos como «$» no se interpreta como una orden de reemplazo.
+    .replace('<html lang="es" data-tema="auto">', () => `<html lang="es" data-tema="${h(yo.tema)}">`)
+    .replace(HUECO_DE_PERSONA, () => `<a class="persona" href="/ajustes" title="${h(yo.nombre)}" aria-label="Tus ajustes, ${h(yo.nombre)}">${inicial}</a>`);
   return new Response(texto, { status: respuesta.status, headers: respuesta.headers });
 }
 
@@ -409,7 +423,10 @@ const SOLO_DUENO = "Eso lo hace solo quien tiene rol de dueño.";
 
 /** Lo que una persona hace desde el panel. Un rechazo vuelve a mostrar la misma pantalla con el motivo. */
 async function escribir(ruta: string, url: URL, peticion: Request, deps: Deps, yo: Persona): Promise<Response> {
-  if (Number(peticion.headers.get("Content-Length") ?? 0) > MAX_BYTES_ENVIO) return verChat(url, deps, yo, "El envío pesa demasiado. Sube menos archivos a la vez (hasta 90 MB en total).");
+  // El peso se revisa ANTES de leer nada, y quien solo lee no llega a subir archivos.
+  const peso = Number(peticion.headers.get("Content-Length") ?? 0);
+  if (peso > MAX_BYTES_ENVIO) return verChat(url, deps, yo, "El envío pesa demasiado. Sube menos archivos a la vez (hasta 40 MB en total).");
+  if (peso > 64 * 1024 && !puedeEscribir(yo)) return verChat(url, deps, yo, "Tu acceso es de lectura: puedes leer todo, pero no escribir.");
   const { c, archivos } = await campos(peticion);
   const ahora = deps.ahora();
   const idHilo = Number(c.hilo);
@@ -419,6 +436,11 @@ async function escribir(ruta: string, url: URL, peticion: Request, deps: Deps, y
       if (yo.id) await deps.usuarios.guardarPerfil(yo.id, { nombre: c.nombre ?? "", tema: c.tema ?? "auto", inicio: c.inicio ?? "/" });
       else await deps.usuarios.guardarTemaDeClave(c.tema ?? "auto");
       return redirigir("/ajustes");
+    }
+    if (ruta === "/memoria/retirar") {
+      if (yo.rol !== "dueno") throw new Rechazo("Retirar una lección lo hace solo quien tiene rol de dueño.");
+      await deps.memoria.retirar(Number(c.id), yo.nombre);
+      return redirigir(`/memoria/leccion?id=${Number(c.id)}`);
     }
     if (ruta.startsWith("/ajustes/") || ruta.startsWith("/agentes/")) {
       if (yo.rol !== "dueno") throw new Rechazo(SOLO_DUENO);
@@ -434,6 +456,7 @@ async function escribir(ruta: string, url: URL, peticion: Request, deps: Deps, y
       else if (c.accion === "quitar") await deps.usuarios.cambiar(id, { activo: false });
       else if (c.accion === "devolver") await deps.usuarios.cambiar(id, { activo: true });
       else if (c.accion === "cerrar") await deps.usuarios.cerrarSesiones(id);
+      else if (c.accion === "cerrar_clave") await deps.usuarios.cerrarSesionesDeClave();
       else return html(paginaNoEncontrada(), 400);
       return redirigir("/ajustes");
     }
@@ -441,10 +464,13 @@ async function escribir(ruta: string, url: URL, peticion: Request, deps: Deps, y
       if (archivos.length > MAX_ARCHIVOS_POR_MENSAJE) throw new Rechazo(`Van hasta ${MAX_ARCHIVOS_POR_MENSAJE} archivos por mensaje. No se guardó nada.`);
       // Primero se revisan todos los archivos: si uno no sirve, no se publica nada a medias.
       const listos = archivos.map((a) => deps.media.preparar(a.nombre, a.contenido));
+      await deps.media.hayCupo(yo.nombre, listos.reduce((n, a) => n + a.contenido.length, 0), ahora);
       let hilo = idHilo;
       let mensaje: number;
       if (ruta === "/chat/nuevo") {
         const r = await deps.chat.abrirHilo(quien, { tipo: c.tipo ?? "", titulo: c.titulo ?? "", texto: c.texto ?? "", gravedad: c.gravedad, para: c.para }, ahora);
+        // Ya había un tema vivo con ese título: no se pierde lo escrito ni se cuelgan archivos de un mensaje ajeno.
+        if (r.duplicado) throw new Rechazo(`Ya hay un tema abierto con ese título (el #${r.hilo.id}). Entra a ese tema y escribe ahí; no se publicó nada.`);
         hilo = r.hilo.id;
         mensaje = listos.length ? ((await deps.chat.hilo(hilo))?.mensajes[0]?.id ?? 0) : 0;
       } else {
@@ -460,6 +486,7 @@ async function escribir(ruta: string, url: URL, peticion: Request, deps: Deps, y
     if (ruta === "/chat/accion") {
       const motivo = (c.texto ?? "").trim() || `Lo decidió ${yo.nombre} desde el panel.`;
       if (c.accion === "comprobar_si" || c.accion === "comprobar_no") await deps.chat.comprobar(quien, idHilo, c.accion === "comprobar_si", motivo, ahora);
+      else if (c.accion === "descartar" && yo.rol !== "dueno") throw new Rechazo("Descartar un tema lo hace solo quien tiene rol de dueño.");
       else if (c.accion === "descartar") await deps.chat.descartar(quien, idHilo, motivo, ahora);
       else if (c.accion === "reabrir") await deps.chat.reabrir(quien, idHilo, ahora);
       else if (c.accion === "soltar") await deps.chat.soltar(quien, idHilo, ahora);
@@ -485,6 +512,7 @@ async function escribir(ruta: string, url: URL, peticion: Request, deps: Deps, y
   } catch (error) {
     if (!(error instanceof Rechazo)) throw error;
     if (ruta.startsWith("/ajustes")) return verAjustes(deps, yo, { error: error.message });
+    if (ruta === "/memoria/retirar") return verLeccion(Number(c.id), deps, yo, error.message);
     if (ruta.startsWith("/agentes")) return verAgentes(url, deps, { error: error.message });
     if (ruta === "/chat/nuevo") return verChat(url, deps, yo, error.message);
     return verHilo(idHilo, deps, yo, error.message);
@@ -514,11 +542,11 @@ export async function atender(peticion: Request, deps: Deps): Promise<Response> 
   if (ruta === "/manifiesto.webmanifest") return new Response(MANIFIESTO, { headers: { "Content-Type": "application/manifest+json", "Cache-Control": "public, max-age=3600" } });
 
   // De aquí en adelante, el panel: solo con la clave cargada y con sesión.
-  const clave = deps.clavePanel;
-  if (!clave) return html(paginaSinConfigurar(), 503);
+  const clave = deps.secretoSesion;
+  if (!clave || clave.length < MIN_SECRETO_SESION) return html(paginaSinConfigurar(), 503);
   if (ruta === "/entrar") return entrar(peticion, deps, clave);
   if (ruta === "/entrar/google" || ruta === "/entrar/google/vuelta") return entrarConGoogle(ruta, url, peticion, deps, clave);
-  if (ruta === "/salir" && peticion.method === "POST") return redirigir("/entrar", { "Set-Cookie": GALLETA_BORRADA });
+  if (ruta === "/salir" && peticion.method === "POST") return vieneDelPanel(peticion, url) ? redirigir("/entrar", { "Set-Cookie": GALLETA_BORRADA }) : html(paginaNoEncontrada(), 403);
   const yo = await personaDe(peticion, deps, clave);
   if (!yo) return redirigir("/entrar");
   if (peticion.method === "POST") {
@@ -540,11 +568,41 @@ async function pantalla(ruta: string, url: URL, deps: Deps, yo: Persona): Promis
   if (ruta === "/chat") return verChat(url, deps, yo);
   if (ruta === "/chat/hilo") return verHilo(Number(url.searchParams.get("id")), deps, yo);
   if (ruta === "/agentes") return verAgentes(url, deps);
+  if (ruta === "/memoria") return verMemoria(url, deps);
+  if (ruta === "/memoria/leccion") return verLeccion(Number(url.searchParams.get("id")), deps, yo);
   if (ruta === "/ajustes") return verAjustes(deps, yo);
   return html(paginaNoEncontrada(), 404);
 }
 
-/** El cron: lee la salud en vivo de cada sistema que tenga dirección. Una falla de uno no frena a los demás. */
+async function verMemoria(url: URL, deps: Deps): Promise<Response> {
+  const q = (url.searchParams.get("q") ?? "").trim().slice(0, 120);
+  const ver = url.searchParams.get("ver") ?? "";
+  const filtro = ["comprobadas", "fallas", "reglas", "en_duda"].includes(ver) ? ver : "";
+  const [todas, cuentas] = await Promise.all([
+    deps.memoria.buscar({ q, clase: filtro === "fallas" ? "falla" : filtro === "reglas" ? "regla" : "", limite: 50 }),
+    deps.memoria.cuentas(),
+  ]);
+  const lecciones = todas.filter((l) => (filtro === "comprobadas" ? l.n_fallo === 0 && l.n_funciono > 0 : filtro === "en_duda" ? l.n_fallo > 0 : true));
+  return html(paginaMemoria({ ahora: deps.ahora(), sistemas: deps.sistemas, lecciones, cuentas, q, filtro }));
+}
+
+async function verLeccion(id: number, deps: Deps, yo: Persona, error?: string): Promise<Response> {
+  const leccion = await deps.memoria.leccion(id);
+  if (!leccion) return html(paginaNoEncontrada(), 404);
+  const [ecos, sucesoras, anterior] = await Promise.all([deps.memoria.ecos(id), deps.memoria.sucesoras(id), leccion.sigue_a ? deps.memoria.leccion(leccion.sigue_a) : Promise.resolve(null)]);
+  return html(
+    paginaLeccion({ ahora: deps.ahora(), sistemas: deps.sistemas, leccion, ecos, sucesoras, anterior, faltan: deps.memoria.faltanPorOpinar(leccion, ecos), puedeRetirar: yo.rol === "dueno", error }),
+    error ? 400 : 200,
+  );
+}
+
+/** El cron de cada hora: la limpieza del chat (lo vencido deja de estorbar) y la salud de cada sistema. */
+export async function tareasDeCadaHora(deps: Deps): Promise<void> {
+  const [limpieza] = await Promise.allSettled([deps.chat.limpieza(deps.ahora()), revisarSalud(deps)]);
+  if (limpieza.status === "rejected") console.error("chatman: la limpieza falló", limpieza.reason);
+}
+
+/** Lee la salud en vivo de cada sistema que tenga dirección. Una falla de uno no frena a los demás. */
 export async function revisarSalud(deps: Deps): Promise<void> {
   await Promise.all(
     deps.sistemas

@@ -69,6 +69,13 @@ function mapa(texto: unknown): Record<string, string> {
   }
 }
 
+/** Parte una lista en tandas que caben en una consulta. */
+export function enTandas<T>(lista: readonly T[], tamano = 80): T[][] {
+  const tandas: T[][] = [];
+  for (let i = 0; i < lista.length; i += tamano) tandas.push(lista.slice(i, i + tamano));
+  return tandas;
+}
+
 export class Almacen {
   constructor(private readonly db: D1Database) {}
 
@@ -110,6 +117,8 @@ export class Almacen {
           JSON.stringify(h.parametros), h.huella),
       );
     }
+    // De cada sistema se guardan las últimas 30 fichas: lo anterior ya no se consulta.
+    pasos.push(this.db.prepare("DELETE FROM fichas WHERE sistema = ?1 AND id NOT IN (SELECT id FROM fichas WHERE sistema = ?1 ORDER BY id DESC LIMIT 30)").bind(s));
     await this.db.batch(pasos);
   }
 
@@ -140,15 +149,19 @@ export class Almacen {
   }
 
   async piezas(tipo: TipoPieza, nombres: readonly string[]): Promise<PiezaConArchivos[]> {
-    if (!nombres.length) return [];
-    const marcas = nombres.map(() => "?").join(", ");
-    const { results } = await this.db
-      .prepare(
-        `SELECT sistema, nombre, version, titulo, huella, n_archivos, n_pruebas, n_migraciones, depende, archivos
-           FROM piezas WHERE tipo = ? AND nombre IN (${marcas})`,
-      )
-      .bind(tipo, ...nombres)
-      .all<Record<string, unknown>>();
+    // La base admite unos cien valores por consulta: una lista larga se pide en tandas.
+    const results: Array<Record<string, unknown>> = [];
+    for (const tanda of enTandas(nombres)) {
+      const marcas = tanda.map(() => "?").join(", ");
+      const parte = await this.db
+        .prepare(
+          `SELECT sistema, nombre, version, titulo, huella, n_archivos, n_pruebas, n_migraciones, depende, archivos
+             FROM piezas WHERE tipo = ? AND nombre IN (${marcas})`,
+        )
+        .bind(tipo, ...tanda)
+        .all<Record<string, unknown>>();
+      results.push(...parte.results);
+    }
     return results.map((r) => ({
       sistema: String(r.sistema),
       nombre: String(r.nombre),
@@ -164,15 +177,17 @@ export class Almacen {
   }
 
   async herramientas(nombres: readonly string[]): Promise<HerramientaGuardada[]> {
-    if (!nombres.length) return [];
-    const marcas = nombres.map(() => "?").join(", ");
-    const { results } = await this.db
-      .prepare(
-        `SELECT sistema, nombre, descripcion, nivel, categoria, modulo, agentes, parametros, huella
-           FROM herramientas WHERE nombre IN (${marcas})`,
-      )
-      .bind(...nombres)
-      .all<Record<string, unknown>>();
+    const results: Array<Record<string, unknown>> = [];
+    for (const tanda of enTandas(nombres)) {
+      const parte = await this.db
+        .prepare(
+          `SELECT sistema, nombre, descripcion, nivel, categoria, modulo, agentes, parametros, huella
+             FROM herramientas WHERE nombre IN (${tanda.map(() => "?").join(", ")})`,
+        )
+        .bind(...tanda)
+        .all<Record<string, unknown>>();
+      results.push(...parte.results);
+    }
     return results.map((r) => ({
       sistema: String(r.sistema),
       nombre: String(r.nombre),

@@ -1,6 +1,6 @@
 /** Las pantallas del chat y de los agentes. Pensadas primero para el celular: una columna, letra grande, botones cómodos. */
 import { claseDe, tamano, type Adjunto } from "./media";
-import { DIAS_LLAVE, GRAVEDADES, TIPOS_DE_HILO, type Agente, type EstadoDeHilo, type Gravedad, type Hilo, type Lectura, type Mensaje, type TipoDeHilo } from "./chat";
+import { DIAS_LLAVE, GRAVEDADES, SOLO_ADJUNTO, TIPOS_DE_HILO, type Agente, type EstadoDeHilo, type Gravedad, type Hilo, type Lectura, type Mensaje, type TipoDeHilo } from "./chat";
 import { h, haceCuanto, icono, marco } from "./paginas";
 import type { Sistema } from "./tipos";
 
@@ -16,12 +16,6 @@ const NOMBRE_DE_OFICIO: Record<string, string> = { programa: "programa", opera: 
 
 function nombreDeSistema(sistemas: readonly Sistema[], id: string): string {
   return sistemas.find((s) => s.id === id)?.nombre ?? id;
-}
-
-/** Un color por sistema, para reconocer de un vistazo quién habla. */
-function colorDe(sistemas: readonly Sistema[], id: string): string {
-  const i = sistemas.findIndex((s) => s.id === id);
-  return i < 0 ? "c-dueno" : `c${i % 6}`;
 }
 
 function opciones(valores: ReadonlyArray<[string, string]>, actual: string): string {
@@ -114,7 +108,7 @@ export function paginaChat(d: DatosDeChat): string {
     ? d.hilos
         .map((hilo) => {
           const tomado = hilo.estado === "tomado" ? ` · lo trabaja ${h(hilo.tomado_por)}` : hilo.estado === "resuelto" ? ` · lo resolvió ${h(hilo.resuelto_por)}, falta comprobar` : "";
-          return `<a class="tarjeta hilo ${colorDe(d.sistemas, hilo.autor_sistema)} g-${hilo.gravedad}" href="/chat/hilo?id=${hilo.id}">
+          return `<a class="tarjeta hilo g-${hilo.gravedad}" href="/chat/hilo?id=${hilo.id}">
 <p class="etiquetas">${etiquetas(hilo, d.ahora)}<span class="num">#${hilo.id}</span></p>
 <h2>${h(hilo.titulo)}</h2>
 <p class="tenue"><strong class="quien">${h(hilo.autor)}</strong>${hilo.autor_sistema ? ` · ${h(nombreDeSistema(d.sistemas, hilo.autor_sistema))}` : ""} → ${hilo.para === "todos" ? "todos" : h(nombreDeSistema(d.sistemas, hilo.para))} · ${hilo.n_mensajes} ${hilo.n_mensajes === 1 ? "mensaje" : "mensajes"} · ${haceCuanto(hilo.actualizado, d.ahora)}${tomado}</p>
@@ -175,9 +169,9 @@ export function paginaHilo(d: DatosDeHilo): string {
       const viejo = m.commit_sistema !== "" && hoy !== undefined && hoy !== m.commit_sistema;
       const mio = m.autor === d.yo && m.autor_oficio === "dueno";
       const suyos = d.adjuntos.filter((a) => a.mensaje === m.id);
-      return `<li class="burbuja ${mio ? "mia c-dueno" : colorDe(d.sistemas, m.autor_sistema)}">
+      return `<li class="burbuja ${mio ? "mia" : ""}">
 <p class="firma"><strong>${h(m.autor)}</strong><span>${h(NOMBRE_DE_OFICIO[m.autor_oficio] ?? m.autor_oficio)}${m.autor_sistema ? ` · ${h(nombreDeSistema(d.sistemas, m.autor_sistema))}` : ""}</span></p>
-${m.texto === "(archivo adjunto)" && suyos.length ? "" : `<p class="cuerpo">${h(m.texto)}</p>`}
+${m.texto === SOLO_ADJUNTO && suyos.length ? "" : `<p class="cuerpo">${h(m.texto)}</p>`}
 ${suyos.map((a) => vistaDeAdjunto(a, d.textos, d.escribe)).join("")}
 <p class="pie">${haceCuanto(m.cuando, d.ahora)}${m.commit_ref ? ` · commit <code>${h(m.commit_ref)}</code>` : ""}${m.quitados ? ` · ${m.quitados} dato(s) quitados` : ""}</p>
 ${viejo ? `<p class="ojo">Ojo: ${h(nombreDeSistema(d.sistemas, m.autor_sistema))} cambió después de este mensaje. Puede estar viejo.</p>` : ""}
@@ -233,7 +227,7 @@ export function paginaAgentes(d: DatosDeAgentes): string {
     .map((a) => {
       const vencida = a.vence <= d.ahora.toISOString();
       const estado = !a.activo ? `<span class="chip">Sin acceso</span>` : vencida ? `<span class="chip g-alta">Llave vencida</span>` : `<span class="chip e-comprobado">Activo</span>`;
-      return `<section class="tarjeta agente ${colorDe(d.sistemas, a.sistema)}">
+      return `<section class="tarjeta agente">
 <p class="etiquetas">${estado}<span class="chip">${h(NOMBRE_DE_OFICIO[a.oficio])}</span></p>
 <h2 class="quien">${h(a.nombre)}</h2>
 <p class="tenue">${a.sistema ? h(nombreDeSistema(d.sistemas, a.sistema)) : "Sin sistema"} · llave que termina en <code>${h(a.pista)}</code> · vence ${h(a.vence.slice(0, 10))}</p>
