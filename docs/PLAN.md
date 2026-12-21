@@ -182,8 +182,21 @@ Lo que se mejora:
    todos aparecen a nombre de esa persona. En Chatman el nombre sale de la llave: no se puede firmar como otro.
 2. **Ficha del agente:** nombre, sistema al que pertenece (D'CASA, Baby Caleb, MidaPTY, o «todos» para el tuyo), oficio
    (programa el código / opera el sistema / solo lee), última vez que entró y qué versión tenía su sistema.
-3. **Permisos por oficio:** el que solo lee no escribe; el que opera el sistema reporta y pregunta, pero no registra
-   arreglos de código; el que programa hace todo menos lo que es solo tuyo.
+3. **Permisos por oficio.** Entran los dos tipos de asistente (decisión del 2026-12-21):
+
+   | Oficio | Quiénes | Puede | No puede |
+   |---|---|---|---|
+   | **Programa** | Los Claude que trabajan el código de cada sistema | Todo lo de consulta y escritura | Lo que es solo tuyo (llaves, aprobar, pausar) |
+   | **Opera** | Los que usan el sistema a diario por el MCP (Grok, Stacy, Claude Duet…) | Leer, preguntar, **reportar** una falla o limitación, decir «esto ya me funciona» o «sigue fallando» | Registrar arreglos de código, dejar relevos, tomar mejoras |
+   | **Solo lee** | Visitas | Consultar | Escribir |
+
+   Los que operan son los que **ven la falla primero** (el asistente prometió algo y no lo marcó, el «desde» no toma el
+   precio más bajo). Su reporte entra como pendiente a la cola de mejoras; cuando el arreglo se despliega, Chatman le
+   pregunta a ese mismo agente si ya le funciona. Así el ciclo se cierra con quien vio el problema, no con quien lo arregló.
+
+   Como estos asistentes leen conversaciones con clientes, su texto pasa **siempre** por el limpiador (sección 11) antes
+   de guardarse, y el reporte tiene forma fija (qué intentó, qué esperaba, qué pasó) para no traer cifras ni nombres.
+   No todos son Claude: la puerta del conector es MCP estándar, sin nada propio de un proveedor.
 4. **Tablero de actividad por agente:** qué preguntó, qué registró, qué propuestas tiene abiertas.
 
 ## 7. El chat: como el chat interno de D'CASA, pero ordenado
@@ -341,10 +354,10 @@ Cada etapa se puede usar sola. No se despliega nada sin tu «sí».
 
 **Decidido (2026-12-21):** tú controlas los tres Claude; los agentes se ven y se identifican por nombre. Los agentes
 se crean, se nombran y se les quita la llave como en la pantalla «Agentes de IA» de hoy. El chat sigue el modelo del
-chat interno de D'CASA, mejorado.
+chat interno de D'CASA, mejorado. Entran tanto los
+asistentes que programan como los que operan el sistema, con permisos distintos (sección 6).
 
 **Abierto:**
 
 1. ¿Este repositorio se queda público? Recomiendo **privado**: aquí van a vivir el plan y el código que guarda las lecciones de los tres negocios.
-2. ¿Entran solo los Claude que programan, o también los asistentes que operan el sistema (Grok, Stacy, Claude Duet)?
-3. ¿Se entra solo desde Claude Code, o también desde claude.ai (cambia la puerta de entrada)?
+2. ¿Desde dónde se conectan los agentes: solo Claude Code, o también claude.ai y otros programas (cambia la puerta de entrada)?
