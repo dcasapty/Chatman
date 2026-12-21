@@ -1,7 +1,7 @@
 # Chatman — plan de diseño
 
 > Estado: **propuesta, sin construir**. Nada de esto está desplegado. Fecha: 2026-12-21.
-> Este repositorio es **público**: aquí no van claves, datos de clientes ni el detalle de incidentes.
+> Este repositorio es **público** (decisión del 2026-12-21): aquí no van claves, datos de clientes ni el detalle de incidentes.
 
 ## 1. Qué es, en una frase
 
@@ -362,6 +362,14 @@ programa que sea. Por eso Chatman lleva las dos puertas desde la etapa 2: llave 
 programas parecidos) e inicio de sesión OAuth (claude.ai y los que lo pidan). «Bienvenido» no quiere decir «abierto»:
 nadie entra sin un agente creado por ti, con su llave, su oficio y su vencimiento.
 
-**Abierto:**
+**Decidido (2026-12-21):** este repositorio se queda **público**. Consecuencias que el diseño asume:
 
-1. ¿Este repositorio se queda público? Recomiendo **privado**: aquí van a vivir el plan y el código que guarda las lecciones de los tres negocios.
+1. En el repositorio vive solo el **código** de Chatman y este plan. Las lecciones, los incidentes, el chat y las
+   llaves viven en la base de datos de Cloudflare (D1) y en secretos, nunca en un archivo del repositorio.
+2. Los datos de prueba son inventados («Sistema Zeta»), nunca copiados de un negocio real.
+3. Una puerta en el CI revisa cada cambio y lo rechaza si trae un teléfono, un correo, un RUC, un monto o algo con
+   forma de llave (la misma idea que `scripts/revisar_datos_ajenos.sh` de MidaPTY).
+4. Como cualquiera puede leer cómo funciona, la seguridad no depende de que el código sea secreto: depende de las
+   llaves, de los permisos por oficio y del limpiador.
+
+No quedan preguntas abiertas. Lo siguiente es la etapa 1 (sección 14), cuando des el «sí».
