@@ -1,0 +1,98 @@
+/** La pantalla de Ajustes: lo propio de cada persona (nombre, tema, pantalla de entrada) y, para quien es dueño, las personas. */
+import { h, haceCuanto, marco } from "./paginas";
+import type { Rol, Usuario } from "./usuarios";
+
+export const NOMBRE_DE_ROL: Record<Rol, string> = { dueno: "Dueño", supervisor: "Supervisor", lector: "Solo lee" };
+const NOMBRE_DE_TEMA: Array<[string, string]> = [["auto", "Automático (sigue al teléfono)"], ["claro", "Claro"], ["oscuro", "Oscuro"]];
+
+/** Quien está mirando el panel. `id` 0 = entró con la clave de emergencia. */
+export interface Persona {
+  id: number;
+  nombre: string;
+  correo: string;
+  rol: Rol;
+  tema: string;
+  inicio: string;
+}
+
+export interface DatosDeAjustes {
+  yo: Persona;
+  personas: readonly Usuario[];
+  conGoogle: boolean;
+  conMedia: boolean;
+  hayDuenoDeclarado: boolean;
+  ahora: Date;
+  error?: string;
+  aviso?: string;
+}
+
+function opciones(lista: ReadonlyArray<[string, string]>, actual: string): string {
+  return lista.map(([valor, texto]) => `<option value="${h(valor)}"${valor === actual ? " selected" : ""}>${h(texto)}</option>`).join("");
+}
+
+export function paginaAjustes(d: DatosDeAjustes): string {
+  const { yo } = d;
+  const temas = `<fieldset class="ancho opciones"><legend>Tema</legend>${NOMBRE_DE_TEMA.map(
+    ([valor, texto]) => `<label><input type="radio" name="tema" value="${valor}"${valor === yo.tema ? " checked" : ""}><span>${texto}</span></label>`,
+  ).join("")}</fieldset>`;
+  const perfil = `<section class="tarjeta">
+<h2>Tú</h2>
+<p class="tenue">${yo.id ? `Entraste con Google como <strong>${h(yo.correo)}</strong>.` : "Entraste con la clave de emergencia. Esta entrada no tiene nombre propio: en el chat firma «Dueño»."} Rol: <strong>${NOMBRE_DE_ROL[yo.rol]}</strong>.</p>
+<form method="post" action="/ajustes/perfil">
+${yo.id ? `<label class="ancho">Cómo firmas en el chat <input name="nombre" value="${h(yo.nombre)}" maxlength="40" required></label>` : ""}
+${temas}
+${yo.id ? `<label class="ancho">Al entrar, abrir <select name="inicio">${opciones([["/", "Inicio (cómo están los sistemas)"], ["/chat", "Chat (lo que hablan los agentes)"]], yo.inicio)}</select></label>` : ""}
+<button>Guardar</button>
+</form>
+</section>`;
+
+  const estado = `<section class="tarjeta">
+<h2>Qué está conectado</h2>
+<ul class="lista">
+<li><span class="chip ${d.conGoogle ? "e-comprobado" : "g-alta"}">${d.conGoogle ? "Listo" : "Falta"}</span> Entrar con Google${d.conGoogle ? "" : ": faltan los dos secretos de Google (docs/DESPLIEGUE.md)."}</li>
+<li><span class="chip ${d.conMedia ? "e-comprobado" : "g-alta"}">${d.conMedia ? "Listo" : "Falta"}</span> Archivos y capturas (R2)${d.conMedia ? "" : ": falta conectar el depósito de R2."}</li>
+<li><span class="chip ${d.hayDuenoDeclarado ? "e-comprobado" : "g-alta"}">${d.hayDuenoDeclarado ? "Listo" : "Falta"}</span> Correo de la primera persona dueña${d.hayDuenoDeclarado ? "" : ": falta el secreto DUENO_CORREO."}</li>
+</ul>
+</section>`;
+
+  const personas = yo.rol !== "dueno"
+    ? ""
+    : `<h2 class="seccion">Personas</h2>
+<p class="entrada">Solo entra quien esté en esta lista, con ese correo de Google exacto. Tener una cuenta de Google no basta.</p>
+${d.personas
+  .map(
+    (p) => `<section class="tarjeta agente">
+<p class="etiquetas"><span class="chip ${p.activo ? "e-comprobado" : ""}">${p.activo ? "Con acceso" : "Sin acceso"}</span><span class="chip">${NOMBRE_DE_ROL[p.rol]}</span></p>
+<h2 class="quien">${h(p.nombre)}</h2>
+<p class="tenue">${h(p.correo)} · ${p.ultimo_ingreso ? `entró ${haceCuanto(p.ultimo_ingreso, d.ahora)}` : "todavía no ha entrado"}</p>
+<div class="botones">
+<form method="post" action="/ajustes/persona"><input type="hidden" name="id" value="${p.id}"><select name="rol" aria-label="Rol">${opciones([["dueno", "Dueño"], ["supervisor", "Supervisor"], ["lector", "Solo lee"]], p.rol)}</select><button class="suave" name="accion" value="rol">Cambiar rol</button></form>
+<form method="post" action="/ajustes/persona"><input type="hidden" name="id" value="${p.id}">${
+      p.activo ? `<button class="suave" name="accion" value="quitar">Quitar acceso</button>` : `<button class="suave" name="accion" value="devolver">Devolver acceso</button>`
+    }<button class="suave" name="accion" value="cerrar">Cerrar sus sesiones</button></form>
+</div>
+</section>`,
+  )
+  .join("\n")}
+<details class="tarjeta nuevo"${d.personas.length ? "" : " open"}>
+<summary>Invitar a una persona</summary>
+<form method="post" action="/ajustes/invitar">
+<label class="ancho">Correo de Google <input name="correo" type="email" maxlength="254" required autocomplete="off"></label>
+<label>Cómo firma <input name="nombre" maxlength="40" required></label>
+<label>Rol <select name="rol">${opciones([["supervisor", "Supervisor: lee todo y escribe en el chat"], ["lector", "Solo lee"], ["dueno", "Dueño: todo, también personas y agentes"]], "supervisor")}</select></label>
+<button>Invitar</button>
+</form>
+</details>`;
+
+  return marco(
+    "Ajustes",
+    "/ajustes",
+    `<h1>Ajustes</h1>
+${d.error ? `<p class="aviso" role="alert">${h(d.error)}</p>` : ""}
+${d.aviso ? `<p class="aviso bien" role="status">${h(d.aviso)}</p>` : ""}
+${perfil}
+${personas}
+${yo.rol === "dueno" ? estado : ""}
+<form class="salir" method="post" action="/salir"><button class="suave">Cerrar sesión</button></form>`,
+  );
+}

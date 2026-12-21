@@ -1,4 +1,4 @@
-/** La sesión del panel: una galleta firmada (HMAC), sin guardar nada en la base. */
+/** La sesión del panel: una galleta firmada (HMAC). Dice quién es; si sigue teniendo acceso se mira en la base cada vez. */
 
 export const GALLETA = "__Host-chatman";
 export const DURACION_MS = 12 * 60 * 60 * 1000;
@@ -11,7 +11,7 @@ function aBase64Url(bytes: ArrayBuffer): string {
   return btoa(binario).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
-async function firmar(clave: string, texto: string): Promise<string> {
+export async function firmar(clave: string, texto: string): Promise<string> {
   const llave = await crypto.subtle.importKey("raw", codificador.encode(clave), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   return aBase64Url(await crypto.subtle.sign("HMAC", llave, codificador.encode(texto)));
 }
@@ -32,17 +32,26 @@ export async function iguales(a: string, b: string): Promise<boolean> {
   return diferencia === 0;
 }
 
-export async function crearSesion(clavePanel: string, ahoraMs: number): Promise<string> {
-  const vence = String(ahoraMs + DURACION_MS);
-  return `${vence}.${await firmar(clavePanel, `sesion-chatman:${vence}`)}`;
+/** Quién es el dueño de la sesión: el número de la persona (0 = entró con la clave de emergencia) y su vuelta de sesiones. */
+export interface Sesion {
+  uid: number;
+  ver: number;
 }
 
-export async function sesionValida(clavePanel: string, valor: string | undefined, ahoraMs: number): Promise<boolean> {
-  if (!valor) return false;
-  const [vence, firma, ...resto] = valor.split(".");
-  if (resto.length || !/^\d{1,16}$/.test(vence ?? "") || !firma) return false;
-  if (Number(vence) <= ahoraMs) return false;
-  return iguales(firma, await firmar(clavePanel, `sesion-chatman:${vence}`));
+export async function crearSesion(clavePanel: string, sesion: Sesion, ahoraMs: number): Promise<string> {
+  const cuerpo = `${sesion.uid}.${sesion.ver}.${ahoraMs + DURACION_MS}`;
+  return `${cuerpo}.${await firmar(clavePanel, `sesion-chatman:${cuerpo}`)}`;
+}
+
+export async function leerSesion(clavePanel: string, valor: string | undefined, ahoraMs: number): Promise<Sesion | null> {
+  if (!valor) return null;
+  const partes = valor.split(".");
+  if (partes.length !== 4) return null;
+  const [uid, ver, vence, firma] = partes;
+  if (![uid, ver, vence].every((n) => /^\d{1,16}$/.test(n)) || !firma) return null;
+  if (Number(vence) <= ahoraMs) return null;
+  if (!(await iguales(firma, await firmar(clavePanel, `sesion-chatman:${uid}.${ver}.${vence}`)))) return null;
+  return { uid: Number(uid), ver: Number(ver) };
 }
 
 export function leerGalleta(cabecera: string | null, nombre: string): string | undefined {

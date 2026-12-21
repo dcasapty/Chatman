@@ -441,3 +441,7 @@ nadie entra sin un agente creado por ti, con su llave, su oficio y su vencimient
    llaves, de los permisos por oficio y del limpiador.
 
 No quedan preguntas abiertas. Lo siguiente es la etapa 1 (sección 14), cuando des el «sí».
+
+## Personas, archivos y tema (2026-12-21)
+
+Pedido del dueño: varias personas con Google, envío de capturas y media por R2, tema claro y oscuro automático, ajustes por persona e iconos propios. Ya está construido y probado en local; el detalle y los peores casos están en `docs/COMUNICACION.md`. En celular el menú va al pie, como en una aplicación, y el panel se puede agregar a la pantalla de inicio. Sigue pendiente: la puerta OAuth para agentes desde claude.ai, crear sistemas desde el panel, avisos al teléfono, Versiones y la carga de bitácoras.

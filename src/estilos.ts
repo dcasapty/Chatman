@@ -37,6 +37,16 @@ export const LENTES =
   lente("liquido-suave", "0.005 0.012", [56, 40, 24], false) +
   `</svg>`;
 
+/** El tema claro: los mismos tres colores, con el naranja y el aguamarina más hondos para que se lean sobre claro. */
+const CLARO = `color-scheme:light;
+--fondo:#e9e9e6;--tinta:#191a1b;--tenue:#5c5e61;--apagado:#8a8c8f;
+--naranja:#c2540a;--agua:#0b7a6e;
+--liquido:linear-gradient(155deg,rgba(255,255,255,.86),rgba(255,255,255,.52) 62%);
+--gota:inset 0 30px 36px -32px rgba(255,255,255,1),inset 0 -22px 30px -28px rgba(0,0,0,.07);
+--hueco:rgba(0,0,0,.055);--hueco-fuerte:rgba(0,0,0,.09);--hundido:inset 0 10px 14px -12px rgba(0,0,0,.16),inset 0 -12px 16px -16px rgba(255,255,255,.9);
+--raya:rgba(0,0,0,.09);--toque:rgba(0,0,0,.07);--velo:rgba(255,255,255,.5);--solido:#f6f6f4;--sobre-naranja:#fff;
+--barra:linear-gradient(155deg,rgba(255,255,255,.72),rgba(246,246,244,.56));--barra-movil:linear-gradient(155deg,rgba(255,255,255,.90),rgba(246,246,244,.80))`;
+
 export const ESTILOS = `
 /* Tres colores y nada más: gris (fondo y texto), naranja (lo que pide atención y la acción) y aguamarina (lo que
    está bien y lo que se puede tocar). Las superficies no tienen borde: son líquido abierto sobre el gris. */
@@ -46,7 +56,12 @@ export const ESTILOS = `
 --liquido:linear-gradient(155deg,rgba(255,255,255,.075),rgba(255,255,255,.028) 62%);
 /* El volumen de una gota: luz suave por dentro, arriba y abajo. No es un borde: no dibuja ninguna línea. */
 --gota:inset 0 30px 36px -32px rgba(255,255,255,.20),inset 0 -22px 30px -28px rgba(255,255,255,.07);
---hueco:rgba(0,0,0,.26);--raya:rgba(255,255,255,.06);--radio:28px}
+--hueco:rgba(0,0,0,.26);--hueco-fuerte:rgba(0,0,0,.4);--hundido:inset 0 12px 16px -14px rgba(0,0,0,.6),inset 0 -14px 18px -18px rgba(255,255,255,.10);
+--raya:rgba(255,255,255,.06);--toque:rgba(255,255,255,.09);--velo:rgba(255,255,255,.03);--solido:#202123;--sobre-naranja:#1a1209;
+--barra:linear-gradient(155deg,rgba(38,39,41,.74),rgba(30,31,32,.60));--barra-movil:linear-gradient(155deg,rgba(34,35,37,.88),rgba(28,29,30,.78));--radio:28px}
+/* Tema: automático sigue al teléfono; claro u oscuro lo fija la persona en Ajustes. */
+:root[data-tema=claro]{${CLARO}}
+@media (prefers-color-scheme:light){:root[data-tema=auto]{${CLARO}}}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%;background:var(--fondo)}
 body{margin:0;min-height:100vh;font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--tinta);background:var(--fondo);-webkit-font-smoothing:antialiased}
@@ -66,7 +81,7 @@ strong{font-weight:600}
    dónde traer lo que dobla y no deja un hueco en la orilla. */
 nav,.marca{isolation:isolate;background:none;-webkit-backdrop-filter:none;backdrop-filter:none}
 nav::before,.marca::after{content:"";position:absolute;inset:-48px;z-index:-1;pointer-events:none;clip-path:inset(48px round 999px);
-background:linear-gradient(155deg,rgba(38,39,41,.74),rgba(30,31,32,.60));
+background:var(--barra);
 backdrop-filter:url(#liquido) blur(1.5px) saturate(170%) brightness(1.1)}
 }
 @media (prefers-reduced-motion:reduce){@supports (backdrop-filter:url(#a)){nav::before,.marca::after{backdrop-filter:url(#liquido-quieto) blur(1.5px) saturate(170%) brightness(1.1)}}}
@@ -78,9 +93,9 @@ backdrop-filter:url(#liquido) blur(1.5px) saturate(170%) brightness(1.1)}
 .marca::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:10px;background:var(--naranja)}
 nav{display:flex;flex-wrap:nowrap;align-items:center;gap:2px;padding:5px;border-radius:999px;flex:1;min-width:0}
 nav ul{display:flex;flex-wrap:nowrap;gap:2px;list-style:none;margin:0;padding:0;flex:1;min-width:0;white-space:nowrap;overflow-x:auto;scrollbar-width:none}
-nav a{display:block;color:var(--tenue);padding:7px 15px;border-radius:999px;transition:color .2s,background .2s}
+nav a{display:flex;align-items:center;gap:7px;color:var(--tenue);padding:7px 14px;border-radius:999px;transition:color .2s,background .2s}
 nav a:hover{color:var(--tinta);text-decoration:none}
-nav a[aria-current=page]{color:var(--tinta);font-weight:600;background:rgba(255,255,255,.1)}
+nav a[aria-current=page]{color:var(--tinta);font-weight:600;background:var(--toque)}
 nav form{margin:0}
 .enlace{background:none;color:var(--tenue);font:inherit;font-weight:400;cursor:pointer;padding:7px 15px;border-radius:999px;min-height:0}
 .enlace:hover{color:var(--tinta);background:none}
@@ -128,16 +143,16 @@ progress::-moz-progress-bar{background:var(--agua);border-radius:99px}
 .filtros{display:flex;flex-wrap:wrap;align-items:end;gap:14px;border-radius:var(--radio);padding:20px 24px;margin:0 0 16px}
 .filtros label,.angosta label{display:flex;flex-direction:column;gap:6px;font-size:.8rem;color:var(--tenue)}
 select,input,textarea{font:inherit;color:var(--tinta);background:var(--hueco);border:0;border-radius:14px;padding:9px 13px;min-height:44px;max-width:100%;transition:background .2s}
-select:focus,input:focus,textarea:focus{background:rgba(0,0,0,.4)}
+select:focus,input:focus,textarea:focus{background:var(--hueco-fuerte)}
 input::placeholder{color:var(--apagado)}
-option{background:#1d1e20;color:var(--tinta)}
+option{background:var(--solido);color:var(--tinta)}
 textarea{width:100%;resize:vertical;min-height:92px}
-button{font:inherit;font-weight:600;color:#1a1209;background:var(--naranja);border:0;border-radius:999px;padding:10px 22px;min-height:44px;cursor:pointer;transition:opacity .2s,transform .2s}
+button{font:inherit;font-weight:600;color:var(--sobre-naranja);background:var(--naranja);border:0;border-radius:999px;padding:10px 22px;min-height:44px;cursor:pointer;transition:opacity .2s,transform .2s}
 button:hover{opacity:.88}
 button:active{transform:scale(.98)}
-button.suave{background:rgba(255,255,255,.08);color:var(--tinta)}
+button.suave{background:var(--toque);color:var(--tinta)}
 .angosta form{display:flex;flex-direction:column;gap:14px;margin-top:8px}
-.aviso{color:var(--naranja);background:rgba(255,140,66,.09);border-radius:16px;padding:12px 16px}
+.aviso{color:var(--naranja);background:color-mix(in srgb,var(--naranja) 10%,transparent);border-radius:16px;padding:12px 16px}
 
 /* ---- Tablas ---- */
 .desliza{overflow-x:auto;border-radius:var(--radio);margin:0 0 16px}
@@ -179,7 +194,7 @@ a.hilo h2{font-size:1.15rem;margin:8px 0;line-height:1.3}
 .volver{margin:6px 0 12px}
 .conversacion{list-style:none;margin:26px 0;padding:0;display:flex;flex-direction:column;gap:10px}
 .burbuja{max-width:min(680px,90%);align-self:flex-start;padding:15px 20px;border-radius:26px 26px 26px 8px;background:var(--liquido)}
-.burbuja.mia{align-self:flex-end;border-radius:26px 26px 8px 26px;background:rgba(255,140,66,.13)}
+.burbuja.mia{align-self:flex-end;border-radius:26px 26px 8px 26px;background:color-mix(in srgb,var(--naranja) 14%,transparent)}
 .burbuja p{margin:0}
 .firma{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;font-size:.8rem;color:var(--tenue)}
 .firma strong{color:var(--agua);font-size:.92rem}
@@ -194,7 +209,7 @@ a.hilo h2{font-size:1.15rem;margin:8px 0;line-height:1.3}
 .pausa p{margin:0;color:var(--tenue)}
 .responder input,.nuevo input{width:100%}
 .botones{display:flex;flex-wrap:wrap;gap:8px}
-.botones form{margin:0}
+.botones form{margin:0;display:flex;flex-wrap:wrap;gap:8px}
 .nuevo{padding:18px 26px}
 .nuevo summary{font-weight:600}
 .nuevo form{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin:16px 0 6px;align-items:end}
@@ -207,11 +222,11 @@ a.hilo h2{font-size:1.15rem;margin:8px 0;line-height:1.3}
 
 /* ---- Más líquido: todo lo que se toca tiene volumen de gota y cambia de forma al pasar por encima ---- */
 .burbuja,.cifras span,nav a[aria-current=page],button.suave,select,input,textarea{box-shadow:var(--gota)}
-select,input,textarea{box-shadow:inset 0 12px 16px -14px rgba(0,0,0,.6),inset 0 -14px 18px -18px rgba(255,255,255,.10)}
+select,input,textarea{box-shadow:var(--hundido)}
 button{box-shadow:inset 0 14px 16px -12px rgba(255,255,255,.55),inset 0 -12px 14px -12px rgba(120,50,0,.45)}
 button.suave{box-shadow:var(--gota);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
 .enlace{box-shadow:none}
-.cifras span{padding:14px 16px;border-radius:22px;background:rgba(255,255,255,.03)}
+.cifras span{padding:14px 16px;border-radius:22px;background:var(--velo)}
 .tarjeta,.burbuja,button,nav a{transition:border-radius .6s cubic-bezier(.34,1.56,.64,1),transform .35s cubic-bezier(.34,1.56,.64,1),opacity .2s,color .2s,background .2s}
 a.hilo:hover,a.franja:hover{border-radius:36px 24px 34px 26px;transform:translateY(-2px) scale(1.006)}
 button:hover{border-radius:26px 999px 999px 26px}
@@ -220,9 +235,62 @@ button:active{transform:scale(.96)}
 .burbuja.mia{box-shadow:inset 0 30px 36px -32px rgba(255,190,140,.30),inset 0 -22px 30px -28px rgba(255,140,66,.12)}
 progress{height:6px;box-shadow:inset 0 2px 3px rgba(0,0,0,.5)}
 progress::-webkit-progress-value{box-shadow:inset 0 2px 2px rgba(255,255,255,.5)}
-@media (max-width:640px){main{padding:14px 14px 56px}.cabecera{padding:10px 14px;gap:8px}.marca{padding:8px 14px;font-size:1.05rem}nav{flex:1 1 100%}.tarjeta{padding:22px}a.hilo,.responder,.franja{padding:20px 22px}.nuevo{padding:16px 22px}.filtros label{flex:1 1 140px}nav a,.enlace{padding:7px 12px}.cifras strong{font-size:1.4rem}.burbuja{max-width:94%}.franja .ir{margin-left:0;flex:1 1 100%}button{min-height:46px}.botones button{flex:1 1 auto}nav::before,.marca::after{background:linear-gradient(155deg,rgba(34,35,37,.86),rgba(28,29,30,.74))}}
+/* ---- Iconos, persona y botones con forma de enlace ---- */
+.icono{flex:none;width:18px;height:18px}
+.persona{flex:none;display:grid;place-items:center;width:34px;height:34px;margin:0 3px 0 6px;border-radius:50%;background:var(--toque);box-shadow:var(--gota);color:var(--tinta);font-weight:650;font-size:.9rem}
+.persona:hover{text-decoration:none;color:var(--naranja)}
+a.boton{display:flex;align-items:center;justify-content:center;gap:10px;font-weight:600;color:var(--sobre-naranja);background:var(--naranja);border-radius:999px;padding:12px 22px;min-height:48px;margin-top:10px;box-shadow:inset 0 14px 16px -12px rgba(255,255,255,.55),inset 0 -12px 14px -12px rgba(120,50,0,.45);transition:border-radius .6s cubic-bezier(.34,1.56,.64,1),opacity .2s}
+a.boton:hover{text-decoration:none;opacity:.9;border-radius:26px 999px 999px 26px}
+.angosta details{margin-top:22px}
+.angosta summary{color:var(--tenue);font-size:.85rem}
+
+/* ---- Archivos del chat ---- */
+.adjuntar{flex-direction:row!important;flex-wrap:wrap;align-items:center;gap:10px!important;color:var(--agua)!important;font-size:.9rem!important;font-weight:600;cursor:pointer}
+.adjuntar input{flex:1 1 220px;width:auto;font-weight:400;font-size:.85rem;color:var(--tenue);padding:8px 10px}
+input[type=file]::file-selector-button{font:inherit;font-weight:600;color:var(--tinta);background:var(--toque);border:0;border-radius:999px;padding:6px 14px;margin-right:10px;cursor:pointer}
+.adjunto{margin:10px 0 4px;padding:0}
+.adjunto img,.adjunto video{display:block;max-width:100%;max-height:70vh;border-radius:18px;background:var(--hueco)}
+.adjunto pre{margin:0;padding:14px 16px;max-height:260px;overflow:auto;border-radius:16px;background:var(--hueco);box-shadow:var(--hundido);font:.8rem/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--tinta)}
+.adjunto figcaption{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;margin-top:6px;font-size:.78rem;color:var(--apagado)}
+.adjunto figcaption form{margin:0 0 0 auto}
+.adjunto figcaption .enlace{padding:2px 8px;font-size:.78rem}
+.adjunto.archivo figcaption{padding:12px 16px;border-radius:16px;background:var(--hueco);font-size:.9rem}
+.adjunto.retirado{color:var(--apagado);font-size:.85rem;font-style:italic}
+
+/* ---- Ajustes ---- */
+.seccion{margin:34px 0 8px;font-size:1.4rem;letter-spacing:-.02em}
+.tarjeta>form{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;align-items:end;margin-top:16px}
+.tarjeta>form label{display:flex;flex-direction:column;gap:6px;font-size:.8rem;color:var(--tenue)}
+.tarjeta>form .ancho{grid-column:1/-1}
+.tarjeta>form button{justify-self:start}
+.opciones{border:0;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+.opciones legend{font-size:.8rem;color:var(--tenue);padding:0;margin-bottom:8px}
+.opciones label{flex:1 1 150px;position:relative;cursor:pointer}
+.opciones input{position:absolute;opacity:0;width:100%;height:100%;min-height:0;margin:0;cursor:pointer}
+.opciones span{display:block;text-align:center;padding:12px 14px;border-radius:18px;background:var(--hueco);box-shadow:var(--hundido);color:var(--tenue);font-size:.92rem;transition:background .2s,color .2s,border-radius .6s cubic-bezier(.34,1.56,.64,1)}
+.opciones input:checked+span{background:var(--toque);box-shadow:var(--gota);color:var(--tinta);font-weight:600;border-radius:24px 16px 22px 18px}
+.opciones input:focus-visible+span{outline:2px solid var(--agua);outline-offset:3px}
+.lista{list-style:none;margin:0;padding:0}.lista li{padding:8px 0;color:var(--tenue)}.lista .chip{display:inline-block;min-width:52px}
+.salir{margin:30px 0 0}
+.aviso.bien{color:var(--agua);background:var(--velo)}
+.botones select{min-height:44px}
+@media (max-width:640px){main{padding:14px 14px 56px}.cabecera{padding:10px 14px;gap:8px}.marca{padding:8px 14px;font-size:1.05rem}.tarjeta{padding:22px}a.hilo,.responder,.franja{padding:20px 22px}.nuevo{padding:16px 22px}.filtros label{flex:1 1 140px}nav a,.enlace{padding:7px 12px}.cifras strong{font-size:1.4rem}.burbuja{max-width:94%}.franja .ir{margin-left:0;flex:1 1 100%}button{min-height:46px}.botones button{flex:1 1 auto}nav::before,.marca::after{background:var(--barra-movil)}}
+/* En el celular el menú baja al pie, como en una aplicación: cinco pestañas con icono, al alcance del pulgar. */
+@media (max-width:640px){
+nav{position:fixed;left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:6;flex:none;padding:6px;border-radius:30px}
+nav::before{clip-path:inset(48px round 30px)}
+nav ul{justify-content:space-between;overflow:visible;gap:0}
+nav li{flex:1 1 0;min-width:0}
+nav a{flex-direction:column;gap:3px;padding:8px 2px 7px;font-size:.66rem;letter-spacing:.01em;border-radius:24px;justify-content:center}
+nav a .icono{width:22px;height:22px}
+nav a[aria-current=page]{color:var(--naranja)}
+.solo-ancho,.persona{display:none}
+main{padding-bottom:calc(120px + env(safe-area-inset-bottom,0px))}
+.cabecera{padding-top:calc(10px + env(safe-area-inset-top,0px))}
+.tarjeta>form{grid-template-columns:1fr}
+}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 /* Sin desenfoque disponible, o si la persona pide menos transparencia: superficies sólidas, mismo orden visual. */
-@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.tarjeta,.filtros,.desliza,nav,.marca{background:#202123}}
-@media (prefers-reduced-transparency:reduce){.tarjeta,.filtros,.desliza,nav,.marca{background:#202123;-webkit-backdrop-filter:none;backdrop-filter:none}nav::before,.marca::after{display:none}}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.tarjeta,.filtros,.desliza,nav,.marca{background:var(--solido)}}
+@media (prefers-reduced-transparency:reduce){.tarjeta,.filtros,.desliza,nav,.marca{background:var(--solido);-webkit-backdrop-filter:none;backdrop-filter:none}nav::before,.marca::after{display:none}}
 `;

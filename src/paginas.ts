@@ -77,27 +77,54 @@ function diasDesde(iso: string, ahora: Date): number {
   return Number.isNaN(momento) ? Infinity : (ahora.getTime() - momento) / 86400000;
 }
 
+/** Los iconos del panel: trazos propios, sin depender de nadie. Heredan el color del texto. */
+const TRAZOS: Record<string, string> = {
+  inicio: '<path d="M4 11l8-6 8 6v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/>',
+  chat: '<path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-5 4v-4H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/>',
+  agentes: '<circle cx="12" cy="8" r="3.5"/><path d="M5 20c.6-3.5 3.4-5.5 7-5.5s6.4 2 7 5.5"/>',
+  matriz: '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',
+  diferencias: '<path d="M7 20V4M17 4v16M3 8l4-4 4 4M13 16l4 4 4-4"/>',
+  ajustes: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
+  clip: '<path d="M20 11.5l-8 8a5 5 0 0 1-7-7l8.5-8.5a3.5 3.5 0 0 1 5 5L10 17.5a2 2 0 0 1-3-3l7.5-7.5"/>',
+  google: '<path d="M20 12.2c0 4.6-3.2 7.8-8 7.8a8 8 0 1 1 5.4-13.9l-2.3 2.2A4.8 4.8 0 1 0 16.6 14H12v-3h7.8c.1.4.2.8.2 1.2z"/>',
+};
+
+export function icono(nombre: string): string {
+  return `<svg class="icono" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${TRAZOS[nombre] ?? ""}</svg>`;
+}
+
+/** El lugar donde el enrutador pone a la persona que entró (su inicial, con enlace a sus ajustes). */
+export const HUECO_DE_PERSONA = "<!--persona-->";
+
 export function marco(titulo: string, actual: string, cuerpo: string, conMenu = true): string {
-  const entradas: Array<[string, string]> = [
-    ["/", "Inicio"],
-    ["/chat", "Chat"],
-    ["/agentes", "Agentes"],
-    ["/matriz", "Matriz"],
-    ["/diferencias", "Diferencias"],
+  const entradas: Array<[ruta: string, nombre: string, dibujo: string, clase: string]> = [
+    ["/", "Inicio", "inicio", ""],
+    ["/chat", "Chat", "chat", ""],
+    ["/agentes", "Agentes", "agentes", ""],
+    ["/matriz", "Matriz", "matriz", ""],
+    ["/diferencias", "Diferencias", "diferencias", "solo-ancho"],
+    ["/ajustes", "Ajustes", "ajustes", ""],
   ];
   const menu = conMenu
     ? `<nav aria-label="Principal"><ul>${entradas
-        .map(([ruta, nombre]) => `<li><a href="${ruta}"${ruta === actual ? ' aria-current="page"' : ""}>${nombre}</a></li>`)
-        .join("")}</ul><form method="post" action="/salir"><button class="enlace">Salir</button></form></nav>`
+        .map(([ruta, nombre, dibujo, clase]) => `<li${clase ? ` class="${clase}"` : ""}><a href="${ruta}"${ruta === actual ? ' aria-current="page"' : ""}>${icono(dibujo)}<span>${nombre}</span></a></li>`)
+        .join("")}</ul>${HUECO_DE_PERSONA}</nav>`
     : "";
   return `<!doctype html>
-<html lang="es">
+<html lang="es" data-tema="auto">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
-<meta name="color-scheme" content="dark">
-<meta name="theme-color" content="#161718">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#161718" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#ececea" media="(prefers-color-scheme: light)">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Chatman">
+<link rel="manifest" href="/manifiesto.webmanifest">
+<link rel="icon" href="/icono.svg" type="image/svg+xml">
 <title>${h(titulo)} · Chatman</title>
 <link rel="stylesheet" href="/estilos.css">
 </head>
@@ -110,6 +137,15 @@ ${cuerpo}
 </body>
 </html>`;
 }
+
+/** El icono de la aplicación (para la pestaña y para «Agregar a la pantalla de inicio»). */
+export const ICONO_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="116" fill="#161718"/><path d="M148 150h216a44 44 0 0 1 44 44v108a44 44 0 0 1-44 44H262l-78 62v-62h-36a44 44 0 0 1-44-44V194a44 44 0 0 1 44-44z" fill="#232527"/><circle cx="200" cy="248" r="26" fill="#ff8c42"/><circle cx="312" cy="248" r="26" fill="#5fe0cf"/></svg>`;
+
+export const MANIFIESTO = JSON.stringify({
+  name: "Chatman", short_name: "Chatman", lang: "es", start_url: "/", scope: "/", display: "standalone",
+  background_color: "#161718", theme_color: "#161718",
+  icons: [{ src: "/icono.svg", sizes: "any", type: "image/svg+xml", purpose: "any" }],
+});
 
 function chip(estado: Estado, detalle = ""): string {
   const titulo = detalle ? `${EXPLICACION[estado]} ${detalle}` : EXPLICACION[estado];
@@ -124,21 +160,31 @@ function leyenda(): string {
 
 // ------------------------------------------------------------------ Entrar
 
-export function paginaEntrar(mensaje = ""): string {
+export function paginaEntrar(mensaje = "", conGoogle = false): string {
+  const clave = `<form method="post" action="/entrar">
+<label for="clave">Clave del panel</label>
+<input id="clave" name="clave" type="password" autocomplete="current-password" required${conGoogle ? "" : " autofocus"}>
+<button${conGoogle ? ' class="suave"' : ""}>Entrar con la clave</button>
+</form>`;
   return marco(
     "Entrar",
     "",
     `<section class="tarjeta angosta">
 <h1>Entrar</h1>
-<p>Este panel es solo para quien administra los sistemas.</p>
+<p class="tenue">Este panel es solo para las personas invitadas.</p>
 ${mensaje ? `<p class="aviso" role="alert">${h(mensaje)}</p>` : ""}
-<form method="post" action="/entrar">
-<label for="clave">Clave del panel</label>
-<input id="clave" name="clave" type="password" autocomplete="current-password" required autofocus>
-<button>Entrar</button>
-</form>
+${conGoogle ? `<a class="boton" href="/entrar/google">${icono("google")}<span>Entrar con Google</span></a>
+<details><summary>Entrada de emergencia</summary>${clave}</details>` : clave}
 </section>`,
     false,
+  );
+}
+
+/** Tras volver de Google: una página que lleva sola al panel (así la galleta nueva ya viaja en la siguiente visita). */
+export function paginaEntrando(destino: string): string {
+  return marco("Entrando", "", `<section class="tarjeta angosta"><h1>Entrando…</h1><p><a href="${h(destino)}">Seguir al panel</a></p></section>`, false).replace(
+    "<title>",
+    `<meta http-equiv="refresh" content="0;url=${h(destino)}">\n<title>`,
   );
 }
 

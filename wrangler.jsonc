@@ -15,15 +15,20 @@
     }
   ],
 
+  // Los archivos del chat (capturas, video, PDF, texto). El depósito se crea una vez (docs/DESPLIEGUE.md).
+  "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "chatman-media" }],
+
   // UTC. Cada hora, al minuto 23, se lee la salud en vivo de cada sistema.
   // Lo comprueba test/tipos.test.ts.
   "triggers": { "crons": ["23 * * * *"] },
 
   // Valores no secretos. Los secretos se cargan con `wrangler secret put` (docs/DESPLIEGUE.md):
-  //   CLAVE_PANEL              la clave para entrar al panel (sin ella el panel no abre)
+  //   CLAVE_PANEL              firma las sesiones y es la entrada de emergencia (sin ella el panel no abre)
+  //   GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET   para «Entrar con Google»
+  //   DUENO_CORREO             el correo de Google de la primera persona dueña
   //   LLAVE_INGESTA_<ID>       una por sistema, en mayúsculas (LLAVE_INGESTA_DCASA…), de 24 letras o más
   "vars": {
-    "APP_VERSION": "etapa-1",
+    "APP_VERSION": "etapa-2",
     // Los sistemas hermanos. "salud_url" vacío = todavía no se vigila en vivo.
     "SISTEMAS": "[{\"id\":\"dcasa\",\"nombre\":\"D'CASA\",\"salud_url\":\"https://dcasapty.com/__edge/health\"},{\"id\":\"caleb\",\"nombre\":\"Baby Caleb\",\"salud_url\":\"\"},{\"id\":\"mida\",\"nombre\":\"MidaPTY\",\"salud_url\":\"\"}]"
   }

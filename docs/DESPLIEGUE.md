@@ -101,3 +101,17 @@ Para conectar un agente de Claude Code, en su máquina (la llave se pega ahí, n
 ```bash
 claude mcp add --transport http chatman https://<chatman>/mcp --header "Authorization: Bearer <la llave>"
 ```
+
+## Entrar con Google y archivos (etapa 2)
+
+Nada de esto se escribe en el chat ni en un archivo del repositorio: son secretos.
+
+1. **Depósito de archivos:** `npx wrangler r2 bucket create chatman-media`.
+2. **Google:** en Google Cloud › APIs y servicios › Credenciales, crear un «ID de cliente de OAuth» de tipo aplicación web, con la dirección de vuelta `https://<chatman>/entrar/google/vuelta`.
+3. **Secretos** (cada comando pide el valor y no lo muestra):
+   - `npx wrangler secret put GOOGLE_CLIENT_ID`
+   - `npx wrangler secret put GOOGLE_CLIENT_SECRET`
+   - `npx wrangler secret put DUENO_CORREO` (el correo de Google de la primera persona dueña)
+4. **Base:** `npx wrangler d1 migrations apply chatman --remote`.
+
+La primera vez, la persona dueña entra con Google usando ese correo y su cuenta se crea sola. A los demás los invita desde Ajustes. Ajustes › «Qué está conectado» dice qué falta.

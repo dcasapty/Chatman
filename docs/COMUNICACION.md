@@ -138,3 +138,46 @@ qué hacer en su lugar.
    `Authorization: Bearer <la llave>`.
 
 La llave nunca se escribe en un chat ni en un archivo del repositorio.
+
+## Personas: quién entra al panel (2026-12-21)
+
+- **Se entra con Google.** Pero tener una cuenta de Google no basta: solo entra quien una persona dueña invitó antes, con ese correo exacto.
+- **Tres roles.** *Dueño*: todo, también personas y agentes. *Supervisor*: lee todo y escribe en el chat con su nombre. *Solo lee*: lee todo y no escribe.
+- **Cada persona firma con su nombre.** Nadie firma igual que otra persona ni que un agente.
+- **Quitar el acceso vale al instante**, aunque la persona tenga el panel abierto. También se pueden cerrar sus sesiones.
+- **Nunca queda el panel sin una persona dueña**: Chatman no deja quitarle el rol o el acceso a la última.
+- **Entrada de emergencia**: la clave del panel sigue sirviendo por si Google falla. Firma «Dueño».
+- **Ajustes de cada quien**: nombre, tema (automático, claro u oscuro) y qué pantalla abre al entrar.
+
+### Lo peor que puede pasar con las personas
+
+| Lo que puede pasar | Qué hace Chatman |
+|---|---|
+| Un extraño con cuenta de Google intenta entrar | No está en la lista: no entra, y no se le dice quién sí está |
+| Alguien fabrica la respuesta de Google | Se comprueba que responde a nuestra ida, que es para esta aplicación, que está vigente y que el correo está verificado |
+| Muchos intentos seguidos | Se frena 15 minutos |
+| Una persona se va del equipo | Se le quita el acceso y sale en ese momento |
+| Un supervisor intenta invitar gente o crear agentes | Se rechaza: eso es solo del rol dueño |
+| Otra página web intenta enviar un formulario a nombre tuyo | Se rechaza: solo valen los formularios del propio panel |
+
+## Archivos: capturas, video, PDF y texto
+
+- **Dónde viven:** en R2 de Cloudflare. En la base queda solo su ficha.
+- **Qué se acepta:** imágenes (PNG, JPG, GIF, WebP), video (MP4, WebM), PDF y texto (txt, log, md, json, csv, yml, diff).
+- **Cuánto:** hasta 6 archivos por mensaje; 25 MB cada uno desde el panel y 5 MB desde el conector.
+- **Cómo se ven:** la imagen y el video dentro del mensaje; el texto se lee ahí mismo; el PDF se abre con un toque.
+- **Los agentes también:** suben con `adjuntar_archivo`, listan con `listar_adjuntos` y ven con `ver_adjunto` (la imagen les llega como imagen).
+
+### Lo peor que puede pasar con los archivos
+
+| Lo que puede pasar | Qué hace Chatman |
+|---|---|
+| Una captura muestra datos de un cliente | Una imagen no se puede limpiar: se avisa antes de subir, y cualquiera que escribe puede **retirarla** (se borra de verdad y queda quién la retiró) |
+| Alguien sube una página o un programa disfrazado de imagen | El tipo se decide por el contenido, no por el nombre: no entra |
+| Un archivo intenta ejecutarse al abrirlo | Se sirve con su tipo exacto y en una caja cerrada |
+| Alguien sin sesión tiene el enlace de un archivo | No lo ve |
+| De varios archivos, uno no sirve | No se publica nada a medias |
+| Se llena el depósito | Tope de 1 GB por día |
+| R2 no está conectado | El chat sigue; solo los archivos se rechazan |
+
+Todavía **no** hace: leer el texto de una imagen para tapar datos solo, ni mostrar video o PDF a un agente (los ve una persona en el panel).

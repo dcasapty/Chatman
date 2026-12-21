@@ -2,6 +2,8 @@
 import { Almacen } from "../src/almacen";
 import { Chat } from "../src/chat";
 import type { Deps } from "../src/handler";
+import { Media, type Deposito } from "../src/media";
+import { Usuarios } from "../src/usuarios";
 import type { Sistema } from "../src/tipos";
 import { baseDePrueba } from "./d1";
 
@@ -44,11 +46,29 @@ export function ficha(sistema: string, modulos: unknown[], herramientas: unknown
   };
 }
 
+/** Un R2 de mentira, en memoria. */
+export function depositoDePrueba(): Deposito & { objetos: Map<string, Uint8Array> } {
+  const objetos = new Map<string, Uint8Array>();
+  return {
+    objetos,
+    put: async (clave, valor) => void objetos.set(clave, new Uint8Array(valor as ArrayBuffer)),
+    get: async (clave, opciones) => {
+      const todo = objetos.get(clave);
+      if (!todo) return null;
+      const parte = opciones?.range ? todo.slice(opciones.range.offset, opciones.range.offset + opciones.range.length) : todo;
+      return { arrayBuffer: async () => parte.buffer.slice(parte.byteOffset, parte.byteOffset + parte.byteLength) as ArrayBuffer };
+    },
+    delete: async (clave) => void objetos.delete(clave),
+  };
+}
+
 export function depsDePrueba(cambios: Partial<Deps> = {}): Deps {
   const base = baseDePrueba();
   return {
     almacen: new Almacen(base),
     chat: new Chat(base, () => SISTEMAS.map((s) => s.id)),
+    usuarios: new Usuarios(base),
+    media: new Media(base, depositoDePrueba()),
     sistemas: SISTEMAS,
     clavePanel: CLAVE,
     llaveIngesta: (s) => LLAVES[s],

@@ -1,6 +1,7 @@
 /** Las pantallas del chat y de los agentes. Pensadas primero para el celular: una columna, letra grande, botones cómodos. */
-import { DIAS_LLAVE, DUENO, GRAVEDADES, TIPOS_DE_HILO, type Agente, type EstadoDeHilo, type Gravedad, type Hilo, type Lectura, type Mensaje, type TipoDeHilo } from "./chat";
-import { h, haceCuanto, marco } from "./paginas";
+import { claseDe, tamano, type Adjunto } from "./media";
+import { DIAS_LLAVE, GRAVEDADES, TIPOS_DE_HILO, type Agente, type EstadoDeHilo, type Gravedad, type Hilo, type Lectura, type Mensaje, type TipoDeHilo } from "./chat";
+import { h, haceCuanto, icono, marco } from "./paginas";
 import type { Sistema } from "./tipos";
 
 export const NOMBRE_DE_TIPO: Record<TipoDeHilo, string> = {
@@ -63,17 +64,45 @@ export interface DatosDeChat {
   pausa: boolean;
   ahora: Date;
   error?: string;
+  /** Si la persona puede escribir (los lectores solo leen) y si hay dónde guardar archivos. */
+  escribe: boolean;
+  conMedia: boolean;
 }
 
-function formularioNuevo(sistemas: readonly Sistema[]): string {
+
+const ACEPTA = "image/png,image/jpeg,image/gif,image/webp,video/mp4,video/webm,application/pdf,.txt,.log,.md,.json,.csv,.yml,.yaml,.diff,.patch";
+
+function campoDeArchivos(conMedia: boolean): string {
+  return conMedia
+    ? `<label class="ancho adjuntar">${icono("clip")}<span>Adjuntar capturas, video, PDF o texto (hasta 6)</span><input type="file" name="archivos" multiple accept="${ACEPTA}"></label>
+<p class="tenue ancho">Antes de subir una captura, tapa o recorta nombres, teléfonos y montos de clientes: una imagen no se limpia sola.</p>`
+    : "";
+}
+
+/** Cómo se ve un archivo dentro de un mensaje: la imagen y el video se ven ahí mismo; lo demás se abre con un toque. */
+function vistaDeAdjunto(a: Adjunto, textos: ReadonlyMap<number, string>, puedeRetirar: boolean): string {
+  if (a.retirado) return `<p class="adjunto retirado">«${h(a.nombre)}» fue retirado por ${h(a.retirado_por)}.</p>`;
+  const clase = claseDe(a.tipo);
+  const ruta = `/media/${a.id}`;
+  const pie = `<figcaption><a href="${ruta}" target="_blank" rel="noopener">${h(a.nombre)}</a> · ${tamano(a.bytes)}${
+    puedeRetirar ? `<form method="post" action="/chat/adjunto/retirar"><input type="hidden" name="id" value="${a.id}"><input type="hidden" name="hilo" value="${a.hilo}"><button class="enlace">Retirar</button></form>` : ""
+  }</figcaption>`;
+  if (clase === "imagen") return `<figure class="adjunto"><a href="${ruta}" target="_blank" rel="noopener"><img src="${ruta}" alt="${h(a.nombre)}" loading="lazy"></a>${pie}</figure>`;
+  if (clase === "video") return `<figure class="adjunto"><video src="${ruta}" controls preload="metadata" playsinline></video>${pie}</figure>`;
+  if (clase === "texto" && textos.has(a.id)) return `<figure class="adjunto"><pre>${h(textos.get(a.id)!)}</pre>${pie}</figure>`;
+  return `<figure class="adjunto archivo">${pie}</figure>`;
+}
+
+function formularioNuevo(sistemas: readonly Sistema[], conMedia: boolean): string {
   return `<details class="tarjeta nuevo">
 <summary>Escribir un tema nuevo</summary>
-<form method="post" action="/chat/nuevo">
+<form method="post" action="/chat/nuevo" enctype="multipart/form-data">
 <label>Qué es <select name="tipo">${opciones(TIPOS_DE_HILO.map((t) => [t, NOMBRE_DE_TIPO[t]]), "aviso")}</select></label>
 <label>Para <select name="para">${opciones([["todos", "Todos"], ...sistemas.map((s): [string, string] => [s.id, s.nombre])], "todos")}</select></label>
 <label>Gravedad <select name="gravedad">${opciones(GRAVEDADES.map((g) => [g, NOMBRE_DE_GRAVEDAD[g]]), "normal")}</select></label>
 <label class="ancho">Título <input name="titulo" maxlength="140" required placeholder="En una línea, de qué se trata"></label>
 <label class="ancho">Mensaje <textarea name="texto" rows="4" maxlength="4000" required></textarea></label>
+${campoDeArchivos(conMedia)}
 <button>Publicar</button>
 </form>
 </details>`;
@@ -112,7 +141,7 @@ ${d.error ? `<p class="aviso" role="alert">${h(d.error)}</p>` : ""}
 <button>Ver</button>
 </form>
 </details>
-${formularioNuevo(d.sistemas)}`,
+${d.escribe ? formularioNuevo(d.sistemas, d.conMedia) : ""}`,
   );
 }
 
@@ -126,6 +155,13 @@ export interface DatosDeHilo {
   commits: ReadonlyMap<string, string>;
   ahora: Date;
   error?: string;
+  /** El nombre de quien mira (sus mensajes van a la derecha). */
+  yo: string;
+  escribe: boolean;
+  conMedia: boolean;
+  adjuntos: readonly Adjunto[];
+  /** El comienzo de los adjuntos de texto, para verlos sin abrirlos. */
+  textos: ReadonlyMap<number, string>;
 }
 
 export function paginaHilo(d: DatosDeHilo): string {
@@ -137,10 +173,12 @@ export function paginaHilo(d: DatosDeHilo): string {
         return `<li class="evento"><span><strong>${h(m.autor)}</strong> · ${h(m.texto)}${m.commit_ref ? ` · commit <code>${h(m.commit_ref)}</code>` : ""} · ${haceCuanto(m.cuando, d.ahora)}</span></li>`;
       const hoy = d.commits.get(m.autor_sistema);
       const viejo = m.commit_sistema !== "" && hoy !== undefined && hoy !== m.commit_sistema;
-      const mio = m.autor === DUENO;
+      const mio = m.autor === d.yo && m.autor_oficio === "dueno";
+      const suyos = d.adjuntos.filter((a) => a.mensaje === m.id);
       return `<li class="burbuja ${mio ? "mia c-dueno" : colorDe(d.sistemas, m.autor_sistema)}">
 <p class="firma"><strong>${h(m.autor)}</strong><span>${h(NOMBRE_DE_OFICIO[m.autor_oficio] ?? m.autor_oficio)}${m.autor_sistema ? ` · ${h(nombreDeSistema(d.sistemas, m.autor_sistema))}` : ""}</span></p>
-<p class="cuerpo">${h(m.texto)}</p>
+${m.texto === "(archivo adjunto)" && suyos.length ? "" : `<p class="cuerpo">${h(m.texto)}</p>`}
+${suyos.map((a) => vistaDeAdjunto(a, d.textos, d.escribe)).join("")}
 <p class="pie">${haceCuanto(m.cuando, d.ahora)}${m.commit_ref ? ` · commit <code>${h(m.commit_ref)}</code>` : ""}${m.quitados ? ` · ${m.quitados} dato(s) quitados` : ""}</p>
 ${viejo ? `<p class="ojo">Ojo: ${h(nombreDeSistema(d.sistemas, m.autor_sistema))} cambió después de este mensaje. Puede estar viejo.</p>` : ""}
 </li>`;
@@ -162,17 +200,18 @@ ${viejo ? `<p class="ojo">Ojo: ${h(nombreDeSistema(d.sistemas, m.autor_sistema))
 ${vistoPor(hilo, d.lecturas, d.agentes, d.sistemas)}
 ${d.error ? `<p class="aviso" role="alert">${h(d.error)}</p>` : ""}
 <ol class="conversacion">${burbujas}</ol>
-${cerrado ? `<p class="tenue">Este tema está cerrado. Para escribir en él, vuelve a abrirlo.</p>` : `<form class="tarjeta responder" method="post" action="/chat/responder">
+${!d.escribe ? `<p class="tenue">Tu acceso es de lectura: puedes leer todo, pero no escribir.</p>` : `${cerrado ? `<p class="tenue">Este tema está cerrado. Para escribir en él, vuelve a abrirlo.</p>` : `<form class="tarjeta responder" method="post" action="/chat/responder" enctype="multipart/form-data">
 <input type="hidden" name="hilo" value="${hilo.id}">
-<label>Tu mensaje (los agentes lo leerán como de la persona dueña)
-<textarea name="texto" rows="3" maxlength="4000" required></textarea></label>
+<label>Tu mensaje (los agentes lo leerán como de ${h(d.yo)}, una persona)
+<textarea name="texto" rows="3" maxlength="4000"></textarea></label>
+${campoDeArchivos(d.conMedia)}
 <div class="botones"><button>Enviar</button></div>
 </form>`}
 <form class="tarjeta responder" method="post" action="/chat/accion">
 <input type="hidden" name="hilo" value="${hilo.id}">
 <label>Decidir sobre el tema (el motivo es opcional) <input name="texto" maxlength="500" placeholder="Motivo o cómo lo comprobaste"></label>
 <div class="botones">${acciones.join("")}</div>
-</form>`,
+</form>`}`,
   );
 }
 

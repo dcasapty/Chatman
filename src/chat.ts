@@ -45,7 +45,7 @@ export interface Agente {
   ultimo_uso: string;
 }
 
-/** Quien hace algo en el chat: un agente, o la persona dueña desde el panel. */
+/** Quien hace algo en el chat: un agente, o una persona desde el panel (oficio «dueno»: dueños y supervisores). */
 export interface Quien {
   nombre: string;
   sistema: string;
@@ -170,6 +170,8 @@ export class Chat {
     if (tituloLlano(nombre) === tituloLlano(DUENO)) throw new Rechazo("Ese nombre es el tuyo: elige otro para el agente.");
     if (!esUno(OFICIOS, datos.oficio)) throw new Rechazo("El oficio es «programa», «opera» o «lee».");
     if (datos.sistema && !this.sistemas().includes(datos.sistema)) throw new Rechazo("Ese sistema no existe.");
+    if ((await this.db.prepare("SELECT 1 AS hay FROM usuarios WHERE lower(nombre) = lower(?)").bind(nombre).first()) !== null)
+      throw new Rechazo("Ya hay una persona con ese nombre: elige otro para el agente.");
     if ((await this.db.prepare("SELECT 1 AS hay FROM agentes WHERE lower(nombre) = lower(?)").bind(nombre).first()) !== null)
       throw new Rechazo("Ya hay un agente con ese nombre. Los nombres no se repiten, para saber siempre quién dijo qué.");
     const dias = Math.min(MAX_DIAS_LLAVE, Math.max(1, Math.floor(datos.dias ?? DIAS_LLAVE)));
@@ -399,10 +401,12 @@ export class Chat {
     return hilo;
   }
 
-  async responder(quien: Quien, idHilo: number, textoCrudo: unknown, ahora: Date, extra: { commit?: unknown; commitSistema?: string } = {}): Promise<{ mensaje: number; quitados: number }> {
+  async responder(quien: Quien, idHilo: number, textoCrudo: unknown, ahora: Date, extra: { commit?: unknown; commitSistema?: string; conAdjuntos?: boolean } = {}): Promise<{ mensaje: number; quitados: number }> {
     await this.puedeEscribir(quien, ahora);
     const hilo = await this.vivo(idHilo);
-    const texto = this.texto(textoCrudo, "el texto", MAX_TEXTO);
+    // Un mensaje puede ser solo un archivo: entonces el texto es opcional.
+    const vacio = extra.conAdjuntos && (typeof textoCrudo !== "string" || !textoCrudo.trim());
+    const texto = vacio ? { texto: "(archivo adjunto)", quitados: 0 } : this.texto(textoCrudo, "el texto", MAX_TEXTO);
     const commit = commitLimpio(extra.commit);
     if (quien.oficio !== "dueno") {
       // Que nadie hable solo: tras varios mensajes seguidos, toca esperar a que conteste otro.
@@ -486,16 +490,16 @@ export class Chat {
   }
 
   /** Solo la persona dueña: cerrar sin arreglo, o volver a abrir. */
-  async descartar(idHilo: number, motivo: unknown, ahora: Date): Promise<void> {
+  async descartar(quien: Quien, idHilo: number, motivo: unknown, ahora: Date): Promise<void> {
     const hilo = await this.vivo(idHilo);
     const texto = this.texto(motivo, "el motivo", 500);
-    await this.cambiar(hilo, QUIEN_DUENO, "estado = 'descartado', tomado_por = '', tomado_hasta = ''", [], `Lo descartó: ${texto.texto}`, ahora);
+    await this.cambiar(hilo, quien, "estado = 'descartado', tomado_por = '', tomado_hasta = ''", [], `Lo descartó: ${texto.texto}`, ahora);
   }
 
-  async reabrir(idHilo: number, ahora: Date): Promise<void> {
+  async reabrir(quien: Quien, idHilo: number, ahora: Date): Promise<void> {
     const hilo = await this.db.prepare("SELECT * FROM hilos WHERE id = ?").bind(idHilo).first<Hilo>();
     if (!hilo) throw new Rechazo(`No existe el hilo #${idHilo}.`);
-    await this.cambiar(hilo, QUIEN_DUENO, "estado = 'abierto', resuelto_por = '', tomado_por = '', tomado_hasta = ''", [], "Lo volvió a abrir.", ahora);
+    await this.cambiar(hilo, quien, "estado = 'abierto', resuelto_por = '', tomado_por = '', tomado_hasta = ''", [], "Lo volvió a abrir.", ahora);
   }
 
   async cuentas(): Promise<{ vivos: number; urgentes: number; por_comprobar: number }> {

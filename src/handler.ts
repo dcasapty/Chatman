@@ -1,28 +1,39 @@
 /** El enrutador de Chatman. No depende de Cloudflare: recibe lo que necesita (`Deps`) y devuelve una respuesta. */
 import type { Almacen } from "./almacen";
-import { Chat, QUIEN_DUENO, Rechazo } from "./chat";
+import { Chat, Rechazo, type Quien } from "./chat";
+import { claseDe, MAX_ARCHIVOS_POR_MENSAJE, Media } from "./media";
+import { paginaAjustes, type Persona } from "./paginas_ajustes";
+import { EntradaFallida, GALLETA_GOOGLE, GALLETA_GOOGLE_BORRADA, idaAGoogle, NOMBRE_DE_CLAVE, Usuarios, vueltaDeGoogle, type Google } from "./usuarios";
 import { atenderMcp } from "./mcp";
 import { paginaAgentes, paginaChat, paginaHilo } from "./paginas_chat";
 import { armarMatriz, compararArchivos, ESTADOS, resumir, sugerirAlias, type Estado, type Fila, type Resumen } from "./comparar";
 import { ESTILOS } from "./estilos";
 import {
-  paginaDiferencias, paginaEntrar, paginaFaltanFichas, paginaHerramienta, paginaInicio, paginaMatriz, paginaNoEncontrada, paginaPieza,
-  paginaSinConfigurar, TIPOS, type Tipo,
+  HUECO_DE_PERSONA, ICONO_SVG, MANIFIESTO, paginaDiferencias, paginaEntrando, paginaEntrar, paginaFaltanFichas, paginaHerramienta, paginaInicio, paginaMatriz, paginaNoEncontrada, paginaPieza,
+  paginaSinConfigurar, TIPOS, h, type Tipo,
 } from "./paginas";
 import { leerSalud, sinRespuesta } from "./salud";
-import { crearSesion, GALLETA, GALLETA_BORRADA, galletaDeSesion, iguales, leerGalleta, sesionValida } from "./sesion";
+import { crearSesion, GALLETA, GALLETA_BORRADA, galletaDeSesion, iguales, leerGalleta, leerSesion } from "./sesion";
 import { FichaInvalida, leerFicha, type Sistema } from "./tipos";
 
 export const MAX_BYTES_FICHA = 8 * 1024 * 1024;
 export const MAX_INTENTOS = 8;
 export const VENTANA_INTENTOS_MS = 15 * 60 * 1000;
 export const PLAZO_SALUD_MS = 15000;
+/** Un envío del panel con archivos: por debajo del tope de Cloudflare para una petición. */
+export const MAX_BYTES_ENVIO = 90 * 1024 * 1024;
 
 export interface Deps {
   almacen: Almacen;
   chat: Chat;
+  usuarios: Usuarios;
+  media: Media;
+  /** Los dos secretos de Google; sin ellos solo se entra con la clave de emergencia. */
+  google?: Google;
+  /** El correo de la primera persona dueña (secreto DUENO_CORREO): la única cuenta que nace sin invitación. */
+  duenoCorreo?: string;
   sistemas: readonly Sistema[];
-  /** El secreto CLAVE_PANEL; sin él el panel no abre. */
+  /** El secreto CLAVE_PANEL: firma las sesiones y es la entrada de emergencia. Sin él el panel no abre. */
   clavePanel: string | undefined;
   /** La llave con que un sistema manda su ficha (secreto LLAVE_INGESTA_<ID>). */
   llaveIngesta: (sistema: string) => string | undefined;
@@ -32,9 +43,11 @@ export interface Deps {
 }
 
 const SEGURIDAD: Record<string, string> = {
-  "Content-Security-Policy": "default-src 'none'; style-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+  "Content-Security-Policy": "default-src 'none'; style-src 'self'; img-src 'self'; media-src 'self'; manifest-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
   "X-Content-Type-Options": "nosniff",
-  "Referrer-Policy": "no-referrer",
+  // «same-origin» y no «no-referrer»: con «no-referrer» el navegador manda «Origin: null» en los formularios y el
+  // panel no podría saber que vienen de él mismo.
+  "Referrer-Policy": "same-origin",
   "X-Frame-Options": "DENY",
   "Cache-Control": "no-store",
 };
@@ -99,14 +112,25 @@ async function ingesta(peticion: Request, idSistema: string, deps: Deps): Promis
 
 // ------------------------------------------------------------------ Entrar y salir
 
-async function entrar(peticion: Request, deps: Deps, clave: string): Promise<Response> {
-  if (peticion.method === "GET") return html(paginaEntrar());
-  if (peticion.method !== "POST") return html(paginaNoEncontrada(), 405);
+function origenDe(peticion: Request): string {
+  return (peticion.headers.get("CF-Connecting-IP") ?? "desconocido").slice(0, 60);
+}
+
+async function frenado(peticion: Request, deps: Deps): Promise<boolean> {
+  const desde = new Date(deps.ahora().getTime() - VENTANA_INTENTOS_MS).toISOString();
+  return (await deps.almacen.intentosDesde(origenDe(peticion), desde)) >= MAX_INTENTOS;
+}
+
+async function anotarFallo(peticion: Request, deps: Deps): Promise<void> {
   const ahora = deps.ahora();
-  const origen = (peticion.headers.get("CF-Connecting-IP") ?? "desconocido").slice(0, 60);
-  const desde = new Date(ahora.getTime() - VENTANA_INTENTOS_MS).toISOString();
-  if ((await deps.almacen.intentosDesde(origen, desde)) >= MAX_INTENTOS)
-    return html(paginaEntrar("Demasiados intentos. Espera 15 minutos y vuelve a probar."), 429);
+  await deps.almacen.anotarIntento(origenDe(peticion), ahora.toISOString(), new Date(ahora.getTime() - 24 * 60 * 60 * 1000).toISOString());
+}
+
+async function entrar(peticion: Request, deps: Deps, clave: string): Promise<Response> {
+  const conGoogle = deps.google !== undefined;
+  if (peticion.method === "GET") return html(paginaEntrar("", conGoogle));
+  if (peticion.method !== "POST") return html(paginaNoEncontrada(), 405);
+  if (await frenado(peticion, deps)) return html(paginaEntrar("Demasiados intentos. Espera 15 minutos y vuelve a probar.", conGoogle), 429);
   let escrita = "";
   try {
     const formulario = await peticion.formData();
@@ -116,10 +140,78 @@ async function entrar(peticion: Request, deps: Deps, clave: string): Promise<Res
     escrita = "";
   }
   if (!escrita || !(await iguales(escrita, clave))) {
-    await deps.almacen.anotarIntento(origen, ahora.toISOString(), new Date(ahora.getTime() - 24 * 60 * 60 * 1000).toISOString());
-    return html(paginaEntrar("Esa no es la clave."), 401);
+    await anotarFallo(peticion, deps);
+    return html(paginaEntrar("Esa no es la clave.", conGoogle), 401);
   }
-  return redirigir("/", { "Set-Cookie": galletaDeSesion(await crearSesion(clave, ahora.getTime())) });
+  return redirigir("/", { "Set-Cookie": galletaDeSesion(await crearSesion(clave, { uid: 0, ver: 0 }, deps.ahora().getTime())) });
+}
+
+/** La ida a Google y su vuelta. Solo entra quien ya estaba invitado con ese correo (o el primer dueño declarado). */
+async function entrarConGoogle(ruta: string, url: URL, peticion: Request, deps: Deps, clave: string): Promise<Response> {
+  if (!deps.google) return html(paginaEntrar("La entrada con Google todavía no está configurada."), 404);
+  if (peticion.method !== "GET") return html(paginaNoEncontrada(), 405);
+  const ahora = deps.ahora();
+  if (await frenado(peticion, deps)) return html(paginaEntrar("Demasiados intentos. Espera 15 minutos y vuelve a probar.", true), 429);
+  if (ruta === "/entrar/google") {
+    const ida = await idaAGoogle(deps.google, url.origin, clave, ahora.getTime());
+    return new Response(null, { status: 302, headers: { Location: ida.direccion, "Set-Cookie": ida.galleta, "Cache-Control": "no-store" } });
+  }
+  const rechazar = async (mensaje: string, status: number) => {
+    await anotarFallo(peticion, deps);
+    return html(paginaEntrar(mensaje, true), status, { "Set-Cookie": GALLETA_GOOGLE_BORRADA });
+  };
+  let identidad;
+  try {
+    identidad = await vueltaDeGoogle(
+      { google: deps.google, origen: url.origin, clavePanel: clave, ahoraMs: ahora.getTime(), traer: deps.traer },
+      url.searchParams,
+      leerGalleta(peticion.headers.get("Cookie"), GALLETA_GOOGLE),
+    );
+  } catch (error) {
+    if (!(error instanceof EntradaFallida)) throw error;
+    return rechazar(error.message, 401);
+  }
+  let usuario = await deps.usuarios.porCorreo(identidad.correo);
+  if (!usuario && deps.duenoCorreo && identidad.correo === deps.duenoCorreo.trim().toLowerCase()) usuario = await deps.usuarios.primerDueno(identidad.correo, identidad.nombre, ahora);
+  // El mismo mensaje para «no invitado» y «sin acceso»: no se le cuenta a un extraño quién está en la lista.
+  if (!usuario || !usuario.activo) return rechazar("Ese correo no está invitado a este panel. Pídele a la persona dueña que te invite.", 403);
+  await deps.usuarios.marcarIngreso(usuario.id, ahora);
+  const sesion = await crearSesion(clave, { uid: usuario.id, ver: usuario.sesiones }, ahora.getTime());
+  const cabeceras = new Headers({ "Content-Type": "text/html; charset=utf-8", ...SEGURIDAD });
+  cabeceras.append("Set-Cookie", galletaDeSesion(sesion));
+  cabeceras.append("Set-Cookie", GALLETA_GOOGLE_BORRADA);
+  // No es una redirección: la galleta de sesión es estricta y no viajaría en un salto que empezó en Google.
+  return new Response(paginaEntrando(usuario.inicio), { status: 200, headers: cabeceras });
+}
+
+/**
+ * ¿El formulario lo envió una página del propio panel? Vale el origen exacto; y si el navegador lo oculta
+ * («null» o ausente), vale lo que el propio navegador declara en Sec-Fetch-Site, que una página ajena no puede falsear.
+ */
+function vieneDelPanel(peticion: Request, url: URL): boolean {
+  const origen = peticion.headers.get("Origin");
+  if (origen === url.origin) return true;
+  return (origen === null || origen === "null") && peticion.headers.get("Sec-Fetch-Site") === "same-origin";
+}
+
+/** Quién mira el panel, leído de su sesión y confirmado en la base (así quitar el acceso vale al instante). */
+async function personaDe(peticion: Request, deps: Deps, clave: string): Promise<Persona | null> {
+  const sesion = await leerSesion(clave, leerGalleta(peticion.headers.get("Cookie"), GALLETA), deps.ahora().getTime());
+  if (!sesion) return null;
+  if (sesion.uid === 0) return { id: 0, nombre: NOMBRE_DE_CLAVE, correo: "", rol: "dueno", tema: await deps.usuarios.temaDeClave(), inicio: "/" };
+  const u = await deps.usuarios.porId(sesion.uid);
+  if (!u || !u.activo || u.sesiones !== sesion.ver) return null;
+  return { id: u.id, nombre: u.nombre, correo: u.correo, rol: u.rol, tema: u.tema, inicio: u.inicio };
+}
+
+/** Pone en la página el tema de la persona y su inicial en el menú. */
+async function vestir(respuesta: Response, yo: Persona): Promise<Response> {
+  if (!(respuesta.headers.get("Content-Type") ?? "").startsWith("text/html")) return respuesta;
+  const inicial = h([...yo.nombre][0]?.toUpperCase() ?? "?");
+  const texto = (await respuesta.text())
+    .replace('<html lang="es" data-tema="auto">', `<html lang="es" data-tema="${h(yo.tema)}">`)
+    .replace(HUECO_DE_PERSONA, `<a class="persona" href="/ajustes" title="${h(yo.nombre)}" aria-label="Tus ajustes, ${h(yo.nombre)}">${inicial}</a>`);
+  return new Response(texto, { status: respuesta.status, headers: respuesta.headers });
 }
 
 // ------------------------------------------------------------------ Panel
@@ -218,30 +310,94 @@ async function elemento(url: URL, deps: Deps): Promise<Response> {
 
 // ------------------------------------------------------------------ Chat y agentes
 
-async function campos(peticion: Request): Promise<Record<string, string>> {
-  const salida: Record<string, string> = {};
+interface Subido {
+  nombre: string;
+  contenido: Uint8Array;
+}
+
+async function campos(peticion: Request): Promise<{ c: Record<string, string>; archivos: Subido[] }> {
+  const c: Record<string, string> = {};
+  const archivos: Subido[] = [];
   try {
-    for (const [clave, valor] of (await peticion.formData()).entries()) if (typeof valor === "string") salida[clave] = valor;
+    for (const [clave, valor] of (await peticion.formData()).entries() as IterableIterator<[string, string | File]>) {
+      if (typeof valor === "string") c[clave] = valor;
+      // Un campo de archivos vacío llega como un archivo sin nombre y sin peso: no cuenta.
+      else if (clave === "archivos" && valor.size > 0) archivos.push({ nombre: valor.name, contenido: new Uint8Array(await valor.arrayBuffer()) });
+    }
   } catch {
     // Sin formulario legible: se trata como vacío.
   }
-  return salida;
+  return { c, archivos };
 }
 
-async function verChat(url: URL, deps: Deps, error = ""): Promise<Response> {
+const puedeEscribir = (yo: Persona): boolean => yo.rol !== "lector";
+
+async function verChat(url: URL, deps: Deps, yo: Persona, error = ""): Promise<Response> {
   const p = url.searchParams;
   const filtros = { tipo: p.get("tipo") ?? "", estado: p.get("estado") ?? "", para: p.get("para") ?? "", q: (p.get("q") ?? "").slice(0, 80) };
   const hilos = await deps.chat.hilos({ tipo: filtros.tipo, estado: filtros.estado, para: filtros.para, q: filtros.q, vivos: filtros.estado === "", limite: 80 });
   const [lecturas, agentes, pausa] = await Promise.all([deps.chat.lecturas(hilos.map((x) => x.id)), deps.chat.agentes(), deps.chat.enPausa()]);
-  return html(paginaChat({ sistemas: deps.sistemas, hilos, lecturas, agentes, filtros, pausa, ahora: deps.ahora(), error }), error ? 400 : 200);
+  return html(paginaChat({ sistemas: deps.sistemas, hilos, lecturas, agentes, filtros, pausa, ahora: deps.ahora(), error, escribe: puedeEscribir(yo), conMedia: deps.media.disponible }), error ? 400 : 200);
 }
 
-async function verHilo(id: number, deps: Deps, error = ""): Promise<Response> {
+async function verHilo(id: number, deps: Deps, yo: Persona, error = ""): Promise<Response> {
   const dato = Number.isInteger(id) && id > 0 ? await deps.chat.hilo(id) : null;
   if (!dato) return html(paginaNoEncontrada(), 404);
-  const [lecturas, agentes, fichas] = await Promise.all([deps.chat.lecturas([id]), deps.chat.agentes(), deps.almacen.ultimasFichas()]);
+  const [lecturas, agentes, fichas, adjuntos] = await Promise.all([deps.chat.lecturas([id]), deps.chat.agentes(), deps.almacen.ultimasFichas(), deps.media.deHilo(id)]);
   const commits = new Map(fichas.map((f) => [f.sistema, f.commit_sha.slice(0, 12)]));
-  return html(paginaHilo({ sistemas: deps.sistemas, ...dato, lecturas, agentes, commits, ahora: deps.ahora(), error }), error ? 400 : 200);
+  // El comienzo de cada archivo de texto, para leerlo sin abrirlo.
+  const textos = new Map<number, string>();
+  await Promise.all(
+    adjuntos
+      .filter((a) => !a.retirado && claseDe(a.tipo) === "texto")
+      .slice(0, 12)
+      .map(async (a) => {
+        const bytes = await deps.media.contenido(a, { offset: 0, length: Math.min(a.bytes, 4000) });
+        if (bytes) textos.set(a.id, new TextDecoder().decode(bytes) + (a.bytes > 4000 ? "\n…" : ""));
+      }),
+  );
+  return html(
+    paginaHilo({ sistemas: deps.sistemas, ...dato, lecturas, agentes, commits, ahora: deps.ahora(), error, yo: yo.nombre, escribe: puedeEscribir(yo), conMedia: deps.media.disponible, adjuntos, textos }),
+    error ? 400 : 200,
+  );
+}
+
+async function verAjustes(deps: Deps, yo: Persona, extra: { error?: string; aviso?: string } = {}): Promise<Response> {
+  const personas = yo.rol === "dueno" ? await deps.usuarios.lista() : [];
+  return html(
+    paginaAjustes({ yo, personas, conGoogle: deps.google !== undefined, conMedia: deps.media.disponible, hayDuenoDeclarado: Boolean(deps.duenoCorreo), ahora: deps.ahora(), ...extra }),
+    extra.error ? 400 : 200,
+  );
+}
+
+/** Sirve un archivo del chat. Siempre con su tipo exacto y dentro de una caja cerrada: nunca como página. */
+async function verMedia(id: number, peticion: Request, deps: Deps): Promise<Response> {
+  const adjunto = await deps.media.porId(id);
+  if (!adjunto || adjunto.retirado) return html(paginaNoEncontrada(), 404);
+  const cabeceras: Record<string, string> = {
+    "Content-Type": adjunto.tipo === "text/plain" ? "text/plain; charset=utf-8" : adjunto.tipo,
+    "X-Content-Type-Options": "nosniff",
+    "Content-Security-Policy": adjunto.tipo === "application/pdf" ? "default-src 'none'; frame-ancestors 'none'" : "default-src 'none'; sandbox; frame-ancestors 'none'",
+    "Content-Disposition": `inline; filename*=UTF-8''${encodeURIComponent(adjunto.nombre)}`,
+    "Cache-Control": "private, max-age=3600",
+    "Referrer-Policy": "no-referrer",
+    "Accept-Ranges": "bytes",
+  };
+  // Los videos se piden por tramos (sin eso un iPhone no los reproduce).
+  const tramo = /^bytes=(\d*)-(\d*)$/.exec(peticion.headers.get("Range") ?? "");
+  if (tramo && (tramo[1] || tramo[2])) {
+    let desde = tramo[1] ? Number(tramo[1]) : Math.max(0, adjunto.bytes - Number(tramo[2]));
+    let hasta = tramo[1] && tramo[2] ? Math.min(Number(tramo[2]), adjunto.bytes - 1) : adjunto.bytes - 1;
+    if (desde >= adjunto.bytes || desde > hasta) return new Response(null, { status: 416, headers: { "Content-Range": `bytes */${adjunto.bytes}` } });
+    hasta = Math.min(hasta, desde + 8 * 1024 * 1024 - 1);
+    const parte = await deps.media.contenido(adjunto, { offset: desde, length: hasta - desde + 1 });
+    if (!parte) return html(paginaNoEncontrada(), 404);
+    desde = Math.min(desde, hasta);
+    return new Response(parte, { status: 206, headers: { ...cabeceras, "Content-Range": `bytes ${desde}-${hasta}/${adjunto.bytes}`, "Content-Length": String(parte.length) } });
+  }
+  const todo = await deps.media.contenido(adjunto);
+  if (!todo) return html(paginaNoEncontrada(), 404);
+  return new Response(todo, { headers: { ...cabeceras, "Content-Length": String(todo.length) } });
 }
 
 async function verAgentes(url: URL, deps: Deps, extra: { llave?: { nombre: string; llave: string }; error?: string } = {}): Promise<Response> {
@@ -249,26 +405,64 @@ async function verAgentes(url: URL, deps: Deps, extra: { llave?: { nombre: strin
   return html(paginaAgentes({ sistemas: deps.sistemas, agentes, eventos, pausa, ahora: deps.ahora(), direccion: `${url.origin}/mcp`, ...extra }), extra.error ? 400 : 200);
 }
 
-/** Lo que la persona dueña hace desde el panel. Un rechazo vuelve a mostrar la misma pantalla con el motivo. */
-async function escribir(ruta: string, url: URL, peticion: Request, deps: Deps): Promise<Response> {
-  const c = await campos(peticion);
+const SOLO_DUENO = "Eso lo hace solo quien tiene rol de dueño.";
+
+/** Lo que una persona hace desde el panel. Un rechazo vuelve a mostrar la misma pantalla con el motivo. */
+async function escribir(ruta: string, url: URL, peticion: Request, deps: Deps, yo: Persona): Promise<Response> {
+  if (Number(peticion.headers.get("Content-Length") ?? 0) > MAX_BYTES_ENVIO) return verChat(url, deps, yo, "El envío pesa demasiado. Sube menos archivos a la vez (hasta 90 MB en total).");
+  const { c, archivos } = await campos(peticion);
   const ahora = deps.ahora();
   const idHilo = Number(c.hilo);
+  const quien: Quien = { nombre: yo.nombre, sistema: "", oficio: "dueno" };
   try {
-    if (ruta === "/chat/nuevo") {
-      const r = await deps.chat.abrirHilo(QUIEN_DUENO, { tipo: c.tipo ?? "", titulo: c.titulo ?? "", texto: c.texto ?? "", gravedad: c.gravedad, para: c.para }, ahora);
-      return redirigir(`/chat/hilo?id=${r.hilo.id}`);
+    if (ruta === "/ajustes/perfil") {
+      if (yo.id) await deps.usuarios.guardarPerfil(yo.id, { nombre: c.nombre ?? "", tema: c.tema ?? "auto", inicio: c.inicio ?? "/" });
+      else await deps.usuarios.guardarTemaDeClave(c.tema ?? "auto");
+      return redirigir("/ajustes");
     }
-    if (ruta === "/chat/responder") {
-      await deps.chat.responder(QUIEN_DUENO, idHilo, c.texto, ahora);
+    if (ruta.startsWith("/ajustes/") || ruta.startsWith("/agentes/")) {
+      if (yo.rol !== "dueno") throw new Rechazo(SOLO_DUENO);
+    } else if (!puedeEscribir(yo)) throw new Rechazo("Tu acceso es de lectura: puedes leer todo, pero no escribir.");
+
+    if (ruta === "/ajustes/invitar") {
+      const nueva = await deps.usuarios.invitar({ correo: c.correo ?? "", nombre: c.nombre ?? "", rol: c.rol ?? "" }, ahora);
+      return verAjustes(deps, yo, { aviso: `${nueva.nombre} ya puede entrar con Google usando ${nueva.correo}.` });
+    }
+    if (ruta === "/ajustes/persona") {
+      const id = Number(c.id);
+      if (c.accion === "rol") await deps.usuarios.cambiar(id, { rol: c.rol });
+      else if (c.accion === "quitar") await deps.usuarios.cambiar(id, { activo: false });
+      else if (c.accion === "devolver") await deps.usuarios.cambiar(id, { activo: true });
+      else if (c.accion === "cerrar") await deps.usuarios.cerrarSesiones(id);
+      else return html(paginaNoEncontrada(), 400);
+      return redirigir("/ajustes");
+    }
+    if (ruta === "/chat/nuevo" || ruta === "/chat/responder") {
+      if (archivos.length > MAX_ARCHIVOS_POR_MENSAJE) throw new Rechazo(`Van hasta ${MAX_ARCHIVOS_POR_MENSAJE} archivos por mensaje. No se guardó nada.`);
+      // Primero se revisan todos los archivos: si uno no sirve, no se publica nada a medias.
+      const listos = archivos.map((a) => deps.media.preparar(a.nombre, a.contenido));
+      let hilo = idHilo;
+      let mensaje: number;
+      if (ruta === "/chat/nuevo") {
+        const r = await deps.chat.abrirHilo(quien, { tipo: c.tipo ?? "", titulo: c.titulo ?? "", texto: c.texto ?? "", gravedad: c.gravedad, para: c.para }, ahora);
+        hilo = r.hilo.id;
+        mensaje = listos.length ? ((await deps.chat.hilo(hilo))?.mensajes[0]?.id ?? 0) : 0;
+      } else {
+        mensaje = (await deps.chat.responder(quien, idHilo, c.texto, ahora, { conAdjuntos: listos.length > 0 })).mensaje;
+      }
+      for (const archivo of listos) await deps.media.guardar(archivo, { hilo, mensaje, autor: yo.nombre }, ahora);
+      return redirigir(`/chat/hilo?id=${hilo}`);
+    }
+    if (ruta === "/chat/adjunto/retirar") {
+      await deps.media.retirar(Number(c.id), yo.nombre, ahora);
       return redirigir(`/chat/hilo?id=${idHilo}`);
     }
     if (ruta === "/chat/accion") {
-      const motivo = (c.texto ?? "").trim() || "Lo decidió la persona dueña desde el panel.";
-      if (c.accion === "comprobar_si" || c.accion === "comprobar_no") await deps.chat.comprobar(QUIEN_DUENO, idHilo, c.accion === "comprobar_si", motivo, ahora);
-      else if (c.accion === "descartar") await deps.chat.descartar(idHilo, motivo, ahora);
-      else if (c.accion === "reabrir") await deps.chat.reabrir(idHilo, ahora);
-      else if (c.accion === "soltar") await deps.chat.soltar(QUIEN_DUENO, idHilo, ahora);
+      const motivo = (c.texto ?? "").trim() || `Lo decidió ${yo.nombre} desde el panel.`;
+      if (c.accion === "comprobar_si" || c.accion === "comprobar_no") await deps.chat.comprobar(quien, idHilo, c.accion === "comprobar_si", motivo, ahora);
+      else if (c.accion === "descartar") await deps.chat.descartar(quien, idHilo, motivo, ahora);
+      else if (c.accion === "reabrir") await deps.chat.reabrir(quien, idHilo, ahora);
+      else if (c.accion === "soltar") await deps.chat.soltar(quien, idHilo, ahora);
       else return html(paginaNoEncontrada(), 400);
       return redirigir(`/chat/hilo?id=${idHilo}`);
     }
@@ -290,9 +484,10 @@ async function escribir(ruta: string, url: URL, peticion: Request, deps: Deps): 
     }
   } catch (error) {
     if (!(error instanceof Rechazo)) throw error;
+    if (ruta.startsWith("/ajustes")) return verAjustes(deps, yo, { error: error.message });
     if (ruta.startsWith("/agentes")) return verAgentes(url, deps, { error: error.message });
-    if (ruta === "/chat/nuevo") return verChat(url, deps, error.message);
-    return verHilo(idHilo, deps, error.message);
+    if (ruta === "/chat/nuevo") return verChat(url, deps, yo, error.message);
+    return verHilo(idHilo, deps, yo, error.message);
   }
   return html(paginaNoEncontrada(), 404);
 }
@@ -315,26 +510,37 @@ export async function atender(peticion: Request, deps: Deps): Promise<Response> 
   // Los agentes entran por aquí, cada uno con su llave. No usa la sesión del panel.
   if (ruta === "/mcp") return atenderMcp(peticion, deps);
 
+  if (ruta === "/icono.svg") return new Response(ICONO_SVG, { headers: { "Content-Type": "image/svg+xml", "Cache-Control": "public, max-age=86400", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'" } });
+  if (ruta === "/manifiesto.webmanifest") return new Response(MANIFIESTO, { headers: { "Content-Type": "application/manifest+json", "Cache-Control": "public, max-age=3600" } });
+
   // De aquí en adelante, el panel: solo con la clave cargada y con sesión.
-  if (!deps.clavePanel) return html(paginaSinConfigurar(), 503);
-  if (ruta === "/entrar") return entrar(peticion, deps, deps.clavePanel);
+  const clave = deps.clavePanel;
+  if (!clave) return html(paginaSinConfigurar(), 503);
+  if (ruta === "/entrar") return entrar(peticion, deps, clave);
+  if (ruta === "/entrar/google" || ruta === "/entrar/google/vuelta") return entrarConGoogle(ruta, url, peticion, deps, clave);
   if (ruta === "/salir" && peticion.method === "POST") return redirigir("/entrar", { "Set-Cookie": GALLETA_BORRADA });
-  const sesion = leerGalleta(peticion.headers.get("Cookie"), GALLETA);
-  if (!(await sesionValida(deps.clavePanel, sesion, deps.ahora().getTime()))) return redirigir("/entrar");
+  const yo = await personaDe(peticion, deps, clave);
+  if (!yo) return redirigir("/entrar");
   if (peticion.method === "POST") {
     // Solo formularios enviados desde el propio panel.
-    if (peticion.headers.get("Origin") !== url.origin) return html(paginaNoEncontrada(), 403);
-    return escribir(ruta, url, peticion, deps);
+    if (!vieneDelPanel(peticion, url)) return html(paginaNoEncontrada(), 403);
+    return vestir(await escribir(ruta, url, peticion, deps, yo), yo);
   }
   if (peticion.method !== "GET" && peticion.method !== "HEAD") return html(paginaNoEncontrada(), 405);
+  const archivo = /^\/media\/(\d{1,12})$/.exec(ruta);
+  if (archivo) return verMedia(Number(archivo[1]), peticion, deps);
+  return vestir(await pantalla(ruta, url, deps, yo), yo);
+}
 
+async function pantalla(ruta: string, url: URL, deps: Deps, yo: Persona): Promise<Response> {
   if (ruta === "/") return inicio(deps);
   if (ruta === "/matriz") return matriz(url, deps);
   if (ruta === "/diferencias") return diferencias(url, deps);
   if (ruta === "/elemento") return elemento(url, deps);
-  if (ruta === "/chat") return verChat(url, deps);
-  if (ruta === "/chat/hilo") return verHilo(Number(url.searchParams.get("id")), deps);
+  if (ruta === "/chat") return verChat(url, deps, yo);
+  if (ruta === "/chat/hilo") return verHilo(Number(url.searchParams.get("id")), deps, yo);
   if (ruta === "/agentes") return verAgentes(url, deps);
+  if (ruta === "/ajustes") return verAjustes(deps, yo);
   return html(paginaNoEncontrada(), 404);
 }
 

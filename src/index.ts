@@ -1,6 +1,8 @@
 /** Entrada de Cloudflare: arma las dependencias con lo que da el entorno y llama al enrutador. */
 import { Almacen } from "./almacen";
 import { Chat } from "./chat";
+import { Media, type Deposito } from "./media";
+import { Usuarios } from "./usuarios";
 import { atender, revisarSalud, type Deps } from "./handler";
 import { leerSistemas } from "./tipos";
 
@@ -9,8 +11,14 @@ export interface Env {
   /** JSON: [{"id":"dcasa","nombre":"…","salud_url":"https://…/__edge/health"}] */
   SISTEMAS?: string;
   APP_VERSION?: string;
-  /** Secreto: la clave del panel. */
+  /** El depósito de R2 para los archivos del chat. */
+  MEDIA?: R2Bucket;
+  /** Secreto: firma las sesiones y es la entrada de emergencia al panel. */
   CLAVE_PANEL?: string;
+  /** Secretos de «Entrar con Google» (docs/DESPLIEGUE.md) y el correo de la primera persona dueña. */
+  GOOGLE_CLIENT_ID?: string;
+  GOOGLE_CLIENT_SECRET?: string;
+  DUENO_CORREO?: string;
   /** Secretos LLAVE_INGESTA_<ID EN MAYÚSCULAS>: uno por sistema. */
   [clave: string]: unknown;
 }
@@ -20,6 +28,10 @@ function deps(env: Env): Deps {
   return {
     almacen: new Almacen(env.DB),
     chat: new Chat(env.DB, () => sistemas.map((s) => s.id)),
+    usuarios: new Usuarios(env.DB),
+    media: new Media(env.DB, env.MEDIA as unknown as Deposito | undefined),
+    google: env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET ? { clienteId: env.GOOGLE_CLIENT_ID, secreto: env.GOOGLE_CLIENT_SECRET } : undefined,
+    duenoCorreo: env.DUENO_CORREO || undefined,
     sistemas,
     clavePanel: env.CLAVE_PANEL || undefined,
     llaveIngesta: (sistema) => {
