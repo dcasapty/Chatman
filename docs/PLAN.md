@@ -552,7 +552,7 @@ arranca vacía; el limpiador no reconoce nombres ni direcciones de personas; y u
 ## Listo para desplegar (2026-12-22)
 
 Hecho: el botón de desplegar con su modo «revisar», la guía sin terminal (`docs/PASO_A_PASO.md`), la pantalla «Decidir»
-(«no lo necesita», «son la misma cosa») y el flujo de la ficha con su regla, apagado, en un pull request de cada hermano.
+(«no lo necesita», «son la misma cosa»), los agentes con foto, nombre editable y caras en el chat, y el flujo de la ficha con su regla, apagado, en un pull request de cada hermano.
 
 Falta, en orden: poner los secretos, correr **revisar**, el «sí» del dueño para **desplegar**, y probar con lo real
 (Google, R2, claude.ai, Telegram). Después: encender los hermanos, crear los agentes y poner la salud de Baby Caleb y MidaPTY.

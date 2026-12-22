@@ -2,7 +2,7 @@
 import { claseDe } from "./media";
 import { paginaAjustes, type Persona } from "./paginas_ajustes";
 import { paginaLeccion, paginaMemoria } from "./paginas_memoria";
-import { paginaAgentes, paginaChat, paginaHilo } from "./paginas_chat";
+import { paginaAgentes, paginaEditarAgente, paginaChat, paginaHilo } from "./paginas_chat";
 import { paginaSistemas } from "./paginas_sistemas";
 import { paginaIncidente, paginaIncidentes } from "./paginas_incidentes";
 import { paginaAvisos } from "./paginas_avisos";
@@ -165,10 +165,10 @@ export async function verChat(url: URL, deps: Deps, yo: Persona, error = ""): Pr
   const p = url.searchParams;
   const pedida = p.get("sala") ?? "";
   const sala = pedida === "entre" || deps.sistemas.some((s) => s.id === pedida) ? pedida : "";
-  const filtros = { tipo: p.get("tipo") ?? "", estado: p.get("estado") ?? "", para: p.get("para") ?? "", q: (p.get("q") ?? "").slice(0, 80), sala };
-  const hilos = await deps.chat.hilos({ ...(sala === "entre" ? { entreSistemas: true } : sala ? { equipo: sala } : {}), tipo: filtros.tipo, estado: filtros.estado, para: filtros.para, q: filtros.q, vivos: filtros.estado === "", limite: 80 });
-  const [lecturas, agentes, pausa, salas] = await Promise.all([deps.chat.lecturas(hilos.map((x) => x.id)), deps.chat.agentes(), deps.chat.enPausa(), deps.chat.salas()]);
-  return html(paginaChat({ sistemas: deps.sistemas, archivados: archivados(deps), hilos, lecturas, agentes, filtros, salas, pausa, ahora: deps.ahora(), error, escribe: puedeEscribir(yo), conMedia: deps.media.disponible }), error ? 400 : 200);
+  const filtros = { tipo: p.get("tipo") ?? "", estado: p.get("estado") ?? "", para: p.get("para") ?? "", de: (p.get("de") ?? "").slice(0, 40), q: (p.get("q") ?? "").slice(0, 80), sala };
+  const hilos = await deps.chat.hilos({ ...(sala === "entre" ? { entreSistemas: true } : sala ? { equipo: sala } : {}), tipo: filtros.tipo, estado: filtros.estado, para: filtros.para, de: filtros.de, q: filtros.q, vivos: filtros.estado === "", limite: 80 });
+  const [vistas, lecturas, agentes, pausa, salas] = await Promise.all([deps.chat.vistas(hilos.map((x) => x.id)), deps.chat.lecturas(hilos.map((x) => x.id)), deps.chat.agentes(), deps.chat.enPausa(), deps.chat.salas()]);
+  return html(paginaChat({ sistemas: deps.sistemas, archivados: archivados(deps), hilos, vistas, lecturas, agentes, filtros, salas, pausa, ahora: deps.ahora(), error, escribe: puedeEscribir(yo), conMedia: deps.media.disponible }), error ? 400 : 200);
 }
 
 /** Los sistemas archivados: ya no se comparan, pero lo que escribieron sigue llevando su nombre. */
@@ -237,9 +237,29 @@ export async function verMedia(id: number, peticion: Request, deps: Deps): Promi
   return new Response(todo, { headers: { ...cabeceras, "Content-Length": String(todo.length) } });
 }
 
-export async function verAgentes(url: URL, deps: Deps, extra: { llave?: { nombre: string; llave: string }; error?: string } = {}): Promise<Response> {
+export async function verAgentes(url: URL, deps: Deps, extra: { llave?: { nombre: string; llave: string }; error?: string } = {}, yo?: Persona): Promise<Response> {
   const [agentes, eventos, pausa, conexiones] = await Promise.all([deps.chat.agentes(), deps.chat.eventos(), deps.chat.enPausa(), deps.puerta.conexiones(deps.ahora())]);
-  return html(paginaAgentes({ sistemas: deps.sistemas, agentes, eventos, pausa, conexiones, ahora: deps.ahora(), direccion: `${url.origin}/mcp`, ...extra }), extra.error ? 400 : 200);
+  return html(paginaAgentes({ sistemas: deps.sistemas, agentes, eventos, pausa, conexiones, ahora: deps.ahora(), direccion: `${url.origin}/mcp`, conMedia: deps.media.disponible, edita: !yo || yo.rol === "dueno", ...extra }), extra.error ? 400 : 200);
+}
+
+export async function verEditarAgente(id: number, deps: Deps, yo: Persona, extra: { error?: string; nombre?: string; oficio?: string } = {}): Promise<Response> {
+  if (yo.rol !== "dueno") return redirigir("/agentes");
+  const agente = await deps.chat.agente(id);
+  if (!agente) return html(paginaNoEncontrada(), 404);
+  return html(paginaEditarAgente({ agente, sistemas: deps.registro.todos, conMedia: deps.media.disponible, ...extra }), extra.error ? 400 : 200);
+}
+
+/** La foto de un agente. Mismas reglas que un archivo del chat: su tipo exacto y dentro de una caja cerrada. */
+export async function verFoto(id: number, deps: Deps): Promise<Response> {
+  const agente = await deps.chat.agente(id);
+  const foto = agente?.foto ? await deps.media.leerFoto(agente.foto) : null;
+  if (!foto) return html(paginaNoEncontrada(), 404);
+  return new Response(foto, {
+    headers: {
+      "Content-Type": agente!.foto_tipo, "Content-Length": String(foto.length), "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer",
+      "Content-Security-Policy": "default-src 'none'; sandbox; frame-ancestors 'none'", "Cache-Control": "private, max-age=604800, immutable",
+    },
+  });
 }
 
 export async function verSistemas(url: URL, deps: Deps, yo: Persona, extra: { llave?: { sistema: SistemaGuardado; llave: string; nuevo: boolean }; error?: string } = {}): Promise<Response> {
@@ -281,7 +301,9 @@ export async function pantalla(ruta: string, url: URL, deps: Deps, yo: Persona):
   if (ruta === "/elemento") return elemento(url, deps, yo);
   if (ruta === "/chat") return verChat(url, deps, yo);
   if (ruta === "/chat/hilo") return verHilo(Number(url.searchParams.get("id")), deps, yo);
-  if (ruta === "/agentes") return verAgentes(url, deps);
+  if (ruta === "/agentes") return verAgentes(url, deps, {}, yo);
+  if (ruta === "/agentes/editar") return verEditarAgente(Number(url.searchParams.get("id")), deps, yo);
+  if (ruta === "/agentes/foto") return verFoto(Number(url.searchParams.get("id")), deps);
   if (ruta === "/sistemas") return verSistemas(url, deps, yo);
   if (ruta === "/memoria") return verMemoria(url, deps);
   if (ruta === "/memoria/leccion") return verLeccion(Number(url.searchParams.get("id")), deps, yo);

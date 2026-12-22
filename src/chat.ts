@@ -4,6 +4,7 @@
  * arreglo, que dos no tomen lo mismo, que no se abra dos veces el mismo tema, que nadie hable sin parar y que un
  * texto demasiado largo se rechace en vez de cortarse a escondidas.
  */
+import { enTandas } from "./almacen";
 import { Rechazo } from "./rechazo";
 import { tituloLlano } from "./texto";
 
@@ -46,6 +47,9 @@ export interface Agente {
   vence: string;
   activo: boolean;
   ultimo_uso: string;
+  /** La clave de su foto en el depósito («» = sin foto). */
+  foto: string;
+  foto_tipo: string;
 }
 
 /** Quien hace algo en el chat: un agente, o una persona desde el panel (oficio «dueno»: dueños y supervisores). */
@@ -111,6 +115,8 @@ export interface FiltrosDeHilos {
   desde?: string;
   /** Solo la sala del equipo de este sistema (lo que su gente habla entre sí). */
   equipo?: string;
+  /** Solo los temas donde escribió este autor. */
+  de?: string;
   /** Solo lo que va entre sistemas (deja fuera las salas de equipo). */
   entreSistemas?: boolean;
 }
@@ -123,6 +129,12 @@ export function esDeEquipo(h: Pick<Hilo, "para" | "autor_sistema">): boolean {
   return h.para !== "todos" && (h.autor_sistema === h.para || h.autor_sistema === "");
 }
 const SQL_DE_EQUIPO = "(para <> 'todos' AND (autor_sistema = para OR autor_sistema = ''))";
+
+/** Quién habla en un tema y qué fue lo último que se dijo: para reconocerlo sin abrirlo. */
+export interface VistaDeHilo {
+  autores: Array<{ nombre: string; oficio: string }>;
+  ultimo: { autor: string; oficio: string; texto: string } | null;
+}
 
 export interface NuevoHilo {
   tipo: string;
@@ -150,6 +162,15 @@ function llaveNueva(): string {
 }
 
 /** El título sin mayúsculas, tildes ni signos: dos títulos que se leen igual dan lo mismo. */
+/** Dónde queda escrito el nombre de un agente. Si una tabla nueva lo guarda, va aquí (una prueba lo vigila). */
+export const DONDE_FIRMA: ReadonlyArray<[tabla: string, columna: string, extra: string]> = [
+  ["hilos", "autor", ""], ["hilos", "tomado_por", ""], ["hilos", "resuelto_por", ""],
+  ["mensajes", "autor", " AND autor_oficio <> 'dueno'"], ["lecturas", "agente", ""],
+  ["adjuntos", "autor", ""], ["adjuntos", "retirado_por", ""],
+  ["lecciones", "autor", ""], ["ecos", "autor", ""],
+  ["consultas", "agente", ""], ["cambios_de_pieza", "consulto", ""],
+];
+
 function esUno<T extends string>(lista: readonly T[], valor: unknown): valor is T {
   return typeof valor === "string" && (lista as readonly string[]).includes(valor);
 }
@@ -165,7 +186,7 @@ function aAgente(fila: Record<string, unknown>): Agente {
   return {
     id: Number(fila.id), nombre: String(fila.nombre), sistema: String(fila.sistema), oficio: fila.oficio as Oficio,
     pista: String(fila.llave_pista), creado: String(fila.creado), vence: String(fila.vence), activo: Number(fila.activo) === 1,
-    ultimo_uso: String(fila.ultimo_uso),
+    ultimo_uso: String(fila.ultimo_uso), foto: String(fila.foto ?? ""), foto_tipo: String(fila.foto_tipo ?? ""),
   };
 }
 
@@ -179,17 +200,76 @@ export class Chat {
     return results.map(aAgente);
   }
 
-  /** Crea el agente y devuelve su llave. Es la única vez que la llave existe en claro: solo se guarda su huella. */
-  async crearAgente(datos: { nombre: string; sistema: string; oficio: string; dias?: number }, ahora: Date): Promise<{ agente: Agente; llave: string }> {
-    const nombre = limpiar(datos.nombre.trim().replace(/\s+/g, " ")).texto;
+  /** El nombre ya limpio, si nadie más lo usa ni lo usó. `propio` es el agente que se está editando. */
+  private async nombreLibre(crudo: string, propio = 0): Promise<string> {
+    const nombre = limpiar(crudo.trim().replace(/\s+/g, " ")).texto;
     if (nombre.length < 2 || nombre.length > 40) throw new Rechazo("El nombre del agente va de 2 a 40 letras.");
     if (tituloLlano(nombre) === tituloLlano(DUENO)) throw new Rechazo("Ese nombre es el tuyo: elige otro para el agente.");
+    if ((await this.db.prepare("SELECT 1 AS hay FROM usuarios WHERE lower(nombre) = lower(?) LIMIT 1").bind(nombre).first()) !== null)
+      throw new Rechazo("Ya hay una persona con ese nombre: elige otro para el agente.");
+    if ((await this.db.prepare("SELECT 1 AS hay FROM agentes WHERE lower(nombre) = lower(?) AND id <> ? LIMIT 1").bind(nombre, propio).first()) !== null)
+      throw new Rechazo("Ya hay un agente con ese nombre. Los nombres no se repiten, para saber siempre quién dijo qué.");
+    if ((await this.db.prepare("SELECT 1 AS hay FROM agentes WHERE instr(nombres_antes, ?) > 0 AND id <> ? LIMIT 1").bind(`\n${nombre.toLowerCase()}\n`, propio).first()) !== null)
+      throw new Rechazo("Ese nombre fue antes de otro agente: elige otro, para que no se confundan.");
+    return nombre;
+  }
+
+  async agente(id: number): Promise<Agente | null> {
+    const fila = Number.isInteger(id) && id > 0 ? await this.db.prepare("SELECT * FROM agentes WHERE id = ? LIMIT 1").bind(id).first<Record<string, unknown>>() : null;
+    return fila ? aAgente(fila) : null;
+  }
+
+  /**
+   * Cambia el nombre y el oficio. El nombre es la firma del agente en todo lo que escribió: se cambia en todas partes a
+   * la vez (o en ninguna). Si no, sus mensajes quedarían sin dueño y podría «comprobar» su propio arreglo con otro nombre.
+   * El sistema no se cambia: lo que confirmó para uno no vale para otro.
+   */
+  async editarAgente(id: number, datos: { nombre: string; oficio: string }, quien: string, ahora: Date): Promise<Agente> {
+    const antes = await this.agente(id);
+    if (!antes) throw new Rechazo("Ese agente no existe.");
+    if (!esUno(OFICIOS, datos.oficio)) throw new Rechazo("El oficio es «programa», «opera» o «lee».");
+    const nombre = await this.nombreLibre(datos.nombre, id);
+    if (nombre === antes.nombre && datos.oficio === antes.oficio) return antes;
+    const cambios = [
+      ...(nombre !== antes.nombre ? [`antes se llamaba «${antes.nombre}»`] : []),
+      ...(datos.oficio !== antes.oficio ? [`su oficio pasó de «${antes.oficio}» a «${datos.oficio}»`] : []),
+    ];
+    const pasos = [
+      this.db
+        .prepare("UPDATE agentes SET nombre = ?, oficio = ?, nombres_antes = CASE WHEN nombre = ? THEN nombres_antes ELSE nombres_antes || ? END WHERE id = ? AND nombre = ? AND oficio = ?")
+        .bind(nombre, datos.oficio, nombre, `\n${antes.nombre.toLowerCase()}\n`, id, antes.nombre, antes.oficio),
+      this.db
+        .prepare("INSERT INTO eventos_agente (agente, que, cuando) SELECT ?, ?, ? WHERE EXISTS (SELECT 1 FROM agentes WHERE id = ? AND nombre = ? AND oficio = ?)")
+        .bind(nombre, `${quien} lo editó: ${cambios.join("; ")}.`, ahora.toISOString(), id, nombre, datos.oficio),
+    ];
+    if (nombre !== antes.nombre)
+      for (const [tabla, columna, extra] of DONDE_FIRMA)
+        // Solo si el agente de verdad quedó con el nombre nuevo: si otra persona lo editó a la vez, no se toca nada.
+        pasos.push(
+          this.db
+            .prepare(`UPDATE OR REPLACE ${tabla} SET ${columna} = ? WHERE ${columna} = ?${extra} AND EXISTS (SELECT 1 FROM agentes WHERE id = ? AND nombre = ?)`)
+            .bind(nombre, antes.nombre, id, nombre),
+        );
+    const [primero] = await this.db.batch(pasos);
+    if (!primero.meta.changes) throw new Rechazo("Alguien más cambió a este agente mientras lo editabas. Vuelve a abrirlo y revisa.");
+    return (await this.agente(id))!;
+  }
+
+  /** Pone (o quita, con la clave vacía) la foto. Devuelve la clave de la anterior, para borrarla del depósito. */
+  async ponerFoto(id: number, foto: { clave: string; tipo: string }, quien: string, ahora: Date): Promise<string> {
+    const antes = await this.agente(id);
+    if (!antes) throw new Rechazo("Ese agente no existe.");
+    const r = await this.db.prepare("UPDATE agentes SET foto = ?, foto_tipo = ? WHERE id = ? AND foto = ?").bind(foto.clave, foto.tipo, id, antes.foto).run();
+    if (!r.meta.changes) throw new Rechazo("Alguien más cambió la foto al mismo tiempo. Vuelve a abrir el agente y revisa.");
+    await this.anotarEvento(antes.nombre, `${quien} ${foto.clave ? "le puso foto" : "le quitó la foto"}.`, ahora);
+    return antes.foto;
+  }
+
+  /** Crea el agente y devuelve su llave. Es la única vez que la llave existe en claro: solo se guarda su huella. */
+  async crearAgente(datos: { nombre: string; sistema: string; oficio: string; dias?: number }, ahora: Date): Promise<{ agente: Agente; llave: string }> {
+    const nombre = await this.nombreLibre(datos.nombre);
     if (!esUno(OFICIOS, datos.oficio)) throw new Rechazo("El oficio es «programa», «opera» o «lee».");
     if (datos.sistema && !this.sistemas().includes(datos.sistema)) throw new Rechazo("Ese sistema no existe.");
-    if ((await this.db.prepare("SELECT 1 AS hay FROM usuarios WHERE lower(nombre) = lower(?)").bind(nombre).first()) !== null)
-      throw new Rechazo("Ya hay una persona con ese nombre: elige otro para el agente.");
-    if ((await this.db.prepare("SELECT 1 AS hay FROM agentes WHERE lower(nombre) = lower(?)").bind(nombre).first()) !== null)
-      throw new Rechazo("Ya hay un agente con ese nombre. Los nombres no se repiten, para saber siempre quién dijo qué.");
     const dias = Math.min(MAX_DIAS_LLAVE, Math.max(1, Math.floor(datos.dias ?? DIAS_LLAVE)));
     const llave = llaveNueva();
     const cuando = ahora.toISOString();
@@ -313,6 +393,7 @@ export class Chat {
     if (esUno(ESTADOS_DE_HILO, f.estado)) (donde.push("estado = ?"), valores.push(f.estado));
     else if (f.vivos) donde.push("estado IN ('abierto', 'tomado', 'resuelto')");
     if (f.para) (donde.push("(para = 'todos' OR para = ? OR autor_sistema = ?)"), valores.push(f.para, f.para));
+    if (f.de) (donde.push("id IN (SELECT hilo FROM mensajes WHERE autor = ? AND clase = 'mensaje')"), valores.push(f.de));
     if (f.desde) (donde.push("actualizado >= ?"), valores.push(f.desde));
     if (f.equipo) (donde.push(`para = ? AND ${SQL_DE_EQUIPO}`), valores.push(f.equipo));
     else if (f.entreSistemas) donde.push(`NOT ${SQL_DE_EQUIPO}`);
@@ -374,6 +455,32 @@ export class Chat {
       .bind(...hilos)
       .all<Lectura>();
     return results;
+  }
+
+  /** Quiénes hablan en cada tema (el más reciente primero) y lo último que se dijo. */
+  async vistas(ids: readonly number[]): Promise<Map<number, VistaDeHilo>> {
+    const mapa = new Map<number, VistaDeHilo>();
+    for (const tanda of enTandas(ids)) {
+      const { results } = await this.db
+        .prepare(
+          `SELECT hilo, autor, autor_oficio, MAX(id) AS ultimo FROM mensajes
+           WHERE clase = 'mensaje' AND hilo IN (${tanda.map(() => "?").join(",")}) GROUP BY hilo, autor, autor_oficio ORDER BY ultimo DESC LIMIT 2000`,
+        )
+        .bind(...tanda)
+        .all<{ hilo: number; autor: string; autor_oficio: string; ultimo: number }>();
+      const ultimos: number[] = [];
+      for (const r of results) {
+        if (!mapa.has(r.hilo)) (mapa.set(r.hilo, { autores: [], ultimo: null }), ultimos.push(r.ultimo));
+        mapa.get(r.hilo)!.autores.push({ nombre: r.autor, oficio: r.autor_oficio });
+      }
+      if (!ultimos.length) continue;
+      const textos = await this.db
+        .prepare(`SELECT hilo, autor, autor_oficio, substr(texto, 1, 161) AS texto FROM mensajes WHERE id IN (${ultimos.map(() => "?").join(",")}) LIMIT 100`)
+        .bind(...ultimos)
+        .all<{ hilo: number; autor: string; autor_oficio: string; texto: string }>();
+      for (const t of textos.results) mapa.get(t.hilo)!.ultimo = { autor: t.autor, oficio: t.autor_oficio, texto: t.texto.length > 160 ? `${t.texto.slice(0, 160).trimEnd()}…` : t.texto };
+    }
+    return mapa;
   }
 
   async marcarLeido(quien: Quien, idHilo: number, ahora: Date): Promise<void> {

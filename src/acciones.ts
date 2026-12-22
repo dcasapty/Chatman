@@ -4,7 +4,7 @@ import { MAX_ARCHIVOS_POR_MENSAJE } from "./media";
 import { type Persona } from "./paginas_ajustes";
 import { paginaNoEncontrada } from "./paginas";
 import { MAX_BYTES_ENVIO, type Deps, esTipo, html, redirigir } from "./http";
-import { elemento, verAvisos, puedeEscribir, verChat, verHilo, verAjustes, verAgentes, verSistemas, verLeccion } from "./pantallas";
+import { elemento, verAvisos, verEditarAgente, puedeEscribir, verChat, verHilo, verAjustes, verAgentes, verSistemas, verLeccion } from "./pantallas";
 
 export interface Subido {
   nombre: string;
@@ -126,8 +126,24 @@ export async function escribir(ruta: string, url: URL, peticion: Request, deps: 
       return redirigir(`/chat/hilo?id=${idHilo}`);
     }
     if (ruta === "/agentes/nuevo") {
+      // La foto se revisa antes: si no sirve, no se crea nada a medias.
+      const foto = archivos[0] ? deps.media.prepararFoto(archivos[0].nombre, archivos[0].contenido) : null;
       const r = await deps.chat.crearAgente({ nombre: c.nombre ?? "", sistema: c.sistema ?? "", oficio: c.oficio ?? "", dias: Number(c.dias) || undefined }, ahora);
+      if (foto) await deps.chat.ponerFoto(r.agente.id, { clave: await deps.media.guardarFoto(r.agente.id, foto), tipo: foto.tipo }, yo.nombre, ahora);
       return verAgentes(url, deps, { llave: { nombre: r.agente.nombre, llave: r.llave } });
+    }
+    if (ruta === "/agentes/editar") {
+      const id = Number(c.id);
+      const foto = archivos[0] ? deps.media.prepararFoto(archivos[0].nombre, archivos[0].contenido) : null;
+      const clave = foto ? await deps.media.guardarFoto(id, foto) : "";
+      try {
+        await deps.chat.editarAgente(id, { nombre: c.nombre ?? "", oficio: c.oficio ?? "" }, yo.nombre, ahora);
+        if (foto || c.quitar_foto === "1") await deps.media.borrarFoto(await deps.chat.ponerFoto(id, { clave, tipo: foto?.tipo ?? "" }, yo.nombre, ahora));
+      } catch (error) {
+        await deps.media.borrarFoto(clave); // no se usó
+        throw error;
+      }
+      return redirigir(`/agentes#agente-${id}`);
     }
     if (ruta === "/sistemas/nuevo") {
       const r = await deps.registro.crear({ nombre: c.nombre ?? "", id: c.id ?? "", salud_url: c.salud_url ?? "" }, yo.nombre, ahora);
@@ -174,6 +190,7 @@ export async function escribir(ruta: string, url: URL, peticion: Request, deps: 
   } catch (error) {
     if (!(error instanceof Rechazo)) throw error;
     if (ruta.startsWith("/ajustes")) return verAjustes(deps, yo, { error: error.message });
+    if (ruta === "/agentes/editar" && yo.rol === "dueno") return verEditarAgente(Number(c.id), deps, yo, { error: error.message, nombre: c.nombre, oficio: c.oficio });
     if (ruta.startsWith("/decidir/")) return elemento(new URL(`/elemento?${new URLSearchParams({ tipo: c.tipo ?? "", nombre: c.nombre ?? "" })}`, url), deps, yo, error.message);
     if (ruta.startsWith("/avisos")) return verAvisos(deps, yo, { error: error.message });
     if (ruta === "/memoria/retirar") return verLeccion(Number(c.id), deps, yo, error.message);

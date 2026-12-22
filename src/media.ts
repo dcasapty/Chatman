@@ -13,6 +13,7 @@ import { limpiar } from "./limpiador";
 
 export const MAX_BYTES_ARCHIVO = 25 * 1024 * 1024;
 export const MAX_BYTES_ARCHIVO_MCP = 5 * 1024 * 1024;
+export const MAX_BYTES_FOTO = 5 * 1024 * 1024;
 export const MAX_ARCHIVOS_POR_MENSAJE = 6;
 export const MAX_BYTES_POR_DIA = 1024 * 1024 * 1024;
 export const MAX_BYTES_POR_AUTOR_AL_DIA = 200 * 1024 * 1024;
@@ -107,6 +108,29 @@ export class Media {
     if (!tipo) throw new Rechazo(`El archivo «${seguro}» no es de los que se aceptan: imágenes (PNG, JPG, GIF, WebP), video (MP4, WebM), PDF y texto (txt, log, md, json, csv, yml, diff).`);
     if (tipo === "text/plain") return { nombre: seguro, tipo, contenido: new TextEncoder().encode(limpiar(new TextDecoder().decode(contenido)).texto) };
     return { nombre: seguro, tipo, contenido };
+  }
+
+  /** Guarda la foto de un agente y devuelve su clave. Solo imágenes, reconocidas por su contenido. */
+  async guardarFoto(agente: number, foto: { tipo: string; contenido: Uint8Array }): Promise<string> {
+    const clave = `agentes/${agente}/${[...crypto.getRandomValues(new Uint8Array(12))].map((x) => x.toString(16).padStart(2, "0")).join("")}`;
+    await this.deposito!.put(clave, foto.contenido, { httpMetadata: { contentType: foto.tipo } });
+    return clave;
+  }
+
+  prepararFoto(nombre: string, contenido: Uint8Array): { tipo: string; contenido: Uint8Array } {
+    const listo = this.preparar(nombre, contenido, MAX_BYTES_FOTO);
+    if (claseDe(listo.tipo) !== "imagen") throw new Rechazo("La foto tiene que ser una imagen: PNG, JPG, WebP o GIF. No se cambió nada.");
+    return listo;
+  }
+
+  async leerFoto(clave: string): Promise<Uint8Array | null> {
+    const objeto = clave && this.deposito ? await this.deposito.get(clave) : null;
+    return objeto ? new Uint8Array(await objeto.arrayBuffer()) : null;
+  }
+
+  /** Borra una foto que ya nadie usa. Si no se puede, queda suelta en el depósito: no estorba a nadie. */
+  async borrarFoto(clave: string): Promise<void> {
+    if (clave.startsWith("agentes/")) await this.deposito?.delete(clave).catch(() => undefined);
   }
 
   /**

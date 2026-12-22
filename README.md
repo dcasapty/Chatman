@@ -25,6 +25,7 @@ receta de despliegue en [`docs/DESPLIEGUE.md`](docs/DESPLIEGUE.md). Quien vaya a
 |---|---|
 | `src/handler.ts` | El enrutador: solo decide a quién le toca. |
 | `src/http.ts` · `src/entrada.ts` · `src/ingesta_http.ts` · `src/pantallas.ts` · `src/acciones.ts` · `src/tareas.ts` | Lo común de las respuestas, entrar y salir, lo que manda cada sistema, las pantallas, los formularios y lo que corre cada hora. |
+| `src/avatar.ts` | La cara de cada agente: su foto o sus iniciales. |
 | `src/decisiones.ts` | «No lo necesita» y «son la misma cosa», que se deciden desde el panel. |
 | `scripts/preparar_despliegue.mjs` · `scripts/comprobar_en_vivo.mjs` | El despliegue de un botón (`.github/workflows/desplegar.yml`, `docs/PASO_A_PASO.md`). |
 | `src/uso.ts` · `src/respaldo.ts` | Quién pregunta antes de tocar una pieza, y el respaldo de cada día. `scripts/bajar_respaldo.mjs` y `scripts/restaurar.mjs` hacen la vuelta. |

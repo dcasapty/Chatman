@@ -47,3 +47,12 @@ Las trampas ya pisadas en este repositorio, con su causa y su arreglo. Se agrega
   detiene. Crear una vacía daría un «todo bien» con los datos perdidos de vista.
 - **El secreto de las sesiones se crea una vez y no se toca:** cambiarlo en cada despliegue sacaría a todo el mundo.
 - **Sin probar con Cloudflare real:** el flujo se probó contra un Cloudflare de mentira y con `--dry-run`.
+
+## Editar agentes (2026-12-22)
+
+- **El nombre del agente es su firma en once columnas.** Cambiarlo solo en `agentes` dejaba sus mensajes sin dueño y le
+  permitía comprobar su propio arreglo con otro nombre. Se cambia todo en un lote (`DONDE_FIRMA`, en `src/chat.ts`). Una
+  columna nueva que guarde un nombre va en esa lista: una prueba mira las migraciones y lo exige.
+- **En un lote, cada paso lleva su condición.** Que el primero no entre no detiene a los demás: con dos ediciones a la vez
+  se habría renombrado el historial sin renombrar al agente.
+- **La base de prueba no devolvía `meta.changes`** ni los resultados de `batch`; D1 sí. Ya los devuelve.

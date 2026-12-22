@@ -2,6 +2,12 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 
+/** Como D1: cada escritura dice cuántas filas cambió. */
+interface Resultado {
+  success: true;
+  meta: { changes: number };
+}
+
 class Sentencia {
   constructor(private readonly db: DatabaseSync, private readonly sql: string, private readonly valores: SQLInputValue[] = []) {}
   bind(...valores: SQLInputValue[]): Sentencia {
@@ -13,12 +19,11 @@ class Sentencia {
   async first<T>(): Promise<T | null> {
     return (this.db.prepare(this.sql).get(...this.valores) as T | undefined) ?? null;
   }
-  async run(): Promise<{ success: true }> {
-    this.db.prepare(this.sql).run(...this.valores);
-    return { success: true };
+  async run(): Promise<Resultado> {
+    return this.correr();
   }
-  correr(): void {
-    this.db.prepare(this.sql).run(...this.valores);
+  correr(): Resultado {
+    return { success: true, meta: { changes: Number(this.db.prepare(this.sql).run(...this.valores).changes) } };
   }
 }
 
@@ -31,13 +36,13 @@ export function baseDePrueba(): D1Database {
     batch: async (sentencias: Sentencia[]) => {
       db.exec("BEGIN");
       try {
-        for (const s of sentencias) s.correr();
+        const resultados = sentencias.map((s) => s.correr());
         db.exec("COMMIT");
+        return resultados;
       } catch (error) {
         db.exec("ROLLBACK");
         throw error;
       }
-      return [];
     },
     exec: async (sql: string) => db.exec(sql),
   };

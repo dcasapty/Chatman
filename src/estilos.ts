@@ -295,6 +295,23 @@ details.mas{margin-top:12px}details.mas summary{color:var(--agua);font-weight:60
 .cuenta{display:inline-block;min-width:1.5em;margin-left:4px;padding:0 6px;border-radius:999px;background:rgba(127,127,127,.22);font-size:.78rem;text-align:center}
 .chip.sala{color:var(--agua)}
 .equipo ul{list-style:none;margin:0 0 10px;padding:0;display:flex;flex-direction:column;gap:6px}
+.avatar{position:relative;flex:none;display:inline-grid;place-items:center;width:36px;height:36px;border-radius:50%;overflow:hidden;background:color-mix(in srgb,var(--agua) 20%,var(--fondo));color:var(--agua);font-size:.78rem;font-weight:700;letter-spacing:.02em;line-height:1;box-shadow:var(--gota)}
+.avatar img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.avatar.persona{background:color-mix(in srgb,var(--naranja) 20%,var(--fondo));color:var(--naranja)}
+.avatar.grande{width:56px;height:56px;font-size:1.1rem}
+.avatar.enorme{width:92px;height:92px;font-size:1.8rem}
+.avatar.cerca{outline:3px solid var(--agua);outline-offset:3px}
+.caras{display:flex;flex:none}.caras .avatar+.avatar{margin-left:-10px}.caras .avatar{outline:2px solid var(--fondo)}.agente{scroll-margin-top:90px}
+.ultimo{display:flex;align-items:flex-start;gap:12px;margin:12px 0}.ultimo p{margin:0;min-width:0;overflow-wrap:anywhere;line-height:1.45}.ultimo .persona{color:var(--naranja)}.ultimo .avatar.persona{color:var(--naranja)}
+.gente{display:flex;gap:6px;overflow-x:auto;padding:8px 6px 10px;margin:0 -6px 8px;scrollbar-width:none}
+.gente a{flex:none;width:88px;display:flex;flex-direction:column;align-items:center;gap:8px;padding:8px 4px;border-radius:22px;color:var(--tenue);font-size:.78rem;text-align:center;line-height:1.25}
+.gente a span:last-child{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.gente a:hover{text-decoration:none}.gente a[aria-current]{background:var(--liquido);color:var(--tinta)}
+.turno{display:flex;align-items:flex-start;gap:10px;align-self:flex-start;max-width:min(740px,96%)}
+.turno.mio{flex-direction:row-reverse;align-self:flex-end}.turno .burbuja{max-width:none;border-radius:8px 26px 26px 26px}.turno.mio .burbuja{border-radius:26px 8px 26px 26px}.turno .avatar{margin-top:8px}
+.ficha{display:flex;align-items:center;gap:16px;margin:10px 0}.ficha h1,.ficha h2{margin:0;min-width:0;overflow-wrap:anywhere}
+.equipo li{display:flex;align-items:center;gap:12px}
+.casilla{flex-direction:row!important;align-items:center;gap:10px}.nuevo .casilla input{width:20px;height:20px;min-height:0;padding:0;margin:0;box-shadow:none;accent-color:var(--agua)}
 .rejilla+.tarjeta{margin-top:16px}.tarjeta form.apilado{display:flex;flex-direction:column;align-items:stretch;gap:12px;margin-top:28px;text-align:left}.tarjeta form.apilado label{display:flex;flex-direction:column;align-items:stretch;gap:6px;width:100%}.tarjeta form.apilado input,.tarjeta form.apilado select{width:100%;min-width:0}.tarjeta form.apilado button{align-self:flex-start}.nombres form{display:block;margin:8px 0 16px}
 .clases{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:14px}.clases li{display:flex;align-items:center;justify-content:space-between;gap:14px;line-height:1.4}.clases form{margin:0;flex:none}.clases button{min-height:38px;padding:6px 16px}.clases .tenue{font-size:.85rem}
 .aviso.bien{color:var(--agua);background:var(--velo)}
