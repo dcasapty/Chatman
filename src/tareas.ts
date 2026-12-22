@@ -13,11 +13,11 @@ export async function alDia(deps: Deps): Promise<Deps> {
 
 /**
  * Mira qué merece un aviso, lo anota y manda lo que falte. `rapido` (tras una llamada de un agente) solo mira lo que
- * no puede esperar: los temas urgentes y las conexiones nuevas.
+ * no puede esperar: los temas urgentes, las menciones y las conexiones nuevas.
  */
 export async function revisarAvisos(deps: Deps, origen: string, rapido = false): Promise<{ nuevos: number; enviados: number; fallidos: number }> {
   const ahora = deps.ahora();
-  const [hilos, conexiones, agentes] = await Promise.all([deps.chat.hilos({ vivos: true, limite: 200 }), deps.puerta.conexiones(ahora), deps.chat.agentes()]);
+  const [hilos, conexiones, agentes, menciones] = await Promise.all([deps.chat.hilos({ vivos: true, limite: 200 }), deps.puerta.conexiones(ahora), deps.chat.agentes(), deps.chat.menciones.alDueno(new Date(ahora.getTime() - 86400000).toISOString())]);
   let salud: Awaited<ReturnType<Almacen["salud"]>> = [];
   let versiones: ReturnType<typeof armarVersiones> = [];
   let respaldos: Awaited<ReturnType<Deps["respaldo"]["ultimos"]>> = [];
@@ -27,7 +27,7 @@ export async function revisarAvisos(deps: Deps, origen: string, rapido = false):
     if (deps.respaldo.disponible) respaldos = await deps.respaldo.ultimos();
     versiones = armarVersiones({ sistemas: deps.sistemas, fichas, historial, salud, despliegues, filas: [] });
   }
-  const lista = candidatos({ sistemas: deps.sistemas, hilos, salud, versiones, conexiones, agentes: rapido ? agentes.map((a) => ({ ...a, vence: "" })) : agentes, respaldos, ahora });
+  const lista = candidatos({ sistemas: deps.sistemas, hilos, salud, versiones, conexiones, agentes: rapido ? agentes.map((a) => ({ ...a, vence: "" })) : agentes, respaldos, menciones, ahora });
   const nuevos = await deps.avisos.anotar(lista, ahora);
   const envio = await deps.avisos.mandar(deps.avisador, origen || deps.origenPublico || "", ahora);
   return { nuevos, enviados: envio.enviados, fallidos: envio.fallidos };

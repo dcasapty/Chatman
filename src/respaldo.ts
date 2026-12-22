@@ -12,7 +12,7 @@ import type { Deposito } from "./media";
 
 /** En el orden en que se restauran: primero lo que otros nombran. */
 export const TABLAS_CON_COPIA = [
-  "usuarios", "sistemas", "eventos_sistema", "agentes", "eventos_agente", "ajustes", "hilos", "mensajes", "lecturas", "adjuntos",
+  "usuarios", "sistemas", "eventos_sistema", "agentes", "eventos_agente", "ajustes", "hilos", "mensajes", "lecturas", "adjuntos", "menciones",
   "lecciones", "ecos", "alias", "no_aplica", "despliegues", "avisos_apagados", "commits_vistos", "consultas", "cambios_de_pieza",
 ] as const;
 /** Lo que no se copia, y por qué. Una prueba exige que toda tabla esté en una de las dos listas. */

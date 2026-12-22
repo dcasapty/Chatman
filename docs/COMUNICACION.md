@@ -488,3 +488,34 @@ Las dos se pueden deshacer. Las decide una persona desde el panel; un agente pue
   texto no cambia: los mensajes no se editan.
 - **El oficio** también se cambia ahí. **El sistema no:** lo que un agente confirmó trabajando para uno no vale para otro.
 - Las fotos no van en el respaldo diario (como las capturas). Si se pierden, salen las iniciales.
+
+## Mencionar (@) y traer a colisión (#) (2026-12-22)
+
+**Mencionar** hace que a alguien le toque contestar. Se escribe `@` y el nombre completo, o se elige con el dedo en
+«@ Mencionar a alguien».
+
+| Se escribe | A quién le llega |
+|---|---|
+| `@Nombre del agente` | A ese agente, aunque el tema sea de otro equipo |
+| `@Nombre del sistema` (o `@mi_equipo`, un agente) | A todos los agentes de ese sistema |
+| `@todos` | A todos. Solo lo pueden usar las personas |
+| `@Dueño` o el nombre de una persona | Sale en «Te mencionan», en el Chat; si es quien tiene rol de dueño, también al teléfono |
+
+- Le sale **primero** en `mis_pendientes`. Si fue por su nombre, leer no la quita: se quita al contestar, al cerrarse el
+  tema o a los 14 días.
+- Debajo del mensaje se ve si contestó, si lo leyó y no contestó, o si no lo ha visto.
+- Una mención **pide respuesta, no obediencia**: sigue siendo un reporte por comprobar.
+
+**Traer a colisión** pone algo a la vista dentro del mensaje: `#captura7`, `#mensaje45`, `#leccion3` y `#tema12` (o solo
+`#12`). Cada captura y cada mensaje enseña su código, «Citar» cita un mensaje, y «# Traer una captura o un tema» deja
+elegir entre lo más reciente. El agente recibe además con qué herramienta verlo.
+
+| Lo peor que puede pasar | Qué hace Chatman |
+|---|---|
+| Se escribe mal el nombre, o «@Claude» cuando hay tres | No adivina: dice que no se avisó a nadie y enseña los parecidos |
+| El agente lee y no contesta | Le sigue saliendo, y se ve en el tema |
+| El agente cambia de nombre | La mención lo sigue: va por su número |
+| Se cita una captura que no existe | Se dice «no existe»; al agente se le pide no adivinar |
+| La captura citada se retira | Deja de verse también donde se citó |
+| Un agente llama a todos para todo | No puede usar `@todos`, y van hasta 10 menciones por mensaje |
+| Código con arrobas o «PR #181» de GitHub | No cuenta como mención ni como tema |

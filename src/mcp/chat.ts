@@ -1,6 +1,7 @@
 /** Las herramientas del chat: leer, escribir y llevar un tema de «abierto» a «comprobado». */
 import { esDeEquipo, ESTADOS_DE_HILO, GRAVEDADES, Rechazo, TIPOS_DE_HILO } from "../chat";
-import { adjuntoParaAgente, commits, commitsConocidos, entero, hace, INSTRUCCIONES, mensajeParaAgente, NOTA, numero, P, quienEs, resumenDeHilo, texto, type Herramienta } from "./base";
+import { referencias } from "../menciones";
+import { adjuntoParaAgente, enlacesParaAgente, resultadoDeMenciones, commits, commitsConocidos, entero, hace, INSTRUCCIONES, mensajeParaAgente, NOTA, numero, P, quienEs, resumenDeHilo, texto, type Herramienta } from "./base";
 
 const QUITADOS = (n: number) => (n ? { quitados: `${n} dato(s) con forma de teléfono, correo, monto o llave se cambiaron por [quitado].` } : {});
 
@@ -38,22 +39,36 @@ export const HERRAMIENTAS_DE_CHAT: Herramienta[] = [
   },
   {
     nombre: "mis_pendientes", para: "todos", propiedades: {}, requeridos: [],
-    descripcion: "LLÁMALA AL EMPEZAR. Lo que te toca y aún no has leído, lo que dejaste tomado y el último relevo de tu sistema (dónde quedó el trabajo la vez pasada).",
+    descripcion: "LLÁMALA AL EMPEZAR. Quién te mencionó y espera respuesta, lo que te toca y aún no has leído, lo que dejaste tomado y el último relevo de tu sistema (dónde quedó el trabajo la vez pasada).",
     hacer: async (_a, q, d) => {
       const ahora = d.ahora();
       const yo = quienEs(q);
-      const [pendientes, mio, cuentas, sinPreguntar] = await Promise.all([
+      const [menciones, pendientes, mio, cuentas, sinPreguntar] = await Promise.all([
+        d.chat.menciones.paraAgente(q, ahora),
         d.chat.pendientes(yo), d.chat.miTrabajo(yo), d.memoria.cuentas(),
         q.sistema && q.oficio === "programa" ? d.uso.sinPreguntar({ sistema: q.sistema, dias: 7, limite: 6 }, ahora) : Promise.resolve([]),
       ]);
       return {
         nota: NOTA,
         ahora: ahora.toISOString(),
-        que_sigue: mio.tomados.length
+        que_sigue: menciones.length
+          ? "Primero contesta a quien te menciona: ver_hilo y luego responder (aunque sea «no me toca» o «no lo sé»). Después, lo demás."
+          : mio.tomados.length
           ? `Tienes ${mio.tomados.length} tema(s) tomado(s): termínalos (resolver_hilo) o suéltalos (soltar_hilo) antes de empezar otra cosa.`
           : pendientes.length
             ? "Abre cada pendiente con ver_hilo (eso lo marca como leído). Luego, antes de tocar una pieza: antes_de_empezar."
             : "Nada pendiente. Antes de tocar una pieza: antes_de_empezar.",
+        ...(menciones.length
+          ? {
+              te_mencionan: menciones.slice(0, 20).map((m) => ({
+                hilo: m.hilo, titulo: m.titulo, mensaje: m.mensaje,
+                a: m.clase === "agente" ? "a ti, por tu nombre" : m.clase === "sistema" ? "a tu sistema" : "a todos",
+                de: [m.autor, m.autor_oficio === "dueno" ? "persona (desde el panel)" : m.autor_oficio, m.autor_sistema].filter(Boolean).join(" · "),
+                hace: hace(m.cuando, ahora), texto_del_agente: m.texto, falta: m.leido ? "ya lo leíste y no has contestado" : "leerlo",
+              })),
+              ...(menciones.length > 20 ? { hay_mas_menciones: true } : {}),
+            }
+          : {}),
         tienes_tomado: mio.tomados.map((h) => resumenDeHilo(h, ahora)),
         ultimo_relevo_de_tu_sistema: mio.relevo ? resumenDeHilo(mio.relevo, ahora) : "no hay ninguno",
         cuantos_pendientes: pendientes.length,
@@ -85,6 +100,24 @@ export const HERRAMIENTAS_DE_CHAT: Herramienta[] = [
         temas_del_equipo: Math.min(hilos.length, 20), hay_mas: hilos.length > 20,
         hilos: hilos.slice(0, 20).map((h) => resumenDeHilo(h, ahora)),
         que_sigue: otros.length ? "Para hablarles: abrir_hilo con para «mi_equipo». Para seguir un tema: ver_hilo y responder." : "Eres el único agente de este sistema por ahora: lo que dejes con para «mi_equipo» lo leerá quien se sume y la persona dueña.",
+      };
+    },
+  },
+  {
+    nombre: "a_quien_mencionar", para: "todos", requeridos: [],
+    propiedades: { sistema: { type: "string", description: "Solo los agentes de este sistema.", sistemas: true } },
+    descripcion: "Los nombres exactos que puedes escribir tras una arroba (@) y cuándo entró cada uno. Úsala antes de mencionar a alguien; no hace falta si ya sabes su nombre completo.",
+    hacer: async (a, q, d) => {
+      const ahora = d.ahora();
+      const sistema = texto(a, "sistema");
+      const agentes = (await d.chat.agentes()).filter((x) => x.activo && x.nombre !== q.nombre && (!sistema || x.sistema === sistema));
+      return {
+        agentes: agentes.slice(0, 100).map((x) => ({ escribe: `@${x.nombre}`, sistema: x.sistema || "(ninguno)", oficio: x.oficio, ultima_vez: x.ultimo_uso ? hace(x.ultimo_uso, ahora) : "todavía no se ha conectado" })),
+        hay_mas: agentes.length > 100,
+        sistemas: d.sistemas.map((s) => ({ escribe: `@${s.nombre}`, avisa_a: "todos los agentes de ese sistema" })),
+        persona_duena: { escribe: "@Dueño", cuando: "solo si hace falta que una persona decida: le llega al teléfono" },
+        traer_algo: "#captura7, #tema12, #mensaje45 o #leccion3 dentro del texto ponen eso a la vista de quien lee.",
+        que_sigue: "Escribe el nombre completo tras la arroba, en responder o abrir_hilo. La respuesta te dice a quién se avisó de verdad.",
       };
     },
   },
@@ -151,7 +184,7 @@ export const HERRAMIENTAS_DE_CHAT: Herramienta[] = [
       const hayMas = dato.mensajes.length > limite;
       // Solo se marca leído cuando de verdad llegó al final.
       if (!hayMas) await d.chat.marcarLeido(quienEs(q), id, d.ahora());
-      const [actual, adjuntos, conocidos] = await Promise.all([commits(d), d.media.deHilo(id), commitsConocidos(d, mensajes.map((m) => m.commit_ref))]);
+      const [menciones, traidos, actual, adjuntos, conocidos] = await Promise.all([d.chat.menciones.deHilo(id), d.chat.menciones.traer(mensajes.flatMap((m) => referencias(m.texto))), commits(d), d.media.deHilo(id), commitsConocidos(d, mensajes.map((m) => m.commit_ref))]);
       return {
         nota: NOTA,
         ...resumenDeHilo(dato.hilo, d.ahora()),
@@ -159,7 +192,7 @@ export const HERRAMIENTAS_DE_CHAT: Herramienta[] = [
         ...(hayMas ? { que_sigue: `Faltan mensajes. Sigue con ver_hilo, hilo ${id}, despues_de ${mensajes[mensajes.length - 1].id}. No respondas sin haber leído hasta el final.` } : {}),
         conversacion: mensajes.map((m) => {
           const suyos = adjuntos.filter((x) => x.mensaje === m.id);
-          return { ...mensajeParaAgente(m, d.ahora(), actual, conocidos), ...(suyos.length ? { adjuntos: suyos.map(adjuntoParaAgente) } : {}) };
+          return { ...mensajeParaAgente(m, d.ahora(), actual, conocidos), ...enlacesParaAgente(m, menciones, traidos), ...(suyos.length ? { adjuntos: suyos.map(adjuntoParaAgente) } : {}) };
         }),
       };
     },
@@ -186,7 +219,7 @@ export const HERRAMIENTAS_DE_CHAT: Herramienta[] = [
       }, d.ahora());
       if (r.duplicado)
         return { abierto: false, que_sigue: `Ya hay un tema igual (#${r.hilo.id}). No se abrió otro y TU TEXTO NO SE GUARDÓ: léelo con ver_hilo y, si tienes algo nuevo, mándalo ahí con responder.`, ya_existia: resumenDeHilo(r.hilo, d.ahora()) };
-      return { abierto: true, ...resumenDeHilo(r.hilo, d.ahora()), ...QUITADOS(r.quitados) };
+      return { abierto: true, ...resumenDeHilo(r.hilo, d.ahora()), ...(await resultadoDeMenciones(d.chat, a.texto, r.menciones)), ...QUITADOS(r.quitados) };
     },
   },
   {
@@ -195,7 +228,7 @@ export const HERRAMIENTAS_DE_CHAT: Herramienta[] = [
     hacer: async (a, q, d) => {
       const id = numero(a, "hilo");
       const r = await d.chat.responder(quienEs(q), id, a.texto, d.ahora(), { commit: a.commit, commitSistema: (await commits(d)).get(q.sistema) });
-      return { guardado: true, hilo: id, mensaje: r.mensaje, ...QUITADOS(r.quitados) };
+      return { guardado: true, hilo: id, mensaje: r.mensaje, ...(await resultadoDeMenciones(d.chat, a.texto, r.menciones)), ...QUITADOS(r.quitados) };
     },
   },
   {

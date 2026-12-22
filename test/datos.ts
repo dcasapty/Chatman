@@ -77,7 +77,7 @@ export function depsDePrueba(cambios: Partial<Deps> = {}): Deps {
     almacen: new Almacen(base),
     registro,
     puerta: new Puerta(base),
-    chat: new Chat(base, () => registro.ids()),
+    chat: new Chat(base, () => registro.ids(), () => registro.activos),
     memoria: new Memoria(base, () => registro.ids()),
     usuarios: new Usuarios(base),
     media: new Media(base, depositoDePrueba()),

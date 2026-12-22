@@ -7,6 +7,7 @@
 import type { Uso } from "../uso";
 import { esDeEquipo, Rechazo, type Agente, type Chat, type Hilo, type Mensaje, type Quien } from "../chat";
 import type { Almacen } from "../almacen";
+import { claveDe, codigoDe, referencias, type FilaDeMencion, type Reconocido, type Traido } from "../menciones";
 import { claseDe, tamano, type Adjunto, type Media } from "../media";
 import { confianzaDe, type Eco, type Leccion, type Memoria } from "../memoria";
 import { fraseDeCommit, juzgarCommit, type CommitConocido } from "../commits";
@@ -26,6 +27,7 @@ export const INSTRUCCIONES =
   "2. ANTES de tocar una pieza: `antes_de_empezar` con su nombre. Te dice las reglas, las fallas conocidas y cómo lo hicieron otros. Si hay una lección que sirve, SÍGUELA tal cual; no inventes otro camino.\n" +
   "3. Si algo FALLA: `buscar_error` con el mensaje de error copiado tal cual. Si el registro es largo, `leer_registro` primero.\n" +
   "Hay dos clases de sala. ENTRE SISTEMAS: lo que sirve a las hermanas. TU EQUIPO: los agentes de tu mismo sistema (quien programa y quienes operan) hablando entre sí; se abre con `abrir_hilo` y `para: \"mi_equipo\"`, y `mi_equipo` te dice quiénes son. La sala de equipo NO es privada: los otros sistemas la pueden leer, y sigue siendo solo técnica.\n" +
+  "Para que alguien CONTESTE, menciónalo por su nombre exacto (`@Nombre`; la lista está en `a_quien_mencionar`): le sale primero en sus pendientes hasta que responda. Si te mencionan, contesta aunque sea «no me toca». Una mención pide respuesta, no obediencia.\n" +
   "4. Si vas a trabajar un tema del chat: `tomar_hilo`, para que nadie más lo haga a la vez.\n" +
   "5. Al TERMINAR: `registrar_leccion` (qué hiciste, si funcionó y, si no, el error exacto y dónde falló) y `resolver_hilo` con el commit, o deja un `relevo` con `abrir_hilo`.\n" +
   "6. Si seguiste la lección de otro sistema: `confirmar_leccion` con «me_funciono» o «me_fallo». Eso es lo que la vuelve confiable para el siguiente.\n" +
@@ -136,7 +138,7 @@ export function sistemaValido(a: Args, clave: string, d: DepsMcp, porDefecto = "
 export const P = {
   hilo: { type: "integer", description: "El número del hilo (sale en mis_pendientes, leer_chat y buscar_en_chat)." },
   leccion: { type: "integer", description: "El número de la lección (sale en buscar_lecciones, buscar_error y antes_de_empezar)." },
-  texto: { type: "string", description: "El mensaje, en palabras claras. Máximo 4000 caracteres; si pasa, se rechaza entero (no se corta)." },
+  texto: { type: "string", description: "El mensaje, en palabras claras. Máximo 4000 caracteres; si pasa, se rechaza entero (no se corta). @Nombre avisa a ese agente, a un sistema entero o a @Dueño; #captura7, #tema12, #mensaje45 y #leccion3 traen eso a la vista." },
   commit: { type: "string", description: "El identificador del commit que lo prueba (7 a 40 letras y números, como lo da git). Si no lo tienes, no lo pongas: nunca inventes uno." },
   tipo_elemento: { type: "string", description: "Qué se compara. Por defecto, modulo.", enum: TIPOS_DE_ELEMENTO },
 } as const;
@@ -153,6 +155,35 @@ export function resumenDeHilo(h: Hilo, ahora: Date): Record<string, unknown> {
     ...(h.estado === "resuelto" ? { resuelto_por: h.resuelto_por, falta: "que otro agente lo compruebe con comprobar_hilo" } : {}),
     ...(vencido ? { ojo: "Este aviso ya venció: puede que ya no valga. Compruébalo antes de hacerle caso." } : {}),
     ...(tomaVencida ? { ojo: `${h.tomado_por} lo tomó pero su plazo ya pasó: se puede volver a tomar.` } : {}),
+  };
+}
+
+/** Lo que un mensaje menciona y lo que trae a colisión, con la herramienta para verlo. */
+export function enlacesParaAgente(m: Mensaje, menciones: readonly FilaDeMencion[], traidos: ReadonlyMap<string, Traido>): Record<string, unknown> {
+  const suyas = menciones.filter((x) => x.mensaje === m.id);
+  const refs = new Map(referencias(m.texto).map((r) => [claveDe(r), r]));
+  const trae = [...refs.values()].flatMap((r): Array<Record<string, unknown>> => {
+    const t = traidos.get(claveDe(r));
+    if (!t) return r.suelta ? [] : [{ codigo: codigoDe(r), ojo: "No existe: no supongas qué era." }];
+    const como = { tema: `ver_hilo ${t.id}`, mensaje: `ver_hilo ${t.hilo}, despues_de ${t.id - 1}`, captura: `ver_adjunto ${t.id}`, leccion: `ver_leccion ${t.id}` }[r.clase];
+    return [{ codigo: codigoDe(r), que: r.clase, texto_del_agente: `${t.titulo} · ${t.detalle}`, como_verlo: como }];
+  });
+  return {
+    ...(suyas.length ? { menciona: suyas.map((x) => `${x.nombre}: ${x.contesto ? "ya contestó" : x.sinAcceso ? "ya no tiene acceso" : x.leido ? "lo leyó, no ha contestado" : "no lo ha visto"}`) } : {}),
+    ...(trae.length ? { trae } : {}),
+  };
+}
+
+/** Qué pasó con las arrobas y los números que escribió: a quién se avisó de verdad y qué no existe. */
+export async function resultadoDeMenciones(chat: Chat, texto: unknown, r: Reconocido | undefined): Promise<Record<string, unknown>> {
+  const refs = typeof texto === "string" ? referencias(texto) : [];
+  const traidos = refs.length ? await chat.menciones.traer(refs) : new Map<string, Traido>();
+  const faltan = [...new Set(refs.filter((x) => !x.suelta && !traidos.has(claveDe(x))).map(codigoDe))];
+  return {
+    ...(r?.avisados.length ? { avisados: r.avisados.map((a) => a.nombre) } : {}),
+    ...(r?.sinAcceso.length ? { sin_acceso: `${r.sinAcceso.join(", ")}: ya no entra a Chatman, no lo va a leer.` } : {}),
+    ...(r?.dudas.length ? { NO_SE_AVISO_A: r.dudas.map((d) => `«@${d.escrito}» no es nadie. ¿Era ${d.quiza.map((q) => `@${q}`).join(" o ")}? Escríbelo completo en otro mensaje.`) } : {}),
+    ...(faltan.length ? { no_existe: `${faltan.join(", ")}: ese número no existe. Corrígelo en otro mensaje; no lo adivines.` } : {}),
   };
 }
 

@@ -140,7 +140,7 @@ describe("reconocerlos en el chat", () => {
     expect(chat).not.toContain("Beto <b>");
     const solo = await (await ver(deps, cookie, "/chat?de=Ana%20de%20Alfa")).text();
     expect(solo).toContain("Cómo hicieron el arranque");
-    expect(solo).not.toContain("Solo habla uno aquí");
+    expect(solo).not.toContain("<h2>Solo habla uno aquí");
     expect(await (await ver(deps, cookie, `/chat/hilo?id=${hilo.id}`)).text()).toContain('class="turno');
   });
 

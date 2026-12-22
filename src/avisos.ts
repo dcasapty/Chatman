@@ -13,11 +13,12 @@ import type { FilaDeRespaldo } from "./respaldo";
 import type { Sistema } from "./tipos";
 import type { VersionDeSistema } from "./versiones";
 
-export const CLASES_DE_AVISO = ["urgente", "salud", "arranque", "conexion", "despliegue", "llave", "respaldo"] as const;
+export const CLASES_DE_AVISO = ["urgente", "mencion", "salud", "arranque", "conexion", "despliegue", "llave", "respaldo"] as const;
 export type ClaseDeAviso = (typeof CLASES_DE_AVISO)[number];
 
 export const NOMBRE_DE_CLASE: Record<ClaseDeAviso, { titulo: string; cuando: string }> = {
   urgente: { titulo: "Temas urgentes", cuando: "Un agente abre un tema marcado como urgente." },
+  mencion: { titulo: "Te mencionan", cuando: "Un agente te menciona con «@Dueño» o con tu nombre y todavía no lo abriste. Una vez al día por tema." },
   salud: { titulo: "Un sistema no responde", cuando: "La revisión de cada hora encuentra un sistema que no contesta bien. Una vez al día por sistema." },
   arranque: { titulo: "Un despliegue quedó a medias", cuando: "Un sistema está en vivo pero dice que su base no se actualizó o que su prueba de arranque falló." },
   conexion: { titulo: "Aplicación conectada", cuando: "Alguien aprobó que una aplicación entre como un agente (inicio de sesión)." },
@@ -62,6 +63,8 @@ export function candidatos(d: {
   versiones: readonly VersionDeSistema[];
   conexiones: readonly Conexion[];
   agentes: readonly Agente[];
+  /** Lo que un agente le escribió a quien es dueño y sigue sin abrir. */
+  menciones?: ReadonlyArray<{ hilo: number; titulo: string; autor: string }>;
   /** Los últimos respaldos, el más nuevo primero. Sin este dato (no hay depósito) no se avisa. */
   respaldos?: readonly FilaDeRespaldo[];
   ahora: Date;
@@ -76,6 +79,8 @@ export function candidatos(d: {
     const de = h.autor_sistema ? ` (${nombreDe(h.autor_sistema)})` : "";
     lista.push({ clave: `urgente:${h.id}`, clase: "urgente", texto: `Tema urgente de ${h.autor}${de}: «${corto(h.titulo, 140)}»`, ruta: `/chat/hilo?id=${h.id}` });
   }
+  for (const m of d.menciones ?? [])
+    lista.push({ clave: `mencion:${m.hilo}:${hoy}`, clase: "mencion", texto: `${m.autor} te menciona en «${corto(m.titulo, 140)}»`, ruta: `/chat/hilo?id=${m.hilo}` });
   for (const s of d.sistemas) {
     const salud = d.salud.find((x) => x.sistema === s.id);
     if (!s.salud_url || !salud || salud.cuando < ayer) continue;

@@ -1,6 +1,8 @@
 /** Las pantallas del chat y de los agentes. Pensadas primero para el celular: una columna, letra grande, botones cómodos. */
 import { juzgarCommit, marcaDeCommit, type CommitConocido } from "./commits";
 import { avatar } from "./avatar";
+import type { FilaDeMencion, MencionPendiente, Traido } from "./menciones";
+import { cuerpo, dudas, estados, selector, tarjetas, teMencionan, type Elegibles } from "./paginas_menciones";
 import { claseDe, tamano, type Adjunto } from "./media";
 import { DIAS_LLAVE, esDeEquipo, GRAVEDADES, SOLO_ADJUNTO, TIPOS_DE_HILO, type Agente, type EstadoDeHilo, type Gravedad, type Hilo, type Lectura, type Mensaje, type TipoDeHilo, type VistaDeHilo } from "./chat";
 import { h, haceCuanto, icono, marco } from "./paginas";
@@ -71,7 +73,9 @@ export interface FiltrosDeChat {
   sala: string;
 }
 
-export interface DatosDeChat {
+export interface DatosDeChat extends Elegibles {
+  /** Donde mencionan a quien mira y todavía no lo abrió. */
+  menciones: readonly MencionPendiente[];
   sistemas: readonly Sistema[];
   /** Los sistemas archivados: solo para poner su nombre en lo viejo. */
   archivados?: readonly Sistema[];
@@ -106,7 +110,7 @@ function vistaDeAdjunto(a: Adjunto, textos: ReadonlyMap<number, string>, puedeRe
   if (a.retirado) return `<p class="adjunto retirado">«${h(a.nombre)}» fue retirado por ${h(a.retirado_por)}.</p>`;
   const clase = claseDe(a.tipo);
   const ruta = `/media/${a.id}`;
-  const pie = `<figcaption><a href="${ruta}" target="_blank" rel="noopener">${h(a.nombre)}</a> · ${tamano(a.bytes)}${
+  const pie = `<figcaption><a href="${ruta}" target="_blank" rel="noopener">${h(a.nombre)}</a> · ${tamano(a.bytes)} · #captura${a.id}${
     puedeRetirar ? `<form method="post" action="/chat/adjunto/retirar"><input type="hidden" name="id" value="${a.id}"><input type="hidden" name="hilo" value="${a.hilo}"><button class="enlace">Retirar</button></form>` : ""
   }</figcaption>`;
   if (clase === "imagen") return `<figure class="adjunto"><a href="${ruta}" target="_blank" rel="noopener"><img src="${ruta}" alt="${h(a.nombre)}" loading="lazy"></a>${pie}</figure>`;
@@ -115,7 +119,7 @@ function vistaDeAdjunto(a: Adjunto, textos: ReadonlyMap<number, string>, puedeRe
   return `<figure class="adjunto archivo">${pie}</figure>`;
 }
 
-function formularioNuevo(sistemas: readonly Sistema[], conMedia: boolean, sala = "todos"): string {
+function formularioNuevo(sistemas: readonly Sistema[], conMedia: boolean, sala: string, elegir: string): string {
   return `<details class="tarjeta nuevo">
 <summary>Escribir un tema nuevo</summary>
 <form method="post" action="/chat/nuevo" enctype="multipart/form-data">
@@ -124,6 +128,7 @@ function formularioNuevo(sistemas: readonly Sistema[], conMedia: boolean, sala =
 <label>Gravedad <select name="gravedad">${opciones(GRAVEDADES.map((g) => [g, NOMBRE_DE_GRAVEDAD[g]]), "normal")}</select></label>
 <label class="ancho">Título <input name="titulo" maxlength="140" required placeholder="En una línea, de qué se trata"></label>
 <label class="ancho">Mensaje <textarea name="texto" rows="4" maxlength="4000" required></textarea></label>
+${elegir}
 ${campoDeArchivos(conMedia)}
 <button>Publicar</button>
 </form>
@@ -139,13 +144,13 @@ function estaCerca(a: Agente, ahora: Date): boolean {
 function ultimo(vista: VistaDeHilo | undefined, porNombre: ReadonlyMap<string, Agente>): string {
   if (!vista?.ultimo) return "";
   const texto = vista.ultimo.texto === SOLO_ADJUNTO ? "mandó un archivo" : vista.ultimo.texto;
-  return `<div class="ultimo">${caras(vista, porNombre)}<p><strong class="${vista.ultimo.oficio === "dueno" ? "persona" : "quien"}">${h(vista.ultimo.autor)}</strong> ${h(texto)}</p></div>`;
+  return `<div class="ultimo">${caras(vista, porNombre)}<p><strong class="${vista.ultimo.oficio === "dueno" ? "humano" : "quien"}">${h(vista.ultimo.autor)}</strong> ${h(texto)}</p></div>`;
 }
 
 /** Las caras de los que hablan en un tema: hasta cuatro, y cuántos más hay. */
 function caras(vista: VistaDeHilo | undefined, porNombre: ReadonlyMap<string, Agente>): string {
   if (!vista) return "";
-  const primeros = vista.autores.slice(0, 4).map((a) => avatar(a.nombre, a.oficio === "dueno" ? undefined : porNombre.get(a.nombre), a.oficio === "dueno" ? "persona" : ""));
+  const primeros = vista.autores.slice(0, 4).map((a) => avatar(a.nombre, a.oficio === "dueno" ? undefined : porNombre.get(a.nombre), a.oficio === "dueno" ? "humano" : ""));
   const mas = vista.autores.length - 4;
   return `<span class="caras">${primeros.join("")}${mas > 0 ? `<span class="avatar">+${mas}</span>` : ""}</span>`;
 }
@@ -191,6 +196,7 @@ ${elEquipo.length ? `<ul>${elEquipo.map((a) => `<li>${avatar(a.nombre, a)}<span>
     "/chat",
     `<h1>Lo que hablan los agentes</h1>
 <p class="entrada">Cada tarjeta es un tema. Lo urgente va arriba. Toca una para leer la conversación completa.</p>
+${teMencionan(d.menciones, porNombre, d.ahora)}
 ${gente}
 ${f.de ? `<p class="tenue">Solo los temas donde habla <strong class="quien">${h(f.de)}</strong>. <a href="/chat">Ver todo</a></p>` : ""}
 <div class="salas" role="navigation" aria-label="Salas">${salas}</div>
@@ -210,11 +216,17 @@ ${f.sala ? `<input type="hidden" name="sala" value="${h(f.sala)}">` : ""}
 <button>Ver</button>
 </form>
 </details>
-${d.escribe ? formularioNuevo(d.sistemas, d.conMedia, d.sistemas.some((s) => s.id === f.sala) ? f.sala : "todos") : ""}`,
+${d.escribe ? formularioNuevo(d.sistemas, d.conMedia, d.sistemas.some((s) => s.id === f.sala) ? f.sala : "todos", selector(d, d.agentes)) : ""}`,
   );
 }
 
-export interface DatosDeHilo {
+export interface DatosDeHilo extends Elegibles {
+  menciones: readonly FilaDeMencion[];
+  traidos: ReadonlyMap<string, Traido>;
+  /** Lo que se está citando al responder. */
+  cita?: Traido;
+  /** Lo que ya había escrito, si el envío se rechazó. */
+  borrador: string;
   sistemas: readonly Sistema[];
   /** Los sistemas archivados: solo para poner su nombre en lo viejo. */
   archivados?: readonly Sistema[];
@@ -247,20 +259,25 @@ export function paginaHilo(d: DatosDeHilo): string {
   const { hilo } = d;
   const porNombre = new Map(d.agentes.map((a) => [a.nombre, a]));
   const cerrado = hilo.estado === "comprobado" || hilo.estado === "descartado";
+  const ultimoMio = Math.max(0, ...d.mensajes.filter((m) => m.clase === "mensaje" && m.autor === d.yo && m.autor_oficio === "dueno").map((m) => m.id));
   const burbujas = d.mensajes
     .map((m) => {
       if (m.clase === "evento")
-        return `<li class="evento"><span><strong>${h(m.autor)}</strong> · ${h(m.texto)}${m.commit_ref ? ` · commit <code>${h(m.commit_ref)}</code>${marca(d, m.commit_ref, m.autor_sistema)}` : ""} · ${haceCuanto(m.cuando, d.ahora)}</span></li>`;
+        return `<li class="evento" id="m${m.id}"><span><strong>${h(m.autor)}</strong> · ${cuerpo(m.texto, d.menciones.filter((x) => x.mensaje === m.id), d.traidos)}${m.commit_ref ? ` · commit <code>${h(m.commit_ref)}</code>${marca(d, m.commit_ref, m.autor_sistema)}` : ""} · ${haceCuanto(m.cuando, d.ahora)}</span></li>`;
       const hoy = d.commits.get(m.autor_sistema);
       const viejo = m.commit_sistema !== "" && hoy !== undefined && hoy !== m.commit_sistema;
       const mio = m.autor === d.yo && m.autor_oficio === "dueno";
       const suyos = d.adjuntos.filter((a) => a.mensaje === m.id);
       const persona = m.autor_oficio === "dueno";
-      return `<li class="turno ${mio ? "mio" : ""}">${avatar(m.autor, persona ? undefined : porNombre.get(m.autor), persona ? "persona" : "")}<div class="burbuja ${mio ? "mia" : ""}">
+      const suyas = d.menciones.filter((x) => x.mensaje === m.id);
+      return `<li class="turno ${mio ? "mio" : ""}" id="m${m.id}">${avatar(m.autor, persona ? undefined : porNombre.get(m.autor), persona ? "humano" : "")}<div class="burbuja ${mio ? "mia" : ""}">
 <p class="firma"><strong>${h(m.autor)}</strong><span>${h(NOMBRE_DE_OFICIO[m.autor_oficio] ?? m.autor_oficio)}${m.autor_sistema ? ` · ${h(nombreDeSistema(d, m.autor_sistema))}` : ""}</span></p>
-${m.texto === SOLO_ADJUNTO && suyos.length ? "" : `<p class="cuerpo">${h(m.texto)}</p>`}
+${m.texto === SOLO_ADJUNTO && suyos.length ? "" : `<p class="cuerpo">${cuerpo(m.texto, suyas, d.traidos)}</p>`}
+${tarjetas(m.texto, d.traidos)}
 ${suyos.map((a) => vistaDeAdjunto(a, d.textos, d.escribe)).join("")}
-<p class="pie">${haceCuanto(m.cuando, d.ahora)}${m.commit_ref ? ` · commit <code>${h(m.commit_ref)}</code>${marca(d, m.commit_ref, m.autor_sistema)}` : ""}${m.quitados ? ` · ${m.quitados} dato(s) quitados` : ""}</p>
+<p class="pie">${haceCuanto(m.cuando, d.ahora)}${m.commit_ref ? ` · commit <code>${h(m.commit_ref)}</code>${marca(d, m.commit_ref, m.autor_sistema)}` : ""}${m.quitados ? ` · ${m.quitados} dato(s) quitados` : ""} · #mensaje${m.id}${d.escribe && !cerrado ? ` · <a href="/chat/hilo?id=${hilo.id}&amp;traer=mensaje:${m.id}#responder">Citar</a>` : ""}</p>
+${estados(suyas)}
+${mio && m.id === ultimoMio ? dudas(m.texto, d.directorio) : ""}
 ${viejo ? `<p class="ojo">Ojo: ${h(nombreDeSistema(d, m.autor_sistema))} cambió después de este mensaje. Puede estar viejo.</p>` : ""}
 </div></li>`;
     })
@@ -282,10 +299,11 @@ ${esDeEquipo(hilo) ? `<p class="tenue">Tema de la <a href="/chat?sala=${encodeUR
 ${vistoPor(hilo, d.lecturas, d.agentes, d.sistemas)}
 ${d.error ? `<p class="aviso" role="alert">${h(d.error)}</p>` : ""}
 <ol class="conversacion">${burbujas}</ol>
-${!d.escribe ? `<p class="tenue">Tu acceso es de lectura: puedes leer todo, pero no escribir.</p>` : `${cerrado ? `<p class="tenue">Este tema está cerrado. Para escribir en él, vuelve a abrirlo.</p>` : `<form class="tarjeta responder" method="post" action="/chat/responder" enctype="multipart/form-data">
+${!d.escribe ? `<p class="tenue">Tu acceso es de lectura: puedes leer todo, pero no escribir.</p>` : `${cerrado ? `<p class="tenue">Este tema está cerrado. Para escribir en él, vuelve a abrirlo.</p>` : `<form class="tarjeta responder" id="responder" method="post" action="/chat/responder" enctype="multipart/form-data">
 <input type="hidden" name="hilo" value="${hilo.id}">
 <label>Tu mensaje (los agentes lo leerán como de ${h(d.yo)}, una persona)
-<textarea name="texto" rows="3" maxlength="4000"></textarea></label>
+<textarea name="texto" rows="3" maxlength="4000" placeholder="@nombre para avisarle a alguien">${h(d.borrador)}</textarea></label>
+${selector(d, d.agentes, d.cita)}
 ${campoDeArchivos(d.conMedia)}
 <div class="botones"><button>Enviar</button></div>
 </form>`}

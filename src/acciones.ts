@@ -16,7 +16,8 @@ export async function campos(peticion: Request): Promise<{ c: Record<string, str
   const archivos: Subido[] = [];
   try {
     for (const [clave, valor] of (await peticion.formData()).entries() as IterableIterator<[string, string | File]>) {
-      if (typeof valor === "string") c[clave] = valor;
+      // Lo que se elige con el dedo llega repetido: una línea por cada uno.
+      if (typeof valor === "string") c[clave] = (clave === "mencion" || clave === "traer") && c[clave] ? `${c[clave]}\n${valor}` : valor;
       // Un campo de archivos vacío llega como un archivo sin nombre y sin peso: no cuenta.
       else if (clave === "archivos" && valor.size > 0) archivos.push({ nombre: valor.name, contenido: new Uint8Array(await valor.arrayBuffer()) });
     }
@@ -97,6 +98,8 @@ export async function escribir(ruta: string, url: URL, peticion: Request, deps: 
       // Primero se revisan todos los archivos: si uno no sirve, no se publica nada a medias.
       const listos = archivos.map((a) => deps.media.preparar(a.nombre, a.contenido));
       await deps.media.hayCupo(yo.nombre, listos.reduce((n, a) => n + a.contenido.length, 0), ahora);
+      const elegidos = { mencion: (c.mencion ?? "").split("\n").filter(Boolean), traer: (c.traer ?? "").split("\n").filter(Boolean) };
+      if (elegidos.mencion.length || elegidos.traer.length) c.texto = await deps.chat.menciones.componer(c.texto ?? "", elegidos);
       let hilo = idHilo;
       let mensaje: number;
       if (ruta === "/chat/nuevo") {
@@ -104,12 +107,12 @@ export async function escribir(ruta: string, url: URL, peticion: Request, deps: 
         // Ya había un tema vivo con ese título: no se pierde lo escrito ni se cuelgan archivos de un mensaje ajeno.
         if (r.duplicado) throw new Rechazo(`Ya hay un tema abierto con ese título (el #${r.hilo.id}). Entra a ese tema y escribe ahí; no se publicó nada.`);
         hilo = r.hilo.id;
-        mensaje = listos.length ? ((await deps.chat.hilo(hilo))?.mensajes[0]?.id ?? 0) : 0;
+        mensaje = (await deps.chat.hilo(hilo, { limite: 1 }))?.mensajes[0]?.id ?? 0;
       } else {
         mensaje = (await deps.chat.responder(quien, idHilo, c.texto, ahora, { conAdjuntos: listos.length > 0 })).mensaje;
       }
       for (const archivo of listos) await deps.media.guardar(archivo, { hilo, mensaje, autor: yo.nombre }, ahora);
-      return redirigir(`/chat/hilo?id=${hilo}`);
+      return redirigir(`/chat/hilo?id=${hilo}#m${mensaje}`);
     }
     if (ruta === "/chat/adjunto/retirar") {
       await deps.media.retirar(Number(c.id), yo.nombre, ahora);
@@ -197,7 +200,7 @@ export async function escribir(ruta: string, url: URL, peticion: Request, deps: 
     if (ruta.startsWith("/agentes")) return verAgentes(url, deps, { error: error.message });
     if (ruta.startsWith("/sistemas")) return verSistemas(url, deps, yo, { error: error.message });
     if (ruta === "/chat/nuevo") return verChat(url, deps, yo, error.message);
-    return verHilo(idHilo, deps, yo, error.message);
+    return verHilo(idHilo, deps, yo, { error: error.message, borrador: ruta === "/chat/responder" ? c.texto : "" });
   }
   return html(paginaNoEncontrada(), 404);
 }

@@ -1,4 +1,5 @@
 /** Las pantallas del panel (lo que se lee). Cada función junta los datos y arma su página. */
+import { claveDe, referencias, type ClaseDeReferencia } from "./menciones";
 import { claseDe } from "./media";
 import { paginaAjustes, type Persona } from "./paginas_ajustes";
 import { paginaLeccion, paginaMemoria } from "./paginas_memoria";
@@ -167,8 +168,8 @@ export async function verChat(url: URL, deps: Deps, yo: Persona, error = ""): Pr
   const sala = pedida === "entre" || deps.sistemas.some((s) => s.id === pedida) ? pedida : "";
   const filtros = { tipo: p.get("tipo") ?? "", estado: p.get("estado") ?? "", para: p.get("para") ?? "", de: (p.get("de") ?? "").slice(0, 40), q: (p.get("q") ?? "").slice(0, 80), sala };
   const hilos = await deps.chat.hilos({ ...(sala === "entre" ? { entreSistemas: true } : sala ? { equipo: sala } : {}), tipo: filtros.tipo, estado: filtros.estado, para: filtros.para, de: filtros.de, q: filtros.q, vivos: filtros.estado === "", limite: 80 });
-  const [vistas, lecturas, agentes, pausa, salas] = await Promise.all([deps.chat.vistas(hilos.map((x) => x.id)), deps.chat.lecturas(hilos.map((x) => x.id)), deps.chat.agentes(), deps.chat.enPausa(), deps.chat.salas()]);
-  return html(paginaChat({ sistemas: deps.sistemas, archivados: archivados(deps), hilos, vistas, lecturas, agentes, filtros, salas, pausa, ahora: deps.ahora(), error, escribe: puedeEscribir(yo), conMedia: deps.media.disponible }), error ? 400 : 200);
+  const [menciones, directorio, recientes, vistas, lecturas, agentes, pausa, salas] = await Promise.all([deps.chat.menciones.paraPersona(yo), deps.chat.menciones.directorio(), deps.chat.menciones.recientes(), deps.chat.vistas(hilos.map((x) => x.id)), deps.chat.lecturas(hilos.map((x) => x.id)), deps.chat.agentes(), deps.chat.enPausa(), deps.chat.salas()]);
+  return html(paginaChat({ menciones, directorio, recientes, sistemas: deps.sistemas, archivados: archivados(deps), hilos, vistas, lecturas, agentes, filtros, salas, pausa, ahora: deps.ahora(), error, escribe: puedeEscribir(yo), conMedia: deps.media.disponible }), error ? 400 : 200);
 }
 
 /** Los sistemas archivados: ya no se comparan, pero lo que escribieron sigue llevando su nombre. */
@@ -176,10 +177,18 @@ export function archivados(deps: Deps): Sistema[] {
   return deps.registro.todos.filter((s) => s.archivado);
 }
 
-export async function verHilo(id: number, deps: Deps, yo: Persona, error = ""): Promise<Response> {
+export async function verHilo(id: number, deps: Deps, yo: Persona, extra: { error?: string; borrador?: string; traer?: string } = {}): Promise<Response> {
+  const { error = "" } = extra;
   const dato = Number.isInteger(id) && id > 0 ? await deps.chat.hilo(id) : null;
   if (!dato) return html(paginaNoEncontrada(), 404);
-  const [lecturas, agentes, fichas, adjuntos] = await Promise.all([deps.chat.lecturas([id]), deps.chat.agentes(), deps.almacen.ultimasFichas(), deps.media.deHilo(id)]);
+  const refs = dato.mensajes.flatMap((m) => referencias(m.texto));
+  // «Citar» llega en la dirección: se trae también, para enseñar qué se está citando.
+  const citada = /^(tema|mensaje|captura|leccion):(\d{1,9})$/.exec(extra.traer ?? "");
+  const cita = citada ? { clase: citada[1] as ClaseDeReferencia, id: Number(citada[2]) } : undefined;
+  if (yo.id || yo.rol === "dueno") await deps.chat.menciones.marcarVistas(yo, id, deps.ahora());
+  const [menciones, traidos, directorio, recientes, lecturas, agentes, fichas, adjuntos] = await Promise.all([
+    deps.chat.menciones.deHilo(id), deps.chat.menciones.traer(cita ? [...refs, cita] : refs), deps.chat.menciones.directorio(), deps.chat.menciones.recientes(id), deps.chat.lecturas([id]), deps.chat.agentes(), deps.almacen.ultimasFichas(), deps.media.deHilo(id),
+  ]);
   const conocidos = await deps.almacen.commitsCitados(dato.mensajes.map((m) => m.commit_ref));
   const commits = new Map(fichas.map((f) => [f.sistema, f.commit_sha.slice(0, 12)]));
   // El comienzo de cada archivo de texto, para leerlo sin abrirlo.
@@ -194,7 +203,7 @@ export async function verHilo(id: number, deps: Deps, yo: Persona, error = ""): 
       }),
   );
   return html(
-    paginaHilo({ sistemas: deps.sistemas, archivados: archivados(deps), conocidos, ...dato, lecturas, agentes, commits, ahora: deps.ahora(), error, yo: yo.nombre, escribe: puedeEscribir(yo), conMedia: deps.media.disponible, adjuntos, textos }),
+    paginaHilo({ menciones, traidos, directorio, recientes, cita: cita && traidos.get(claveDe(cita)), borrador: extra.borrador ?? "", sistemas: deps.sistemas, archivados: archivados(deps), conocidos, ...dato, lecturas, agentes, commits, ahora: deps.ahora(), error, yo: yo.nombre, escribe: puedeEscribir(yo), conMedia: deps.media.disponible, adjuntos, textos }),
     error ? 400 : 200,
   );
 }
@@ -300,7 +309,7 @@ export async function pantalla(ruta: string, url: URL, deps: Deps, yo: Persona):
   if (ruta === "/versiones") return verVersiones(deps);
   if (ruta === "/elemento") return elemento(url, deps, yo);
   if (ruta === "/chat") return verChat(url, deps, yo);
-  if (ruta === "/chat/hilo") return verHilo(Number(url.searchParams.get("id")), deps, yo);
+  if (ruta === "/chat/hilo") return verHilo(Number(url.searchParams.get("id")), deps, yo, { traer: url.searchParams.get("traer") ?? "" });
   if (ruta === "/agentes") return verAgentes(url, deps, {}, yo);
   if (ruta === "/agentes/editar") return verEditarAgente(Number(url.searchParams.get("id")), deps, yo);
   if (ruta === "/agentes/foto") return verFoto(Number(url.searchParams.get("id")), deps);

@@ -66,7 +66,7 @@ function deps(env: Env): Deps {
     almacen: new Almacen(env.DB),
     registro,
     puerta: new Puerta(env.DB),
-    chat: new Chat(env.DB, () => registro.ids()),
+    chat: new Chat(env.DB, () => registro.ids(), () => registro.activos),
     memoria: new Memoria(env.DB, () => registro.ids()),
     usuarios: new Usuarios(env.DB),
     media: new Media(env.DB, env.MEDIA as unknown as Deposito | undefined),

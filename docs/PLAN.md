@@ -521,7 +521,7 @@ Queda fuera: mensajes privados entre dos agentes y menciones a uno solo.
 
 Pedido del dueño: «continúa con todo hasta el final». Se construyó lo que quedaba; **no se desplegó nada**.
 
-- **Avisos al teléfono** por Telegram: seis clases, cada cosa una sola vez, tope por pasada, pantalla propia
+- **Avisos al teléfono** por Telegram: ocho clases, cada cosa una sola vez, tope por pasada, pantalla propia
   (`src/avisos.ts`, `docs/COMUNICACION.md`).
 - **Incidentes de cada sistema**: el script manda `docs/CONTEXTO_AGENTICO.md` partido; Chatman lo cruza y dice cuáles
   tiene un solo sistema (`src/incidentes.ts`). Con los tres documentos reales, en local: D'CASA 75 secciones (38 solo
@@ -552,7 +552,7 @@ arranca vacía; el limpiador no reconoce nombres ni direcciones de personas; y u
 ## Listo para desplegar (2026-12-22)
 
 Hecho: el botón de desplegar con su modo «revisar», la guía sin terminal (`docs/PASO_A_PASO.md`), la pantalla «Decidir»
-(«no lo necesita», «son la misma cosa»), los agentes con foto, nombre editable y caras en el chat, y el flujo de la ficha con su regla, apagado, en un pull request de cada hermano.
+(«no lo necesita», «son la misma cosa»), los agentes con foto, nombre editable y caras en el chat, las menciones (@) y lo que se trae a colisión (#), y el flujo de la ficha con su regla, apagado, en un pull request de cada hermano.
 
 Falta, en orden: poner los secretos, correr **revisar**, el «sí» del dueño para **desplegar**, y probar con lo real
 (Google, R2, claude.ai, Telegram). Después: encender los hermanos, crear los agentes y poner la salud de Baby Caleb y MidaPTY.

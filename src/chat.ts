@@ -5,6 +5,7 @@
  * texto demasiado largo se rechace en vez de cortarse a escondidas.
  */
 import { enTandas } from "./almacen";
+import { Menciones, type Reconocido } from "./menciones";
 import { Rechazo } from "./rechazo";
 import { tituloLlano } from "./texto";
 
@@ -191,7 +192,11 @@ function aAgente(fila: Record<string, unknown>): Agente {
 }
 
 export class Chat {
-  constructor(private readonly db: D1Database, private readonly sistemas: () => readonly string[]) {}
+  readonly menciones: Menciones;
+
+  constructor(private readonly db: D1Database, private readonly sistemas: () => readonly string[], conNombre?: () => ReadonlyArray<{ id: string; nombre: string }>) {
+    this.menciones = new Menciones(db, conNombre ?? (() => sistemas().map((id) => ({ id, nombre: id }))), DUENO);
+  }
 
   // ---------------------------------------------------------------- Agentes
 
@@ -557,7 +562,7 @@ export class Chat {
    * Abre un tema. Si ya hay uno vivo con el mismo título y tipo, no abre otro: devuelve el que existe para que la
    * conversación siga en un solo lugar.
    */
-  async abrirHilo(quien: Quien, n: NuevoHilo, ahora: Date): Promise<{ hilo: Hilo; duplicado: boolean; quitados: number }> {
+  async abrirHilo(quien: Quien, n: NuevoHilo, ahora: Date): Promise<{ hilo: Hilo; duplicado: boolean; quitados: number; menciones?: Reconocido }> {
     await this.puedeEscribir(quien, ahora);
     if (!esUno(TIPOS_DE_HILO, n.tipo)) throw new Rechazo(`El tipo es uno de: ${TIPOS_DE_HILO.join(", ")}.`);
     if (quien.oficio === "opera" && !TIPOS_DE_QUIEN_OPERA.includes(n.tipo))
@@ -580,6 +585,7 @@ export class Chat {
       .first<Hilo>();
     if (repetido) return { hilo: repetido, duplicado: true, quitados: 0 };
 
+    const menciones = await this.menciones.leer(texto.texto, quien);
     const cuando = ahora.toISOString();
     const vence = n.tipo === "aviso" ? new Date(ahora.getTime() + DIAS_AVISO * 86400000).toISOString() : "";
     await this.db.batch([
@@ -587,10 +593,11 @@ export class Chat {
         .prepare("INSERT INTO hilos (tipo, titulo, titulo_llano, gravedad, para, autor, autor_sistema, creado, actualizado, vence) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
         .bind(n.tipo, titulo.texto, llano, gravedad, para, quien.nombre, quien.sistema, cuando, cuando, vence),
       this.mensaje(null, quien, "mensaje", texto.texto, cuando, { commit, commitSistema: n.commitSistema, quitados: titulo.quitados + texto.quitados }),
+      ...this.menciones.sentencias(menciones.avisados, cuando),
       ...this.alDia(null, quien, cuando),
     ]);
     const hilo = await this.db.prepare("SELECT * FROM hilos WHERE titulo_llano = ? AND creado = ? ORDER BY id DESC LIMIT 1").bind(llano, cuando).first<Hilo>();
-    return { hilo: hilo!, duplicado: false, quitados: titulo.quitados + texto.quitados };
+    return { hilo: hilo!, duplicado: false, quitados: titulo.quitados + texto.quitados, menciones };
   }
 
   private async vivo(idHilo: number): Promise<Hilo> {
@@ -601,7 +608,7 @@ export class Chat {
     return hilo;
   }
 
-  async responder(quien: Quien, idHilo: number, textoCrudo: unknown, ahora: Date, extra: { commit?: unknown; commitSistema?: string; conAdjuntos?: boolean } = {}): Promise<{ mensaje: number; quitados: number }> {
+  async responder(quien: Quien, idHilo: number, textoCrudo: unknown, ahora: Date, extra: { commit?: unknown; commitSistema?: string; conAdjuntos?: boolean } = {}): Promise<{ mensaje: number; quitados: number; menciones: Reconocido }> {
     await this.puedeEscribir(quien, ahora);
     const hilo = await this.vivo(idHilo);
     // Un mensaje puede ser solo un archivo: entonces el texto es opcional.
@@ -614,13 +621,15 @@ export class Chat {
       if (results.length === MAX_SEGUIDOS && results.every((m) => m.autor === quien.nombre))
         throw new Rechazo(`Ya llevas ${MAX_SEGUIDOS} mensajes seguidos en el hilo #${idHilo}. Espera a que conteste alguien más; no hace falta repetir.`);
     }
+    const menciones = await this.menciones.leer(texto.texto, quien);
     const cuando = ahora.toISOString();
     await this.db.batch([
       this.mensaje(hilo.id, quien, "mensaje", texto.texto, cuando, { commit, commitSistema: extra.commitSistema, quitados: texto.quitados }),
+      ...this.menciones.sentencias(menciones.avisados, cuando),
       ...this.alDia(hilo.id, quien, cuando),
     ]);
     const ultimo = await this.db.prepare("SELECT ultimo_mensaje FROM hilos WHERE id = ?").bind(hilo.id).first<{ ultimo_mensaje: number }>();
-    return { mensaje: ultimo!.ultimo_mensaje, quitados: texto.quitados };
+    return { mensaje: ultimo!.ultimo_mensaje, quitados: texto.quitados, menciones };
   }
 
   private soloQuienPrograma(quien: Quien, que: string): void {
@@ -628,6 +637,7 @@ export class Chat {
   }
 
   private async cambiar(hilo: Hilo, quien: Quien, cambios: string, valores: Array<string | number>, evento: string, ahora: Date, extra: { commit?: string } = {}): Promise<void> {
+    const { avisados } = await this.menciones.leer(evento, quien);
     const cuando = ahora.toISOString();
     // El cambio solo entra si el tema sigue como lo leímos: si dos llegan a la vez, gana uno y al otro se le dice.
     const hecho = await this.db
@@ -635,7 +645,7 @@ export class Chat {
       .bind(...valores, hilo.id, hilo.estado, hilo.tomado_por, hilo.tomado_hasta, hilo.resuelto_por)
       .first<{ id: number }>();
     if (!hecho) throw new Rechazo(`Alguien cambió el hilo #${hilo.id} en este mismo momento y tu cambio no entró. Léelo de nuevo con ver_hilo antes de seguir.`);
-    await this.db.batch([this.mensaje(hilo.id, quien, "evento", evento, cuando, extra), ...this.alDia(hilo.id, quien, cuando)]);
+    await this.db.batch([this.mensaje(hilo.id, quien, "evento", evento, cuando, extra), ...this.menciones.sentencias(avisados, cuando), ...this.alDia(hilo.id, quien, cuando)]);
   }
 
   /** «Yo me encargo»: aparta el tema por unas horas para que dos no hagan lo mismo a la vez. */

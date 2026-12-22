@@ -56,3 +56,13 @@ Las trampas ya pisadas en este repositorio, con su causa y su arreglo. Se agrega
 - **En un lote, cada paso lleva su condición.** Que el primero no entre no detiene a los demás: con dos ediciones a la vez
   se habría renombrado el historial sin renombrar al agente.
 - **La base de prueba no devolvía `meta.changes`** ni los resultados de `batch`; D1 sí. Ya los devuelve.
+
+## Menciones (2026-12-22)
+
+- **Una clase de estilo repetida escondía a las personas en el celular.** `.persona` era el botón de la cuenta en el menú,
+  que en pantalla chica lleva `display:none`; al usar el mismo nombre para la cara y el nombre de una persona en el chat,
+  desaparecían solo en el teléfono. Ahora es `.humano`, y una prueba lo vigila. Mirar siempre la captura de celular con
+  un mensaje de una persona, no solo de agentes.
+- **La mención guarda el número del agente, no su nombre**, y el texto escrito para pintarla en su sitio.
+- **Se cuelga del mensaje dentro del mismo lote** (`MAX(id)` justo después de insertarlo): no hay mensaje sin su aviso.
+- **Un nombre que empieza igual que varios** («@Claude») no se resuelve solo: avisar al equivocado es peor que preguntar.

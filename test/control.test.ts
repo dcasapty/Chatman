@@ -217,7 +217,7 @@ describe("el respaldo", () => {
     for (const tabla of TABLAS_CON_COPIA) {
       if ((await base.prepare(`SELECT 1 FROM ${tabla} LIMIT 1`).first()) !== null) continue;
       const columnas = (await base.prepare(`SELECT name, type, pk, dflt_value FROM pragma_table_info('${tabla}')`).all<{ name: string; type: string; pk: number; dflt_value: string | null }>()).results;
-      const valores = columnas.map((c) => (c.name === "rol" ? "lector" : c.name === "veredicto" ? "me_fallo" : c.name === "que" && tabla === "cambios_de_pieza" ? "nueva" : ["mensaje", "hilo", "leccion"].includes(c.name) ? 1 : c.type === "INTEGER" ? 1 : (c.dflt_value ?? "'x'").replace(/'/g, "")));
+      const valores = columnas.map((c) => (c.name === "rol" ? "lector" : c.name === "veredicto" ? "me_fallo" : c.name === "clase" && tabla === "menciones" ? "agente" : c.name === "que" && tabla === "cambios_de_pieza" ? "nueva" : ["mensaje", "hilo", "leccion"].includes(c.name) ? 1 : c.type === "INTEGER" ? 1 : (c.dflt_value ?? "'x'").replace(/'/g, "")));
       await base.prepare(`INSERT INTO ${tabla} (${columnas.map((c) => c.name).join(", ")}) VALUES (${columnas.map(() => "?").join(", ")})`).bind(...valores).run();
     }
     await tareasDeCadaHora(deps);

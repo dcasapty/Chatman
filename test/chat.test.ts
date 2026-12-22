@@ -318,7 +318,7 @@ describe("el chat y los agentes en el panel", () => {
     expect(hilo).toContain("Volver a abrir");
 
     const nuevo = await enviar(deps, cookie, "/chat/nuevo", { tipo: "aviso", titulo: "No desplieguen hoy", texto: "Hay mantenimiento.", gravedad: "urgente", para: "todos" });
-    expect(nuevo.headers.get("Location")).toMatch(/^\/chat\/hilo\?id=\d+$/);
+    expect(nuevo.headers.get("Location")).toMatch(/^\/chat\/hilo\?id=\d+#m\d+$/);
     const corto = await enviar(deps, cookie, "/chat/nuevo", { tipo: "aviso", titulo: "Hola", texto: "x" });
     expect(corto.status).toBe(400);
     expect((await atender(new Request(`${BASE}/chat/hilo?id=999`, { headers: { Cookie: cookie } }), deps)).status).toBe(404);
