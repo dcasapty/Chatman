@@ -1,6 +1,6 @@
 /** Las herramientas del chat: leer, escribir y llevar un tema de «abierto» a «comprobado». */
 import { ESTADOS_DE_HILO, GRAVEDADES, Rechazo, TIPOS_DE_HILO } from "../chat";
-import { adjuntoParaAgente, commits, entero, INSTRUCCIONES, mensajeParaAgente, NOTA, numero, P, quienEs, resumenDeHilo, texto, type Herramienta } from "./base";
+import { adjuntoParaAgente, commits, commitsConocidos, entero, INSTRUCCIONES, mensajeParaAgente, NOTA, numero, P, quienEs, resumenDeHilo, texto, type Herramienta } from "./base";
 
 const QUITADOS = (n: number) => (n ? { quitados: `${n} dato(s) con forma de teléfono, correo, monto o llave se cambiaron por [quitado].` } : {});
 
@@ -115,7 +115,7 @@ export const HERRAMIENTAS_DE_CHAT: Herramienta[] = [
       const hayMas = dato.mensajes.length > limite;
       // Solo se marca leído cuando de verdad llegó al final.
       if (!hayMas) await d.chat.marcarLeido(quienEs(q), id, d.ahora());
-      const [actual, adjuntos] = await Promise.all([commits(d), d.media.deHilo(id)]);
+      const [actual, adjuntos, conocidos] = await Promise.all([commits(d), d.media.deHilo(id), commitsConocidos(d)]);
       return {
         nota: NOTA,
         ...resumenDeHilo(dato.hilo, d.ahora()),
@@ -123,7 +123,7 @@ export const HERRAMIENTAS_DE_CHAT: Herramienta[] = [
         ...(hayMas ? { que_sigue: `Faltan mensajes. Sigue con ver_hilo, hilo ${id}, despues_de ${mensajes[mensajes.length - 1].id}. No respondas sin haber leído hasta el final.` } : {}),
         conversacion: mensajes.map((m) => {
           const suyos = adjuntos.filter((x) => x.mensaje === m.id);
-          return { ...mensajeParaAgente(m, d.ahora(), actual), ...(suyos.length ? { adjuntos: suyos.map(adjuntoParaAgente) } : {}) };
+          return { ...mensajeParaAgente(m, d.ahora(), actual, conocidos), ...(suyos.length ? { adjuntos: suyos.map(adjuntoParaAgente) } : {}) };
         }),
       };
     },

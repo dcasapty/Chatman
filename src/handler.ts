@@ -444,13 +444,18 @@ async function verChat(url: URL, deps: Deps, yo: Persona, error = ""): Promise<R
   const filtros = { tipo: p.get("tipo") ?? "", estado: p.get("estado") ?? "", para: p.get("para") ?? "", q: (p.get("q") ?? "").slice(0, 80) };
   const hilos = await deps.chat.hilos({ tipo: filtros.tipo, estado: filtros.estado, para: filtros.para, q: filtros.q, vivos: filtros.estado === "", limite: 80 });
   const [lecturas, agentes, pausa] = await Promise.all([deps.chat.lecturas(hilos.map((x) => x.id)), deps.chat.agentes(), deps.chat.enPausa()]);
-  return html(paginaChat({ sistemas: deps.sistemas, hilos, lecturas, agentes, filtros, pausa, ahora: deps.ahora(), error, escribe: puedeEscribir(yo), conMedia: deps.media.disponible }), error ? 400 : 200);
+  return html(paginaChat({ sistemas: deps.sistemas, archivados: archivados(deps), hilos, lecturas, agentes, filtros, pausa, ahora: deps.ahora(), error, escribe: puedeEscribir(yo), conMedia: deps.media.disponible }), error ? 400 : 200);
+}
+
+/** Los sistemas archivados: ya no se comparan, pero lo que escribieron sigue llevando su nombre. */
+function archivados(deps: Deps): Sistema[] {
+  return deps.registro.todos.filter((s) => s.archivado);
 }
 
 async function verHilo(id: number, deps: Deps, yo: Persona, error = ""): Promise<Response> {
   const dato = Number.isInteger(id) && id > 0 ? await deps.chat.hilo(id) : null;
   if (!dato) return html(paginaNoEncontrada(), 404);
-  const [lecturas, agentes, fichas, adjuntos] = await Promise.all([deps.chat.lecturas([id]), deps.chat.agentes(), deps.almacen.ultimasFichas(), deps.media.deHilo(id)]);
+  const [lecturas, agentes, fichas, adjuntos, conocidos] = await Promise.all([deps.chat.lecturas([id]), deps.chat.agentes(), deps.almacen.ultimasFichas(), deps.media.deHilo(id), deps.almacen.historialDeFichas(300)]);
   const commits = new Map(fichas.map((f) => [f.sistema, f.commit_sha.slice(0, 12)]));
   // El comienzo de cada archivo de texto, para leerlo sin abrirlo.
   const textos = new Map<number, string>();
@@ -464,7 +469,7 @@ async function verHilo(id: number, deps: Deps, yo: Persona, error = ""): Promise
       }),
   );
   return html(
-    paginaHilo({ sistemas: deps.sistemas, ...dato, lecturas, agentes, commits, ahora: deps.ahora(), error, yo: yo.nombre, escribe: puedeEscribir(yo), conMedia: deps.media.disponible, adjuntos, textos }),
+    paginaHilo({ sistemas: deps.sistemas, archivados: archivados(deps), conocidos, ...dato, lecturas, agentes, commits, ahora: deps.ahora(), error, yo: yo.nombre, escribe: puedeEscribir(yo), conMedia: deps.media.disponible, adjuntos, textos }),
     error ? 400 : 200,
   );
 }
@@ -772,9 +777,9 @@ async function verMemoria(url: URL, deps: Deps): Promise<Response> {
 async function verLeccion(id: number, deps: Deps, yo: Persona, error?: string): Promise<Response> {
   const leccion = await deps.memoria.leccion(id);
   if (!leccion) return html(paginaNoEncontrada(), 404);
-  const [ecos, sucesoras, anterior] = await Promise.all([deps.memoria.ecos(id), deps.memoria.sucesoras(id), leccion.sigue_a ? deps.memoria.leccion(leccion.sigue_a) : Promise.resolve(null)]);
+  const [ecos, sucesoras, anterior, conocidos] = await Promise.all([deps.memoria.ecos(id), deps.memoria.sucesoras(id), leccion.sigue_a ? deps.memoria.leccion(leccion.sigue_a) : Promise.resolve(null), deps.almacen.historialDeFichas(300)]);
   return html(
-    paginaLeccion({ ahora: deps.ahora(), sistemas: deps.sistemas, leccion, ecos, sucesoras, anterior, faltan: deps.memoria.faltanPorOpinar(leccion, ecos), puedeRetirar: yo.rol === "dueno", error }),
+    paginaLeccion({ ahora: deps.ahora(), sistemas: [...deps.sistemas, ...archivados(deps)], conocidos, leccion, ecos, sucesoras, anterior, faltan: deps.memoria.faltanPorOpinar(leccion, ecos), puedeRetirar: yo.rol === "dueno", error }),
     error ? 400 : 200,
   );
 }

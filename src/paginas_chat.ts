@@ -1,4 +1,5 @@
 /** Las pantallas del chat y de los agentes. Pensadas primero para el celular: una columna, letra grande, botones cómodos. */
+import { juzgarCommit, marcaDeCommit, type CommitConocido } from "./commits";
 import { claseDe, tamano, type Adjunto } from "./media";
 import { DIAS_LLAVE, GRAVEDADES, SOLO_ADJUNTO, TIPOS_DE_HILO, type Agente, type EstadoDeHilo, type Gravedad, type Hilo, type Lectura, type Mensaje, type TipoDeHilo } from "./chat";
 import { h, haceCuanto, icono, marco } from "./paginas";
@@ -15,8 +16,12 @@ export const NOMBRE_DE_ESTADO_HILO: Record<EstadoDeHilo, string> = {
 const NOMBRE_DE_GRAVEDAD: Record<Gravedad, string> = { normal: "Normal", alta: "Alta", urgente: "Urgente" };
 const NOMBRE_DE_OFICIO: Record<string, string> = { programa: "programa", opera: "opera", lee: "solo lee", dueno: "persona dueña" };
 
-function nombreDeSistema(sistemas: readonly Sistema[], id: string): string {
-  return sistemas.find((s) => s.id === id)?.nombre ?? id;
+/** El nombre de un sistema; si está archivado, también, y se dice. */
+function nombreDeSistema(d: { sistemas: readonly Sistema[]; archivados?: readonly Sistema[] }, id: string): string {
+  const activo = d.sistemas.find((s) => s.id === id);
+  if (activo) return activo.nombre;
+  const archivado = d.archivados?.find((s) => s.id === id);
+  return archivado ? `${archivado.nombre} (archivado)` : id;
 }
 
 function opciones(valores: ReadonlyArray<[string, string]>, actual: string): string {
@@ -52,6 +57,8 @@ export interface FiltrosDeChat {
 
 export interface DatosDeChat {
   sistemas: readonly Sistema[];
+  /** Los sistemas archivados: solo para poner su nombre en lo viejo. */
+  archivados?: readonly Sistema[];
   hilos: readonly Hilo[];
   lecturas: readonly Lectura[];
   agentes: readonly Agente[];
@@ -112,7 +119,7 @@ export function paginaChat(d: DatosDeChat): string {
           return `<a class="tarjeta hilo g-${hilo.gravedad}" href="/chat/hilo?id=${hilo.id}">
 <p class="etiquetas">${etiquetas(hilo, d.ahora)}<span class="num">#${hilo.id}</span></p>
 <h2>${h(hilo.titulo)}</h2>
-<p class="tenue"><strong class="quien">${h(hilo.autor)}</strong>${hilo.autor_sistema ? ` · ${h(nombreDeSistema(d.sistemas, hilo.autor_sistema))}` : ""} → ${hilo.para === "todos" ? "todos" : h(nombreDeSistema(d.sistemas, hilo.para))} · ${hilo.n_mensajes} ${hilo.n_mensajes === 1 ? "mensaje" : "mensajes"} · ${haceCuanto(hilo.actualizado, d.ahora)}${tomado}</p>
+<p class="tenue"><strong class="quien">${h(hilo.autor)}</strong>${hilo.autor_sistema ? ` · ${h(nombreDeSistema(d, hilo.autor_sistema))}` : ""} → ${hilo.para === "todos" ? "todos" : h(nombreDeSistema(d, hilo.para))} · ${hilo.n_mensajes} ${hilo.n_mensajes === 1 ? "mensaje" : "mensajes"} · ${haceCuanto(hilo.actualizado, d.ahora)}${tomado}</p>
 ${vistoPor(hilo, d.lecturas, d.agentes, d.sistemas)}
 </a>`;
         })
@@ -142,12 +149,16 @@ ${d.escribe ? formularioNuevo(d.sistemas, d.conMedia) : ""}`,
 
 export interface DatosDeHilo {
   sistemas: readonly Sistema[];
+  /** Los sistemas archivados: solo para poner su nombre en lo viejo. */
+  archivados?: readonly Sistema[];
   hilo: Hilo;
   mensajes: readonly Mensaje[];
   lecturas: readonly Lectura[];
   agentes: readonly Agente[];
   /** El commit (corto) en que está hoy cada sistema. */
   commits: ReadonlyMap<string, string>;
+  /** Los commits que Chatman conoce por las fichas, para decir si el citado es uno de ellos. */
+  conocidos?: readonly CommitConocido[];
   ahora: Date;
   error?: string;
   /** El nombre de quien mira (sus mensajes van a la derecha). */
@@ -159,23 +170,29 @@ export interface DatosDeHilo {
   textos: ReadonlyMap<number, string>;
 }
 
+function marca(d: DatosDeHilo, ref: string, sistema: string): string {
+  if (!d.conocidos) return "";
+  const [clase, texto] = marcaDeCommit(juzgarCommit(ref, sistema, d.conocidos), (id) => nombreDeSistema(d, id));
+  return ` <span class="${clase}">(${h(texto)})</span>`;
+}
+
 export function paginaHilo(d: DatosDeHilo): string {
   const { hilo } = d;
   const cerrado = hilo.estado === "comprobado" || hilo.estado === "descartado";
   const burbujas = d.mensajes
     .map((m) => {
       if (m.clase === "evento")
-        return `<li class="evento"><span><strong>${h(m.autor)}</strong> · ${h(m.texto)}${m.commit_ref ? ` · commit <code>${h(m.commit_ref)}</code>` : ""} · ${haceCuanto(m.cuando, d.ahora)}</span></li>`;
+        return `<li class="evento"><span><strong>${h(m.autor)}</strong> · ${h(m.texto)}${m.commit_ref ? ` · commit <code>${h(m.commit_ref)}</code>${marca(d, m.commit_ref, m.autor_sistema)}` : ""} · ${haceCuanto(m.cuando, d.ahora)}</span></li>`;
       const hoy = d.commits.get(m.autor_sistema);
       const viejo = m.commit_sistema !== "" && hoy !== undefined && hoy !== m.commit_sistema;
       const mio = m.autor === d.yo && m.autor_oficio === "dueno";
       const suyos = d.adjuntos.filter((a) => a.mensaje === m.id);
       return `<li class="burbuja ${mio ? "mia" : ""}">
-<p class="firma"><strong>${h(m.autor)}</strong><span>${h(NOMBRE_DE_OFICIO[m.autor_oficio] ?? m.autor_oficio)}${m.autor_sistema ? ` · ${h(nombreDeSistema(d.sistemas, m.autor_sistema))}` : ""}</span></p>
+<p class="firma"><strong>${h(m.autor)}</strong><span>${h(NOMBRE_DE_OFICIO[m.autor_oficio] ?? m.autor_oficio)}${m.autor_sistema ? ` · ${h(nombreDeSistema(d, m.autor_sistema))}` : ""}</span></p>
 ${m.texto === SOLO_ADJUNTO && suyos.length ? "" : `<p class="cuerpo">${h(m.texto)}</p>`}
 ${suyos.map((a) => vistaDeAdjunto(a, d.textos, d.escribe)).join("")}
-<p class="pie">${haceCuanto(m.cuando, d.ahora)}${m.commit_ref ? ` · commit <code>${h(m.commit_ref)}</code>` : ""}${m.quitados ? ` · ${m.quitados} dato(s) quitados` : ""}</p>
-${viejo ? `<p class="ojo">Ojo: ${h(nombreDeSistema(d.sistemas, m.autor_sistema))} cambió después de este mensaje. Puede estar viejo.</p>` : ""}
+<p class="pie">${haceCuanto(m.cuando, d.ahora)}${m.commit_ref ? ` · commit <code>${h(m.commit_ref)}</code>${marca(d, m.commit_ref, m.autor_sistema)}` : ""}${m.quitados ? ` · ${m.quitados} dato(s) quitados` : ""}</p>
+${viejo ? `<p class="ojo">Ojo: ${h(nombreDeSistema(d, m.autor_sistema))} cambió después de este mensaje. Puede estar viejo.</p>` : ""}
 </li>`;
     })
     .join("\n");
@@ -191,7 +208,7 @@ ${viejo ? `<p class="ojo">Ojo: ${h(nombreDeSistema(d.sistemas, m.autor_sistema))
     `<p class="volver"><a href="/chat">← Todos los temas</a></p>
 <p class="etiquetas">${etiquetas(hilo, d.ahora)}<span class="num">#${hilo.id}</span></p>
 <h1>${h(hilo.titulo)}</h1>
-<p class="entrada">Lo abrió <strong>${h(hilo.autor)}</strong>${hilo.autor_sistema ? ` (${h(nombreDeSistema(d.sistemas, hilo.autor_sistema))})` : ""} ${haceCuanto(hilo.creado, d.ahora)}, para ${hilo.para === "todos" ? "todos" : h(nombreDeSistema(d.sistemas, hilo.para))}.${hilo.estado === "tomado" ? ` Lo trabaja ${h(hilo.tomado_por)}.` : ""}${hilo.estado === "resuelto" ? ` ${h(hilo.resuelto_por)} dice que ya quedó: falta que otro lo compruebe.` : ""}</p>
+<p class="entrada">Lo abrió <strong>${h(hilo.autor)}</strong>${hilo.autor_sistema ? ` (${h(nombreDeSistema(d, hilo.autor_sistema))})` : ""} ${haceCuanto(hilo.creado, d.ahora)}, para ${hilo.para === "todos" ? "todos" : h(nombreDeSistema(d, hilo.para))}.${hilo.estado === "tomado" ? ` Lo trabaja ${h(hilo.tomado_por)}.` : ""}${hilo.estado === "resuelto" ? ` ${h(hilo.resuelto_por)} dice que ya quedó: falta que otro lo compruebe.` : ""}</p>
 ${vistoPor(hilo, d.lecturas, d.agentes, d.sistemas)}
 ${d.error ? `<p class="aviso" role="alert">${h(d.error)}</p>` : ""}
 <ol class="conversacion">${burbujas}</ol>
@@ -233,7 +250,7 @@ export function paginaAgentes(d: DatosDeAgentes): string {
       return `<section class="tarjeta agente">
 <p class="etiquetas">${estado}<span class="chip">${h(NOMBRE_DE_OFICIO[a.oficio])}</span></p>
 <h2 class="quien">${h(a.nombre)}</h2>
-<p class="tenue">${a.sistema ? h(nombreDeSistema(d.sistemas, a.sistema)) : "Sin sistema"} · llave que termina en <code>${h(a.pista)}</code> · vence ${h(a.vence.slice(0, 10))}</p>
+<p class="tenue">${a.sistema ? h(nombreDeSistema(d, a.sistema)) : "Sin sistema"} · llave que termina en <code>${h(a.pista)}</code> · vence ${h(a.vence.slice(0, 10))}</p>
 <p class="tenue">Última vez que entró: ${a.ultimo_uso ? haceCuanto(a.ultimo_uso, d.ahora) : "nunca"}</p>
 ${(d.conexiones ?? []).filter((c) => c.agente_id === a.id && a.activo).map((c) => `<form class="conexion" method="post" action="/agentes/cortar"><input type="hidden" name="id" value="${c.id}"><span><strong>${h(c.cliente_nombre)}</strong> conectada · la aprobó ${h(c.aprobo)} ${haceCuanto(c.creada, d.ahora)} · ${c.ultimo_uso ? `entró ${haceCuanto(c.ultimo_uso, d.ahora)}` : "todavía no ha entrado"}</span><button class="suave">Cortar</button></form>`).join("")}
 <div class="botones">

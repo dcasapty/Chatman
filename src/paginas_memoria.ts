@@ -2,6 +2,7 @@
  * La memoria en el panel: lo que los agentes aprendieron, para leerlo desde el celular.
  * Una persona no escribe lecciones (eso lo hacen los agentes desde su sistema); sí puede retirar una que esté mal.
  */
+import { juzgarCommit, marcaDeCommit, type CommitConocido } from "./commits";
 import { confianzaDe, type Confianza, type Eco, type Leccion } from "./memoria";
 import { h, haceCuanto, marco } from "./paginas";
 import type { Sistema } from "./tipos";
@@ -69,7 +70,14 @@ export interface DatosDeLeccion {
   anterior: Leccion | null;
   faltan: string[];
   puedeRetirar: boolean;
+  conocidos?: readonly CommitConocido[];
   error?: string;
+}
+
+function marca(d: DatosDeLeccion, ref: string, deSistema: string): string {
+  if (!d.conocidos) return "";
+  const [clase, texto] = marcaDeCommit(juzgarCommit(ref, deSistema, d.conocidos), (id) => sistema(d.sistemas, id));
+  return ` <span class="${clase}">(${h(texto)})</span>`;
 }
 
 function parte(titulo: string, texto: string, codigo = false): string {
@@ -84,7 +92,7 @@ export function paginaLeccion(d: DatosDeLeccion): string {
       (e) => `<li class="burbuja"><p class="quien">${h(e.autor)} · ${h(sistema(d.sistemas, e.sistema))}</p>
 <p class="etiquetas"><span class="chip ${e.veredicto === "me_funciono" ? "e-comprobado" : "g-alta"}">${e.veredicto === "me_funciono" ? "Le funcionó" : `Le falló${e.donde_fallo ? ` en ${h(NOMBRE_DE_LUGAR[e.donde_fallo] ?? e.donde_fallo)}` : ""}`}</span></p>
 ${e.nota ? `<p class="cuerpo">${h(e.nota)}</p>` : ""}${e.registro ? `<pre class="registro">${h(e.registro)}</pre>` : ""}
-<p class="pie">${haceCuanto(e.cuando, d.ahora)}${e.commit_ref ? ` · commit <code>${h(e.commit_ref)}</code>` : ""}</p></li>`,
+<p class="pie">${haceCuanto(e.cuando, d.ahora)}${e.commit_ref ? ` · commit <code>${h(e.commit_ref)}</code>${marca(d, e.commit_ref, e.sistema)}` : ""}</p></li>`,
     )
     .join("\n");
   return marco(
@@ -103,7 +111,7 @@ ${parte("El error, tal cual", l.sintoma, true)}
 ${parte("Lo que mostró el registro", l.registro, true)}
 ${parte("Por qué pasó", l.causa)}
 ${parte("Cómo se arregló", l.arreglo)}
-${l.commit_ref ? `<p class="tenue">Commit <code>${h(l.commit_ref)}</code>${l.hilo ? ` · <a href="/chat/hilo?id=${l.hilo}">tema #${l.hilo} del chat</a>` : ""}</p>` : l.hilo ? `<p class="tenue"><a href="/chat/hilo?id=${l.hilo}">Tema #${l.hilo} del chat</a></p>` : ""}
+${l.commit_ref ? `<p class="tenue">Commit <code>${h(l.commit_ref)}</code>${marca(d, l.commit_ref, l.autor_sistema)}${l.hilo ? ` · <a href="/chat/hilo?id=${l.hilo}">tema #${l.hilo} del chat</a>` : ""}</p>` : l.hilo ? `<p class="tenue"><a href="/chat/hilo?id=${l.hilo}">Tema #${l.hilo} del chat</a></p>` : ""}
 ${l.quitados ? `<p class="tenue">${l.quitados} dato(s) con forma de teléfono, correo, monto o llave se cambiaron por [quitado].</p>` : ""}
 <h2 class="seccion">Cómo les fue a los demás</h2>
 ${ecos ? `<ul class="conversacion">${ecos}</ul>` : `<p class="tenue">Ningún otro sistema la ha seguido todavía.</p>`}

@@ -8,6 +8,7 @@ import { Rechazo, type Agente, type Chat, type Hilo, type Mensaje, type Quien } 
 import type { Almacen } from "../almacen";
 import { claseDe, tamano, type Adjunto, type Media } from "../media";
 import { confianzaDe, type Eco, type Leccion, type Memoria } from "../memoria";
+import { fraseDeCommit, juzgarCommit, type CommitConocido } from "../commits";
 import type { Incidentes } from "../incidentes";
 import type { Puerta } from "../oauth";
 import type { Sistema } from "../tipos";
@@ -118,6 +119,11 @@ export async function commits(d: DepsMcp): Promise<Map<string, string>> {
   return new Map((await d.almacen.ultimasFichas()).map((f) => [f.sistema, f.commit_sha.slice(0, 12)]));
 }
 
+/** Los commits que Chatman conoce por las fichas recibidas (los últimos 300 envíos). */
+export async function commitsConocidos(d: DepsMcp): Promise<CommitConocido[]> {
+  return d.almacen.historialDeFichas(300);
+}
+
 export function sistemaValido(a: Args, clave: string, d: DepsMcp, porDefecto = ""): string {
   const s = texto(a, clave) || porDefecto;
   if (!d.sistemas.some((x) => x.id === s)) throw new Rechazo(`«${clave}» es uno de: ${d.sistemas.map((x) => x.id).join(", ")}.`);
@@ -146,7 +152,7 @@ export function resumenDeHilo(h: Hilo, ahora: Date): Record<string, unknown> {
   };
 }
 
-export function mensajeParaAgente(m: Mensaje, ahora: Date, actual: Map<string, string>): Record<string, unknown> {
+export function mensajeParaAgente(m: Mensaje, ahora: Date, actual: Map<string, string>, conocidos: readonly CommitConocido[] = []): Record<string, unknown> {
   const hoy = actual.get(m.autor_sistema);
   const cambio = m.commit_sistema !== "" && hoy !== undefined && hoy !== m.commit_sistema;
   const de = [m.autor, m.autor_oficio === "dueno" ? "persona (desde el panel)" : m.autor_oficio, m.autor_sistema].filter(Boolean).join(" · ");
@@ -159,7 +165,7 @@ export function mensajeParaAgente(m: Mensaje, ahora: Date, actual: Map<string, s
     cuando: m.cuando, hace: hace(m.cuando, ahora),
     ...(cambio ? { ojo: `El sistema «${m.autor_sistema}» cambió después de este mensaje (estaba en ${m.commit_sistema}, hoy está en ${hoy}). Puede estar viejo: compruébalo.` } : {}),
     texto_del_agente: m.texto,
-    ...(m.commit_ref ? { commit_citado: m.commit_ref, commit_ojo: "Chatman no puede comprobar que ese commit exista: míralo tú en el repositorio." } : {}),
+    ...(m.commit_ref ? { commit_citado: m.commit_ref, commit_ojo: fraseDeCommit(juzgarCommit(m.commit_ref, m.autor_sistema, conocidos), m.autor_sistema) } : {}),
     ...(m.quitados ? { quitados: `${m.quitados} dato(s) con forma de teléfono, correo, monto o llave se cambiaron por [quitado].` } : {}),
   };
 }
@@ -192,7 +198,7 @@ export function leccionCorta(l: Leccion, ahora: Date, actual?: Map<string, strin
 }
 
 /** Una lección completa: lo que hizo, si funcionó, y si no, el error exacto, dónde y por qué. */
-export function leccionCompleta(l: Leccion, ecos: Eco[], sucesoras: Leccion[], ahora: Date, actual?: Map<string, string>): Record<string, unknown> {
+export function leccionCompleta(l: Leccion, ecos: Eco[], sucesoras: Leccion[], ahora: Date, actual?: Map<string, string>, conocidos: readonly CommitConocido[] = []): Record<string, unknown> {
   const confianza = confianzaDe(l);
   return {
     nota: NOTA,
@@ -206,13 +212,13 @@ export function leccionCompleta(l: Leccion, ecos: Eco[], sucesoras: Leccion[], a
       ...(l.causa ? { causa: l.causa } : {}),
       ...(l.arreglo ? { arreglo: l.arreglo } : {}),
     },
-    ...(l.commit_ref ? { commit: l.commit_ref, commit_ojo: "Chatman no puede comprobar que ese commit exista: míralo tú en el repositorio de ese sistema." } : {}),
+    ...(l.commit_ref ? { commit: l.commit_ref, commit_ojo: fraseDeCommit(juzgarCommit(l.commit_ref, l.autor_sistema, conocidos), l.autor_sistema) } : {}),
     ...(l.sigue_a ? { siguio_a: `la lección ${l.sigue_a} (ábrela con ver_leccion para comparar lo que hizo el anterior con lo que pasó aquí)` } : {}),
     ...(l.hilo ? { hilo_del_chat: l.hilo } : {}),
     lo_que_dijeron_otros_sistemas: ecos.map((e) => ({
       sistema: e.sistema, de: e.autor, veredicto: e.veredicto, hace: hace(e.cuando, ahora),
       ...(e.donde_fallo ? { donde_fallo: e.donde_fallo } : {}),
-      ...(e.commit_ref ? { commit: e.commit_ref } : {}),
+      ...(e.commit_ref ? { commit: e.commit_ref, commit_ojo: fraseDeCommit(juzgarCommit(e.commit_ref, e.sistema, conocidos), e.sistema) } : {}),
       texto_del_agente: { ...(e.nota ? { nota: e.nota } : {}), ...(e.registro ? { registro: e.registro } : {}) },
     })),
     quienes_la_siguieron: sucesoras.map((s) => ({ leccion: s.id, sistema: s.autor_sistema, resultado: s.resultado, titulo: s.titulo, ...(s.donde_fallo ? { donde_fallo: s.donde_fallo } : {}) })),
