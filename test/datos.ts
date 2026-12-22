@@ -11,6 +11,8 @@ import { Avisos } from "../src/avisos";
 import { Sistemas } from "../src/sistemas";
 import { Decisiones } from "../src/decisiones";
 import { Uso } from "../src/uso";
+import { Repos } from "../src/repos";
+import { Mejoras } from "../src/mejoras";
 import { Respaldo } from "../src/respaldo";
 import type { Sistema } from "../src/tipos";
 import { baseDePrueba } from "./d1";
@@ -91,6 +93,8 @@ export function depsDePrueba(cambios: Partial<Deps> = {}): Deps {
     avisos: new Avisos(base),
     incidentes: new Incidentes(base, () => registro.ids()),
     uso: new Uso(base),
+    repos: new Repos(base),
+    mejoras: new Mejoras(base, () => registro.ids()),
     decisiones: new Decisiones(base, new Almacen(base)),
     respaldo: new Respaldo(base, depositoDePrueba()),
     ...cambios,

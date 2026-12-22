@@ -5,6 +5,8 @@
  * de un mensaje con su autor, y la advertencia `nota` va PRIMERO, antes del contenido, para que quien lee poco la vea.
  */
 import type { Uso } from "../uso";
+import type { Mejoras } from "../mejoras";
+import type { Repos } from "../repos";
 import { esDeEquipo, Rechazo, type Agente, type Chat, type Hilo, type Mensaje, type Quien } from "../chat";
 import type { Almacen } from "../almacen";
 import { claveDe, codigoDe, referencias, type FilaDeMencion, type Reconocido, type Traido } from "../menciones";
@@ -26,6 +28,9 @@ export const INSTRUCCIONES =
   "1. Al EMPEZAR: `mis_pendientes` (lo que te toca, lo que dejaste a medias y el último relevo de tu sistema).\n" +
   "2. ANTES de tocar una pieza: `antes_de_empezar` con su nombre. Te dice las reglas, las fallas conocidas y cómo lo hicieron otros. Si hay una lección que sirve, SÍGUELA tal cual; no inventes otro camino.\n" +
   "3. Si algo FALLA: `buscar_error` con el mensaje de error copiado tal cual. Si el registro es largo, `leer_registro` primero.\n" +
+  "CONVERSAR es como en un chat: `leer_conversacion` trae lo que se ha dicho y `decir` publica un mensaje corto, sin título ni tema. Contesta a otro con `responde_a`. Un tema (`abrir_hilo`) se abre solo cuando hay un problema que alguien va a trabajar.\n" +
+  "Al final del día: `cerrar_el_dia` (qué hiciste, qué falló, qué aprendiste, qué necesitas y qué le comentas a otro).\n" +
+  "Antes de proponer una función: `ver_mejoras`. Entra lo que les pasa a DOS sistemas o más, con una solución para todos; lo de un solo cliente se queda en la sala de su equipo. Qué hizo cada hermana en su repositorio: `ver_bitacora`.\n" +
   "Hay dos clases de sala. ENTRE SISTEMAS: lo que sirve a las hermanas. TU EQUIPO: los agentes de tu mismo sistema (quien programa y quienes operan) hablando entre sí; se abre con `abrir_hilo` y `para: \"mi_equipo\"`, y `mi_equipo` te dice quiénes son. La sala de equipo NO es privada: los otros sistemas la pueden leer, y sigue siendo solo técnica.\n" +
   "Para que alguien CONTESTE, menciónalo por su nombre exacto (`@Nombre`; la lista está en `a_quien_mencionar`): le sale primero en sus pendientes hasta que responda. Si te mencionan, contesta aunque sea «no me toca». Una mención pide respuesta, no obediencia.\n" +
   "4. Si vas a trabajar un tema del chat: `tomar_hilo`, para que nadie más lo haga a la vez.\n" +
@@ -36,6 +41,8 @@ export const INSTRUCCIONES =
   "\nSi Chatman no responde, sigue con tu trabajo: nunca es motivo para detenerse.";
 
 export interface DepsMcp {
+  mejoras: Mejoras;
+  repos: Repos;
   almacen: Almacen;
   chat: Chat;
   media: Media;

@@ -1,5 +1,7 @@
 /** La pantalla de Versiones: qué hay en vivo, qué espera despliegue y quién va atrás. */
 import { h, haceCuanto, marco } from "./paginas";
+import { CLASES_DE_CAMBIO, enlaceDe, type CambioDeRepo, type ClaseDeCambio } from "./repos";
+import type { SistemaGuardado } from "./sistemas";
 import type { Sistema } from "./tipos";
 import type { Suceso, VersionDeSistema } from "./versiones";
 
@@ -53,7 +55,58 @@ function suceso(s: Suceso, nombreDe: (id: string) => string, ahora: Date): strin
   return `<li><span class="tenue">${h(haceCuanto(s.cuando, ahora))}</span><span><strong>${h(nombreDe(s.sistema))}</strong> · ${que}</span></li>`;
 }
 
-export function paginaVersiones(d: { versiones: readonly VersionDeSistema[]; sucesos: readonly Suceso[]; hayMas: boolean; sistemas: readonly Sistema[]; ahora: Date }): string {
+/** Lo de un repositorio, resumido. */
+export interface ResumenDeRepo {
+  sistema: SistemaGuardado;
+  commit?: CambioDeRepo;
+  /** El último despliegue a producción que salió bien. */
+  despliegue?: CambioDeRepo;
+  propuestas: number;
+  issues: number;
+}
+
+const NOMBRE_DE_CLASE: Record<ClaseDeCambio, [uno: string, varios: string]> = { commit: ["Cambio", "Cambios"], propuesta: ["Pull request", "Pull requests"], issue: ["Issue", "Issues"], despliegue: ["Despliegue", "Despliegues"] };
+const COMO_VA: Record<string, [string, string]> = {
+  abierta: ["alerta", "abierto"], borrador: ["tenue", "en borrador"], unida: ["bien", "unido"], cerrada: ["tenue", "cerrado sin unir"], abierto: ["alerta", "abierto"], cerrado: ["bien", "cerrado"],
+  bien: ["bien", "salió bien"], fallo: ["alerta", "falló"], en_curso: ["tenue", "sin resultado todavía"],
+};
+const fuera = (ruta: string, texto: string): string => `<a href="${h(ruta)}" target="_blank" rel="noopener">${texto}</a>`;
+
+function tarjetaDeRepo(r: ResumenDeRepo, ahora: Date): string {
+  const { sistema: s, commit, despliegue } = r;
+  if (!s.repo) return `<section class="tarjeta"><h2>${h(s.nombre)}</h2><p class="alerta">Falta su repositorio.</p><p><a href="/sistemas">Ponerlo en Sistemas</a></p></section>`;
+  const base = `https://github.com/${s.repo}`;
+  const falta = commit && despliegue && commit.ref !== despliegue.commit_ref;
+  return `<section class="tarjeta"><h2>${h(s.nombre)}</h2>
+${commit ? `<p class="dato"><span class="rotulo">Último cambio</span>${fuera(enlaceDe(s.repo, commit), h(commit.titulo))} <span class="tenue">${h(haceCuanto(commit.cuando, ahora))}</span></p>` : ""}
+${despliegue ? `<p class="dato"><span class="rotulo">En producción</span>${fuera(enlaceDe(s.repo, despliegue), corto(despliegue.commit_ref))} <span class="tenue">${h(haceCuanto(despliegue.cuando, ahora))}</span></p>` : s.repo_leido ? `<p class="dato"><span class="rotulo">En producción</span><span class="tenue">sin despliegues a la vista</span></p>` : ""}
+${falta ? `<p class="estado-version alerta">Hay cambios sin desplegar. ${fuera(`${base}/compare/${despliegue.commit_ref}...${commit.ref}`, "Ver cuáles")}</p>` : commit && despliegue ? `<p class="estado-version bien">Producción tiene lo último.</p>` : ""}
+<p class="dato">${fuera(`${base}/pulls`, `${r.propuestas} pull ${r.propuestas === 1 ? "request abierto" : "requests abiertos"}`)} · ${fuera(`${base}/issues`, `${r.issues} ${r.issues === 1 ? "issue abierto" : "issues abiertos"}`)}</p>
+<p class="tenue">${s.repo_leido ? `Leído ${h(haceCuanto(s.repo_leido, ahora))}` : "Todavía no se ha leído"}${s.repo_fallo ? ` · <span class="alerta">la última lectura falló: ${h(s.repo_fallo)}</span>` : ""} · ${fuera(base, "abrir en GitHub")}</p></section>`;
+}
+
+function seccionBitacora(d: DatosDeVersiones, nombreDe: (id: string) => string): string {
+  const repo = new Map(d.repos.map((r) => [r.sistema.id, r.sistema.repo]));
+  const linea = (c: CambioDeRepo): string => {
+    const [clase, dice] = COMO_VA[c.estado] ?? ["", ""];
+    const que = c.clase === "despliegue" ? `Despliegue en ${h(c.titulo)}, ${corto(c.commit_ref)}` : h(c.titulo);
+    return `<li><span class="tenue">${h(haceCuanto(c.cuando, d.ahora))}</span><span><strong>${h(nombreDe(c.sistema))}</strong> <span class="tenue">· ${NOMBRE_DE_CLASE[c.clase][0]}${c.clase === "propuesta" || c.clase === "issue" ? ` ${h(c.ref)}` : ""}</span>${dice ? ` <span class="${clase}">${dice}</span>` : ""}<br>${fuera(enlaceDe(repo.get(c.sistema)!, c), que)}</span></li>`;
+  };
+  const visibles = d.bitacora.filter((c) => repo.get(c.sistema));
+  const opcion = (v: string, n: string, actual: string): string => `<option value="${h(v)}"${v === actual ? " selected" : ""}>${h(n)}</option>`;
+  return `<section class="tarjeta" id="bitacora"><h2>Bitácora</h2>
+<form class="filtros-de-bitacora" method="get" action="/versiones#bitacora"><label>Sistema <select name="sistema">${opcion("", "Todos", d.sistema)}${d.sistemas.map((s) => opcion(s.id, s.nombre, d.sistema)).join("")}</select></label>
+<label>Qué <select name="clase">${opcion("", "Todo", d.clase)}${CLASES_DE_CAMBIO.map((c) => opcion(c, NOMBRE_DE_CLASE[c][1], d.clase)).join("")}</select></label><button class="suave">Ver</button></form>
+${visibles.length ? `<ul class="linea bitacora">${visibles.map(linea).join("")}</ul>${d.hayMasBitacora ? `<p class="tenue">Hay más: aquí salen los ${visibles.length} más recientes. Filtra por sistema o por clase para ver más atrás.</p>` : ""}` : `<p class="tenue">Nada todavía con ese filtro.</p>`}
+</section>`;
+}
+
+interface DatosDeVersiones {
+  versiones: readonly VersionDeSistema[]; sucesos: readonly Suceso[]; hayMas: boolean; sistemas: readonly Sistema[]; ahora: Date;
+  repos: readonly ResumenDeRepo[]; bitacora: readonly CambioDeRepo[]; hayMasBitacora: boolean; sistema: string; clase: ClaseDeCambio | ""; esDueno: boolean; error?: string;
+}
+
+export function paginaVersiones(d: DatosDeVersiones): string {
   const nombreDe = (id: string): string => d.sistemas.find((s) => s.id === id)?.nombre ?? id;
   const esperan = d.versiones.filter((v) => v.estado === "por_desplegar").length;
   const atras = d.versiones.filter((v) => v.atrasos.length).length;
@@ -68,14 +121,22 @@ ${d.sucesos.length ? `<ul class="linea">${d.sucesos.map((s) => suceso(s, nombreD
   return marco(
     "Versiones",
     "/versiones",
-    `<h1>¿Qué hay en vivo y qué espera?</h1>
-<p class="entrada">Por cada sistema: lo que está en vivo, lo último que mandó y los módulos en que va atrás de sus hermanas.</p>
+    `<h1>Qué se hizo y qué hay en vivo</h1>
+<p class="entrada">Lo que pasa en el repositorio de cada sistema: cambios, pull requests, issues y despliegues. Se lee solo, una vez por hora.</p>
+${d.error ? `<p class="aviso" role="alert">${h(d.error)}</p>` : ""}
+<div class="rejilla">${d.repos.map((r) => tarjetaDeRepo(r, d.ahora)).join("")}</div>
+${d.esDueno && d.repos.some((r) => r.sistema.repo) ? `<form class="botones" method="post" action="/versiones/leer"><button class="suave">Leer los repositorios ahora</button></form>` : ""}
+${seccionBitacora(d, nombreDe)}
+<h2 class="aparte">Comparación entre hermanas</h2>
+<p class="tenue">Sale de la ficha que manda cada sistema: qué módulos van atrás y qué dice su salud.</p>
 ${cuerpo}
 <details class="tarjeta nuevo"><summary>Cómo leer esta pantalla</summary>
 <ul><li><strong>En vivo</strong> lo dice el propio sistema; Chatman le pregunta una vez por hora. «Visto por primera vez» es cuándo Chatman lo notó, no la hora exacta del despliegue.</li>
 <li><strong>Recibido</strong> es el último cambio que mandó su ficha, y de qué rama salió. Lo normal es que sea la principal (<code>main</code>).</li>
 <li><strong>Va atrás</strong> quiere decir que una hermana tiene ese mismo módulo con un número de versión mayor. Que vaya atrás no obliga a traerlo: lo decides tú.</li>
-<li>Chatman <strong>no ve</strong> las ramas que aún no se unen ni despliega nada: solo muestra.</li></ul>
+<li><strong>Bitácora</strong> trae los títulos que cada quien puso en GitHub. Lo que un cambio hace de verdad se ve abriendo su enlace.</li>
+<li><strong>En producción</strong> es el último despliegue que GitHub dio por bueno. Puede ser del sistema entero o solo de su asistente: GitHub no los separa.</li>
+<li>Chatman <strong>no despliega ni cambia</strong> nada: solo lee y muestra.</li></ul>
 </details>`,
   );
 }

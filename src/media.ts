@@ -8,6 +8,7 @@
  *  - Una imagen no se puede «limpiar» como un texto: por eso un adjunto sí se puede retirar (se borra de R2 y queda
  *    la constancia de quién lo retiró).
  */
+import { enTandas } from "./almacen";
 import { Rechazo } from "./rechazo";
 import { limpiar } from "./limpiador";
 
@@ -170,6 +171,13 @@ export class Media {
   async deHilo(hilo: number): Promise<Adjunto[]> {
     const { results } = await this.db.prepare("SELECT * FROM adjuntos WHERE hilo = ? ORDER BY id").bind(hilo).all<Adjunto>();
     return results;
+  }
+
+  /** Los archivos de estos mensajes, sean del tema que sean. */
+  async deMensajes(ids: readonly number[]): Promise<Adjunto[]> {
+    const todos: Adjunto[] = [];
+    for (const tanda of enTandas(ids)) todos.push(...(await this.db.prepare(`SELECT * FROM adjuntos WHERE mensaje IN (${tanda.map(() => "?").join(",")}) ORDER BY id LIMIT 1000`).bind(...tanda).all<Adjunto>()).results);
+    return todos;
   }
 
   async porId(id: number): Promise<Adjunto | null> {

@@ -184,6 +184,10 @@ export interface Sistema {
   nombre: string;
   /** Dirección de su `/__edge/health`; vacío = todavía no está en vivo o no se vigila. */
   salud_url: string;
+  /** Su repositorio en GitHub («cuenta/nombre»), cuándo se leyó por última vez y qué falló si no se pudo. */
+  repo?: string;
+  repo_leido?: string;
+  repo_fallo?: string;
 }
 
 export function leerSistemas(crudo: string | undefined): Sistema[] {
@@ -200,7 +204,8 @@ export function leerSistemas(crudo: string | undefined): Sistema[] {
     if (!esObjeto(item) || typeof item.id !== "string" || !/^[a-z][a-z0-9_]{0,29}$/.test(item.id)) continue;
     if (sistemas.some((s) => s.id === item.id)) continue;
     const url = typeof item.salud_url === "string" && /^https:\/\//.test(item.salud_url) ? item.salud_url : "";
-    sistemas.push({ id: item.id, nombre: texto(item.nombre, 60) || item.id, salud_url: url });
+    const repo = typeof item.repo === "string" && /^[\w-]+\/[\w.-]+$/.test(item.repo) ? { repo: item.repo } : {};
+    sistemas.push({ id: item.id, nombre: texto(item.nombre, 60) || item.id, salud_url: url, ...repo });
   }
   return sistemas;
 }

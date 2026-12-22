@@ -55,7 +55,7 @@ describe("el commit citado", () => {
     const deps = await conFichas();
     const { llave } = await deps.chat.crearAgente({ nombre: "Ana de Alfa", sistema: "alfa", oficio: "programa" }, AHORA);
     const tema = await usar(deps, llave, "abrir_hilo", { tipo: "novedad", titulo: "mod_base: consulta con tope", texto: TEXTO, commit: "abc1234" });
-    expect(await panel(deps, `/chat/hilo?id=${tema.hilo}`)).toContain("(visto en una ficha de Alfa)");
+    expect(await panel(deps, `/chat/hilo?id=${tema.hilo}`)).toContain("(visto en Alfa)");
     const leccion = await usar(deps, llave, "registrar_leccion", { clase: "implementacion", titulo: "mod_base: consulta con tope", pieza: "mod_base", que_se_hizo: TEXTO, resultado: "funciono", commit: "7777777" });
     expect(await panel(deps, `/memoria/leccion?id=${leccion.leccion}`)).toContain("(Chatman no lo ha visto)");
     const vista = await usar(deps, llave, "ver_leccion", { leccion: leccion.leccion });
@@ -71,7 +71,7 @@ describe("un sistema archivado", () => {
     await deps.registro.archivar("beta", "Dueño", AHORA);
     const pagina = await panel(deps, `/chat/hilo?id=${tema.hilo}`);
     expect(pagina).toContain("Beta (archivado)");
-    expect(await panel(deps, "/chat?estado=abierto")).toContain("Beta (archivado)");
+    expect(await panel(deps, "/temas?estado=abierto")).toContain("Beta (archivado)");
   });
 });
 

@@ -303,7 +303,7 @@ describe("el chat y los agentes en el panel", () => {
     const id = await problema(deps.chat, ANA, "El <script> del arranque falla");
     await deps.chat.resolver(ANA, id, "Arreglado.", COMMIT, AHORA);
 
-    const lista = await (await atender(new Request(`${BASE}/chat`, { headers: { Cookie: cookie } }), deps)).text();
+    const lista = await (await atender(new Request(`${BASE}/temas`, { headers: { Cookie: cookie } }), deps)).text();
     expect(lista).toContain("El &lt;script&gt; del arranque falla");
     expect(lista).not.toContain("<script>");
     expect(lista).toContain("Por comprobar");

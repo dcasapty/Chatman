@@ -3,6 +3,7 @@ import type { Almacen } from "./almacen";
 import { candidatos } from "./avisos";
 import { armarVersiones } from "./versiones";
 import { leerSalud, sinRespuesta } from "./salud";
+import { traerRepo } from "./repos";
 import { PLAZO_SALUD_MS, type Deps } from "./http";
 
 /** Lee el registro de sistemas una vez y deja en `sistemas` los activos. */
@@ -36,7 +37,7 @@ export async function revisarAvisos(deps: Deps, origen: string, rapido = false):
 /** El cron de cada hora: la limpieza del chat (lo vencido deja de estorbar) y la salud de cada sistema. */
 export async function tareasDeCadaHora(base: Deps): Promise<void> {
   const deps = await alDia(base);
-  const [limpieza] = await Promise.allSettled([deps.chat.limpieza(deps.ahora()), revisarSalud(deps), deps.puerta.limpieza(deps.ahora()), deps.uso.limpieza(deps.ahora())]);
+  const [limpieza] = await Promise.allSettled([deps.chat.limpieza(deps.ahora()), revisarSalud(deps), revisarRepos(deps), deps.puerta.limpieza(deps.ahora()), deps.uso.limpieza(deps.ahora())]);
   if (limpieza.status === "rejected") console.error("chatman: la limpieza falló", limpieza.reason);
   // El respaldo del día: la primera pasada que lo encuentre sin hacer.
   try {
@@ -50,6 +51,22 @@ export async function tareasDeCadaHora(base: Deps): Promise<void> {
   } catch (error) {
     console.error("chatman: los avisos fallaron", error instanceof Error ? error.message : error);
   }
+}
+
+/** Lee la bitácora de cada repositorio. Uno que falle no frena a los demás ni borra lo que ya se sabía. */
+export async function revisarRepos(deps: Deps, solo?: string): Promise<void> {
+  await Promise.all(
+    deps.registro.activos
+      .filter((s) => s.repo && (!solo || s.id === solo))
+      .map(async (s) => {
+        try {
+          const cambios = await traerRepo(s.repo, deps.traer, deps.llaveGithub, await deps.repos.terminados(s.id));
+          await deps.repos.guardar(s.id, s.repo, cambios, deps.ahora().toISOString());
+        } catch (error) {
+          await deps.repos.fallo(s.id, s.repo, error instanceof Error && error.name === "Error" ? error.message : "GitHub no respondió");
+        }
+      }),
+  );
 }
 
 /** Lee la salud en vivo de cada sistema que tenga dirección. Una falla de uno no frena a los demás. */

@@ -71,3 +71,15 @@ Las trampas ya pisadas en este repositorio, con su causa y su arreglo. Se agrega
 
 - **Un secreto guardado en un entorno de GitHub no lo ve un trabajo que no nombra ese entorno**: llega vacío, sin error. El
   dueño creó `Produccion` y guardó ahí las tres claves; `desplegar.yml` ahora lleva `environment: Produccion` y una prueba lo exige.
+
+## GitHub rechaza leer sin llave desde una dirección compartida (2026-12-22)
+
+- **Falla:** la primera lectura de los repositorios dio 403 «rate limit exceeded» sin haber preguntado nada antes.
+- **Causa:** sin llave, GitHub cuenta 60 lecturas por hora por dirección, y la dirección la comparten muchos.
+- **Arreglo:** secreto `LLAVE_GITHUB` sin permisos; si falta, se conserva lo último leído y la pantalla lo dice.
+- **De paso:** un despliegue por el que todavía no se preguntó no está «en curso»: se deja sin estado, para no afirmarlo.
+
+## Un chat que abre en lo último, sin JavaScript (2026-12-22)
+
+- `flex-direction:column-reverse` en la ventana, con UN solo hijo en orden normal: abre abajo y se lee de arriba abajo.
+  Poner los mensajes como hijos directos los invierte también para quien usa lector de pantalla.

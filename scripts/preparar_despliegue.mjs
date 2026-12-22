@@ -23,6 +23,7 @@ const DE_GITHUB = [
   { nombre: "DUENO_CORREO", min: 6 },
   { nombre: "TELEGRAM_TOKEN", min: 20 },
   { nombre: "TELEGRAM_CHAT_ID", min: 3 },
+  { nombre: "LLAVE_GITHUB", min: 20 },
 ];
 /** De a dos: uno sin el otro no sirve y confunde. */
 const PAREJAS = [["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"], ["TELEGRAM_TOKEN", "TELEGRAM_CHAT_ID"]];
@@ -49,6 +50,7 @@ export function revisarSecretos(env, yaEstan) {
   if (!tiene("GOOGLE_CLIENT_ID")) avisos.push("Sin Google: por ahora se entra solo con la clave del panel.");
   else if (!tiene("DUENO_CORREO")) avisos.push("Hay Google pero no DUENO_CORREO: nadie nace como dueño; hay que entrar con la clave e invitarse.");
   if (!tiene("TELEGRAM_TOKEN")) avisos.push("Sin Telegram: los avisos se anotan en el panel, pero no llegan al teléfono.");
+  if (!tiene("LLAVE_GITHUB")) avisos.push("Sin LLAVE_GITHUB: la bitácora de los repositorios puede quedarse sin leer, porque GitHub limita a quien pregunta sin llave.");
   return { faltan, avisos, poner };
 }
 

@@ -8,6 +8,9 @@ import { paginaSistemas } from "./paginas_sistemas";
 import { paginaIncidente, paginaIncidentes } from "./paginas_incidentes";
 import { paginaAvisos } from "./paginas_avisos";
 import { MAX_SIN_PREGUNTAR, paginaControl } from "./paginas_control";
+import { paginaConversacion } from "./paginas_conversacion";
+import { paginaMejoras } from "./paginas_mejoras";
+import { CLASES_DE_CAMBIO, type ClaseDeCambio } from "./repos";
 import { paginaVersiones } from "./paginas_versiones";
 import { armarVersiones, lineaDeTiempo } from "./versiones";
 import type { SistemaGuardado } from "./sistemas";
@@ -97,7 +100,24 @@ export async function verControl(deps: Deps): Promise<Response> {
   );
 }
 
-export async function verVersiones(deps: Deps): Promise<Response> {
+const MAX_BITACORA = 60;
+
+export async function verVersiones(url: URL, deps: Deps, yo: Persona, extra: { error?: string } = {}): Promise<Response> {
+  const p = url.searchParams;
+  const sistema = deps.sistemas.some((s) => s.id === p.get("sistema")) ? p.get("sistema")! : "";
+  const clase = (CLASES_DE_CAMBIO as readonly string[]).includes(p.get("clase") ?? "") ? (p.get("clase") as ClaseDeCambio) : "";
+  const repos = deps.registro.activos;
+  // Por sistema se mira lo suyo aparte: así uno con mucho movimiento no tapa a los demás.
+  const [bitacora, ...porRepo] = await Promise.all([
+    deps.repos.cambios({ sistema, clase: clase || undefined, limite: MAX_BITACORA + 1 }),
+    ...repos.map(async (s) => ({
+      sistema: s,
+      commit: (await deps.repos.cambios({ sistema: s.id, clase: "commit", limite: 1 }))[0],
+      despliegue: (await deps.repos.cambios({ sistema: s.id, clase: "despliegue", limite: 200 })).find((c) => c.estado === "bien" && /^prod/i.test(c.titulo)),
+      propuestas: (await deps.repos.cambios({ sistema: s.id, clase: "propuesta", estados: ["abierta", "borrador"], limite: 200 })).length,
+      issues: (await deps.repos.cambios({ sistema: s.id, clase: "issue", estados: ["abierto"], limite: 200 })).length,
+    })),
+  ]);
   const [fichas, historial, salud, despliegues, elementos, alias, noAplica] = await Promise.all([
     deps.almacen.ultimasFichas(), deps.almacen.historialDeFichas(), deps.almacen.salud(), deps.almacen.despliegues(),
     deps.almacen.elementos("modulo"), deps.almacen.alias("modulo"), deps.almacen.noAplica("modulo"),
@@ -107,7 +127,7 @@ export async function verVersiones(deps: Deps): Promise<Response> {
   // Solo lo de los sistemas vigentes: uno archivado no sale en la línea de tiempo.
   const vigente = (x: { sistema: string }): boolean => deps.sistemas.some((s) => s.id === x.sistema);
   const tiempo = lineaDeTiempo(historial.filter(vigente), despliegues.filter(vigente));
-  return html(paginaVersiones({ versiones: armarVersiones({ sistemas: deps.sistemas, fichas, historial, salud, despliegues, filas }), sucesos: tiempo.sucesos, hayMas: tiempo.hay_mas, sistemas: deps.sistemas, ahora: deps.ahora() }));
+  return html(paginaVersiones({ repos: porRepo, bitacora: bitacora.slice(0, MAX_BITACORA), hayMasBitacora: bitacora.length > MAX_BITACORA, sistema, clase, esDueno: yo.rol === "dueno", error: extra.error, versiones: armarVersiones({ sistemas: deps.sistemas, fichas, historial, salud, despliegues, filas }), sucesos: tiempo.sucesos, hayMas: tiempo.hay_mas, sistemas: deps.sistemas, ahora: deps.ahora() }), extra.error ? 400 : 200);
 }
 
 export async function diferencias(url: URL, deps: Deps, yo: Persona): Promise<Response> {
@@ -162,7 +182,7 @@ export async function elemento(url: URL, deps: Deps, yo: Persona, error?: string
 
 export const puedeEscribir = (yo: Persona): boolean => yo.rol !== "lector";
 
-export async function verChat(url: URL, deps: Deps, yo: Persona, error = ""): Promise<Response> {
+export async function verTemas(url: URL, deps: Deps, yo: Persona, error = ""): Promise<Response> {
   const p = url.searchParams;
   const pedida = p.get("sala") ?? "";
   const sala = pedida === "entre" || deps.sistemas.some((s) => s.id === pedida) ? pedida : "";
@@ -170,6 +190,37 @@ export async function verChat(url: URL, deps: Deps, yo: Persona, error = ""): Pr
   const hilos = await deps.chat.hilos({ ...(sala === "entre" ? { entreSistemas: true } : sala ? { equipo: sala } : {}), tipo: filtros.tipo, estado: filtros.estado, para: filtros.para, de: filtros.de, q: filtros.q, vivos: filtros.estado === "", limite: 80 });
   const [menciones, directorio, recientes, vistas, lecturas, agentes, pausa, salas] = await Promise.all([deps.chat.menciones.paraPersona(yo), deps.chat.menciones.directorio(), deps.chat.menciones.recientes(), deps.chat.vistas(hilos.map((x) => x.id)), deps.chat.lecturas(hilos.map((x) => x.id)), deps.chat.agentes(), deps.chat.enPausa(), deps.chat.salas()]);
   return html(paginaChat({ menciones, directorio, recientes, sistemas: deps.sistemas, archivados: archivados(deps), hilos, vistas, lecturas, agentes, filtros, salas, pausa, ahora: deps.ahora(), error, escribe: puedeEscribir(yo), conMedia: deps.media.disponible }), error ? 400 : 200);
+}
+
+/** El chat continuo: todo lo que se habla en una sala, en orden. */
+export async function verChat(url: URL, deps: Deps, yo: Persona, extra: { error?: string; borrador?: string } = {}): Promise<Response> {
+  const p = url.searchParams;
+  const pedida = p.get("sala") ?? "";
+  const sala = pedida === "entre" || deps.sistemas.some((s) => s.id === pedida) ? pedida : "";
+  const de = (p.get("de") ?? "").slice(0, 40);
+  const antes = /^\d{1,12}$/.test(p.get("antes") ?? "") ? Number(p.get("antes")) : 0;
+  const citada = /^mensaje:(\d{1,9})$/.exec(p.get("traer") ?? "");
+  const cita = citada ? { clase: "mensaje" as const, id: Number(citada[1]) } : undefined;
+  const { mensajes, hayMas } = await deps.chat.corriente({ sala, de, antesDe: antes || undefined });
+  const ids = mensajes.map((m) => m.id);
+  const refs = mensajes.flatMap((m) => referencias(m.texto));
+  const { menciones: m } = deps.chat;
+  const ahora = deps.ahora();
+  const [menciones, pendientes, traidos, directorio, recientes, agentes, adjuntos, pausa, cierres] = await Promise.all([
+    m.deMensajes(ids), m.paraPersona(yo), m.traer(cita ? [...refs, cita] : refs), m.directorio(), m.recientes(), deps.chat.agentes(), deps.media.deMensajes(ids), deps.chat.enPausa(), deps.chat.cierresDeHoy(ahora),
+  ]);
+  return html(
+    paginaConversacion({
+      mensajes, hayMas, antes, sala, de, sistemas: deps.sistemas, archivados: archivados(deps), agentes, menciones, pendientes, traidos, adjuntos, cierres, directorio, recientes,
+      cita: cita && traidos.get(claveDe(cita)), borrador: extra.borrador ?? "", error: extra.error ?? "", pausa, yo: yo.nombre, escribe: puedeEscribir(yo), conMedia: deps.media.disponible, ahora,
+    }),
+    extra.error ? 400 : 200,
+  );
+}
+
+export async function verMejoras(url: URL, deps: Deps, yo: Persona, extra: { error?: string; borrador?: Record<string, string> } = {}): Promise<Response> {
+  const descartadas = url.searchParams.get("descartadas") === "1";
+  return html(paginaMejoras({ mejoras: await deps.mejoras.lista({ descartadas }), sistemas: deps.sistemas, esDueno: yo.rol === "dueno", escribe: puedeEscribir(yo), descartadas, ahora: deps.ahora(), ...extra }), extra.error ? 400 : 200);
 }
 
 /** Los sistemas archivados: ya no se comparan, pero lo que escribieron sigue llevando su nombre. */
@@ -306,9 +357,11 @@ export async function pantalla(ruta: string, url: URL, deps: Deps, yo: Persona):
   if (ruta === "/") return inicio(deps);
   if (ruta === "/matriz") return matriz(url, deps);
   if (ruta === "/diferencias") return diferencias(url, deps, yo);
-  if (ruta === "/versiones") return verVersiones(deps);
+  if (ruta === "/versiones") return verVersiones(url, deps, yo);
   if (ruta === "/elemento") return elemento(url, deps, yo);
   if (ruta === "/chat") return verChat(url, deps, yo);
+  if (ruta === "/temas") return verTemas(url, deps, yo);
+  if (ruta === "/mejoras") return verMejoras(url, deps, yo);
   if (ruta === "/chat/hilo") return verHilo(Number(url.searchParams.get("id")), deps, yo, { traer: url.searchParams.get("traer") ?? "" });
   if (ruta === "/agentes") return verAgentes(url, deps, {}, yo);
   if (ruta === "/agentes/editar") return verEditarAgente(Number(url.searchParams.get("id")), deps, yo);

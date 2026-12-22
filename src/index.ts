@@ -11,6 +11,8 @@ import { Avisos, type Avisador } from "./avisos";
 import { Sistemas } from "./sistemas";
 import { Decisiones } from "./decisiones";
 import { Uso } from "./uso";
+import { Repos } from "./repos";
+import { Mejoras } from "./mejoras";
 import { Respaldo } from "./respaldo";
 import { leerSistemas } from "./tipos";
 
@@ -29,6 +31,8 @@ export interface Env {
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;
   DUENO_CORREO?: string;
+  /** Opcional: una llave de GitHub SIN permisos. Los repositorios públicos se leen igual sin ella, con un tope menor. */
+  LLAVE_GITHUB?: string;
   /** Secretos del bot de Telegram que manda los avisos al teléfono (docs/DESPLIEGUE.md). Sin ellos no sale ninguno. */
   TELEGRAM_TOKEN?: string;
   TELEGRAM_CHAT_ID?: string;
@@ -86,6 +90,9 @@ function deps(env: Env): Deps {
     avisos: new Avisos(env.DB),
     incidentes: new Incidentes(env.DB, () => registro.ids()),
     uso: new Uso(env.DB),
+    repos: new Repos(env.DB),
+    mejoras: new Mejoras(env.DB, () => registro.ids()),
+    llaveGithub: env.LLAVE_GITHUB || undefined,
     decisiones: new Decisiones(env.DB, new Almacen(env.DB)),
     respaldo: new Respaldo(env.DB, env.MEDIA as unknown as Deposito | undefined),
     avisador: porTelegram(env.TELEGRAM_TOKEN, env.TELEGRAM_CHAT_ID),

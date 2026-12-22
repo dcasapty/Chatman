@@ -80,6 +80,8 @@ function diasDesde(iso: string, ahora: Date): number {
 /** Los iconos del panel: trazos propios, sin depender de nadie. Heredan el color del texto. */
 const TRAZOS: Record<string, string> = {
   inicio: '<path d="M4 11l8-6 8 6v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/>',
+  mejoras: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.6.5.9 1.2.9 2V16h5.4v-.2c0-.8.3-1.5.9-2A6 6 0 0 0 12 3z"/>',
+  enviar: '<path d="M4 12l16-8-6 16-3-7z"/>',
   chat: '<path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-5 4v-4H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/>',
   memoria: '<path d="M5 5.5A1.5 1.5 0 0 1 6.5 4H12v15H6.5A1.5 1.5 0 0 0 5 20.5zM19 5.5A1.5 1.5 0 0 0 17.5 4H12v15h5.5a1.5 1.5 0 0 1 1.5 1.5z"/><path d="M8 8h1.5M8 11h1.5M14.5 8H16M14.5 11H16"/>',
   agentes: '<circle cx="12" cy="8" r="3.5"/><path d="M5 20c.6-3.5 3.4-5.5 7-5.5s6.4 2 7 5.5"/>',
@@ -104,8 +106,8 @@ export function marco(titulo: string, actual: string, cuerpo: string, conMenu = 
     ["/chat", "Chat", "chat", ""],
     ["/memoria", "Memoria", "memoria", ""],
     ["/agentes", "Agentes", "agentes", "solo-ancho"],
-    ["/matriz", "Matriz", "matriz", ""],
-    ["/diferencias", "Diferencias", "diferencias", "solo-ancho"],
+    ["/mejoras", "Mejoras", "mejoras", ""],
+    ["/matriz", "Matriz", "matriz", "solo-ancho"],
     ["/versiones", "Versiones", "versiones", "solo-ancho"],
     ["/ajustes", "Ajustes", "ajustes", ""],
   ];
@@ -289,7 +291,7 @@ ${quitados}
 <p class="entrada">Cada tarjeta es un sistema. Los números son enlaces: llevan a la lista de donde salen.</p>
 ${d.chat ? `<a class="tarjeta franja" href="/chat"><span><strong>${d.chat.vivos}</strong> temas vivos en el chat</span><span class="${d.chat.urgentes ? "alerta" : ""}"><strong>${d.chat.urgentes}</strong> urgentes</span><span><strong>${d.chat.por_comprobar}</strong> por comprobar</span><span class="ir">Abrir el chat →</span></a>` : ""}
 <div class="rejilla">${tarjetas}</div>
-<p><a href="/versiones">Qué hay en vivo y qué espera despliegue →</a></p>
+<p><a href="/versiones">Qué se hizo, qué hay en vivo y qué espera →</a> · <a href="/matriz">Matriz</a> · <a href="/diferencias">Diferencias</a></p>
 <p><a href="/sistemas">Sumar o administrar sistemas →</a></p>
 ${leyenda()}`,
   );

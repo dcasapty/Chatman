@@ -216,9 +216,20 @@ export class Menciones {
   }
 
   async deHilo(hilo: number): Promise<FilaDeMencion[]> {
+    return await this.filas("me.hilo = ?", [hilo]);
+  }
+
+  /** Las de estos mensajes, sean del tema que sean. */
+  async deMensajes(ids: readonly number[]): Promise<FilaDeMencion[]> {
+    const todas: FilaDeMencion[] = [];
+    for (const tanda of enTandas(ids)) todas.push(...(await this.filas(`me.mensaje IN (${tanda.map(() => "?").join(",")})`, tanda)));
+    return todas;
+  }
+
+  private async filas(donde: string, valores: readonly number[]): Promise<FilaDeMencion[]> {
     const { results } = await this.db
-      .prepare(`SELECT me.*, a.nombre AS n_agente, a.activo AS a_activo, u.nombre AS n_persona, ${SQL_ESTADO} ${SQL_DESDE} WHERE me.hilo = ? ORDER BY me.id DESC LIMIT 1000`)
-      .bind(hilo)
+      .prepare(`SELECT me.*, a.nombre AS n_agente, a.activo AS a_activo, u.nombre AS n_persona, ${SQL_ESTADO} ${SQL_DESDE} WHERE ${donde} ORDER BY me.id DESC LIMIT 1000`)
+      .bind(...valores)
       .all<Record<string, string | number | null>>();
     return results.map((f) => ({
       id: Number(f.id), hilo: Number(f.hilo), mensaje: Number(f.mensaje), clase: f.clase as ClaseDeMencion, quien: String(f.quien), escrito: String(f.escrito), cuando: String(f.cuando),

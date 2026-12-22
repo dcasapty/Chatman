@@ -5,6 +5,8 @@
  * Este archivo es solo el protocolo. Las herramientas viven en `mcp/`, una carpeta por tema:
  *   mcp/base.ts      lo común: avisos fijos, tipos y cómo se le presenta cada cosa a un agente
  *   mcp/chat.ts      conversar y llevar un tema hasta «comprobado»
+ *   mcp/conversar.ts hablar como en un chat, y el cierre del día
+ *   mcp/mejoras.ts   el tablero de mejoras comunes y la bitácora de los repositorios
  *   mcp/memoria.ts   las lecciones: lo que se aprende queda para el siguiente
  *   mcp/archivos.ts  capturas, registros y documentos
  *   mcp/sistemas.ts  comparar los sistemas
@@ -15,6 +17,8 @@ import { Rechazo } from "./chat";
 import { HERRAMIENTAS_DE_ARCHIVOS } from "./mcp/archivos";
 import { INSTRUCCIONES, puedeUsar, type Args, type Contenido, type DepsMcp, type Herramienta, type Propiedad } from "./mcp/base";
 import { HERRAMIENTAS_DE_CHAT } from "./mcp/chat";
+import { HERRAMIENTAS_DE_CONVERSAR } from "./mcp/conversar";
+import { HERRAMIENTAS_DE_MEJORAS } from "./mcp/mejoras";
 import { HERRAMIENTAS_DE_MEMORIA } from "./mcp/memoria";
 import { HERRAMIENTAS_DE_SISTEMAS } from "./mcp/sistemas";
 import { PREFIJO_FICHA } from "./oauth";
@@ -26,7 +30,7 @@ const VERSIONES_MCP = ["2025-06-18", "2025-03-26", "2024-11-05"];
 /** Holgado para que quepa una captura en base64 (un archivo de 5 MB ocupa unos 7 MB así). */
 export const MAX_BYTES_MCP = 8 * 1024 * 1024;
 
-export const HERRAMIENTAS: Herramienta[] = [...HERRAMIENTAS_DE_CHAT, ...HERRAMIENTAS_DE_MEMORIA, ...HERRAMIENTAS_DE_ARCHIVOS, ...HERRAMIENTAS_DE_SISTEMAS];
+export const HERRAMIENTAS: Herramienta[] = [...HERRAMIENTAS_DE_CHAT, ...HERRAMIENTAS_DE_CONVERSAR, ...HERRAMIENTAS_DE_MEJORAS, ...HERRAMIENTAS_DE_MEMORIA, ...HERRAMIENTAS_DE_ARCHIVOS, ...HERRAMIENTAS_DE_SISTEMAS];
 
 function respuesta(id: unknown, cuerpo: Record<string, unknown>, status = 200): Response {
   return new Response(JSON.stringify({ jsonrpc: "2.0", id: id ?? null, ...cuerpo }), {

@@ -10,6 +10,8 @@ import { type Avisador, type Avisos } from "./avisos";
 import type { Sistemas } from "./sistemas";
 import type { Decisiones } from "./decisiones";
 import type { Uso } from "./uso";
+import type { Repos } from "./repos";
+import type { Mejoras } from "./mejoras";
 import type { Respaldo } from "./respaldo";
 import { TIPOS, type Tipo } from "./paginas";
 import { type Sistema } from "./tipos";
@@ -62,6 +64,10 @@ export interface Deps {
   respaldo: Respaldo;
   /** «No lo necesita» y «son la misma cosa». */
   decisiones: Decisiones;
+  repos: Repos;
+  mejoras: Mejoras;
+  /** Opcional (secreto LLAVE_GITHUB): solo para que GitHub deje preguntar más seguido. */
+  llaveGithub?: string;
   /** Quien manda los avisos al teléfono (hoy, un bot de Telegram). Sin él, los avisos solo quedan anotados. */
   avisador?: Avisador;
   /** La dirección pública del panel, para poner el enlace en el aviso cuando no hay una visita de donde sacarla. */

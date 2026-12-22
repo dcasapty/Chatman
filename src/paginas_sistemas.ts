@@ -42,9 +42,10 @@ function tarjeta(d: DatosDeSistemas, s: SistemaGuardado): string {
   const llave = s.pista ? `llave que termina en <code>${h(s.pista)}</code>` : d.conSecreto(s.id) ? "llave guardada como secreto" : "sin llave";
   const acciones = d.esDueno
     ? `<div class="botones"><form method="post" action="/sistemas/llave"><input type="hidden" name="id" value="${h(s.id)}"><button class="suave">${s.pista ? "Llave nueva" : "Crear su llave"}</button></form></div>
-<details class="mas"><summary>Cambiar nombre o dirección</summary>
+<details class="mas"><summary>Cambiar nombre, repositorio o salud</summary>
 <form class="apilado" method="post" action="/sistemas/editar"><input type="hidden" name="id" value="${h(s.id)}">
 <label>Nombre <input name="nombre" maxlength="60" required value="${h(s.nombre)}"></label>
+<label class="ancho">Repositorio en GitHub <input name="repo" type="url" maxlength="200" required value="${s.repo ? `https://github.com/${h(s.repo)}` : ""}" placeholder="https://github.com/cuenta/nombre"></label>
 <label>Dirección de salud (opcional) <input name="salud_url" type="url" maxlength="200" value="${h(s.salud_url)}" placeholder="https://…/__edge/health"></label>
 <button class="suave">Guardar</button></form></details>
 <details class="mas"><summary>Archivar</summary>
@@ -58,6 +59,7 @@ function tarjeta(d: DatosDeSistemas, s: SistemaGuardado): string {
 <h2>${h(s.nombre)}</h2>
 <p class="tenue">Identificador <code>${h(s.id)}</code> · ${llave}</p>
 <p class="tenue">${ficha ? `Última ficha ${haceCuanto(ficha.recibida, d.ahora)} · ${ficha.n_modulos} módulos · ${ficha.n_herramientas} herramientas` : "Todavía no ha mandado ninguna ficha."}</p>
+<p class="tenue">${s.repo ? `Repositorio <a href="https://github.com/${h(s.repo)}" target="_blank" rel="noopener">${h(s.repo)}</a>` : `<span class="alerta">Falta su repositorio</span>`}</p>
 <p class="tenue">${agentes === 0 ? "Sin agentes todavía" : agentes === 1 ? "1 agente con acceso" : `${agentes} agentes con acceso`} · ${s.salud_url ? "salud en vivo cada hora" : "sin salud en vivo"}</p>
 ${acciones}
 </section>`;
@@ -81,10 +83,12 @@ ${pasos(d, d.llave.sistema)}
 <summary>Sumar un sistema</summary>
 <form method="post" action="/sistemas/nuevo">
 <label class="ancho">Nombre del negocio <input name="nombre" maxlength="60" required placeholder="Como se va a ver en el panel"></label>
+<label class="ancho">Repositorio en GitHub <input name="repo" type="url" maxlength="200" required placeholder="https://github.com/cuenta/nombre"></label>
 <label>Identificador (opcional) <input name="id" maxlength="30" pattern="[a-z][a-z0-9_]{1,29}" placeholder="Sale solo del nombre" autocapitalize="none" autocomplete="off"></label>
 <label>Dirección de salud (opcional) <input name="salud_url" type="url" maxlength="200" placeholder="https://…/__edge/health"></label>
 <button>Crear y ver su llave</button>
 </form>
+<p class="tenue">El repositorio es obligatorio: de ahí sale la bitácora (cambios, pull requests, issues y despliegues). Debe ser público; si es privado, Chatman no lo puede leer.</p>
 <p class="tenue">El identificador es corto, en minúsculas y <strong>no se puede cambiar después</strong>: es como lo nombran los agentes. Hasta ${MAX_SISTEMAS} sistemas activos.</p>
 </details>`
     : `<p class="tenue">Sumar o archivar un sistema lo hace quien tiene rol de dueño.</p>`;

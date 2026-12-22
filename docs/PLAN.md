@@ -557,3 +557,12 @@ Hecho: el botón de desplegar con su modo «revisar», la guía sin terminal (`d
 
 Falta, en orden: poner los secretos, correr **revisar**, el «sí» del dueño para **desplegar**, y probar con lo real
 (Google, R2, claude.ai, Telegram). Después: encender los hermanos, crear los agentes y poner la salud de Baby Caleb y MidaPTY.
+
+## El chat continuo, las mejoras comunes y la bitácora (2026-12-22)
+
+Pedido del dueño: «no veo un chat en concreto», un tablero de mejoras de todos y no de un solo cliente, y ver qué se hizo
+en cada repositorio. Hecho y probado en local, **sin desplegar**: Chat continuo con cierre del día, Mejoras, y la bitácora
+(cambios, pull requests, issues y despliegues) en Versiones, con el repositorio obligatorio para cada cliente nuevo.
+
+Falta: el «sí» para desplegar; el secreto `LLAVE_GITHUB`; pasar al tablero las mejoras del tema que hoy hace de tablero; y
+un agente propio para quien construye Chatman (hoy entra con la llave de otro).

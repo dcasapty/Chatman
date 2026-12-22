@@ -1,14 +1,23 @@
 /** Lo que se hace desde el panel (los formularios). Todo pasa por aquí, con sus permisos. */
+import { revisarRepos } from "./tareas";
 import { Rechazo, type Quien } from "./chat";
 import { MAX_ARCHIVOS_POR_MENSAJE } from "./media";
 import { type Persona } from "./paginas_ajustes";
 import { paginaNoEncontrada } from "./paginas";
 import { MAX_BYTES_ENVIO, type Deps, esTipo, html, redirigir } from "./http";
-import { elemento, verAvisos, verEditarAgente, puedeEscribir, verChat, verHilo, verAjustes, verAgentes, verSistemas, verLeccion } from "./pantallas";
+import { elemento, verAvisos, verEditarAgente, puedeEscribir, verChat, verMejoras, verTemas, verVersiones, verHilo, verAjustes, verAgentes, verSistemas, verLeccion } from "./pantallas";
 
 export interface Subido {
   nombre: string;
   contenido: Uint8Array;
+}
+
+const MINUTOS_ENTRE_LECTURAS = 10;
+/** Un repositorio recién puesto se lee después de contestar: la persona no espera a GitHub. */
+async function leerYa(deps: Deps, sistema: string): Promise<void> {
+  const tarea = revisarRepos(deps, sistema);
+  if (deps.luego) deps.luego(tarea);
+  else await tarea;
 }
 
 export async function campos(peticion: Request): Promise<{ c: Record<string, string>; archivos: Subido[] }> {
@@ -33,8 +42,8 @@ export const SOLO_DUENO = "Eso lo hace solo quien tiene rol de dueño.";
 export async function escribir(ruta: string, url: URL, peticion: Request, deps: Deps, yo: Persona): Promise<Response> {
   // El peso se revisa ANTES de leer nada, y quien solo lee no llega a subir archivos.
   const peso = Number(peticion.headers.get("Content-Length") ?? 0);
-  if (peso > MAX_BYTES_ENVIO) return verChat(url, deps, yo, "El envío pesa demasiado. Sube menos archivos a la vez (hasta 40 MB en total).");
-  if (peso > 64 * 1024 && !puedeEscribir(yo)) return verChat(url, deps, yo, "Tu acceso es de lectura: puedes leer todo, pero no escribir.");
+  if (peso > MAX_BYTES_ENVIO) return verChat(url, deps, yo, { error: "El envío pesa demasiado. Sube menos archivos a la vez (hasta 40 MB en total)." });
+  if (peso > 64 * 1024 && !puedeEscribir(yo)) return verChat(url, deps, yo, { error: "Tu acceso es de lectura: puedes leer todo, pero no escribir." });
   const { c, archivos } = await campos(peticion);
   const ahora = deps.ahora();
   const idHilo = Number(c.hilo);
@@ -93,7 +102,28 @@ export async function escribir(ruta: string, url: URL, peticion: Request, deps: 
       else return html(paginaNoEncontrada(), 400);
       return redirigir("/ajustes");
     }
-    if (ruta === "/chat/nuevo" || ruta === "/chat/responder") {
+    if (ruta === "/versiones/leer") {
+      if (yo.rol !== "dueno") throw new Rechazo("Leer los repositorios al momento lo hace quien tiene rol de dueño. Solos se leen cada hora.");
+      const hace = (iso: string): number => ahora.getTime() - Date.parse(iso || "1970-01-01T00:00:00Z");
+      const viejos = deps.registro.activos.filter((s) => s.repo && hace(s.repo_leido) > MINUTOS_ENTRE_LECTURAS * 60000);
+      if (!viejos.length) throw new Rechazo(`Se acaban de leer. Espera ${MINUTOS_ENTRE_LECTURAS} minutos: GitHub pone un tope de lecturas por hora.`);
+      for (const s of viejos) await revisarRepos(deps, s.id);
+      return redirigir("/versiones");
+    }
+    if (ruta === "/mejoras/nueva") {
+      await deps.mejoras.proponer(quien, { titulo: c.titulo, problema: c.problema, solucion: c.solucion, quiza: (c.mencion ?? "").split("\n").filter(Boolean) }, ahora);
+      return redirigir("/mejoras");
+    }
+    if (ruta === "/mejoras/opinar") {
+      await deps.mejoras.opinar(quien, Number(c.id), { sistema: c.sistema, postura: c.postura, nota: c.nota }, ahora);
+      return redirigir(`/mejoras#mejora-${Number(c.id)}`);
+    }
+    if (ruta === "/mejoras/decidir") {
+      if (yo.rol !== "dueno") throw new Rechazo("Aprobar o descartar una mejora lo hace solo quien tiene rol de dueño.");
+      await deps.mejoras.decidir(yo.nombre, Number(c.id), c.que ?? "", ahora);
+      return redirigir(`/mejoras#mejora-${Number(c.id)}`);
+    }
+    if (ruta === "/chat/nuevo" || ruta === "/chat/responder" || ruta === "/chat/decir") {
       if (archivos.length > MAX_ARCHIVOS_POR_MENSAJE) throw new Rechazo(`Van hasta ${MAX_ARCHIVOS_POR_MENSAJE} archivos por mensaje. No se guardó nada.`);
       // Primero se revisan todos los archivos: si uno no sirve, no se publica nada a medias.
       const listos = archivos.map((a) => deps.media.preparar(a.nombre, a.contenido));
@@ -108,10 +138,15 @@ export async function escribir(ruta: string, url: URL, peticion: Request, deps: 
         if (r.duplicado) throw new Rechazo(`Ya hay un tema abierto con ese título (el #${r.hilo.id}). Entra a ese tema y escribe ahí; no se publicó nada.`);
         hilo = r.hilo.id;
         mensaje = (await deps.chat.hilo(hilo, { limite: 1 }))?.mensajes[0]?.id ?? 0;
+      } else if (ruta === "/chat/decir") {
+        const sala = deps.sistemas.some((s) => s.id === c.sala) ? c.sala : "todos";
+        const r = await deps.chat.decir(quien, { sala, texto: c.texto, respondeA: c.responde ? Number(c.responde) : undefined, conAdjuntos: listos.length > 0 }, ahora);
+        ({ hilo, mensaje } = r);
       } else {
         mensaje = (await deps.chat.responder(quien, idHilo, c.texto, ahora, { conAdjuntos: listos.length > 0 })).mensaje;
       }
       for (const archivo of listos) await deps.media.guardar(archivo, { hilo, mensaje, autor: yo.nombre }, ahora);
+      if (ruta === "/chat/decir") return redirigir(c.sala ? `/chat?${new URLSearchParams({ sala: c.sala })}` : "/chat");
       return redirigir(`/chat/hilo?id=${hilo}#m${mensaje}`);
     }
     if (ruta === "/chat/adjunto/retirar") {
@@ -149,11 +184,13 @@ export async function escribir(ruta: string, url: URL, peticion: Request, deps: 
       return redirigir(`/agentes#agente-${id}`);
     }
     if (ruta === "/sistemas/nuevo") {
-      const r = await deps.registro.crear({ nombre: c.nombre ?? "", id: c.id ?? "", salud_url: c.salud_url ?? "" }, yo.nombre, ahora);
+      const r = await deps.registro.crear({ nombre: c.nombre ?? "", id: c.id ?? "", salud_url: c.salud_url ?? "", repo: c.repo ?? "" }, yo.nombre, ahora);
+      await leerYa(deps, r.sistema.id);
       return verSistemas(url, deps, yo, { llave: { sistema: r.sistema, llave: r.llave, nuevo: true } });
     }
     if (ruta === "/sistemas/editar") {
-      await deps.registro.editar(c.id ?? "", { nombre: c.nombre ?? "", salud_url: c.salud_url ?? "" }, yo.nombre, ahora);
+      await deps.registro.editar(c.id ?? "", { nombre: c.nombre ?? "", salud_url: c.salud_url ?? "", repo: c.repo }, yo.nombre, ahora);
+      if (c.repo !== undefined) await leerYa(deps, c.id ?? "");
       return redirigir("/sistemas");
     }
     if (ruta === "/sistemas/llave") {
@@ -199,7 +236,10 @@ export async function escribir(ruta: string, url: URL, peticion: Request, deps: 
     if (ruta === "/memoria/retirar") return verLeccion(Number(c.id), deps, yo, error.message);
     if (ruta.startsWith("/agentes")) return verAgentes(url, deps, { error: error.message });
     if (ruta.startsWith("/sistemas")) return verSistemas(url, deps, yo, { error: error.message });
-    if (ruta === "/chat/nuevo") return verChat(url, deps, yo, error.message);
+    if (ruta === "/chat/nuevo") return verTemas(url, deps, yo, error.message);
+    if (ruta === "/chat/decir") return verChat(new URL(`/chat?${new URLSearchParams({ sala: c.sala ?? "", ...(c.responde ? { traer: `mensaje:${c.responde}` } : {}) })}`, url), deps, yo, { error: error.message, borrador: c.texto });
+    if (ruta.startsWith("/mejoras/")) return verMejoras(url, deps, yo, { error: error.message, ...(ruta === "/mejoras/nueva" ? { borrador: c } : {}) });
+    if (ruta === "/versiones/leer") return verVersiones(url, deps, yo, { error: error.message });
     return verHilo(idHilo, deps, yo, { error: error.message, borrador: ruta === "/chat/responder" ? c.texto : "" });
   }
   return html(paginaNoEncontrada(), 404);

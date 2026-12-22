@@ -354,6 +354,38 @@ main{padding-bottom:calc(120px + env(safe-area-inset-bottom,0px))}
 .tarjeta>form{grid-template-columns:1fr}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+/* El chat continuo: ocupa la pantalla, la ventana abre en lo último y la caja queda siempre a la mano. */
+main:has(.charla){padding-top:8px;padding-bottom:14px}
+.charla{display:flex;flex-direction:column;gap:8px;height:calc(100dvh - 104px);min-height:420px;max-width:860px;margin:0 auto}
+.charla>*{flex:none}.charla .salas{margin:0 -2px;padding:4px 2px}.charla .salas .boton{margin:0;min-height:40px;padding:8px 16px;font-size:.9rem}
+.oculto{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.gente.chica{margin:0 -4px;padding:6px 4px 4px;gap:2px}.gente.chica a{width:70px;gap:6px;padding:4px 2px;font-size:.7rem}.gente.chica a span:last-child{-webkit-line-clamp:1}
+.charla .ventana{flex:1 1 0;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column-reverse;border-radius:26px;background:var(--hueco);padding:0 12px;scrollbar-width:thin}
+.tira{flex:none;padding:12px 0}.charla .conversacion{margin:0;gap:12px}
+.dia{align-self:center;margin:8px 0}.dia span{display:inline-block;padding:4px 14px;border-radius:999px;background:var(--liquido);color:var(--tenue);font-size:.78rem;font-weight:600}
+.charla .turno{max-width:min(660px,94%);gap:8px}.charla .turno.sigue{margin-top:-6px}.charla .turno .burbuja{padding:10px 15px 8px}.sin-cara{flex:none;width:36px}
+.charla .turno.sigue .burbuja{border-radius:22px}.charla .cuerpo{line-height:1.45}.charla .pie{margin-top:4px;font-size:.74rem;text-align:right}
+.en-tema{font-size:.78rem;color:var(--tenue)}.de-tema{color:var(--tenue);text-decoration:underline;text-decoration-color:var(--apagado);text-underline-offset:3px}
+.firma strong.humano{color:var(--naranja);background:none}
+.largo summary{width:auto;list-style:none;color:var(--tinta);padding:0}.largo summary::-webkit-details-marker{display:none}.largo .corto{display:block}.leer{display:inline-block;margin-top:4px;color:var(--agua);font-weight:600;font-size:.85rem}
+.largo[open] summary{display:none}
+.cierre{background:color-mix(in srgb,var(--agua) 11%,transparent)!important}.cierre .cuerpo strong{display:inline-block;margin:6px 8px 0 0;color:var(--agua);font-size:.85rem}
+.mas-viejo{text-align:center;margin:6px 0;font-size:.85rem}.mas-viejo .boton{display:inline-flex;margin:0;min-height:40px;padding:8px 18px}.vacia{text-align:center;padding:28px 12px}
+.charla details,.charla .aviso{margin:0}.charla .traido>span>span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.citando p{margin:0 0 6px}
+.llamados summary{font-weight:600;color:var(--naranja)}.llamados[open]{max-height:40dvh;overflow-y:auto}.llamados .tarjeta{margin:6px 0 0;padding:14px}.llamados h2{display:none}
+.escribir{display:flex;flex-direction:column;gap:6px}.linea-de-escribir{display:flex;align-items:flex-end;gap:8px}
+.linea-de-escribir textarea{flex:1;min-width:0;min-height:48px;max-height:32dvh;resize:none;field-sizing:content;border-radius:24px;padding:12px 18px;font-size:1rem}
+.linea-de-escribir button{flex:none;width:48px;height:48px;padding:0;display:grid;place-items:center}
+.mas-cosas{flex:none;width:44px;height:48px;display:grid;place-items:center;margin:0;font-size:1.7rem;line-height:1;color:var(--agua);cursor:pointer;transition:transform .25s}#mas:checked+.mas-cosas{transform:rotate(45deg)}#mas:focus-visible+.mas-cosas{outline:2px solid var(--agua);border-radius:14px}
+.extras-dentro{display:none}.escribir:has(#mas:checked) .extras-dentro{display:flex;flex-direction:column;gap:12px;max-height:44dvh;overflow-y:auto;padding:10px 4px}
+/* Mejoras y bitácora */
+.tablero{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:18px;align-items:start;margin:0 0 18px}.columna>h2{margin:0 0 2px}.columna>.tenue{margin:0 0 12px}
+.mejora h3{text-transform:none;letter-spacing:0;color:var(--tinta);margin:0 0 10px;font-size:1.05rem;line-height:1.3}.mejora p{overflow-wrap:anywhere}.mejora .rotulo{display:block}
+.dicen{list-style:none;margin:14px 0;padding:0;display:flex;flex-direction:column;gap:8px}.dicen li{display:flex;gap:12px;justify-content:space-between;font-size:.92rem}.dicen li>span{text-align:right}.dicen .nota{display:block;font-size:.82rem}
+.dicen .alerta,.bitacora .alerta,.tarjeta p.alerta,span.alerta{color:var(--naranja)}.dicen .bien,.bitacora .bien{color:var(--agua)}
+.filtros-de-bitacora{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin:0 0 16px}.filtros-de-bitacora label{flex:1 1 140px}.bitacora li>span{min-width:0;overflow-wrap:anywhere}.bitacora a{color:var(--tinta)}
+#bitacora{scroll-margin-top:80px}h2.aparte{margin-top:38px}fieldset{border:0;margin:0;padding:0;min-width:0}
+@media (max-width:640px){main:has(.charla){padding:4px 12px 0}body:has(.charla) .marca{display:none}body:has(.charla) .cabecera{padding:0;margin:0;min-height:0}.gente.chica a{width:48px}.gente.chica a span:last-child{display:none}.gente.chica a[aria-current]{width:auto;flex-direction:row;padding:4px 12px}.gente.chica a[aria-current] span:last-child{display:block}.charla{height:calc(100dvh - 104px - env(safe-area-inset-bottom) - env(safe-area-inset-top))}.charla .ventana{margin:0 -4px;padding:0 8px}.charla .turno .avatar{width:32px;height:32px}.sin-cara{width:32px}}
 /* Sin desenfoque disponible, o si la persona pide menos transparencia: superficies sólidas, mismo orden visual. */
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.tarjeta,.filtros,.desliza,nav,.marca{background:var(--solido)}}
 @media (prefers-reduced-transparency:reduce){.tarjeta,.filtros,.desliza,nav,.marca{background:var(--solido);-webkit-backdrop-filter:none;backdrop-filter:none}nav::before,.marca::after{display:none}}

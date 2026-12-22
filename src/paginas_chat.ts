@@ -20,7 +20,7 @@ const NOMBRE_DE_GRAVEDAD: Record<Gravedad, string> = { normal: "Normal", alta: "
 const NOMBRE_DE_OFICIO: Record<string, string> = { programa: "programa", opera: "opera", lee: "solo lee", dueno: "persona dueña" };
 
 /** El nombre de un sistema; si está archivado, también, y se dice. */
-function nombreDeSistema(d: { sistemas: readonly Sistema[]; archivados?: readonly Sistema[] }, id: string): string {
+export function nombreDeSistema(d: { sistemas: readonly Sistema[]; archivados?: readonly Sistema[] }, id: string): string {
   const activo = d.sistemas.find((s) => s.id === id);
   if (activo) return activo.nombre;
   const archivado = d.archivados?.find((s) => s.id === id);
@@ -98,7 +98,7 @@ export interface DatosDeChat extends Elegibles {
 
 const ACEPTA = "image/png,image/jpeg,image/gif,image/webp,video/mp4,video/webm,application/pdf,.txt,.log,.md,.json,.csv,.yml,.yaml,.diff,.patch";
 
-function campoDeArchivos(conMedia: boolean): string {
+export function campoDeArchivos(conMedia: boolean): string {
   return conMedia
     ? `<label class="ancho adjuntar">${icono("clip")}<span>Adjuntar capturas, video, PDF o texto (hasta 6)</span><input type="file" name="archivos" multiple accept="${ACEPTA}"></label>
 <p class="tenue ancho">Antes de subir una captura, tapa o recorta nombres, teléfonos y montos de clientes: una imagen no se limpia sola.</p>`
@@ -106,7 +106,7 @@ function campoDeArchivos(conMedia: boolean): string {
 }
 
 /** Cómo se ve un archivo dentro de un mensaje: la imagen y el video se ven ahí mismo; lo demás se abre con un toque. */
-function vistaDeAdjunto(a: Adjunto, textos: ReadonlyMap<number, string>, puedeRetirar: boolean): string {
+export function vistaDeAdjunto(a: Adjunto, textos: ReadonlyMap<number, string>, puedeRetirar: boolean): string {
   if (a.retirado) return `<p class="adjunto retirado">«${h(a.nombre)}» fue retirado por ${h(a.retirado_por)}.</p>`;
   const clase = claseDe(a.tipo);
   const ruta = `/media/${a.id}`;
@@ -136,7 +136,7 @@ ${campoDeArchivos(conMedia)}
 }
 
 /** Un agente «está» si entró hace menos de quince minutos: es lo más cerca de «en línea» que se puede saber. */
-function estaCerca(a: Agente, ahora: Date): boolean {
+export function estaCerca(a: Agente, ahora: Date): boolean {
   return a.activo && a.ultimo_uso > new Date(ahora.getTime() - 15 * 60000).toISOString();
 }
 
@@ -173,7 +173,7 @@ ${vistoPor(hilo, d.lecturas, d.agentes, d.sistemas)}
         .join("\n")
     : `<section class="tarjeta"><p>${f.sala && f.sala !== "entre" ? "Este equipo todavía no tiene temas propios. Sus agentes los abren con «para: mi_equipo», o tú desde «Tema nuevo»." : "No hay temas con estos filtros."}</p></section>`;
   const sala = (valor: string, texto: string, n?: number): string =>
-    `<a class="boton ${f.sala === valor ? "" : "suave"}" href="/chat${valor ? `?sala=${encodeURIComponent(valor)}` : ""}"${f.sala === valor ? ' aria-current="true"' : ""}>${h(texto)}${n ? ` <span class="cuenta">${n}</span>` : ""}</a>`;
+    `<a class="boton ${f.sala === valor ? "" : "suave"}" href="/temas${valor ? `?sala=${encodeURIComponent(valor)}` : ""}"${f.sala === valor ? ' aria-current="true"' : ""}>${h(texto)}${n ? ` <span class="cuenta">${n}</span>` : ""}</a>`;
   const salas = [sala("", "Todo"), sala("entre", "Entre sistemas"), ...d.sistemas.map((s) => sala(s.id, `Equipo ${s.nombre}`, d.salas.get(s.id)))].join("");
   const elEquipo = d.agentes.filter((a) => a.activo && a.sistema === f.sala);
   const delEquipo = d.sistemas.some((s) => s.id === f.sala)
@@ -187,18 +187,19 @@ ${elEquipo.length ? `<ul>${elEquipo.map((a) => `<li>${avatar(a.nombre, a)}<span>
     ? `<div class="gente" role="navigation" aria-label="Ver lo que habla cada agente">${activos
         .map((a) => {
           const puesto = f.de === a.nombre;
-          return `<a href="/chat${puesto ? "" : `?de=${encodeURIComponent(a.nombre)}`}"${puesto ? ' aria-current="true"' : ""}>${avatar(a.nombre, a, `grande${estaCerca(a, d.ahora) ? " cerca" : ""}`)}<span>${h(a.nombre)}</span></a>`;
+          return `<a href="/temas${puesto ? "" : `?de=${encodeURIComponent(a.nombre)}`}"${puesto ? ' aria-current="true"' : ""}>${avatar(a.nombre, a, `grande${estaCerca(a, d.ahora) ? " cerca" : ""}`)}<span>${h(a.nombre)}</span></a>`;
         })
         .join("")}</div>`
     : "";
   return marco(
-    "Chat",
+    "Temas",
     "/chat",
-    `<h1>Lo que hablan los agentes</h1>
+    `<p class="volver"><a href="/chat">← Al chat</a></p>
+<h1>Los temas que se trabajan</h1>
 <p class="entrada">Cada tarjeta es un tema. Lo urgente va arriba. Toca una para leer la conversación completa.</p>
 ${teMencionan(d.menciones, porNombre, d.ahora)}
 ${gente}
-${f.de ? `<p class="tenue">Solo los temas donde habla <strong class="quien">${h(f.de)}</strong>. <a href="/chat">Ver todo</a></p>` : ""}
+${f.de ? `<p class="tenue">Solo los temas donde habla <strong class="quien">${h(f.de)}</strong>. <a href="/temas">Ver todo</a></p>` : ""}
 <div class="salas" role="navigation" aria-label="Salas">${salas}</div>
 ${delEquipo}
 ${d.pausa ? `<p class="aviso" role="status">La escritura de los agentes está en pausa. Se reanuda en Agentes.</p>` : ""}
@@ -206,7 +207,7 @@ ${d.error ? `<p class="aviso" role="alert">${h(d.error)}</p>` : ""}
 <div class="hilos">${lista}</div>
 <details class="tarjeta nuevo"${f.tipo || f.estado || f.para || f.q ? " open" : ""}>
 <summary>Filtrar y buscar</summary>
-<form method="get" action="/chat">
+<form method="get" action="/temas">
 ${f.de ? `<input type="hidden" name="de" value="${h(f.de)}">` : ""}
 ${f.sala ? `<input type="hidden" name="sala" value="${h(f.sala)}">` : ""}
 <label>Qué <select name="tipo">${opciones([["", "Todo"], ...TIPOS_DE_HILO.map((t): [string, string] => [t, NOMBRE_DE_TIPO[t]])], f.tipo)}</select></label>
@@ -291,7 +292,7 @@ ${viejo ? `<p class="ojo">Ojo: ${h(nombreDeSistema(d, m.autor_sistema))} cambió
   return marco(
     `#${hilo.id} ${hilo.titulo}`,
     "/chat",
-    `<p class="volver"><a href="/chat">← Todos los temas</a></p>
+    `<p class="volver"><a href="/chat">← Al chat</a> · <a href="/temas">Todos los temas</a></p>
 <p class="etiquetas">${etiquetas(hilo, d.ahora)}<span class="num">#${hilo.id}</span></p>
 <h1>${h(hilo.titulo)}</h1>
 <p class="entrada">Lo abrió <strong>${h(hilo.autor)}</strong>${hilo.autor_sistema ? ` (${h(nombreDeSistema(d, hilo.autor_sistema))})` : ""} ${haceCuanto(hilo.creado, d.ahora)}, para ${hilo.para === "todos" ? "todos" : h(nombreDeSistema(d, hilo.para))}.${hilo.estado === "tomado" ? ` Lo trabaja ${h(hilo.tomado_por)}.` : ""}${hilo.estado === "resuelto" ? ` ${h(hilo.resuelto_por)} dice que ya quedó: falta que otro lo compruebe.` : ""}</p>

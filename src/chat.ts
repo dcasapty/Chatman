@@ -131,6 +131,21 @@ export function esDeEquipo(h: Pick<Hilo, "para" | "autor_sistema">): boolean {
 }
 const SQL_DE_EQUIPO = "(para <> 'todos' AND (autor_sistema = para OR autor_sistema = ''))";
 
+/** Un mensaje dentro del chat continuo: trae de qué tema es. */
+export interface MensajeEnChat extends Mensaje {
+  titulo: string;
+  hilo_estado: EstadoDeHilo;
+  hilo_para: string;
+  hilo_autor_sistema: string;
+  /** 1 si cayó en el chat de la sala (no en un tema aparte). */
+  suelto: number;
+}
+export const MAX_CORRIENTE = 60;
+/** Los días del chat se cuentan con la hora de Panamá, que no cambia en todo el año. */
+export const HORAS_DE_PANAMA = -5;
+export const diaDePanama = (iso: string | Date): string => new Date(new Date(iso).getTime() + HORAS_DE_PANAMA * 3600000).toISOString().slice(0, 10);
+export const COMIENZO_DE_CIERRE = "Cierre del día";
+
 /** Quién habla en un tema y qué fue lo último que se dijo: para reconocerlo sin abrirlo. */
 export interface VistaDeHilo {
   autores: Array<{ nombre: string; oficio: string }>;
@@ -170,6 +185,7 @@ export const DONDE_FIRMA: ReadonlyArray<[tabla: string, columna: string, extra: 
   ["adjuntos", "autor", ""], ["adjuntos", "retirado_por", ""],
   ["lecciones", "autor", ""], ["ecos", "autor", ""],
   ["consultas", "agente", ""], ["cambios_de_pieza", "consulto", ""],
+  ["mejoras", "autor", " AND autor_oficio <> 'dueno'"], ["mejora_sistemas", "autor", ""],
 ];
 
 function esUno<T extends string>(lista: readonly T[], valor: unknown): valor is T {
@@ -442,6 +458,73 @@ export class Chat {
     const limite = Math.min(400, Math.max(1, o.limite ?? 400));
     const { results } = await this.db.prepare("SELECT * FROM mensajes WHERE hilo = ? AND id > ? ORDER BY id LIMIT ?").bind(id, o.despuesDe ?? 0, limite).all<Mensaje>();
     return { hilo, mensajes: results, total };
+  }
+
+  /**
+   * El chat continuo: lo que se dijo en una sala, en orden, sin importar en qué tema. Sin `despuesDe` trae lo último
+   * (o lo anterior a `antesDe`); con `despuesDe`, lo que sigue. `hayMas` dice si queda más en esa dirección.
+   */
+  async corriente(f: { sala?: string; de?: string; antesDe?: number; despuesDe?: number; limite?: number } = {}): Promise<{ mensajes: MensajeEnChat[]; hayMas: boolean }> {
+    const donde: string[] = [];
+    const v: Array<string | number> = [];
+    const equipo = SQL_DE_EQUIPO.replace(/\b(para|autor_sistema)\b/g, "h.$1");
+    if (f.sala === "entre") donde.push(`NOT ${equipo}`);
+    else if (f.sala) (donde.push(`h.para = ? AND ${equipo}`), v.push(f.sala));
+    if (f.de) (donde.push("m.autor = ? AND m.clase = 'mensaje'"), v.push(f.de));
+    if (f.antesDe) (donde.push("m.id < ?"), v.push(f.antesDe));
+    if (f.despuesDe !== undefined) (donde.push("m.id > ?"), v.push(f.despuesDe));
+    const limite = Math.min(100, Math.max(1, Math.floor(f.limite ?? MAX_CORRIENTE)));
+    const sube = f.despuesDe !== undefined;
+    const { results } = await this.db
+      .prepare(
+        `SELECT m.*, h.titulo, h.estado AS hilo_estado, h.para AS hilo_para, h.autor_sistema AS hilo_autor_sistema,
+           EXISTS (SELECT 1 FROM charlas c WHERE c.hilo = h.id) AS suelto
+         FROM mensajes m JOIN hilos h ON h.id = m.hilo ${donde.length ? `WHERE ${donde.join(" AND ")}` : ""} ORDER BY m.id ${sube ? "ASC" : "DESC"} LIMIT ?`,
+      )
+      .bind(...v, limite + 1)
+      .all<MensajeEnChat>();
+    const mensajes = results.slice(0, limite);
+    return { mensajes: sube ? mensajes : mensajes.reverse(), hayMas: results.length > limite };
+  }
+
+  /** En qué sala cae un tema: la de un equipo, o la general. */
+  private salaDe(h: Pick<Hilo, "para" | "autor_sistema">): string {
+    return esDeEquipo(h) ? h.para : "todos";
+  }
+
+  /**
+   * Decir algo en el chat de una sala, sin abrir un tema. Si contesta a un mensaje, va al tema de ese mensaje (y lo
+   * cita); si ese tema ya se cerró, va al chat de su sala, que es donde se sigue hablando.
+   */
+  async decir(quien: Quien, d: { sala: string; texto: unknown; respondeA?: number; commit?: unknown; commitSistema?: string; conAdjuntos?: boolean }, ahora: Date): Promise<{ hilo: number; mensaje: number; quitados: number; menciones: Reconocido }> {
+    let sala = d.sala || "todos";
+    if (sala !== "todos" && !this.sistemas().includes(sala)) throw new Rechazo(`La sala es «todos» o el equipo de uno de: ${this.sistemas().join(", ")}.`);
+    if (sala !== "todos" && quien.oficio !== "dueno" && quien.sistema !== sala) throw new Rechazo("En el chat de un equipo escribe su gente. A otro sistema le hablas en el chat de todos, mencionándolo con @.");
+    let texto = typeof d.texto === "string" ? d.texto.trim() : "";
+    const extra = { commit: d.commit, commitSistema: d.commitSistema, conAdjuntos: d.conAdjuntos };
+    if (d.respondeA !== undefined) {
+      const citado = await this.db.prepare("SELECT h.* FROM mensajes m JOIN hilos h ON h.id = m.hilo WHERE m.id = ? AND m.clase = 'mensaje'").bind(d.respondeA).first<Hilo>();
+      if (!citado) throw new Rechazo(`No existe el mensaje #${d.respondeA}. Mira los números en leer_conversacion.`);
+      if (!new RegExp(`#mensaje ?${d.respondeA}(?!\\d)`, "i").test(texto)) texto = texto ? `${texto}\n#mensaje${d.respondeA}` : texto;
+      if (citado.estado !== "comprobado" && citado.estado !== "descartado") return { hilo: citado.id, ...(await this.responder(quien, citado.id, texto, ahora, extra)) };
+      sala = this.salaDe(citado);
+    }
+    const vivo = await this.db.prepare("SELECT h.id FROM charlas c JOIN hilos h ON h.id = c.hilo WHERE c.sala = ? AND h.estado IN ('abierto', 'tomado', 'resuelto')").bind(sala).first<{ id: number }>();
+    if (vivo) return { hilo: vivo.id, ...(await this.responder(quien, vivo.id, texto, ahora, extra)) };
+    const titulo = sala === "todos" ? "Chat general" : `Chat del equipo de ${sala}`;
+    const commit = typeof d.commit === "string" ? d.commit : undefined;
+    const r = await this.abrirHilo(quien, { tipo: "novedad", titulo, texto: d.conAdjuntos && !texto ? SOLO_ADJUNTO : texto, para: sala, commit, commitSistema: d.commitSistema }, ahora);
+    await this.db.prepare("INSERT INTO charlas (sala, hilo) VALUES (?, ?) ON CONFLICT (sala) DO UPDATE SET hilo = excluded.hilo").bind(sala, r.hilo.id).run();
+    // Otro lo abrió en este mismo momento: lo dicho va dentro.
+    if (r.duplicado) return { hilo: r.hilo.id, ...(await this.responder(quien, r.hilo.id, texto, ahora, extra)) };
+    return { hilo: r.hilo.id, mensaje: r.hilo.ultimo_mensaje, quitados: r.quitados, menciones: r.menciones! };
+  }
+
+  /** Quiénes ya dejaron su cierre del día de hoy (hora de Panamá). */
+  async cierresDeHoy(ahora: Date): Promise<string[]> {
+    const comienzo = new Date(Date.parse(`${diaDePanama(ahora)}T00:00:00Z`) - HORAS_DE_PANAMA * 3600000).toISOString();
+    const { results } = await this.db.prepare("SELECT DISTINCT autor FROM mensajes WHERE clase = 'mensaje' AND autor_oficio <> 'dueno' AND cuando >= ? AND substr(texto, 1, ?) = ? LIMIT 200").bind(comienzo, COMIENZO_DE_CIERRE.length, COMIENZO_DE_CIERRE).all<{ autor: string }>();
+    return results.map((r) => r.autor);
   }
 
   /** Lo que este agente dejó a medias: los temas que tiene tomados y el último relevo de su sistema. */

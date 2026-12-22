@@ -26,9 +26,11 @@ const ver = async (deps: Deps, cookie: string, ruta: string) => {
   return { status: r.status, texto: await r.text() };
 };
 
+const REPO = "https://github.com/cuenta-gama/tienda.git";
+
 /** Crea «Tienda Gama» desde el panel y devuelve la llave que se muestra una sola vez. */
 async function crearGama(deps: Deps, cookie: string, extra: Record<string, string> = {}): Promise<string> {
-  const r = await enviar(deps, cookie, "/sistemas/nuevo", { nombre: "Tienda Gama", ...extra });
+  const r = await enviar(deps, cookie, "/sistemas/nuevo", { nombre: "Tienda Gama", repo: REPO, ...extra });
   expect(r.status).toBe(200);
   return /chs_[0-9a-f]{64}/.exec(await r.text())![0];
 }
@@ -46,7 +48,7 @@ describe("sumar un sistema desde el panel", () => {
   it("lo crea, muestra su llave una sola vez y dice qué sigue con sus datos puestos", async () => {
     const deps = depsDePrueba();
     const cookie = await conClave(deps);
-    const r = await enviar(deps, cookie, "/sistemas/nuevo", { nombre: "Tienda Gama", salud_url: "https://gama.example/__edge/health" });
+    const r = await enviar(deps, cookie, "/sistemas/nuevo", { nombre: "Tienda Gama", salud_url: "https://gama.example/__edge/health", repo: "cuenta/repo1" });
     const texto = await r.text();
     expect(r.status).toBe(200);
     const llave = /chs_[0-9a-f]{64}/.exec(texto)![0];
@@ -114,20 +116,20 @@ describe("lo peor que puede pasar al sumar un sistema", () => {
     const deps = depsDePrueba();
     const cookie = await conClave(deps);
     await crearGama(deps, cookie);
-    const repetido = await enviar(deps, cookie, "/sistemas/nuevo", { nombre: "Otra", id: "tienda_gama" });
+    const repetido = await enviar(deps, cookie, "/sistemas/nuevo", { nombre: "Otra", id: "tienda_gama", repo: "cuenta/repo2" });
     expect(repetido.status).toBe(400);
     expect(await repetido.text()).toContain("Ya hay un sistema con el identificador");
-    const mismoNombre = await enviar(deps, cookie, "/sistemas/nuevo", { nombre: "tienda  GAMA", id: "gama2" });
+    const mismoNombre = await enviar(deps, cookie, "/sistemas/nuevo", { nombre: "tienda  GAMA", id: "gama2", repo: "cuenta/repo3" });
     expect(await mismoNombre.text()).toContain("se confunden en el chat");
-    const deFabrica = await enviar(deps, cookie, "/sistemas/nuevo", { nombre: "Alfa nueva", id: "alfa" });
+    const deFabrica = await enviar(deps, cookie, "/sistemas/nuevo", { nombre: "Alfa nueva", id: "alfa", repo: "cuenta/repo4" });
     expect(deFabrica.status).toBe(400);
   });
 
   it("si dos personas crean el mismo a la vez, entra una sola", async () => {
     const deps = depsDePrueba();
     const [a, b] = await Promise.allSettled([
-      deps.registro.crear({ nombre: "Tienda Gama" }, "Uno", AHORA),
-      deps.registro.crear({ nombre: "Tienda Gama" }, "Dos", AHORA),
+      deps.registro.crear({ nombre: "Tienda Gama", repo: "cuenta/repo5" }, "Uno", AHORA),
+      deps.registro.crear({ nombre: "Tienda Gama", repo: "cuenta/repo6" }, "Dos", AHORA),
     ]);
     expect([a.status, b.status].sort()).toEqual(["fulfilled", "rejected"]);
     await deps.registro.cargar(AHORA);
@@ -137,9 +139,9 @@ describe("lo peor que puede pasar al sumar un sistema", () => {
   it("rechaza identificadores raros o reservados y dice cómo escribirlo", async () => {
     const deps = depsDePrueba();
     for (const id of ["Con Espacios", "1empieza", "a", "todos", "x".repeat(31), "<b>"]) {
-      await expect(deps.registro.crear({ nombre: "Tienda Rara", id }, "Dueña", AHORA)).rejects.toBeInstanceOf(Rechazo);
+      await expect(deps.registro.crear({ nombre: "Tienda Rara", id, repo: "cuenta/repo7" }, "Dueña", AHORA)).rejects.toBeInstanceOf(Rechazo);
     }
-    await expect(deps.registro.crear({ nombre: "¡¡¡" }, "Dueña", AHORA)).rejects.toBeInstanceOf(Rechazo);
+    await expect(deps.registro.crear({ nombre: "¡¡¡", repo: "cuenta/repo8" }, "Dueña", AHORA)).rejects.toBeInstanceOf(Rechazo);
     expect(idDesdeNombre("Tienda Ñandú 2 (Colón)")).toBe("tienda_nandu_2_colon");
     expect(idDesdeNombre("3 Hermanos")).toBe("hermanos");
   });
@@ -155,15 +157,15 @@ describe("lo peor que puede pasar al sumar un sistema", () => {
   it("el nombre se escapa en todas las pantallas", async () => {
     const deps = depsDePrueba();
     const cookie = await conClave(deps);
-    await enviar(deps, cookie, "/sistemas/nuevo", { nombre: "Gama <script>alert(1)</script>", id: "gama" });
-    for (const ruta of ["/sistemas", "/", "/agentes", "/chat"]) expect((await ver(deps, cookie, ruta)).texto, ruta).not.toContain("<script>alert(1)");
+    await enviar(deps, cookie, "/sistemas/nuevo", { nombre: "Gama <script>alert(1)</script>", id: "gama", repo: "cuenta/repo9" });
+    for (const ruta of ["/sistemas", "/", "/agentes", "/chat", "/temas", "/mejoras", "/versiones"]) expect((await ver(deps, cookie, ruta)).texto, ruta).not.toContain("<script>alert(1)");
   });
 
   it("hay un tope de sistemas activos", async () => {
     const deps = depsDePrueba();
     await deps.registro.cargar(AHORA);
-    for (let i = deps.registro.activos.length; i < MAX_SISTEMAS; i++) await deps.registro.crear({ nombre: `Tienda número ${i}`, id: `tienda_${i}` }, "Dueña", AHORA);
-    await expect(deps.registro.crear({ nombre: "Una más" }, "Dueña", AHORA)).rejects.toThrow("tope");
+    for (let i = deps.registro.activos.length; i < MAX_SISTEMAS; i++) await deps.registro.crear({ nombre: `Tienda número ${i}`, id: `tienda_${i}`, repo: `cuenta/repo_${i}` }, "Dueña", AHORA);
+    await expect(deps.registro.crear({ nombre: "Una más", repo: "cuenta/repo11" }, "Dueña", AHORA)).rejects.toThrow("tope");
   });
 
   it("solo quien tiene rol de dueño suma, cambia o archiva", async () => {
@@ -173,7 +175,7 @@ describe("lo peor que puede pasar al sumar un sistema", () => {
     const pantalla = await ver(deps, cookie, "/sistemas");
     expect(pantalla.status).toBe(200);
     expect(pantalla.texto).not.toContain('action="/sistemas/nuevo"');
-    for (const [ruta, datos] of [["/sistemas/nuevo", { nombre: "Tienda Gama" }], ["/sistemas/archivar", { id: "alfa", confirma: "alfa" }], ["/sistemas/llave", { id: "alfa" }], ["/sistemas/editar", { id: "alfa", nombre: "Otro", salud_url: "" }]] as const) {
+    for (const [ruta, datos] of [["/sistemas/nuevo", { nombre: "Tienda Gama", repo: "cuenta/repo12" }], ["/sistemas/archivar", { id: "alfa", confirma: "alfa" }], ["/sistemas/llave", { id: "alfa" }], ["/sistemas/editar", { id: "alfa", nombre: "Otro", salud_url: "" }]] as const) {
       expect((await enviar(deps, cookie, ruta, datos)).status, ruta).toBe(400);
     }
     await deps.registro.cargar(AHORA);
@@ -253,7 +255,7 @@ describe("cambiar y archivar un sistema", () => {
     expect(pantalla).toContain("Archivados");
     expect(pantalla).toContain("Se archivó");
     // Crear otro con el mismo identificador no se permite: se devuelve el que ya existe.
-    const otra = await enviar(deps, cookie, "/sistemas/nuevo", { nombre: "Gama otra vez", id: "tienda_gama" });
+    const otra = await enviar(deps, cookie, "/sistemas/nuevo", { nombre: "Gama otra vez", id: "tienda_gama", repo: "cuenta/repo13" });
     expect(await otra.text()).toContain("está archivado");
 
     // Devolverlo lo reactiva, pero sin llave: hay que crearle una nueva.

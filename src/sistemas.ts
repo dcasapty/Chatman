@@ -3,6 +3,7 @@
  * un despliegue. Los de la variable SISTEMAS son «de fábrica»: se siembran una vez y de ahí en adelante manda la base.
  */
 import { Rechazo } from "./rechazo";
+import { repoValido } from "./repos";
 import { tituloLlano } from "./texto";
 import type { Sistema } from "./tipos";
 
@@ -10,6 +11,9 @@ export interface SistemaGuardado extends Sistema {
   pista: string;
   creado: string;
   archivado: string;
+  repo: string;
+  repo_leido: string;
+  repo_fallo: string;
 }
 
 export interface EventoDeSistema {
@@ -62,7 +66,7 @@ export function saludValida(crudo: string): string {
 }
 
 function aGuardado(f: Record<string, unknown>): SistemaGuardado {
-  return { id: String(f.id), nombre: String(f.nombre), salud_url: String(f.salud_url), pista: String(f.llave_pista), creado: String(f.creado), archivado: String(f.archivado) };
+  return { id: String(f.id), nombre: String(f.nombre), salud_url: String(f.salud_url), pista: String(f.llave_pista), creado: String(f.creado), archivado: String(f.archivado), repo: String(f.repo ?? ""), repo_leido: String(f.repo_leido ?? ""), repo_fallo: String(f.repo_fallo ?? "") };
 }
 
 export class Sistemas {
@@ -76,7 +80,13 @@ export class Sistemas {
     const faltan = this.fabrica.filter((s) => !filas.some((f) => f.id === s.id));
     if (faltan.length) {
       const cuando = ahora.toISOString();
-      await this.db.batch(faltan.map((s) => this.db.prepare("INSERT OR IGNORE INTO sistemas (id, nombre, salud_url, creado) VALUES (?, ?, ?, ?)").bind(s.id, s.nombre, s.salud_url, cuando)));
+      await this.db.batch(faltan.map((s) => this.db.prepare("INSERT OR IGNORE INTO sistemas (id, nombre, salud_url, creado, repo) VALUES (?, ?, ?, ?, ?)").bind(s.id, s.nombre, s.salud_url, cuando, s.repo ?? "")));
+      filas = await this.leer();
+    }
+    // Uno de fábrica que nació antes de que se guardara el repositorio lo recibe aquí. Lo que se escribió no se pisa.
+    const sinRepo = this.fabrica.filter((s) => s.repo && filas.some((f) => f.id === s.id && !f.repo));
+    if (sinRepo.length) {
+      await this.db.batch(sinRepo.map((s) => this.db.prepare("UPDATE sistemas SET repo = ? WHERE id = ? AND repo = ''").bind(s.repo!, s.id)));
       filas = await this.leer();
     }
     // Primero los de fábrica en su orden, después los creados en el panel por antigüedad.
@@ -94,7 +104,7 @@ export class Sistemas {
 
   /** Todos, también los archivados (para poner nombre a lo viejo). */
   get todos(): readonly SistemaGuardado[] {
-    return this.cache ?? this.fabrica.map((s) => ({ ...s, pista: "", creado: "", archivado: "" }));
+    return this.cache ?? this.fabrica.map((s) => ({ ...s, pista: "", creado: "", archivado: "", repo: s.repo ?? "", repo_leido: "", repo_fallo: "" }));
   }
 
   /** Los que se comparan y pueden escribir. */
@@ -116,7 +126,7 @@ export class Sistemas {
   }
 
   /** Crea el sistema y devuelve su llave de fichas. Es la única vez que la llave existe en claro. */
-  async crear(datos: { nombre: string; id?: string; salud_url?: string }, quien: string, ahora: Date): Promise<{ sistema: SistemaGuardado; llave: string }> {
+  async crear(datos: { nombre: string; id?: string; salud_url?: string; repo?: string }, quien: string, ahora: Date): Promise<{ sistema: SistemaGuardado; llave: string }> {
     await this.cargar(ahora);
     const nombre = datos.nombre.replace(/\s+/g, " ").trim();
     if (nombre.length < 2 || nombre.length > 60) throw new Rechazo("El nombre del sistema lleva entre 2 y 60 letras.");
@@ -129,17 +139,27 @@ export class Sistemas {
     if (igual) throw new Rechazo(`Ya hay un sistema que se llama «${igual.nombre}». Dos con el mismo nombre se confunden en el chat.`);
     if (this.activos.length >= MAX_SISTEMAS) throw new Rechazo(`Hay ${MAX_SISTEMAS} sistemas activos, que es el tope. Archiva uno que ya no se use.`);
     const salud = saludValida(datos.salud_url ?? "");
+    const repo = this.repoPropio(datos.repo ?? "", id);
     const llave = llaveNueva();
     const cuando = ahora.toISOString();
     // «OR IGNORE» y se mira si entró: si dos personas crean el mismo a la vez, gana una sola.
     const entro = await this.db
-      .prepare("INSERT OR IGNORE INTO sistemas (id, nombre, salud_url, llave_hash, llave_pista, creado) VALUES (?, ?, ?, ?, ?, ?) RETURNING id")
-      .bind(id, nombre, salud, await huella(llave), llave.slice(-4), cuando)
+      .prepare("INSERT OR IGNORE INTO sistemas (id, nombre, salud_url, llave_hash, llave_pista, creado, repo) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id")
+      .bind(id, nombre, salud, await huella(llave), llave.slice(-4), cuando, repo)
       .first();
     if (!entro) throw new Rechazo(`Alguien acaba de crear «${id}». Mira la lista antes de intentarlo otra vez.`);
     await (await this.anotar(id, `Se creó «${nombre}», con su llave de fichas.`, quien, cuando)).run();
     await this.cargar(ahora);
     return { sistema: this.todos.find((s) => s.id === id)!, llave };
+  }
+
+  /** El repositorio es obligatorio: sin él Chatman no sabe qué se hizo en ese sistema. Y dos sistemas no comparten uno. */
+  private repoPropio(crudo: string, id: string): string {
+    const repo = repoValido(crudo);
+    if (!repo) throw new Rechazo("Falta el repositorio. Pega su enlace de GitHub: de ahí sale la bitácora (cambios, pull requests, issues y despliegues).");
+    const otro = this.todos.find((s) => s.id !== id && s.repo.toLowerCase() === repo.toLowerCase());
+    if (otro) throw new Rechazo(`Ese repositorio ya es de «${otro.nombre}».`);
+    return repo;
   }
 
   private async uno(id: string, ahora: Date): Promise<SistemaGuardado> {
@@ -150,17 +170,21 @@ export class Sistemas {
   }
 
   /** Cambia el nombre o la dirección de salud. El identificador no cambia nunca. */
-  async editar(id: string, datos: { nombre: string; salud_url: string }, quien: string, ahora: Date): Promise<void> {
+  async editar(id: string, datos: { nombre: string; salud_url: string; repo?: string }, quien: string, ahora: Date): Promise<void> {
     const sistema = await this.uno(id, ahora);
     const nombre = datos.nombre.replace(/\s+/g, " ").trim();
     if (nombre.length < 2 || nombre.length > 60) throw new Rechazo("El nombre del sistema lleva entre 2 y 60 letras.");
     const igual = this.activos.find((s) => s.id !== id && tituloLlano(s.nombre) === tituloLlano(nombre));
     if (igual) throw new Rechazo(`Ya hay un sistema que se llama «${igual.nombre}».`);
     const salud = saludValida(datos.salud_url);
-    if (nombre === sistema.nombre && salud === sistema.salud_url) return;
-    const cambios = [nombre !== sistema.nombre ? `nombre: «${sistema.nombre}» → «${nombre}»` : "", salud !== sistema.salud_url ? (salud ? "nueva dirección de salud" : "se quitó la dirección de salud") : ""].filter(Boolean).join("; ");
+    // Una vez puesto no se puede dejar vacío.
+    const repo = datos.repo?.trim() || sistema.repo ? this.repoPropio(datos.repo ?? sistema.repo, id) : "";
+    if (nombre === sistema.nombre && salud === sistema.salud_url && repo === sistema.repo) return;
+    const cambios = [nombre !== sistema.nombre ? `nombre: «${sistema.nombre}» → «${nombre}»` : "", salud !== sistema.salud_url ? (salud ? "nueva dirección de salud" : "se quitó la dirección de salud") : "", repo !== sistema.repo ? `repositorio: ${repo}` : ""].filter(Boolean).join("; ");
     await this.db.batch([
       this.db.prepare("UPDATE sistemas SET nombre = ?, salud_url = ? WHERE id = ?").bind(nombre, salud, id),
+      // Otro repositorio, otra bitácora: lo del anterior se quita.
+      ...(repo !== sistema.repo ? [this.db.prepare("UPDATE sistemas SET repo = ?, repo_leido = '', repo_fallo = '' WHERE id = ?").bind(repo, id), this.db.prepare("DELETE FROM cambios_de_repo WHERE sistema = ?").bind(id)] : []),
       await this.anotar(id, `Se cambió (${cambios}).`, quien, ahora.toISOString()),
     ]);
     await this.cargar(ahora);

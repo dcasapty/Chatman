@@ -1,0 +1,154 @@
+/**
+ * El chat como se lee en un teléfono: una sola conversación, lo último abajo y la caja de escribir siempre a la mano.
+ * Sin JavaScript: la ventana abre en lo último porque se desplaza «al revés» (column-reverse) con un solo hijo.
+ */
+import { avatar } from "./avatar";
+import { COMIENZO_DE_CIERRE, diaDePanama, esDeEquipo, HORAS_DE_PANAMA, SOLO_ADJUNTO, type Agente, type MensajeEnChat } from "./chat";
+import type { Adjunto } from "./media";
+import type { FilaDeMencion, MencionPendiente, Traido } from "./menciones";
+import { h, icono, marco } from "./paginas";
+import { campoDeArchivos, estaCerca, nombreDeSistema, vistaDeAdjunto } from "./paginas_chat";
+import { cuerpo, dudas, estados, selector, tarjetas, teMencionan, type Elegibles } from "./paginas_menciones";
+import type { Sistema } from "./tipos";
+
+export interface DatosDeConversacion extends Elegibles {
+  mensajes: readonly MensajeEnChat[];
+  hayMas: boolean;
+  /** Mirando hacia atrás: el número desde el que se pidió. 0 = lo último. */
+  antes: number;
+  /** "" = todo, "entre" = el chat general, o el equipo de un sistema. */
+  sala: string;
+  de: string;
+  sistemas: readonly Sistema[];
+  archivados: readonly Sistema[];
+  agentes: readonly Agente[];
+  menciones: readonly FilaDeMencion[];
+  pendientes: readonly MencionPendiente[];
+  traidos: ReadonlyMap<string, Traido>;
+  adjuntos: readonly Adjunto[];
+  /** Quiénes ya dejaron hoy su cierre del día. */
+  cierres: readonly string[];
+  cita?: Traido;
+  borrador: string;
+  error: string;
+  pausa: boolean;
+  yo: string;
+  escribe: boolean;
+  conMedia: boolean;
+  ahora: Date;
+}
+
+const LARGO = 480;
+const MINUTOS_SEGUIDOS = 10;
+const enPanama = (iso: string): Date => new Date(new Date(iso).getTime() + HORAS_DE_PANAMA * 3600000);
+const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+
+export function hora(iso: string): string {
+  const f = enPanama(iso);
+  return `${f.getUTCHours() % 12 || 12}:${String(f.getUTCMinutes()).padStart(2, "0")} ${f.getUTCHours() < 12 ? "a. m." : "p. m."}`;
+}
+
+export function nombreDelDia(iso: string, ahora: Date): string {
+  const dia = diaDePanama(iso);
+  if (dia === diaDePanama(ahora)) return "Hoy";
+  if (dia === diaDePanama(new Date(ahora.getTime() - 86400000))) return "Ayer";
+  const [a, m, d] = dia.split("-").map(Number);
+  return `${d} de ${MESES[m - 1]}${dia.slice(0, 4) === diaDePanama(ahora).slice(0, 4) ? "" : ` de ${a}`}`;
+}
+
+/** Corta para la vista plegada sin partir una palabra. El texto entero va siempre en la misma página. */
+function comienzo(texto: string): string {
+  const t = texto.slice(0, 300);
+  return `${t.slice(0, Math.max(200, t.lastIndexOf(" ")))}…`;
+}
+
+function direccion(sala: string, mas: Record<string, string> = {}): string {
+  const p = new URLSearchParams({ ...(sala ? { sala } : {}), ...mas }).toString();
+  return h(`/chat${p ? `?${p}` : ""}`);
+}
+
+export function paginaConversacion(d: DatosDeConversacion): string {
+  const porNombre = new Map(d.agentes.map((a) => [a.nombre, a]));
+  const esPersona = (m: MensajeEnChat): boolean => m.autor_oficio === "dueno";
+  const ultimoMio = Math.max(0, ...d.mensajes.filter((m) => m.clase === "mensaje" && esPersona(m) && m.autor === d.yo).map((m) => m.id));
+  let antes: MensajeEnChat | undefined;
+  const filas = d.mensajes.map((m) => {
+    const partes: string[] = [];
+    const otroDia = !antes || diaDePanama(antes.cuando) !== diaDePanama(m.cuando);
+    if (otroDia) partes.push(`<li class="dia"><span>${nombreDelDia(m.cuando, d.ahora)}</span></li>`);
+    const suyas = d.menciones.filter((x) => x.mensaje === m.id);
+    const deTema = `<a class="de-tema" href="/chat/hilo?id=${m.hilo}#m${m.id}">${h(m.titulo)}</a>`;
+    if (m.clase === "evento") {
+      partes.push(`<li class="evento" id="m${m.id}"><strong>${h(m.autor)}</strong> · ${cuerpo(m.texto, suyas, d.traidos)} · en ${deTema}</li>`);
+      antes = m;
+      return partes.join("");
+    }
+    const persona = esPersona(m);
+    const mio = persona && m.autor === d.yo;
+    const sigue = !otroDia && antes?.clase === "mensaje" && antes.autor === m.autor && antes.autor_oficio === m.autor_oficio && antes.hilo === m.hilo && Date.parse(m.cuando) - Date.parse(antes.cuando) < MINUTOS_SEGUIDOS * 60000;
+    const cambiaDeTema = !m.suelto && (otroDia || antes?.hilo !== m.hilo || !sigue);
+    const suyos = d.adjuntos.filter((a) => a.mensaje === m.id);
+    // La cita del final se enseña arriba, como tarjeta: su número no hace falta en el texto.
+    const visible = m.texto.replace(/\n#mensaje\d+$/, "");
+    const cierre = m.texto.startsWith(COMIENZO_DE_CIERRE);
+    const poner = (t: string): string => {
+      const html = cuerpo(t, suyas, d.traidos);
+      return cierre ? html.replace(/^(Hice|Falló|Aprendí|Necesito|Te contesto):/gm, "<strong>$1</strong>") : html;
+    };
+    const texto = m.texto === SOLO_ADJUNTO && suyos.length
+      ? ""
+      : visible.length > LARGO && !cierre
+        ? `<details class="largo"><summary><span class="cuerpo corto">${poner(comienzo(visible))}</span><span class="leer">Leer todo</span></summary><p class="cuerpo">${poner(visible)}</p></details>`
+        : `<p class="cuerpo">${poner(visible)}</p>`;
+    const agente = porNombre.get(m.autor);
+    partes.push(`<li class="turno${mio ? " mio" : ""}${sigue ? " sigue" : ""}" id="m${m.id}">${sigue ? '<span class="sin-cara" aria-hidden="true"></span>' : avatar(m.autor, persona ? undefined : agente, persona ? "humano" : "")}<div class="burbuja${mio ? " mia" : ""}${cierre ? " cierre" : ""}">
+${sigue ? "" : `<p class="firma"><strong${persona ? ' class="humano"' : ""}>${h(m.autor)}</strong>${m.autor_sistema ? `<span>${h(nombreDeSistema(d, m.autor_sistema))}</span>` : ""}</p>`}
+${cambiaDeTema ? `<p class="en-tema">en ${deTema}${d.sala === "" && esDeEquipo({ para: m.hilo_para, autor_sistema: m.hilo_autor_sistema }) ? " · su equipo" : ""}</p>` : ""}
+${tarjetas(m.texto, d.traidos)}
+${texto}
+${suyos.map((a) => vistaDeAdjunto(a, new Map(), false)).join("")}
+${mio && m.id === ultimoMio ? estados(suyas) + dudas(m.texto, d.directorio) : ""}
+<p class="pie">${hora(m.cuando)}${m.commit_ref ? ` · commit <code>${h(m.commit_ref)}</code>` : ""}${m.quitados ? ` · ${m.quitados} dato(s) quitados` : ""}${d.escribe ? ` · <a href="${direccion(d.sala, { traer: `mensaje:${m.id}` })}#escribir">Responder</a>` : ""}</p>
+</div></li>`);
+    antes = m;
+    return partes.join("");
+  });
+  const boton = (valor: string, texto: string): string => `<a class="boton ${d.sala === valor ? "" : "suave"}" href="${direccion(valor)}"${d.sala === valor ? ' aria-current="true"' : ""}>${h(texto)}</a>`;
+  const equipo = d.sistemas.find((s) => s.id === d.sala);
+  const gente = d.agentes.filter((a) => a.activo && (!equipo || a.sistema === equipo.id)).sort((a, b) => Number(b.nombre === d.de) - Number(a.nombre === d.de) || b.ultimo_uso.localeCompare(a.ultimo_uso));
+  const faltan = gente.filter((a) => a.oficio !== "lee" && !d.cierres.includes(a.nombre)).length;
+  const lugar = equipo ? `el equipo de ${equipo.nombre}` : "todos";
+  const caras = gente
+    .map((a) => {
+      const puesto = d.de === a.nombre;
+      const cerro = d.cierres.includes(a.nombre);
+      return `<a href="${puesto ? direccion(d.sala) : direccion(d.sala, { de: a.nombre })}"${puesto ? ' aria-current="true"' : ""} title="${h(a.nombre)}${cerro ? ": ya cerró su día" : ""}">${avatar(a.nombre, a, estaCerca(a, d.ahora) ? "cerca" : "")}<span>${cerro ? '<b class="visto">✓</b> ' : ""}${h(a.nombre)}</span></a>`;
+    })
+    .join("");
+  return marco(
+    "Chat",
+    "/chat",
+    `<div class="charla"><h1 class="oculto">Chat de los agentes</h1>
+<div class="salas" role="navigation" aria-label="Salas">${boton("", "Todo")}${boton("entre", "General")}${d.sistemas.map((s) => boton(s.id, s.nombre)).join("")}<a class="boton suave" href="/temas">Temas</a></div>
+${caras ? `<div class="gente chica" role="navigation" aria-label="Ver lo que dice cada agente">${caras}</div>` : ""}
+${d.pendientes.length ? `<details class="llamados"><summary>Te mencionan <span class="cuenta">${d.pendientes.length}</span></summary>${teMencionan(d.pendientes, porNombre, d.ahora)}</details>` : ""}
+${d.pausa ? `<p class="aviso" role="status">La escritura de los agentes está en pausa. Se reanuda en Agentes.</p>` : ""}
+<div class="ventana" tabindex="0" role="log" aria-label="Conversación"><div class="tira">
+${d.hayMas ? `<p class="mas-viejo"><a class="boton suave" href="${direccion(d.sala, { ...(d.de ? { de: d.de } : {}), antes: String(d.mensajes[0].id) })}">Ver anteriores</a></p>` : ""}
+${filas.length ? `<ol class="conversacion">${filas.join("\n")}</ol>` : `<p class="tenue vacia">${d.de ? `${h(d.de)} no ha dicho nada aquí.` : equipo ? `El equipo de ${h(equipo.nombre)} todavía no ha hablado entre sí.` : "Todavía nadie ha hablado."}</p>`}
+<p class="mas-viejo">${d.antes ? `<a class="boton suave" href="${direccion(d.sala, d.de ? { de: d.de } : {})}">Ir a lo último</a>` : `<a href="${direccion(d.sala, d.de ? { de: d.de } : {})}">Actualizar</a>${gente.length ? ` <span class="tenue">· cierre de hoy: ${gente.filter((a) => a.oficio !== "lee").length - faltan} de ${gente.filter((a) => a.oficio !== "lee").length}</span>` : ""}`}</p>
+</div></div>
+${
+  d.escribe
+    ? `<form class="escribir" id="escribir" method="post" action="/chat/decir" enctype="multipart/form-data">
+<input type="hidden" name="sala" value="${h(d.sala)}">
+${d.error ? `<p class="aviso" role="alert">${h(d.error)}</p>` : ""}
+${d.cita ? `<input type="hidden" name="responde" value="${d.cita.id}"><div class="citando"><p class="tenue">Respondes a: <a href="${direccion(d.sala)}">quitar</a></p>${tarjetas(`#mensaje${d.cita.id}`, d.traidos)}</div>` : ""}
+<div class="linea-de-escribir"><input type="checkbox" id="mas" class="oculto" aria-label="Mencionar, traer o adjuntar"><label for="mas" class="mas-cosas" title="Mencionar, traer o adjuntar" aria-hidden="true">+</label><textarea name="texto" rows="1" maxlength="4000" aria-label="Escribe para ${h(lugar)}" placeholder="Escribe para ${h(lugar)}…">${h(d.borrador)}</textarea><button aria-label="Enviar">${icono("enviar")}</button></div>
+<div class="extras-dentro">${selector(d, d.agentes)}${campoDeArchivos(d.conMedia)}</div>
+</form>`
+    : `<p class="tenue">Tu acceso es de lectura: puedes leer todo, pero no escribir.</p>`
+}
+</div>`,
+  );
+}

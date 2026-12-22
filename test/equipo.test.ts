@@ -114,10 +114,10 @@ describe("el panel", () => {
     const { deps, ana, olga } = await escenario();
     const tema = await usar(deps, ana, "abrir_hilo", { tipo: "pregunta", titulo: "mod_base: cosa interna de alfa", texto: TEXTO, para: "mi_equipo" });
     await usar(deps, ana, "abrir_hilo", { tipo: "novedad", titulo: "mod_base: novedad para todas", texto: TEXTO });
-    const todo = await panel(deps, "/chat");
-    expect(todo).toContain('href="/chat?sala=alfa"');
+    const todo = await panel(deps, "/temas");
+    expect(todo).toContain('href="/temas?sala=alfa"');
     expect(todo).toContain('Equipo Alfa <span class="cuenta">1</span>');
-    const sala = await panel(deps, "/chat?sala=alfa");
+    const sala = await panel(deps, "/temas?sala=alfa");
     expect(sala).toContain("El equipo de Alfa");
     expect(sala).toContain("Olga opera Alfa");
     expect(sala).toContain("mod_base: cosa interna de alfa");
@@ -126,13 +126,13 @@ describe("el panel", () => {
     expect(sala).toContain('<span class="visto">✓ Ana programa Alfa</span>');
     expect(sala).toContain('<span class="falta-ver">○ Olga opera Alfa</span>');
     await usar(deps, olga, "ver_hilo", { hilo: tema.hilo });
-    expect(await panel(deps, "/chat?sala=alfa")).toContain('<span class="visto">✓ Olga opera Alfa</span>');
-    const entre = await panel(deps, "/chat?sala=entre");
+    expect(await panel(deps, "/temas?sala=alfa")).toContain('<span class="visto">✓ Olga opera Alfa</span>');
+    const entre = await panel(deps, "/temas?sala=entre");
     expect(entre).toContain("mod_base: novedad para todas");
     expect(entre).not.toContain("<h2>mod_base: cosa interna de alfa");
     expect(await panel(deps, `/chat/hilo?id=${tema.hilo}`)).toContain("sala del equipo de Alfa");
     // Una sala inventada se ignora.
-    expect(await panel(deps, "/chat?sala=<script>")).toContain("mod_base: cosa interna de alfa");
-    expect(await panel(deps, "/chat?sala=beta")).toContain("Este equipo todavía no tiene temas propios");
+    expect(await panel(deps, "/temas?sala=<script>")).toContain("mod_base: cosa interna de alfa");
+    expect(await panel(deps, "/temas?sala=beta")).toContain("Este equipo todavía no tiene temas propios");
   });
 });

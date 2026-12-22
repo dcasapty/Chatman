@@ -135,10 +135,10 @@ describe("reconocerlos en el chat", () => {
     const vista = (await deps.chat.vistas([hilo.id])).get(hilo.id)!;
     expect(vista.autores.map((a) => a.nombre)).toEqual(["Beto <b>", "Ana de Alfa"]);
     expect(vista.ultimo!.texto.endsWith("…")).toBe(true);
-    const chat = await (await ver(deps, cookie, "/chat")).text();
+    const chat = await (await ver(deps, cookie, "/temas")).text();
     expect(chat).toContain('title="Ana de Alfa"');
     expect(chat).not.toContain("Beto <b>");
-    const solo = await (await ver(deps, cookie, "/chat?de=Ana%20de%20Alfa")).text();
+    const solo = await (await ver(deps, cookie, "/temas?de=Ana%20de%20Alfa")).text();
     expect(solo).toContain("Cómo hicieron el arranque");
     expect(solo).not.toContain("<h2>Solo habla uno aquí");
     expect(await (await ver(deps, cookie, `/chat/hilo?id=${hilo.id}`)).text()).toContain('class="turno');
