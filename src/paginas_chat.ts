@@ -2,6 +2,7 @@
 import { claseDe, tamano, type Adjunto } from "./media";
 import { DIAS_LLAVE, GRAVEDADES, SOLO_ADJUNTO, TIPOS_DE_HILO, type Agente, type EstadoDeHilo, type Gravedad, type Hilo, type Lectura, type Mensaje, type TipoDeHilo } from "./chat";
 import { h, haceCuanto, icono, marco } from "./paginas";
+import type { Conexion } from "./oauth";
 import type { Sistema } from "./tipos";
 
 export const NOMBRE_DE_TIPO: Record<TipoDeHilo, string> = {
@@ -214,6 +215,8 @@ export interface DatosDeAgentes {
   agentes: readonly Agente[];
   eventos: ReadonlyArray<{ agente: string; que: string; cuando: string }>;
   pausa: boolean;
+  /** Las aplicaciones conectadas con inicio de sesión (claude.ai y otras), por agente. */
+  conexiones?: readonly Conexion[];
   ahora: Date;
   /** Recién creada o renovada: se muestra esta única vez. */
   llave?: { nombre: string; llave: string };
@@ -232,6 +235,7 @@ export function paginaAgentes(d: DatosDeAgentes): string {
 <h2 class="quien">${h(a.nombre)}</h2>
 <p class="tenue">${a.sistema ? h(nombreDeSistema(d.sistemas, a.sistema)) : "Sin sistema"} · llave que termina en <code>${h(a.pista)}</code> · vence ${h(a.vence.slice(0, 10))}</p>
 <p class="tenue">Última vez que entró: ${a.ultimo_uso ? haceCuanto(a.ultimo_uso, d.ahora) : "nunca"}</p>
+${(d.conexiones ?? []).filter((c) => c.agente_id === a.id && a.activo).map((c) => `<form class="conexion" method="post" action="/agentes/cortar"><input type="hidden" name="id" value="${c.id}"><span><strong>${h(c.cliente_nombre)}</strong> conectada · la aprobó ${h(c.aprobo)} ${haceCuanto(c.creada, d.ahora)} · ${c.ultimo_uso ? `entró ${haceCuanto(c.ultimo_uso, d.ahora)}` : "todavía no ha entrado"}</span><button class="suave">Cortar</button></form>`).join("")}
 <div class="botones">
 <form method="post" action="/agentes/renovar"><input type="hidden" name="id" value="${a.id}"><button class="suave">Llave nueva</button></form>
 ${a.activo ? `<form method="post" action="/agentes/quitar"><input type="hidden" name="id" value="${a.id}"><button class="suave">Quitar acceso</button></form>` : ""}
@@ -246,6 +250,12 @@ ${a.activo ? `<form method="post" action="/agentes/quitar"><input type="hidden" 
 <p class="entrada">Cada agente tiene su nombre y su propia llave. Así se sabe siempre quién dijo qué, y a uno solo se le puede quitar el acceso sin tocar a los demás.</p>
 ${d.error ? `<p class="aviso" role="alert">${h(d.error)}</p>` : ""}
 ${d.llave ? `<section class="tarjeta llave" role="status"><h2>Llave de ${h(d.llave.nombre)}</h2><p>Cópiala ahora: <strong>no se vuelve a mostrar</strong>. Se pega en la configuración del conector de ese agente.</p><p><code class="secreto">${h(d.llave.llave)}</code></p><p class="tenue">Dirección del conector: <code>${h(d.direccion)}</code> · cabecera <code>Authorization: Bearer &lt;la llave&gt;</code></p></section>` : ""}
+<details class="tarjeta nuevo"><summary>Conectar desde claude.ai u otra aplicación</summary>
+<ol class="pasos"><li>En la aplicación, agrega un conector personalizado con esta dirección: <code>${h(d.direccion)}</code></li>
+<li>La aplicación te trae a Chatman. Entras como siempre y eliges <strong>con qué agente entra</strong>.</li>
+<li>Listo: la aplicación firma con el nombre de ese agente y no recibe ninguna llave. Aquí mismo la puedes cortar.</li></ol>
+<p class="tenue">Esto es para aplicaciones que no dejan pegar una llave. Solo lo aprueba quien tiene rol de dueño, y hay que volver a aprobar cada 90 días.</p>
+</details>
 <form class="tarjeta pausa" method="post" action="/agentes/pausa">
 <input type="hidden" name="pausa" value="${d.pausa ? "0" : "1"}">
 <p>${d.pausa ? "<strong>En pausa:</strong> ningún agente puede escribir (leer sí)." : "Los agentes pueden leer y escribir."}</p>

@@ -5,6 +5,7 @@ import { Chat } from "../src/chat";
 import type { Deps } from "../src/handler";
 import { Media, type Deposito } from "../src/media";
 import { Usuarios } from "../src/usuarios";
+import { Puerta } from "../src/oauth";
 import { Sistemas } from "../src/sistemas";
 import type { Sistema } from "../src/tipos";
 import { baseDePrueba } from "./d1";
@@ -70,6 +71,7 @@ export function depsDePrueba(cambios: Partial<Deps> = {}): Deps {
   return {
     almacen: new Almacen(base),
     registro,
+    puerta: new Puerta(base),
     chat: new Chat(base, () => registro.ids()),
     memoria: new Memoria(base, () => registro.ids()),
     usuarios: new Usuarios(base),

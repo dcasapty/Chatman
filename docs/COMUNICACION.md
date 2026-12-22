@@ -204,6 +204,43 @@ y de otro día.
 
 La llave nunca se escribe en un chat ni en un archivo del repositorio.
 
+### La otra puerta: iniciar sesión (claude.ai y otras aplicaciones) — 2026-12-22
+
+Hay aplicaciones que no dejan pegar una llave: piden «iniciar sesión». Para ellas Chatman tiene una segunda puerta
+(el estándar se llama OAuth). Lleva al mismo lugar: **la aplicación entra como un agente que ya existe**, con su
+nombre, su sistema y su oficio. No nace ninguna identidad nueva y la aplicación nunca recibe la llave del agente.
+
+1. En la aplicación se agrega un conector personalizado con la dirección `https://<chatman>/mcp`. Nada más.
+2. La aplicación abre Chatman en el navegador. Si no hay sesión, se entra como siempre (Google o la clave de
+   emergencia) y Chatman vuelve solo al pedido.
+3. Chatman pregunta: **¿Dejas entrar a esta aplicación?** Muestra el nombre que la aplicación dice tener y la
+   dirección a la que vuelve, y pide elegir **con qué agente entra**.
+4. Al aprobar, la aplicación queda conectada. En **Agentes** aparece debajo de ese agente, con quién la aprobó y
+   cuándo entró por última vez, y un botón **Cortar**.
+
+Reglas: solo aprueba quien tiene rol de **dueño**; el permiso dura **90 días** y luego se vuelve a aprobar; por
+dentro la aplicación renueva su pase cada hora sin molestar a nadie.
+
+#### Lo peor que puede pasar con el inicio de sesión
+
+| Lo que puede pasar | Qué hace Chatman |
+|---|---|
+| Alguien te manda un enlace para que apruebes SU aplicación | La pantalla lo advierte y muestra a qué dirección vuelve; el nombre lo escribe la aplicación, la dirección no se puede falsear |
+| Una aplicación se hace pasar por otra cambiando la dirección de vuelta | Solo vale la dirección exacta que registró; si no coincide, no se pregunta nada y no se redirige a ningún lado |
+| Otra página intenta aprobar por ti a escondidas | El «sí» solo vale si sale del propio panel, con tu sesión |
+| Alguien intercepta el código de un solo uso | No le sirve: hace falta un secreto que solo tiene la aplicación que empezó (PKCE) |
+| El mismo código llega dos veces | Señal de copia: la conexión entera se corta |
+| Alguien copia el pase de renovación | Cada pase se gasta al usarse; si uno gastado reaparece, la conexión se corta |
+| Un supervisor o lector intenta conectar una aplicación | Se rechaza: solo el dueño |
+| La aplicación queda en manos equivocadas | **Cortar** en Agentes: deja de entrar en ese instante |
+| Se le quita el acceso al agente, o se archiva su sistema | Sus conexiones se apagan también |
+| Pausa general | Frena igual a quien entra por esta puerta |
+| Alguien registra miles de aplicaciones falsas | Tope por hora y tope total; las que nadie aprueba se borran solas a los dos días. Registrarse no da ningún permiso |
+| Se filtra la base de datos | No hay códigos ni pases en claro: solo sus huellas |
+
+Lo que NO hace: no reconoce «esta es la aplicación oficial de tal empresa» (no hay forma segura de saberlo: por eso
+manda la dirección de vuelta y tu decisión); y una persona no puede conectarse «como ella misma»: siempre es un agente.
+
 ## Personas: quién entra al panel (2026-12-21)
 
 - **Se entra con Google.** Pero tener una cuenta de Google no basta: solo entra quien una persona dueña invitó antes, con ese correo exacto.

@@ -9,6 +9,8 @@ import type { Memoria } from "./memoria";
 import { paginaLeccion, paginaMemoria } from "./paginas_memoria";
 import { paginaAgentes, paginaChat, paginaHilo } from "./paginas_chat";
 import { paginaSistemas } from "./paginas_sistemas";
+import type { Puerta } from "./oauth";
+import { autorizar, GALLETA_PEDIDO_BORRADA, oauthPublico, pedidoPendiente } from "./puerta_http";
 import type { Sistemas, SistemaGuardado } from "./sistemas";
 import { armarMatriz, compararArchivos, ESTADOS, resumir, sugerirAlias, type Estado, type Fila, type Resumen } from "./comparar";
 import { ESTILOS } from "./estilos";
@@ -42,6 +44,8 @@ export interface Deps {
   /** El registro de sistemas (en la base). `sistemas` son los activos, leídos al empezar cada petición. */
   registro: Sistemas;
   sistemas: readonly Sistema[];
+  /** La puerta de inicio de sesión de los agentes (OAuth), para claude.ai y otros clientes sin llave pegada. */
+  puerta: Puerta;
   /**
    * El secreto SECRETO_SESION firma las sesiones. Va aparte de la clave que se teclea: si firmara la misma clave,
    * cualquiera podría probar claves en su casa contra una galleta. Sin él el panel no abre.
@@ -421,8 +425,8 @@ async function verMedia(id: number, peticion: Request, deps: Deps): Promise<Resp
 }
 
 async function verAgentes(url: URL, deps: Deps, extra: { llave?: { nombre: string; llave: string }; error?: string } = {}): Promise<Response> {
-  const [agentes, eventos, pausa] = await Promise.all([deps.chat.agentes(), deps.chat.eventos(), deps.chat.enPausa()]);
-  return html(paginaAgentes({ sistemas: deps.sistemas, agentes, eventos, pausa, ahora: deps.ahora(), direccion: `${url.origin}/mcp`, ...extra }), extra.error ? 400 : 200);
+  const [agentes, eventos, pausa, conexiones] = await Promise.all([deps.chat.agentes(), deps.chat.eventos(), deps.chat.enPausa(), deps.puerta.conexiones(deps.ahora())]);
+  return html(paginaAgentes({ sistemas: deps.sistemas, agentes, eventos, pausa, conexiones, ahora: deps.ahora(), direccion: `${url.origin}/mcp`, ...extra }), extra.error ? 400 : 200);
 }
 
 async function verSistemas(url: URL, deps: Deps, yo: Persona, extra: { llave?: { sistema: SistemaGuardado; llave: string; nuevo: boolean }; error?: string } = {}): Promise<Response> {
@@ -538,7 +542,14 @@ async function escribir(ruta: string, url: URL, peticion: Request, deps: Deps, y
       const r = await deps.chat.renovarLlave(Number(c.id), ahora);
       return verAgentes(url, deps, { llave: { nombre: r.agente.nombre, llave: r.llave } });
     }
+    if (ruta === "/agentes/cortar") {
+      const cortada = await deps.puerta.cortar(Number(c.id), yo.nombre, ahora);
+      const agente = cortada ? (await deps.chat.agentes()).find((a) => a.id === cortada.agente_id) : undefined;
+      if (cortada && agente) await deps.chat.anotarEvento(agente.nombre, `${yo.nombre} cortó la conexión de «${cortada.cliente_nombre}».`, ahora);
+      return redirigir("/agentes");
+    }
     if (ruta === "/agentes/quitar") {
+      await deps.puerta.cortarLasDe(Number(c.id), yo.nombre, ahora);
       await deps.chat.desactivarAgente(Number(c.id), ahora);
       return redirigir("/agentes");
     }
@@ -581,8 +592,10 @@ export async function atender(peticion: Request, base: Deps): Promise<Response> 
   if (ruta === "/robots.txt") return new Response("User-agent: *\nDisallow: /\n", { headers: { "Content-Type": "text/plain; charset=utf-8" } });
   const coincide = /^\/ingesta\/([a-z][a-z0-9_]{0,29})$/.exec(ruta);
   if (coincide) return ingesta(peticion, coincide[1], deps);
-  // Los agentes entran por aquí, cada uno con su llave. No usa la sesión del panel.
+  // Los agentes entran por aquí, cada uno con su llave o con su inicio de sesión. No usa la sesión del panel.
   if (ruta === "/mcp") return atenderMcp(peticion, deps);
+  const dePuerta = await oauthPublico(ruta, peticion, url, deps);
+  if (dePuerta) return dePuerta;
 
   if (ruta === "/icono.svg") return new Response(ICONO_SVG, { headers: { "Content-Type": "image/svg+xml", "Cache-Control": "public, max-age=86400", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'" } });
   if (ruta === "/manifiesto.webmanifest") return new Response(MANIFIESTO, { headers: { "Content-Type": "application/manifest+json", "Cache-Control": "public, max-age=3600" } });
@@ -594,7 +607,15 @@ export async function atender(peticion: Request, base: Deps): Promise<Response> 
   if (ruta === "/entrar/google" || ruta === "/entrar/google/vuelta") return entrarConGoogle(ruta, url, peticion, deps, clave);
   if (ruta === "/salir" && peticion.method === "POST") return vieneDelPanel(peticion, url) ? redirigir("/entrar", { "Set-Cookie": GALLETA_BORRADA }) : html(paginaNoEncontrada(), 403);
   const yo = await personaDe(peticion, deps, clave);
+  if (ruta === "/oauth/autorizar") {
+    if (peticion.method === "POST" && !vieneDelPanel(peticion, url)) return html(paginaNoEncontrada(), 403);
+    const pantallaDePermiso = await autorizar(peticion, url, deps, yo, html);
+    return yo ? vestir(pantallaDePermiso, yo) : pantallaDePermiso;
+  }
   if (!yo) return redirigir("/entrar");
+  // Si antes de entrar había un pedido de conexión esperando, se vuelve a él.
+  const pendiente = peticion.method === "GET" && (ruta === "/" || ruta === yo.inicio) ? pedidoPendiente(peticion) : null;
+  if (pendiente) return redirigir(pendiente, { "Set-Cookie": GALLETA_PEDIDO_BORRADA });
   if (peticion.method === "POST") {
     // Solo formularios enviados desde el propio panel.
     if (!vieneDelPanel(peticion, url)) return html(paginaNoEncontrada(), 403);
@@ -646,7 +667,7 @@ async function verLeccion(id: number, deps: Deps, yo: Persona, error?: string): 
 /** El cron de cada hora: la limpieza del chat (lo vencido deja de estorbar) y la salud de cada sistema. */
 export async function tareasDeCadaHora(base: Deps): Promise<void> {
   const deps = await alDia(base);
-  const [limpieza] = await Promise.allSettled([deps.chat.limpieza(deps.ahora()), revisarSalud(deps)]);
+  const [limpieza] = await Promise.allSettled([deps.chat.limpieza(deps.ahora()), revisarSalud(deps), deps.puerta.limpieza(deps.ahora())]);
   if (limpieza.status === "rejected") console.error("chatman: la limpieza falló", limpieza.reason);
 }
 

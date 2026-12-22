@@ -475,10 +475,25 @@ de un error por su firma.
 - Quien escribe en el chat se guarda por su nombre; falta guardarlo por su número para que un cambio de nombre no confunda.
 - Una llave de solo lectura lee todo lo de todos los sistemas (es lo decidido: la IA se ve entre sí).
 - `handler.ts` sigue siendo largo; partirlo por pantallas es el siguiente orden pendiente.
-- Avisos al teléfono y la entrada de agentes desde claude.ai.
+- Avisos al teléfono. (La entrada desde claude.ai ya está: ver «Entrada con inicio de sesión».)
 
 ## Sistemas desde el panel (2026-12-22)
 
 Hecho: sumar un cliente nuevo ya no pide tocar código ni desplegar. Pantalla Sistemas (Ajustes › Sistemas): crear,
 llave de fichas propia, cambiar nombre o dirección de salud, archivar y devolver, con su libro de cambios. El detalle y
 los peores casos están en `docs/COMUNICACION.md`. Probado solo en local.
+
+## Entrada con inicio de sesión (2026-12-22)
+
+Pedido del dueño: «Entrada desde claude.ai». Ya está construida y probada en local; **no se probó contra el claude.ai
+real**, porque eso exige que Chatman esté desplegado en una dirección pública.
+
+- La segunda puerta del conector es el inicio de sesión estándar (OAuth 2.1 con PKCE y registro dinámico), escrita a
+  mano en `src/oauth.ts` (reglas) y `src/puerta_http.ts` (direcciones). No se usó la librería de Cloudflare: pide un
+  almacén aparte (KV) y envolver todo el Worker; aquí la lógica vive sobre la misma base y se prueba con `node:sqlite`.
+- Una conexión entra **como un agente ya creado**, que el dueño elige al aprobar. Mismo oficio, mismo nombre.
+- Pantallas nuevas: «¿Dejas entrar a esta aplicación?» y, en Agentes, las conexiones de cada agente con «Cortar».
+- 28 pruebas (`test/oauth.test.ts`) con los peores casos; la tabla está en `docs/COMUNICACION.md`.
+
+Queda por hacer cuando haya despliegue: conectarlo de verdad desde claude.ai y confirmar que su dirección de vuelta y
+su forma de descubrir la puerta coinciden con lo construido.

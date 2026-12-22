@@ -5,6 +5,7 @@ import { Chat } from "./chat";
 import { Media, type Deposito } from "./media";
 import { Usuarios } from "./usuarios";
 import { atender, tareasDeCadaHora, type Deps } from "./handler";
+import { Puerta } from "./oauth";
 import { Sistemas } from "./sistemas";
 import { leerSistemas } from "./tipos";
 
@@ -32,6 +33,7 @@ function deps(env: Env): Deps {
   return {
     almacen: new Almacen(env.DB),
     registro,
+    puerta: new Puerta(env.DB),
     chat: new Chat(env.DB, () => registro.ids()),
     memoria: new Memoria(env.DB, () => registro.ids()),
     usuarios: new Usuarios(env.DB),

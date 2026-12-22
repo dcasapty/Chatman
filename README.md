@@ -24,7 +24,7 @@ receta de despliegue en [`docs/DESPLIEGUE.md`](docs/DESPLIEGUE.md). Quien vaya a
 | Carpeta | Qué hay |
 |---|---|
 | `src/handler.ts` | El enrutador: qué dirección atiende quién. |
-| `src/chat.ts` · `src/memoria.ts` · `src/media.ts` · `src/usuarios.ts` · `src/sistemas.ts` · `src/almacen.ts` | Las reglas de cada tema, sin nada de Cloudflare: se prueban solas. |
+| `src/chat.ts` · `src/memoria.ts` · `src/media.ts` · `src/usuarios.ts` · `src/sistemas.ts` · `src/oauth.ts` · `src/almacen.ts` | Las reglas de cada tema, sin nada de Cloudflare: se prueban solas. |
 | `src/mcp.ts` y `src/mcp/` | El conector: el protocolo y las herramientas, un archivo por tema. |
 | `src/registro.ts` · `src/limpiador.ts` | El lector de registros y el que quita datos de personas y llaves. |
 | `src/paginas*.ts` · `src/estilos.ts` | Las pantallas del panel y su hoja de estilos. |

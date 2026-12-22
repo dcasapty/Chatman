@@ -239,6 +239,22 @@ export class Chat {
     return agente;
   }
 
+  /** El agente por su número, si sigue con acceso. Lo usa la puerta de inicio de sesión: la conexión entra COMO él. */
+  async agenteActivo(id: number, ahora: Date): Promise<Agente | null> {
+    const fila = await this.db.prepare("SELECT * FROM agentes WHERE id = ? LIMIT 1").bind(id).first<Record<string, unknown>>();
+    if (!fila) return null;
+    const agente = aAgente(fila);
+    if (!agente.activo) return null;
+    if (agente.ultimo_uso < new Date(ahora.getTime() - 300000).toISOString())
+      await this.db.prepare("UPDATE agentes SET ultimo_uso = ? WHERE id = ?").bind(ahora.toISOString(), agente.id).run();
+    return agente;
+  }
+
+  /** Deja una línea en el libro de los agentes (que no se edita ni se borra). */
+  async anotarEvento(agente: string, que: string, ahora: Date): Promise<void> {
+    await this.anotar(agente, que.slice(0, 300), ahora.toISOString()).run();
+  }
+
   async eventos(limite = 30): Promise<Array<{ agente: string; que: string; cuando: string }>> {
     const { results } = await this.db.prepare("SELECT agente, que, cuando FROM eventos_agente ORDER BY id DESC LIMIT ?").bind(limite).all<{ agente: string; que: string; cuando: string }>();
     return results;

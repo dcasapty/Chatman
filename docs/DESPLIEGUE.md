@@ -105,7 +105,7 @@ Las claves locales van en `.dev.vars` (que Git ignora): `SECRETO_SESION=…`, `C
 
 ## Migraciones
 
-Son seis, en orden (`migrations/0001` a `0006`). La 0006 crea el registro de sistemas. La 0004 crea la memoria y la 0005 el buscador del chat; las dos usan
+Son siete, en orden (`migrations/0001` a `0007`). La 0007 crea la entrada con inicio de sesión (no pide secretos nuevos). La 0006 crea el registro de sistemas. La 0004 crea la memoria y la 0005 el buscador del chat; las dos usan
 el buscador de texto de la base (FTS5), que D1 trae. Se aplican con el mismo comando del paso 2 cada vez que haya una
 nueva: las ya aplicadas no se repiten.
 
@@ -133,3 +133,9 @@ Nada de esto se escribe en el chat ni en un archivo del repositorio: son secreto
 4. **Base:** `npx wrangler d1 migrations apply chatman --remote`.
 
 La primera vez, la persona dueña entra con Google usando ese correo y su cuenta se crea sola. A los demás los invita desde Ajustes. Ajustes › «Qué está conectado» dice qué falta.
+
+## Conectar desde claude.ai (después de desplegar)
+
+No hay nada que configurar en Cloudflare. En claude.ai: Ajustes › Conectores › agregar un conector personalizado y
+pegar `https://<chatman>/mcp`. Lo demás pasa en pantalla (entrar, elegir el agente, aprobar). Se corta en
+Agentes. Es lo primero que hay que probar con el claude.ai real: hasta ahora solo se probó con un cliente de prueba.

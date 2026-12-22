@@ -16,6 +16,7 @@ import { INSTRUCCIONES, puedeUsar, type Args, type Contenido, type DepsMcp, type
 import { HERRAMIENTAS_DE_CHAT } from "./mcp/chat";
 import { HERRAMIENTAS_DE_MEMORIA } from "./mcp/memoria";
 import { HERRAMIENTAS_DE_SISTEMAS } from "./mcp/sistemas";
+import { PREFIJO_FICHA } from "./oauth";
 
 export { hace, INSTRUCCIONES, NOTA, type DepsMcp } from "./mcp/base";
 
@@ -49,11 +50,20 @@ export async function atenderMcp(peticion: Request, d: DepsMcp): Promise<Respons
   if (Number(peticion.headers.get("Content-Length") ?? "0") > MAX_BYTES_MCP) return fallo(null, -32600, "La petición es demasiado grande (máximo 8 MB).", 413);
   const cabecera = peticion.headers.get("Authorization") ?? "";
   const llave = cabecera.startsWith("Bearer ") ? cabecera.slice(7).trim() : "";
-  const agente = llave ? await d.chat.agenteDeLlave(llave, d.ahora()) : null;
-  if (!agente)
-    return new Response(JSON.stringify({ error: "Llave no válida, vencida o revocada. La persona dueña la renueva en el panel de Chatman, en Agentes. Mientras tanto, sigue con tu trabajo sin Chatman." }), {
-      status: 401, headers: { "Content-Type": "application/json; charset=utf-8", "WWW-Authenticate": "Bearer", "Cache-Control": "no-store" },
+  // Dos puertas, un mismo agente: la llave pegada en la cabecera, o la ficha de un inicio de sesión aprobado en el panel.
+  let agente = null;
+  if (llave.startsWith(PREFIJO_FICHA)) {
+    const ficha = await d.puerta.agenteDeFicha(llave, d.ahora());
+    agente = ficha ? await d.chat.agenteActivo(ficha.agenteId, d.ahora()) : null;
+  } else if (llave) agente = await d.chat.agenteDeLlave(llave, d.ahora());
+  if (!agente) {
+    // La cabecera le dice al cliente dónde está el inicio de sesión (así lo descubre claude.ai).
+    const metadatos = `${new URL(peticion.url).origin}/.well-known/oauth-protected-resource`;
+    return new Response(JSON.stringify({ error: "Llave o conexión no válida, vencida o cortada. La persona dueña la renueva en el panel de Chatman, en Agentes. Mientras tanto, sigue con tu trabajo sin Chatman." }), {
+      status: 401,
+      headers: { "Content-Type": "application/json; charset=utf-8", "WWW-Authenticate": `Bearer resource_metadata="${metadatos}"`, "Cache-Control": "no-store", "Access-Control-Allow-Origin": "*", "Access-Control-Expose-Headers": "WWW-Authenticate" },
     });
+  }
   const crudo = await peticion.text();
   if (crudo.length > MAX_BYTES_MCP) return fallo(null, -32600, "La petición es demasiado grande (máximo 8 MB).", 413);
   let p: { id?: unknown; method?: unknown; params?: Record<string, unknown> };
