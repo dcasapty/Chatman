@@ -6,6 +6,7 @@ import { Media, type Deposito } from "./media";
 import { Usuarios } from "./usuarios";
 import { atender, tareasDeCadaHora, type Deps } from "./handler";
 import { Puerta } from "./oauth";
+import { Avisos, type Avisador } from "./avisos";
 import { Sistemas } from "./sistemas";
 import { leerSistemas } from "./tipos";
 
@@ -24,8 +25,35 @@ export interface Env {
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;
   DUENO_CORREO?: string;
+  /** Secretos del bot de Telegram que manda los avisos al teléfono (docs/DESPLIEGUE.md). Sin ellos no sale ninguno. */
+  TELEGRAM_TOKEN?: string;
+  TELEGRAM_CHAT_ID?: string;
+  /** La dirección pública del panel (https://…), para el enlace de los avisos de cada hora. No es secreto. */
+  URL_PUBLICA?: string;
   /** Secretos LLAVE_INGESTA_<ID EN MAYÚSCULAS>: opcionales, para los de fábrica. La llave normal se crea en el panel. */
   [clave: string]: unknown;
+}
+
+/**
+ * Los avisos salen por un bot de Telegram. La clave del bot va en la dirección, así que un fallo NUNCA se anota con la
+ * dirección ni con el texto del error de red: solo con el número de la respuesta.
+ */
+function porTelegram(token: unknown, chat: unknown): Avisador | undefined {
+  if (typeof token !== "string" || typeof chat !== "string" || !/^\d+:[\w-]{20,}$/.test(token) || !/^-?\d{3,20}$/.test(chat)) return undefined;
+  return async (texto) => {
+    let respuesta: Response;
+    try {
+      respuesta = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ chat_id: chat, text: texto.slice(0, 1000), disable_web_page_preview: true }),
+        signal: AbortSignal.timeout(8000),
+      });
+    } catch {
+      throw new Error("Telegram no respondió");
+    }
+    if (!respuesta.ok) throw new Error(`Telegram contestó ${respuesta.status}`);
+  };
 }
 
 function deps(env: Env): Deps {
@@ -51,13 +79,16 @@ function deps(env: Env): Deps {
     ahora: () => new Date(),
     version: env.APP_VERSION || "sin-version",
     traer: (entrada, opciones) => fetch(entrada, opciones),
+    avisos: new Avisos(env.DB),
+    avisador: porTelegram(env.TELEGRAM_TOKEN, env.TELEGRAM_CHAT_ID),
+    origenPublico: typeof env.URL_PUBLICA === "string" && /^https:\/\/[a-z0-9.-]+$/.test(env.URL_PUBLICA) ? env.URL_PUBLICA : undefined,
   };
 }
 
 export default {
-  async fetch(peticion: Request, env: Env): Promise<Response> {
+  async fetch(peticion: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     try {
-      return await atender(peticion, deps(env));
+      return await atender(peticion, { ...deps(env), luego: (tarea) => ctx.waitUntil(tarea) });
     } catch (error) {
       console.error("chatman: error sin atender", error instanceof Error ? error.stack : error);
       return new Response("Algo falló en Chatman. Ya quedó anotado.", { status: 500, headers: { "Content-Type": "text/plain; charset=utf-8" } });

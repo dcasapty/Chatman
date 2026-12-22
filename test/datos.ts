@@ -6,6 +6,7 @@ import type { Deps } from "../src/handler";
 import { Media, type Deposito } from "../src/media";
 import { Usuarios } from "../src/usuarios";
 import { Puerta } from "../src/oauth";
+import { Avisos } from "../src/avisos";
 import { Sistemas } from "../src/sistemas";
 import type { Sistema } from "../src/tipos";
 import { baseDePrueba } from "./d1";
@@ -83,6 +84,7 @@ export function depsDePrueba(cambios: Partial<Deps> = {}): Deps {
     ahora: () => AHORA,
     version: "prueba",
     traer: async () => new Response("{}"),
+    avisos: new Avisos(base),
     ...cambios,
   };
 }

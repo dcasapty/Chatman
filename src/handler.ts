@@ -10,6 +10,8 @@ import { paginaLeccion, paginaMemoria } from "./paginas_memoria";
 import { paginaAgentes, paginaChat, paginaHilo } from "./paginas_chat";
 import { paginaSistemas } from "./paginas_sistemas";
 import type { Puerta } from "./oauth";
+import { candidatos, type Avisador, type Avisos } from "./avisos";
+import { paginaAvisos } from "./paginas_avisos";
 import { paginaVersiones } from "./paginas_versiones";
 import { armarVersiones, lineaDeTiempo } from "./versiones";
 import { autorizar, GALLETA_PEDIDO_BORRADA, oauthPublico, pedidoPendiente } from "./puerta_http";
@@ -60,6 +62,13 @@ export interface Deps {
   ahora: () => Date;
   version: string;
   traer: typeof fetch;
+  avisos: Avisos;
+  /** Quien manda los avisos al teléfono (hoy, un bot de Telegram). Sin él, los avisos solo quedan anotados. */
+  avisador?: Avisador;
+  /** La dirección pública del panel, para poner el enlace en el aviso cuando no hay una visita de donde sacarla. */
+  origenPublico?: string;
+  /** Deja algo andando después de responder (lo da Cloudflare). Sin él, se espera a que termine. */
+  luego?: (tarea: Promise<unknown>) => void;
 }
 
 const SEGURIDAD: Record<string, string> = {
@@ -292,6 +301,31 @@ async function matriz(url: URL, deps: Deps): Promise<Response> {
   );
 }
 
+async function verAvisos(deps: Deps, yo: Persona, extra: { aviso?: string; error?: string } = {}): Promise<Response> {
+  const [apagadas, ultimos] = await Promise.all([deps.avisos.apagadas(), deps.avisos.ultimos()]);
+  return html(paginaAvisos({ configurado: !!deps.avisador, apagadas, ultimos, esDueno: yo.rol === "dueno", ahora: deps.ahora(), ...extra }), extra.error ? 400 : 200);
+}
+
+/**
+ * Mira qué merece un aviso, lo anota y manda lo que falte. `rapido` (tras una llamada de un agente) solo mira lo que
+ * no puede esperar: los temas urgentes y las conexiones nuevas.
+ */
+export async function revisarAvisos(deps: Deps, origen: string, rapido = false): Promise<{ nuevos: number; enviados: number; fallidos: number }> {
+  const ahora = deps.ahora();
+  const [hilos, conexiones, agentes] = await Promise.all([deps.chat.hilos({ vivos: true, limite: 200 }), deps.puerta.conexiones(ahora), deps.chat.agentes()]);
+  let salud: Awaited<ReturnType<Almacen["salud"]>> = [];
+  let versiones: ReturnType<typeof armarVersiones> = [];
+  if (!rapido) {
+    const [fichas, historial, despliegues] = await Promise.all([deps.almacen.ultimasFichas(), deps.almacen.historialDeFichas(), deps.almacen.despliegues()]);
+    salud = await deps.almacen.salud();
+    versiones = armarVersiones({ sistemas: deps.sistemas, fichas, historial, salud, despliegues, filas: [] });
+  }
+  const lista = candidatos({ sistemas: deps.sistemas, hilos, salud, versiones, conexiones, agentes: rapido ? agentes.map((a) => ({ ...a, vence: "" })) : agentes, ahora });
+  const nuevos = await deps.avisos.anotar(lista, ahora);
+  const envio = await deps.avisos.mandar(deps.avisador, origen || deps.origenPublico || "", ahora);
+  return { nuevos, enviados: envio.enviados, fallidos: envio.fallidos };
+}
+
 async function verVersiones(deps: Deps): Promise<Response> {
   const [fichas, historial, salud, despliegues, elementos, alias, noAplica] = await Promise.all([
     deps.almacen.ultimasFichas(), deps.almacen.historialDeFichas(), deps.almacen.salud(), deps.almacen.despliegues(),
@@ -475,10 +509,23 @@ async function escribir(ruta: string, url: URL, peticion: Request, deps: Deps, y
       await deps.memoria.retirar(Number(c.id), yo.nombre);
       return redirigir(`/memoria/leccion?id=${Number(c.id)}`);
     }
-    if (ruta.startsWith("/ajustes/") || ruta.startsWith("/agentes/") || ruta.startsWith("/sistemas/")) {
+    if (ruta.startsWith("/ajustes/") || ruta.startsWith("/agentes/") || ruta.startsWith("/sistemas/") || ruta.startsWith("/avisos/")) {
       if (yo.rol !== "dueno") throw new Rechazo(SOLO_DUENO);
     } else if (!puedeEscribir(yo)) throw new Rechazo("Tu acceso es de lectura: puedes leer todo, pero no escribir.");
 
+    if (ruta === "/avisos/clase") {
+      await deps.avisos.encender(c.clase ?? "", c.activo === "1", yo.nombre, ahora);
+      return redirigir("/avisos");
+    }
+    if (ruta === "/avisos/probar") {
+      if (!deps.avisador) throw new Rechazo("Todavía no hay a dónde mandar avisos. Mira «Cómo se enciende».");
+      try {
+        await deps.avisador(`Chatman · Prueba\nSi lees esto, los avisos llegan bien.\n${url.origin}/avisos`);
+      } catch (error) {
+        throw new Rechazo(`El aviso de prueba no salió (${error instanceof Error ? error.message : "error"}). Revisa los dos secretos de Telegram y que le hayas escrito antes a tu bot.`);
+      }
+      return verAvisos(deps, yo, { aviso: "Aviso de prueba enviado. Mira tu Telegram." });
+    }
     if (ruta === "/ajustes/invitar") {
       const nueva = await deps.usuarios.invitar({ correo: c.correo ?? "", nombre: c.nombre ?? "", rol: c.rol ?? "" }, ahora);
       return verAjustes(deps, yo, { aviso: `${nueva.nombre} ya puede entrar con Google usando ${nueva.correo}.` });
@@ -575,6 +622,7 @@ async function escribir(ruta: string, url: URL, peticion: Request, deps: Deps, y
   } catch (error) {
     if (!(error instanceof Rechazo)) throw error;
     if (ruta.startsWith("/ajustes")) return verAjustes(deps, yo, { error: error.message });
+    if (ruta.startsWith("/avisos")) return verAvisos(deps, yo, { error: error.message });
     if (ruta === "/memoria/retirar") return verLeccion(Number(c.id), deps, yo, error.message);
     if (ruta.startsWith("/agentes")) return verAgentes(url, deps, { error: error.message });
     if (ruta.startsWith("/sistemas")) return verSistemas(url, deps, yo, { error: error.message });
@@ -608,7 +656,16 @@ export async function atender(peticion: Request, base: Deps): Promise<Response> 
   const coincide = /^\/ingesta\/([a-z][a-z0-9_]{0,29})$/.exec(ruta);
   if (coincide) return ingesta(peticion, coincide[1], deps);
   // Los agentes entran por aquí, cada uno con su llave o con su inicio de sesión. No usa la sesión del panel.
-  if (ruta === "/mcp") return atenderMcp(peticion, deps);
+  if (ruta === "/mcp") {
+    const respuesta = await atenderMcp(peticion, deps);
+    // Lo urgente no espera a la revisión de cada hora: se mira al momento, sin frenar la respuesta al agente.
+    if (peticion.method === "POST" && respuesta.status === 200) {
+      const tarea = revisarAvisos(deps, url.origin, true).catch((error) => console.error("chatman: el aviso falló", error instanceof Error ? error.message : error));
+      if (deps.luego) deps.luego(tarea);
+      else await tarea;
+    }
+    return respuesta;
+  }
   const dePuerta = await oauthPublico(ruta, peticion, url, deps);
   if (dePuerta) return dePuerta;
 
@@ -655,6 +712,7 @@ async function pantalla(ruta: string, url: URL, deps: Deps, yo: Persona): Promis
   if (ruta === "/memoria") return verMemoria(url, deps);
   if (ruta === "/memoria/leccion") return verLeccion(Number(url.searchParams.get("id")), deps, yo);
   if (ruta === "/ajustes") return verAjustes(deps, yo);
+  if (ruta === "/avisos") return verAvisos(deps, yo);
   return html(paginaNoEncontrada(), 404);
 }
 
@@ -685,6 +743,12 @@ export async function tareasDeCadaHora(base: Deps): Promise<void> {
   const deps = await alDia(base);
   const [limpieza] = await Promise.allSettled([deps.chat.limpieza(deps.ahora()), revisarSalud(deps), deps.puerta.limpieza(deps.ahora())]);
   if (limpieza.status === "rejected") console.error("chatman: la limpieza falló", limpieza.reason);
+  // Los avisos van al final: cuentan con la salud recién leída. Si fallan, lo demás ya quedó hecho.
+  try {
+    await revisarAvisos(deps, "");
+  } catch (error) {
+    console.error("chatman: los avisos fallaron", error instanceof Error ? error.message : error);
+  }
 }
 
 /** Lee la salud en vivo de cada sistema que tenga dirección. Una falla de uno no frena a los demás. */
