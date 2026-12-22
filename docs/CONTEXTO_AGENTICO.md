@@ -14,3 +14,5 @@ Las trampas ya pisadas en este repositorio, con su causa y su arreglo. Se agrega
 | Un nombre con el signo `$` rompía la página de esa persona | `.replace()` con texto interpreta `$` | El reemplazo se hace con una función |
 | El registro de un error se salía de la pantalla del celular | Un `<pre>` sin ajuste de línea ensancha toda la página | `.registro` ajusta la línea y la burbuja no puede crecer más que la pantalla |
 | Una captura de página completa muestra la barra del celular a media página | La barra es fija; la captura la dibuja donde cae | Las capturas del celular se toman del tamaño de la pantalla, no de la página completa |
+| Sumar un cliente pedía desplegar | Los sistemas vivían en una variable del Worker | Registro en la base (`src/sistemas.ts`); la variable solo siembra los de fábrica. `atender` lo lee una vez por petición (`alDia`) |
+| Una dirección de salud escrita a mano puede apuntar a una red interna | Chatman la visita cada hora desde Cloudflare | `saludValida`: solo https, dominio público, sin puerto ni usuario; y la visita no sigue redirecciones |

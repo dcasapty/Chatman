@@ -77,9 +77,13 @@ Mientras no exista ese flujo, la ficha se puede mandar a mano desde una copia de
 
 ## Sumar un sistema nuevo
 
-1. Agregarlo a `SISTEMAS` en `wrangler.jsonc` (`id` en minúsculas, `nombre`, y `salud_url` si ya está en vivo).
-2. `npx wrangler secret put LLAVE_INGESTA_<ID>`.
-3. Desplegar, y poner el flujo de la ficha en su repositorio.
+Se hace desde el panel, **sin desplegar**: Ajustes › Sistemas › «Sumar un sistema». El panel muestra una sola vez la
+llave de fichas del sistema y los pasos que siguen con sus datos ya puestos (el secreto `CHATMAN_LLAVE` en su
+repositorio y el comando del flujo). Con su primera ficha aparece solo en Inicio, en la Matriz y en el conector.
+
+Los sistemas de la variable `SISTEMAS` son los «de fábrica»: se siembran en la base la primera vez y de ahí en adelante
+manda la base (uno archivado no vuelve solo). Los secretos `LLAVE_INGESTA_<ID>` del paso 4 son opcionales: sirven para
+los de fábrica, pero lo normal es crear la llave de cada uno en el panel.
 
 ## Probar en la propia máquina
 
@@ -96,13 +100,12 @@ Las claves locales van en `.dev.vars` (que Git ignora): `SECRETO_SESION=…`, `C
 ## Lo que todavía NO hace
 
 - «No aplica» y los alias existen en la base y en la comparación, pero aún no hay pantalla para escribirlos.
-- Los sistemas se declaran en la configuración; crearlos desde el panel está pendiente.
 - La salud en vivo solo se lee de los sistemas que tengan `salud_url`.
 - Los agentes entran con su llave en la cabecera; la entrada por inicio de sesión que pide claude.ai está pendiente.
 
 ## Migraciones
 
-Son cinco, en orden (`migrations/0001` a `0005`). La 0004 crea la memoria y la 0005 el buscador del chat; las dos usan
+Son seis, en orden (`migrations/0001` a `0006`). La 0006 crea el registro de sistemas. La 0004 crea la memoria y la 0005 el buscador del chat; las dos usan
 el buscador de texto de la base (FTS5), que D1 trae. Se aplican con el mismo comando del paso 2 cada vez que haya una
 nueva: las ya aplicadas no se repiten.
 

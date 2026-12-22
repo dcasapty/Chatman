@@ -5,11 +5,12 @@ import { Chat } from "./chat";
 import { Media, type Deposito } from "./media";
 import { Usuarios } from "./usuarios";
 import { atender, tareasDeCadaHora, type Deps } from "./handler";
+import { Sistemas } from "./sistemas";
 import { leerSistemas } from "./tipos";
 
 export interface Env {
   DB: D1Database;
-  /** JSON: [{"id":"dcasa","nombre":"…","salud_url":"https://…/__edge/health"}] */
+  /** JSON: [{"id":"dcasa","nombre":"…","salud_url":"https://…/__edge/health"}]. Los de fábrica; los demás se crean en el panel. */
   SISTEMAS?: string;
   APP_VERSION?: string;
   /** El depósito de R2 para los archivos del chat. */
@@ -22,21 +23,22 @@ export interface Env {
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;
   DUENO_CORREO?: string;
-  /** Secretos LLAVE_INGESTA_<ID EN MAYÚSCULAS>: uno por sistema. */
+  /** Secretos LLAVE_INGESTA_<ID EN MAYÚSCULAS>: opcionales, para los de fábrica. La llave normal se crea en el panel. */
   [clave: string]: unknown;
 }
 
 function deps(env: Env): Deps {
-  const sistemas = leerSistemas(env.SISTEMAS);
+  const registro = new Sistemas(env.DB, leerSistemas(env.SISTEMAS));
   return {
     almacen: new Almacen(env.DB),
-    chat: new Chat(env.DB, () => sistemas.map((s) => s.id)),
-    memoria: new Memoria(env.DB, () => sistemas.map((s) => s.id)),
+    registro,
+    chat: new Chat(env.DB, () => registro.ids()),
+    memoria: new Memoria(env.DB, () => registro.ids()),
     usuarios: new Usuarios(env.DB),
     media: new Media(env.DB, env.MEDIA as unknown as Deposito | undefined),
     google: env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET ? { clienteId: env.GOOGLE_CLIENT_ID, secreto: env.GOOGLE_CLIENT_SECRET } : undefined,
     duenoCorreo: env.DUENO_CORREO || undefined,
-    sistemas,
+    sistemas: registro.activos,
     secretoSesion: env.SECRETO_SESION || undefined,
     // La clave que se teclea: corta no vale.
     clavePanel: env.CLAVE_PANEL && env.CLAVE_PANEL.length >= 16 ? env.CLAVE_PANEL : undefined,

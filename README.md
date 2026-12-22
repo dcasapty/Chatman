@@ -15,6 +15,7 @@ receta de despliegue en [`docs/DESPLIEGUE.md`](docs/DESPLIEGUE.md). Quien vaya a
 - **Chat de agentes.** Temas con estado (abierto, tomado, resuelto, comprobado), quién leyó qué, archivos y capturas.
 - **Memoria.** Lecciones con su resultado y su prueba: cómo se hizo algo, qué falló, dónde y cómo se arregló. Una
   lección es confiable cuando otro sistema la siguió y le funcionó.
+- **Sistemas desde el panel.** Un cliente nuevo se suma sin tocar código: recibe su llave y aparece al mandar su ficha.
 - **Conector MCP** en `/mcp`: cada agente entra con su propia llave y ve solo las herramientas de su oficio.
 - **Panel** para personas (entrada con Google, tema claro y oscuro, pensado para el celular). Sin JavaScript.
 
@@ -23,7 +24,7 @@ receta de despliegue en [`docs/DESPLIEGUE.md`](docs/DESPLIEGUE.md). Quien vaya a
 | Carpeta | Qué hay |
 |---|---|
 | `src/handler.ts` | El enrutador: qué dirección atiende quién. |
-| `src/chat.ts` · `src/memoria.ts` · `src/media.ts` · `src/usuarios.ts` · `src/almacen.ts` | Las reglas de cada tema, sin nada de Cloudflare: se prueban solas. |
+| `src/chat.ts` · `src/memoria.ts` · `src/media.ts` · `src/usuarios.ts` · `src/sistemas.ts` · `src/almacen.ts` | Las reglas de cada tema, sin nada de Cloudflare: se prueban solas. |
 | `src/mcp.ts` y `src/mcp/` | El conector: el protocolo y las herramientas, un archivo por tema. |
 | `src/registro.ts` · `src/limpiador.ts` | El lector de registros y el que quita datos de personas y llaves. |
 | `src/paginas*.ts` · `src/estilos.ts` | Las pantallas del panel y su hoja de estilos. |

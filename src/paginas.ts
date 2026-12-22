@@ -261,7 +261,7 @@ function bloqueDeResumen(sistema: string, tipo: Tipo, nombre: string, resumen: R
 
 export function paginaInicio(d: DatosDeInicio): string {
   if (!d.sistemas.length) {
-    return marco("Inicio", "/", `<section class="tarjeta"><h1>Todavía no hay sistemas</h1><p>Falta declarar los sistemas hermanos en la variable <code>SISTEMAS</code>.</p></section>`);
+    return marco("Inicio", "/", `<section class="tarjeta"><h1>Todavía no hay sistemas</h1><p>Suma el primero y Chatman le da su llave para mandar su ficha.</p><a class="boton" href="/sistemas">Sumar un sistema</a></section>`);
   }
   const tarjetas = d.sistemas
     .map((s) => {
@@ -287,6 +287,7 @@ ${quitados}
 <p class="entrada">Cada tarjeta es un sistema. Los números son enlaces: llevan a la lista de donde salen.</p>
 ${d.chat ? `<a class="tarjeta franja" href="/chat"><span><strong>${d.chat.vivos}</strong> temas vivos en el chat</span><span class="${d.chat.urgentes ? "alerta" : ""}"><strong>${d.chat.urgentes}</strong> urgentes</span><span><strong>${d.chat.por_comprobar}</strong> por comprobar</span><span class="ir">Abrir el chat →</span></a>` : ""}
 <div class="rejilla">${tarjetas}</div>
+<p><a href="/sistemas">Sumar o administrar sistemas →</a></p>
 ${leyenda()}`,
   );
 }

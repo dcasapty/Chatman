@@ -475,4 +475,10 @@ de un error por su firma.
 - Quien escribe en el chat se guarda por su nombre; falta guardarlo por su número para que un cambio de nombre no confunda.
 - Una llave de solo lectura lee todo lo de todos los sistemas (es lo decidido: la IA se ve entre sí).
 - `handler.ts` sigue siendo largo; partirlo por pantallas es el siguiente orden pendiente.
-- Crear sistemas desde el panel, avisos al teléfono y la entrada de agentes desde claude.ai.
+- Avisos al teléfono y la entrada de agentes desde claude.ai.
+
+## Sistemas desde el panel (2026-12-22)
+
+Hecho: sumar un cliente nuevo ya no pide tocar código ni desplegar. Pantalla Sistemas (Ajustes › Sistemas): crear,
+llave de fichas propia, cambiar nombre o dirección de salud, archivar y devolver, con su libro de cambios. El detalle y
+los peores casos están en `docs/COMUNICACION.md`. Probado solo en local.

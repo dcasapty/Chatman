@@ -8,6 +8,8 @@ import { atenderMcp } from "./mcp";
 import type { Memoria } from "./memoria";
 import { paginaLeccion, paginaMemoria } from "./paginas_memoria";
 import { paginaAgentes, paginaChat, paginaHilo } from "./paginas_chat";
+import { paginaSistemas } from "./paginas_sistemas";
+import type { Sistemas, SistemaGuardado } from "./sistemas";
 import { armarMatriz, compararArchivos, ESTADOS, resumir, sugerirAlias, type Estado, type Fila, type Resumen } from "./comparar";
 import { ESTILOS } from "./estilos";
 import {
@@ -37,6 +39,8 @@ export interface Deps {
   google?: Google;
   /** El correo de la primera persona dueña (secreto DUENO_CORREO): la única cuenta que nace sin invitación. */
   duenoCorreo?: string;
+  /** El registro de sistemas (en la base). `sistemas` son los activos, leídos al empezar cada petición. */
+  registro: Sistemas;
   sistemas: readonly Sistema[];
   /**
    * El secreto SECRETO_SESION firma las sesiones. Va aparte de la clave que se teclea: si firmara la misma clave,
@@ -45,7 +49,7 @@ export interface Deps {
   secretoSesion: string | undefined;
   /** El secreto CLAVE_PANEL: la entrada de emergencia. Sin él solo se entra con Google. */
   clavePanel: string | undefined;
-  /** La llave con que un sistema manda su ficha (secreto LLAVE_INGESTA_<ID>). */
+  /** Llave de fichas guardada como secreto (LLAVE_INGESTA_<ID>). Es opcional: la normal se crea en el panel. */
   llaveIngesta: (sistema: string) => string | undefined;
   ahora: () => Date;
   version: string;
@@ -86,11 +90,13 @@ function esTipo(valor: string | null): valor is Tipo {
 async function ingesta(peticion: Request, idSistema: string, deps: Deps): Promise<Response> {
   if (peticion.method !== "POST") return json({ error: "Se envía con POST." }, 405);
   const sistema = deps.sistemas.find((s) => s.id === idSistema);
-  const llave = sistema ? deps.llaveIngesta(sistema.id) : undefined;
   const cabecera = peticion.headers.get("Authorization") ?? "";
   const recibida = cabecera.startsWith("Bearer ") ? cabecera.slice(7).trim() : "";
-  // Misma respuesta si el sistema no existe, si no tiene llave cargada o si la llave no es: no se dan pistas.
-  if (!sistema || !llave || !recibida || !(await iguales(recibida, llave))) return json({ error: "Llave no válida." }, 401);
+  // Vale la llave creada en el panel o, si existe, la guardada como secreto.
+  const secreto = sistema ? deps.llaveIngesta(sistema.id) : undefined;
+  const vale = !!sistema && !!recibida && ((await deps.registro.llaveEsDe(sistema.id, recibida)) || (!!secreto && (await iguales(recibida, secreto))));
+  // Misma respuesta si el sistema no existe, si está archivado o si la llave no es: no se dan pistas.
+  if (!sistema || !vale) return json({ error: "Llave no válida." }, 401);
 
   if (Number(peticion.headers.get("Content-Length") ?? "0") > MAX_BYTES_FICHA) return json({ error: "La ficha es demasiado grande." }, 413);
   const texto = await peticion.text();
@@ -419,6 +425,14 @@ async function verAgentes(url: URL, deps: Deps, extra: { llave?: { nombre: strin
   return html(paginaAgentes({ sistemas: deps.sistemas, agentes, eventos, pausa, ahora: deps.ahora(), direccion: `${url.origin}/mcp`, ...extra }), extra.error ? 400 : 200);
 }
 
+async function verSistemas(url: URL, deps: Deps, yo: Persona, extra: { llave?: { sistema: SistemaGuardado; llave: string; nuevo: boolean }; error?: string } = {}): Promise<Response> {
+  const [fichas, agentes, eventos] = await Promise.all([deps.almacen.ultimasFichas(), deps.chat.agentes(), deps.registro.eventos()]);
+  return html(
+    paginaSistemas({ sistemas: deps.registro.todos, fichas, agentes, eventos, ahora: deps.ahora(), origen: url.origin, esDueno: yo.rol === "dueno", conSecreto: (id) => !!deps.llaveIngesta(id), ...extra }),
+    extra.error ? 400 : 200,
+  );
+}
+
 const SOLO_DUENO = "Eso lo hace solo quien tiene rol de dueño.";
 
 /** Lo que una persona hace desde el panel. Un rechazo vuelve a mostrar la misma pantalla con el motivo. */
@@ -442,7 +456,7 @@ async function escribir(ruta: string, url: URL, peticion: Request, deps: Deps, y
       await deps.memoria.retirar(Number(c.id), yo.nombre);
       return redirigir(`/memoria/leccion?id=${Number(c.id)}`);
     }
-    if (ruta.startsWith("/ajustes/") || ruta.startsWith("/agentes/")) {
+    if (ruta.startsWith("/ajustes/") || ruta.startsWith("/agentes/") || ruta.startsWith("/sistemas/")) {
       if (yo.rol !== "dueno") throw new Rechazo(SOLO_DUENO);
     } else if (!puedeEscribir(yo)) throw new Rechazo("Tu acceso es de lectura: puedes leer todo, pero no escribir.");
 
@@ -497,6 +511,29 @@ async function escribir(ruta: string, url: URL, peticion: Request, deps: Deps, y
       const r = await deps.chat.crearAgente({ nombre: c.nombre ?? "", sistema: c.sistema ?? "", oficio: c.oficio ?? "", dias: Number(c.dias) || undefined }, ahora);
       return verAgentes(url, deps, { llave: { nombre: r.agente.nombre, llave: r.llave } });
     }
+    if (ruta === "/sistemas/nuevo") {
+      const r = await deps.registro.crear({ nombre: c.nombre ?? "", id: c.id ?? "", salud_url: c.salud_url ?? "" }, yo.nombre, ahora);
+      return verSistemas(url, deps, yo, { llave: { sistema: r.sistema, llave: r.llave, nuevo: true } });
+    }
+    if (ruta === "/sistemas/editar") {
+      await deps.registro.editar(c.id ?? "", { nombre: c.nombre ?? "", salud_url: c.salud_url ?? "" }, yo.nombre, ahora);
+      return redirigir("/sistemas");
+    }
+    if (ruta === "/sistemas/llave") {
+      const r = await deps.registro.renovarLlave(c.id ?? "", yo.nombre, ahora);
+      return verSistemas(url, deps, yo, { llave: { sistema: r.sistema, llave: r.llave, nuevo: false } });
+    }
+    if (ruta === "/sistemas/archivar") {
+      // Hay que escribir el identificador: archivar corta el acceso de sus agentes.
+      if ((c.confirma ?? "").trim().toLowerCase() !== (c.id ?? "")) throw new Rechazo(`Para archivar, escribe el identificador del sistema («${c.id ?? ""}») en la casilla. No se archivó nada.`);
+      await deps.registro.archivar(c.id ?? "", yo.nombre, ahora);
+      await deps.chat.desactivarAgentesDe(c.id ?? "", ahora);
+      return redirigir("/sistemas");
+    }
+    if (ruta === "/sistemas/devolver") {
+      await deps.registro.devolver(c.id ?? "", yo.nombre, ahora);
+      return redirigir("/sistemas");
+    }
     if (ruta === "/agentes/renovar") {
       const r = await deps.chat.renovarLlave(Number(c.id), ahora);
       return verAgentes(url, deps, { llave: { nombre: r.agente.nombre, llave: r.llave } });
@@ -514,6 +551,7 @@ async function escribir(ruta: string, url: URL, peticion: Request, deps: Deps, y
     if (ruta.startsWith("/ajustes")) return verAjustes(deps, yo, { error: error.message });
     if (ruta === "/memoria/retirar") return verLeccion(Number(c.id), deps, yo, error.message);
     if (ruta.startsWith("/agentes")) return verAgentes(url, deps, { error: error.message });
+    if (ruta.startsWith("/sistemas")) return verSistemas(url, deps, yo, { error: error.message });
     if (ruta === "/chat/nuevo") return verChat(url, deps, yo, error.message);
     return verHilo(idHilo, deps, yo, error.message);
   }
@@ -522,9 +560,17 @@ async function escribir(ruta: string, url: URL, peticion: Request, deps: Deps, y
 
 // ------------------------------------------------------------------ Entrada
 
-export async function atender(peticion: Request, deps: Deps): Promise<Response> {
+/** Lee el registro de sistemas una vez y deja en `sistemas` los activos. */
+async function alDia(deps: Deps): Promise<Deps> {
+  await deps.registro.cargar(deps.ahora());
+  return { ...deps, sistemas: deps.registro.activos };
+}
+
+export async function atender(peticion: Request, base: Deps): Promise<Response> {
   const url = new URL(peticion.url);
   const ruta = url.pathname;
+  // Los estilos y el icono no necesitan la base.
+  const deps = ruta === "/estilos.css" || ruta === "/icono.svg" || ruta === "/robots.txt" || ruta === "/manifiesto.webmanifest" ? base : await alDia(base);
 
   if (ruta === "/__salud") return json({ ok: true, version: deps.version, sistemas: deps.sistemas.length });
   if (ruta === "/estilos.css") {
@@ -568,6 +614,7 @@ async function pantalla(ruta: string, url: URL, deps: Deps, yo: Persona): Promis
   if (ruta === "/chat") return verChat(url, deps, yo);
   if (ruta === "/chat/hilo") return verHilo(Number(url.searchParams.get("id")), deps, yo);
   if (ruta === "/agentes") return verAgentes(url, deps);
+  if (ruta === "/sistemas") return verSistemas(url, deps, yo);
   if (ruta === "/memoria") return verMemoria(url, deps);
   if (ruta === "/memoria/leccion") return verLeccion(Number(url.searchParams.get("id")), deps, yo);
   if (ruta === "/ajustes") return verAjustes(deps, yo);
@@ -597,7 +644,8 @@ async function verLeccion(id: number, deps: Deps, yo: Persona, error?: string): 
 }
 
 /** El cron de cada hora: la limpieza del chat (lo vencido deja de estorbar) y la salud de cada sistema. */
-export async function tareasDeCadaHora(deps: Deps): Promise<void> {
+export async function tareasDeCadaHora(base: Deps): Promise<void> {
+  const deps = await alDia(base);
   const [limpieza] = await Promise.allSettled([deps.chat.limpieza(deps.ahora()), revisarSalud(deps)]);
   if (limpieza.status === "rejected") console.error("chatman: la limpieza falló", limpieza.reason);
 }

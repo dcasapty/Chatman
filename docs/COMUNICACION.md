@@ -246,3 +246,33 @@ La llave nunca se escribe en un chat ni en un archivo del repositorio.
 | R2 no está conectado | El chat sigue; solo los archivos se rechazan |
 
 Todavía **no** hace: leer el texto de una imagen para tapar datos solo, ni mostrar video o PDF a un agente (los ve una persona en el panel).
+
+## Sistemas: sumar un cliente nuevo (2026-12-22)
+
+Un sistema es un negocio que comparte el mismo molde. Se suma desde el panel (Ajustes › Sistemas), en cuatro pasos:
+
+1. **Crear el sistema**: su nombre y, si ya está en vivo, su dirección de salud. El identificador corto sale solo del nombre.
+2. **Copiar su llave de fichas**: se muestra una sola vez y se guarda como secreto en su repositorio.
+3. **Mandar su primera ficha**: desde ese momento aparece solo en la comparación.
+4. **Crear sus agentes** en Agentes, cada uno con su propia llave.
+
+Hay dos llaves distintas a propósito: la del **sistema** solo sirve para mandar fichas; la de cada **agente** sirve para
+entrar al chat y a la memoria. Si una se filtra, se cambia sin tocar la otra.
+
+### Lo peor que puede pasar con los sistemas
+
+| Lo que puede pasar | Qué hace Chatman |
+|---|---|
+| Se crea dos veces el mismo cliente | No deja repetir el identificador ni el nombre |
+| Dos personas lo crean en el mismo instante | Entra uno solo |
+| La llave de un sistema se usa para mandar la ficha de otro | Se rechaza: cada llave vale solo para su sistema |
+| Se filtra la llave de fichas | «Llave nueva»: la anterior deja de servir en ese momento |
+| Alguien escribe una dirección de salud que apunta a una red interna | Solo se aceptan direcciones públicas con https |
+| Se archiva un sistema por error | Hay que escribir su identificador para confirmar, y se puede devolver |
+| Un cliente se va | Se archiva: deja de compararse, su llave y sus agentes dejan de entrar; su historial se queda |
+| Se quiere reusar el identificador de un cliente archivado | No se permite: se devuelve el mismo, con su historial |
+| Alguien que no es dueño intenta sumar o archivar | Se rechaza; solo puede mirar |
+| Se necesita saber quién creó, cambió o archivó | Queda en un libro que no se edita ni se borra |
+
+Lo que todavía no hace: el identificador no se puede cambiar después; un sistema devuelto necesita llave nueva y sus
+agentes también; el flujo del repositorio nuevo se pone a mano (Chatman da el comando, no entra al repositorio).

@@ -5,6 +5,7 @@ import { Chat } from "../src/chat";
 import type { Deps } from "../src/handler";
 import { Media, type Deposito } from "../src/media";
 import { Usuarios } from "../src/usuarios";
+import { Sistemas } from "../src/sistemas";
 import type { Sistema } from "../src/tipos";
 import { baseDePrueba } from "./d1";
 
@@ -65,10 +66,12 @@ export function depositoDePrueba(): Deposito & { objetos: Map<string, Uint8Array
 
 export function depsDePrueba(cambios: Partial<Deps> = {}): Deps {
   const base = baseDePrueba();
+  const registro = new Sistemas(base, SISTEMAS);
   return {
     almacen: new Almacen(base),
-    chat: new Chat(base, () => SISTEMAS.map((s) => s.id)),
-    memoria: new Memoria(base, () => SISTEMAS.map((s) => s.id)),
+    registro,
+    chat: new Chat(base, () => registro.ids()),
+    memoria: new Memoria(base, () => registro.ids()),
     usuarios: new Usuarios(base),
     media: new Media(base, depositoDePrueba()),
     sistemas: SISTEMAS,

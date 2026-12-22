@@ -215,6 +215,17 @@ export class Chat {
     ]);
   }
 
+  /** Al archivar un sistema, sus agentes pierden el acceso. Devuelve cuántos eran. */
+  async desactivarAgentesDe(sistema: string, ahora: Date): Promise<number> {
+    const { results } = await this.db.prepare("SELECT nombre FROM agentes WHERE sistema = ? AND activo = 1 LIMIT 200").bind(sistema).all<{ nombre: string }>();
+    if (!results.length) return 0;
+    await this.db.batch([
+      this.db.prepare("UPDATE agentes SET activo = 0 WHERE sistema = ? AND activo = 1").bind(sistema),
+      ...results.map((r) => this.anotar(r.nombre, "Se le quitó el acceso: su sistema se archivó.", ahora.toISOString())),
+    ]);
+    return results.length;
+  }
+
   /** El agente dueño de esta llave, si la llave existe, está activa y no ha vencido. */
   async agenteDeLlave(llave: string, ahora: Date): Promise<Agente | null> {
     if (!llave.startsWith(PREFIJO_LLAVE) || llave.length > 200) return null;

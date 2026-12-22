@@ -278,6 +278,10 @@ input[type=file]::file-selector-button{font:inherit;font-weight:600;color:var(--
 .opciones input:focus-visible+span{outline:2px solid var(--agua);outline-offset:3px}
 .lista{list-style:none;margin:0;padding:0}.lista li{padding:8px 0;color:var(--tenue)}.lista .chip{display:inline-block;min-width:52px}
 .salir{margin:30px 0 0}
+.pasos{margin:10px 0 0;padding-left:22px;color:var(--tenue)}.pasos li{padding:7px 0}.pasos strong{color:var(--tinta)}
+details.mas{margin-top:12px}details.mas summary{color:var(--agua);font-weight:600;cursor:pointer;padding:6px 0}
+.apilado{display:flex;flex-direction:column;gap:12px;margin:10px 0 4px}.apilado label{display:flex;flex-direction:column;gap:6px;font-size:.8rem;color:var(--tenue)}.apilado input{width:100%}
+.enlinea{display:inline-block;margin-left:10px}.enlinea button{min-height:36px;padding:6px 14px}
 .aviso.bien{color:var(--agua);background:var(--velo)}
 .botones select{min-height:44px}
 @media (max-width:640px){main{padding:14px 14px 56px}.cabecera{padding:10px 14px;gap:8px}.marca{padding:8px 14px;font-size:1.05rem}.tarjeta{padding:22px}a.hilo,.responder,.franja{padding:20px 22px}.nuevo{padding:16px 22px}.filtros label{flex:1 1 140px}nav a,.enlace{padding:7px 12px}.cifras strong{font-size:1.4rem}.burbuja{max-width:94%}.franja .ir{margin-left:0;flex:1 1 100%}button{min-height:46px}.botones button{flex:1 1 auto}nav::before,.marca::after{background:var(--barra-movil)}}
