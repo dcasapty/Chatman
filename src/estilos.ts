@@ -139,8 +139,9 @@ progress{display:block;width:100%;height:4px;appearance:none;-webkit-appearance:
 progress::-webkit-progress-bar{background:var(--raya);border-radius:99px}
 progress::-webkit-progress-value{background:var(--agua);border-radius:99px}
 progress::-moz-progress-bar{background:var(--agua);border-radius:99px}
-.cuentas{display:flex;flex-wrap:wrap;gap:6px 18px;margin:14px 0 0}
+.cuentas{display:flex;flex-wrap:wrap;gap:2px 18px;margin:14px 0 0}
 .cuenta{display:inline-flex;align-items:baseline;gap:6px;color:var(--tinta);max-width:100%;white-space:nowrap;font-weight:600}
+a.cuenta{align-items:center;min-height:40px;padding:4px 0}
 .cuenta:hover{text-decoration:none;opacity:.8}
 
 /* ---- Etiquetas: solo palabra y color. Naranja = pide atención. Aguamarina = está bien. Gris = lo demás. ---- */
@@ -181,7 +182,11 @@ table.matriz{border-collapse:collapse;width:100%;min-width:580px}
 .nombres li::marker,.archivos li::marker{color:var(--apagado)}
 .archivos{columns:2 320px;font-size:.9rem;margin-top:8px}
 details{margin:10px 0}
-summary{cursor:pointer;color:var(--agua);width:fit-content;padding:2px 0}
+summary{cursor:pointer;color:var(--agua);width:fit-content;min-width:44px;padding:13px 0;margin:-11px 0}
+/* El dedo necesita unos 44 px: el área crece sin mover lo que se ve. */
+figcaption>a,td a,th a,main li>a:not([class]),.filtros a:not(.boton),.pie :is(a,button),.volver :is(a,button),.dato :is(a,button),.mas-viejo>:is(a,button):not(.boton),.citando p :is(a,button),.traida :is(a,button),main>p :is(a,button):not(.boton),.tarjeta>p :is(a,button):not(.boton){display:inline-block;padding:12px 6px;margin:-12px -6px}
+details+details{margin-top:22px}
+.de-tema{padding:10px 0!important;margin:-10px 0!important}
 .leyenda{margin-top:10px}
 .leyenda ul{list-style:none;padding:0;margin:10px 0;color:var(--tenue)}
 .leyenda li{margin:7px 0}
@@ -299,7 +304,7 @@ details.mas{margin-top:12px}details.mas summary{color:var(--agua);font-weight:60
 @media(max-width:560px){.linea li{grid-template-columns:1fr;gap:0}}
 .rejilla+.filtros{margin-top:16px}
 .salas{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 10px;margin:0 -2px 6px;scrollbar-width:none;-webkit-overflow-scrolling:touch}.salas::-webkit-scrollbar{display:none}.salas .boton{flex:none;white-space:nowrap}
-.cuenta{display:inline-block;min-width:1.5em;margin-left:4px;padding:0 6px;border-radius:999px;background:rgba(127,127,127,.22);font-size:.78rem;text-align:center}
+span.cuenta{display:inline-block;min-width:1.5em;margin-left:4px;padding:0 6px;border-radius:999px;background:rgba(127,127,127,.22);font-size:.78rem;text-align:center}
 .chip.sala{color:var(--agua)}
 .equipo ul{list-style:none;margin:0 0 10px;padding:0;display:flex;flex-direction:column;gap:6px}
 .avatar{position:relative;flex:none;display:inline-grid;place-items:center;width:36px;height:36px;border-radius:50%;overflow:hidden;background:color-mix(in srgb,var(--agua) 20%,var(--fondo));color:var(--agua);font-size:.78rem;font-weight:700;letter-spacing:.02em;line-height:1;box-shadow:var(--gota)}
@@ -385,6 +390,8 @@ main:has(.charla){padding-top:8px;padding-bottom:14px}
 .linea-de-escribir button{flex:none;width:48px;height:48px;padding:0;display:grid;place-items:center}
 .mas-cosas{flex:none;width:44px;height:48px;display:grid;place-items:center;margin:0;font-size:1.7rem;line-height:1;color:var(--agua);cursor:pointer;transition:transform .25s}#mas:checked+.mas-cosas{transform:rotate(45deg)}#mas:focus-visible+.mas-cosas{outline:2px solid var(--agua);border-radius:14px}
 .extras-dentro{display:none}.escribir:has(#mas:checked) .extras-dentro{display:flex;flex-direction:column;gap:12px;max-height:44dvh;overflow-y:auto;padding:10px 4px}
+.lleva-archivos{display:none;margin:0 6px;color:var(--agua);font-size:.85rem;font-weight:600}.escribir:has(input[type=file]:valid) .lleva-archivos{display:block}
+.palabras dl{margin:14px 0 0;display:grid;gap:12px}.palabras dt{font-weight:600}.palabras dd{margin:0;color:var(--tenue)}
 .sin-enviar{margin:0 6px;color:var(--naranja);font-size:.85rem;font-weight:600}
 .rescatado textarea{min-height:140px}
 .esperan h2{color:var(--naranja)}.esperan ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:20px}.esperan li{display:flex;gap:12px;align-items:flex-start}.esperan li>div{flex:1;min-width:0}.esperan p{margin:0}.esperan .dice{margin:2px 0 10px;line-height:1.45}.esperan .botones .boton{min-height:44px;padding:9px 20px}.esperan ul+p{margin-top:16px}
@@ -397,6 +404,9 @@ main:has(.charla){padding-top:8px;padding-bottom:14px}
 .filtros-de-bitacora{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin:0 0 16px}.filtros-de-bitacora label{flex:1 1 140px}.bitacora li>span{min-width:0;overflow-wrap:anywhere}.bitacora a{color:var(--tinta)}
 #bitacora{scroll-margin-top:80px}h2.aparte{margin-top:38px}fieldset{border:0;margin:0;padding:0;min-width:0}
 @media (max-width:640px){main:has(.charla){padding:4px 12px 0}body:has(.charla) .marca{display:none}body:has(.charla) .cabecera{padding:0;margin:0;min-height:0}.gente.chica :is(a,button){width:48px}.gente.chica :is(a,button) span:last-child{display:none}.gente.chica :is(a,button)[aria-current]{width:auto;flex-direction:row;padding:4px 12px}.gente.chica :is(a,button)[aria-current] span:last-child{display:block}.charla{height:calc(100dvh - 104px - env(safe-area-inset-bottom) - env(safe-area-inset-top))}.charla .ventana{margin:0 -4px;padding:0 8px}.charla .turno .avatar{width:32px;height:32px}.sin-cara{width:32px}}
+/* Celular: la caja de escribir nunca queda bajo el menú; con el teclado abierto, el alto es para el chat. */
+@media (max-width:640px){.charla{min-height:0}}
+@media (max-width:640px) and (max-height:440px){body:has(.charla) nav,.charla .gente,.charla .llamados:not([open]),.charla .salas{display:none}main:has(.charla){padding-top:4px;padding-bottom:4px}.charla{height:calc(100dvh - 10px)}}
 @media (min-width:641px) and (max-height:520px){.cabecera{padding-top:8px;padding-bottom:6px}main:has(.charla){padding-top:0;padding-bottom:6px}.charla{height:calc(100dvh - 66px);min-height:0;gap:5px}.charla .gente{display:none}.llamados[open]{max-height:60dvh}}
 /* Sin desenfoque disponible, o si la persona pide menos transparencia: superficies sólidas, mismo orden visual. */
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.tarjeta,.filtros,.desliza,nav,.marca{background:var(--solido)}}

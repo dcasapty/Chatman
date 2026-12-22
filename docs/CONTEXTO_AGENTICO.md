@@ -104,3 +104,13 @@ Las trampas ya pisadas en este repositorio, con su causa y su arreglo. Se agrega
   (no `hidden`, que rompe lo pegajoso). **Causa 2:** `minmax(310px,1fr)` exige 310 aunque no quepan: `min(310px,100%)`.
 - `overflow-wrap:anywhere` parte números cortos como «12 %» en dos líneas; `break-word` no.
 - Un selector `:is(a,.ir)` pesa como la clase y le gana a reglas que antes mandaban; `:is(a,button)` pesa como el enlace.
+
+## El teclado, las fotos y el dedo (2026-12-22)
+
+- **El menú tapaba la caja de escribir** con poco alto: `.charla` exigía 420 px. Ahora no hay mínimo en celular, el menú se
+  aparta por debajo de 440 px de alto, y `interactive-widget=resizes-content` le pide a Android que achique la página. No se usa
+  `:focus` para esconderlo: al tocar «Enviar» la caja pierde el foco, todo se mueve y el toque cae en otro lado.
+- **Saber si hay un archivo elegido, sin JavaScript:** el campo lleva `required` y el formulario `novalidate`; así `:valid` solo
+  se cumple con algo elegido y `:has()` muestra el aviso. En un formulario que sí valida, ese `required` bloquearía el envío.
+- **Un cero que no se midió es una mentira:** Versiones decía «0 pull requests» de repositorios que nunca había leído.
+- **Dos pestañas:** una página que se abrió vacía no borra el borrador de otra (`traia`). Si las dos escribieron, gana la última.

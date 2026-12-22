@@ -4,7 +4,7 @@ import { atender } from "../src/handler";
 import { ESTILOS } from "../src/estilos";
 import { llevandoLoEscrito } from "../src/paginas";
 import { tareasDeCadaHora } from "../src/tareas";
-import { AHORA, CLAVE, depsDePrueba } from "./datos";
+import { AHORA, CLAVE, depsDePrueba, enviarFicha, ficha, modulo } from "./datos";
 
 const BASE = "https://chatman.example";
 type Galletas = Map<string, string>;
@@ -211,5 +211,39 @@ describe("el texto se lee", () => {
       const l = luz(color(n));
       expect((Math.max(l, fondo) + 0.05) / (Math.min(l, fondo) + 0.05), n).toBeGreaterThan(5.5);
     }
+  });
+});
+
+describe("se entiende y se alcanza con el dedo", () => {
+  it("una pestaña que se abrió vacía no borra lo escrito en otra; vaciarlo a propósito sí", async () => {
+    const { deps, pedir, entrar } = escenario();
+    await entrar();
+    await pedir("/chat/ir", { a: "/", texto: "de la primera pestaña" });
+    await pedir("/chat/ir", { a: "/", texto: "", traia: "" });
+    expect((await deps.borradores.leer(0, "chat", AHORA))!.texto).toBe("de la primera pestaña");
+    expect((await pedir("/chat")).texto).toContain('name="traia" value="1"');
+    await pedir("/chat/ir", { a: "/", texto: "", traia: "1" });
+    expect(await deps.borradores.leer(0, "chat", AHORA)).toBeNull();
+  });
+
+  it("Versiones no dice «0» de un repositorio que nunca leyó", async () => {
+    const { deps, pedir, entrar } = escenario();
+    await deps.registro.editar("alfa", { nombre: "Alfa", salud_url: "", repo: "https://github.com/cuenta/alfa" }, "Dueño", AHORA);
+    await entrar();
+    const pagina = (await pedir("/versiones")).texto;
+    expect(pagina).toContain("Todavía no se ha leído su repositorio");
+    expect(pagina).not.toContain("0 pull requests abiertos");
+  });
+
+  it("las áreas de toque no tocan el menú", () => {
+    // Una regla para «li > a» sin límite le quitó al menú el icono encima del texto.
+    for (const [, selector] of ESTILOS.matchAll(/(?:^|[,}\n])((?:li|ul)\s*>\s*a[^,{]*)/g)) throw new Error(`«${selector}» también alcanza al menú: ponle «main» delante`);
+  });
+
+  it("las palabras de quien programa están explicadas donde salen", async () => {
+    const { deps, pedir, entrar } = escenario();
+    await atender(enviarFicha(deps, "alfa", ficha("alfa", [modulo("mod_ejemplo", "1.0", { "a.py": "1" })])), deps);
+    await entrar();
+    for (const ruta of ["/", "/versiones", "/matriz"]) expect((await pedir(ruta)).texto).toContain("Qué significa cada palabra");
   });
 });

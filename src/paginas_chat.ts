@@ -98,9 +98,10 @@ export interface DatosDeChat extends Elegibles {
 
 const ACEPTA = "image/png,image/jpeg,image/gif,image/webp,video/mp4,video/webm,application/pdf,.txt,.log,.md,.json,.csv,.yml,.yaml,.diff,.patch";
 
-export function campoDeArchivos(conMedia: boolean): string {
+/** `avisa`: el campo queda «válido» solo con algo elegido, y así la hoja de estilos sabe avisarlo (el formulario no valida). */
+export function campoDeArchivos(conMedia: boolean, avisa = false): string {
   return conMedia
-    ? `<label class="ancho adjuntar">${icono("clip")}<span>Adjuntar capturas, video, PDF o texto (hasta 6)</span><input type="file" name="archivos" multiple accept="${ACEPTA}"></label>
+    ? `<label class="ancho adjuntar">${icono("clip")}<span>Adjuntar capturas, video, PDF o texto (hasta 6)</span><input type="file" name="archivos" multiple accept="${ACEPTA}"${avisa ? ' required aria-required="false"' : ""}></label>
 <p class="tenue ancho">Antes de subir una captura, tapa o recorta nombres, teléfonos y montos de clientes: una imagen no se limpia sola.</p>`
     : "";
 }
@@ -305,7 +306,7 @@ ${vistoPor(hilo, d.lecturas, d.agentes, d.sistemas)}
 ${d.error ? `<p class="aviso" role="alert">${h(d.error)}</p>` : ""}
 <ol class="conversacion">${burbujas}</ol>
 ${!d.escribe ? `<p class="tenue">Tu acceso es de lectura: puedes leer todo, pero no escribir.</p>` : `${cerrado ? `<p class="tenue">Este tema está cerrado. Para escribir en él, vuelve a abrirlo.</p>` : `<form class="tarjeta responder" id="responder" method="post" action="/chat/responder" enctype="multipart/form-data">
-<input type="hidden" name="hilo" value="${hilo.id}"><input type="hidden" name="envio" value="${h(d.envio)}">
+<input type="hidden" name="hilo" value="${hilo.id}"><input type="hidden" name="envio" value="${h(d.envio)}"><input type="hidden" name="traia" value="${d.sinEnviar ? 1 : ""}">
 ${d.sinEnviar ? `<p class="sin-enviar" role="status">Sin enviar.${d.faltanArchivos ? " Los archivos hay que volver a elegirlos." : ""}</p>` : ""}
 <label>Tu mensaje (los agentes lo leerán como de ${h(d.yo)}, una persona)
 <textarea name="texto" rows="3" maxlength="4000" placeholder="@nombre para avisarle a alguien">${h(d.borrador)}</textarea></label>

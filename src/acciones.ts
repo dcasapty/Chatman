@@ -42,6 +42,8 @@ export async function guardarBorrador(deps: Deps, persona: number, c: Record<str
   const lineas = (v?: string): string[] => (v ?? "").split("\n").filter(Boolean);
   const elegidos = { mencion: lineas(c.mencion), traer: lineas(c.traer).filter((t) => t !== c.cita) };
   const texto = elegidos.mencion.length || elegidos.traer.length ? await deps.chat.menciones.componer(c.texto ?? "", elegidos) : (c.texto ?? "");
+  // Una página que se abrió vacía no borra lo que se escribió en otra pestaña.
+  if (!texto.trim() && !conArchivos && !c.traia) return true;
   return deps.borradores.guardar(persona, lugarDe(c.hilo), texto, conArchivos, deps.ahora());
 }
 

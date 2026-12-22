@@ -205,7 +205,7 @@ describe("las pantallas", () => {
     expect(texto).toContain("Módulos: tiene 2 de 3");
     // Zeta no ha mandado ficha: no se compara (no «le falta todo»), y su tarjeta no trae cuentas.
     expect(texto).not.toContain("tiene 0 de 3");
-    expect(texto).toContain("todavía no ha llegado ninguna");
+    expect(texto).toContain("Todavía no ha mandado su reporte");
     expect(texto).toContain("/matriz?tipo=modulo&amp;sistema=beta&amp;estado=falta");
   });
 

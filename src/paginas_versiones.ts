@@ -1,5 +1,5 @@
 /** La pantalla de Versiones: qué hay en vivo, qué espera despliegue y quién va atrás. */
-import { h, haceCuanto, marco } from "./paginas";
+import { h, haceCuanto, marco, palabras } from "./paginas";
 import { CLASES_DE_CAMBIO, enlaceDe, type CambioDeRepo, type ClaseDeCambio } from "./repos";
 import type { SistemaGuardado } from "./sistemas";
 import type { Sistema } from "./tipos";
@@ -81,8 +81,8 @@ function tarjetaDeRepo(r: ResumenDeRepo, ahora: Date): string {
 ${commit ? `<p class="dato"><span class="rotulo">Último cambio</span>${fuera(enlaceDe(s.repo, commit), h(commit.titulo))} <span class="tenue">${h(haceCuanto(commit.cuando, ahora))}</span></p>` : ""}
 ${despliegue ? `<p class="dato"><span class="rotulo">En producción</span>${fuera(enlaceDe(s.repo, despliegue), corto(despliegue.commit_ref))} <span class="tenue">${h(haceCuanto(despliegue.cuando, ahora))}</span></p>` : s.repo_leido ? `<p class="dato"><span class="rotulo">En producción</span><span class="tenue">sin despliegues a la vista</span></p>` : ""}
 ${falta ? `<p class="estado-version alerta">Hay cambios sin desplegar. ${fuera(`${base}/compare/${despliegue.commit_ref}...${commit.ref}`, "Ver cuáles")}</p>` : commit && despliegue ? `<p class="estado-version bien">Producción tiene lo último.</p>` : ""}
-<p class="dato">${fuera(`${base}/pulls`, `${r.propuestas} pull ${r.propuestas === 1 ? "request abierto" : "requests abiertos"}`)} · ${fuera(`${base}/issues`, `${r.issues} ${r.issues === 1 ? "issue abierto" : "issues abiertos"}`)}</p>
-<p class="tenue">${s.repo_leido ? `Leído ${h(haceCuanto(s.repo_leido, ahora))}` : "Todavía no se ha leído"}${s.repo_fallo ? ` · <span class="alerta">la última lectura falló: ${h(s.repo_fallo)}</span>` : ""} · ${fuera(base, "abrir en GitHub")}</p></section>`;
+${s.repo_leido ? `<p class="dato">${fuera(`${base}/pulls`, `${r.propuestas} pull ${r.propuestas === 1 ? "request abierto" : "requests abiertos"}`)} · ${fuera(`${base}/issues`, `${r.issues} ${r.issues === 1 ? "issue abierto" : "issues abiertos"}`)}</p>` : ""}
+<p class="tenue">${s.repo_leido ? `Leído ${h(haceCuanto(s.repo_leido, ahora))}` : "Todavía no se ha leído su repositorio"}${s.repo_fallo ? ` · <span class="alerta">la última lectura falló: ${h(s.repo_fallo)}</span>` : ""} · ${fuera(base, "abrir en GitHub")}</p></section>`;
 }
 
 function seccionBitacora(d: DatosDeVersiones, nombreDe: (id: string) => string): string {
@@ -122,12 +122,12 @@ ${d.sucesos.length ? `<ul class="linea">${d.sucesos.map((s) => suceso(s, nombreD
     "Versiones",
     "/versiones",
     `<h1>Qué se hizo y qué hay en vivo</h1>
-<p class="entrada">Lo que pasa en el repositorio de cada sistema: cambios, pull requests, issues y despliegues. Se lee solo, una vez por hora.</p>
+<p class="entrada">Qué cambió en cada negocio, qué propuestas esperan (pull requests), qué pendientes hay (issues) y qué ya está funcionando. Se lee solo, una vez por hora.</p>
 ${d.error ? `<p class="aviso" role="alert">${h(d.error)}</p>` : ""}
 <div class="rejilla">${d.repos.map((r) => tarjetaDeRepo(r, d.ahora)).join("")}</div>
 ${d.esDueno && d.repos.some((r) => r.sistema.repo) ? `<form class="botones" method="post" action="/versiones/leer"><button class="suave">Leer los repositorios ahora</button></form>` : ""}
 ${seccionBitacora(d, nombreDe)}
-<h2 class="aparte">Comparación entre hermanas</h2>
+<h2 class="aparte">Comparación entre sistemas</h2>
 <p class="tenue">Sale de la ficha que manda cada sistema: qué módulos van atrás y qué dice su salud.</p>
 ${cuerpo}
 <details class="tarjeta nuevo"><summary>Cómo leer esta pantalla</summary>
@@ -137,6 +137,7 @@ ${cuerpo}
 <li><strong>Bitácora</strong> trae los títulos que cada quien puso en GitHub. Lo que un cambio hace de verdad se ve abriendo su enlace.</li>
 <li><strong>En producción</strong> es el último despliegue que GitHub dio por bueno. Puede ser del sistema entero o solo de su asistente: GitHub no los separa.</li>
 <li>Chatman <strong>no despliega ni cambia</strong> nada: solo lee y muestra.</li></ul>
-</details>`,
+</details>
+${palabras()}`,
   );
 }

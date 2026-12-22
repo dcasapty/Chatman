@@ -123,7 +123,7 @@ export function marco(titulo: string, actual: string, cuerpo: string, conMenu = 
 <html lang="es" data-tema="auto">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="robots" content="noindex, nofollow">
 <meta name="color-scheme" content="dark light">
 <meta name="theme-color" content="#161718" media="(prefers-color-scheme: dark)">
@@ -171,6 +171,23 @@ export const MANIFIESTO = JSON.stringify({
 function chip(estado: Estado, detalle = ""): string {
   const titulo = detalle ? `${EXPLICACION[estado]} ${detalle}` : EXPLICACION[estado];
   return `<span class="chip ${estado}" title="${h(titulo)}"><span aria-hidden="true">${SIGNO_DE_ESTADO[estado]}</span> ${NOMBRE_DE_ESTADO[estado]}</span>`;
+}
+
+const PALABRAS: readonly (readonly [string, string])[] = [
+  ["Módulo", "una pieza del sistema, como la caja, el inventario o el chat interno."],
+  ["Herramienta", "algo que un asistente puede hacer dentro de un sistema, como buscar un producto."],
+  ["Componente", "una de las partes grandes que van fuera del sistema, como el asistente de los clientes."],
+  ["Reporte (o ficha)", "la lista de piezas que cada sistema le manda a Chatman. No lleva datos del negocio."],
+  ["Commit", "un cambio guardado en el código. Su número raro sirve para encontrarlo."],
+  ["Rama", "una copia aparte donde se trabaja sin tocar lo principal, que se llama main."],
+  ["Pull request", "una propuesta de cambio que espera que alguien la revise y la una."],
+  ["Issue", "un pendiente o una falla anotada en GitHub."],
+  ["Despliegue", "poner los cambios a funcionar de verdad, en vivo."],
+];
+
+/** Las palabras de quien programa, dichas para quien no. */
+export function palabras(): string {
+  return `<details class="leyenda palabras"><summary>Qué significa cada palabra</summary><dl>${PALABRAS.map(([p, q]) => `<dt>${p}</dt><dd>${q}</dd>`).join("")}</dl></details>`;
 }
 
 function leyenda(): string {
@@ -267,21 +284,21 @@ function teEsperan(d: DatosDeInicio): string {
 }
 
 function lineaDeSalud(sistema: Sistema, salud: Salud | undefined, ahora: Date): string {
-  if (!sistema.salud_url) return `<p class="dato"><span class="punto gris" aria-hidden="true"></span> En vivo: sin vigilar todavía</p>`;
-  if (!salud) return `<p class="dato"><span class="punto gris" aria-hidden="true"></span> En vivo: aún sin la primera lectura</p>`;
+  if (!sistema.salud_url) return `<p class="dato"><span class="punto gris" aria-hidden="true"></span> En línea: no se vigila. Falta su dirección de salud, en <a href="/sistemas">Sistemas</a></p>`;
+  if (!salud) return `<p class="dato"><span class="punto gris" aria-hidden="true"></span> En línea: todavía no se ha revisado</p>`;
   const bien = salud.estado === "ok";
   const partes = [bien ? "responde bien" : `no está bien (${h(salud.estado)})`];
   if (salud.version) partes.push(`versión <code>${h(salud.version.slice(0, 8))}</code>`);
   if (salud.base_al_dia) partes.push(`base al día: ${h(salud.base_al_dia)}`);
   if (salud.humo) partes.push(`prueba de humo: ${h(salud.humo)}`);
-  return `<p class="dato"><span class="punto ${bien ? "verde" : "rojo"}" aria-hidden="true"></span> En vivo: ${partes.join(" · ")} <span class="tenue">(${h(haceCuanto(salud.cuando, ahora))})</span></p>`;
+  return `<p class="dato"><span class="punto ${bien ? "verde" : "rojo"}" aria-hidden="true"></span> En línea: ${partes.join(" · ")} <span class="tenue">(${h(haceCuanto(salud.cuando, ahora))})</span></p>`;
 }
 
 function lineaDeFicha(ficha: UltimaFicha | undefined, ahora: Date): string {
-  if (!ficha) return `<p class="dato"><span class="punto gris" aria-hidden="true"></span> Ficha: todavía no ha llegado ninguna</p>`;
+  if (!ficha) return `<p class="dato"><span class="punto gris" aria-hidden="true"></span> Todavía no ha mandado su reporte</p>`;
   const vieja = diasDesde(ficha.recibida, ahora) > DIAS_FICHA_VIEJA;
   const rama = ficha.rama ? ` de <code>${h(ficha.rama)}</code>` : "";
-  return `<p class="dato"><span class="punto ${vieja ? "ambar" : "verde"}" aria-hidden="true"></span> Ficha: commit <code>${h(ficha.commit_sha.slice(0, 8) || "desconocido")}</code>${rama}, llegó ${h(haceCuanto(ficha.recibida, ahora))}${vieja ? " <strong>(está vieja)</strong>" : ""}</p>`;
+  return `<p class="dato"><span class="punto ${vieja ? "ambar" : "verde"}" aria-hidden="true"></span> Mandó su reporte ${h(haceCuanto(ficha.recibida, ahora))}${vieja ? " <strong>(está viejo)</strong>" : ""} <span class="tenue">(commit <code>${h(ficha.commit_sha.slice(0, 8) || "desconocido")}</code>${rama})</span></p>`;
 }
 
 function bloqueDeResumen(sistema: string, tipo: Tipo, nombre: string, resumen: Resumen | undefined): string {
@@ -293,8 +310,8 @@ function bloqueDeResumen(sistema: string, tipo: Tipo, nombre: string, resumen: R
   const tiene = resumen.total - resumen.porEstado.falta - resumen.porEstado.no_aplica;
   return `<div class="resumen">
 <h3>${h(nombre)}: tiene ${tiene} de ${resumen.total}</h3>
-<p class="paridad"><b>${resumen.paridad}%</b> <span class="tenue">de paridad: lo que tiene sin diferencias, de todo lo conocido</span></p>
-<progress max="100" value="${resumen.paridad}" aria-label="Paridad ${resumen.paridad} por ciento"></progress>
+<p class="paridad"><b>${resumen.paridad}%</b> <span class="tenue">a la par: lo tiene, y no va atrás ni distinto de los demás</span></p>
+<progress max="100" value="${resumen.paridad}" aria-label="A la par, ${resumen.paridad} por ciento"></progress>
 <p class="cuentas">${(["igual", "unica", "atrasada", "distinta", "falta", "no_aplica"] as Estado[]).map(enlace).join("")}</p>
 </div>`;
 }
@@ -324,13 +341,14 @@ ${quitados}
     "Inicio",
     "/",
     `<h1>¿Están todos bien y a la par?</h1>
-<p class="entrada">Cada tarjeta es un sistema. Los números son enlaces: llevan a la lista de donde salen.</p>
+<p class="entrada">Primero, lo que te toca a ti. Después, una tarjeta por negocio: si está en línea y cuánto se parece a los demás.</p>
 ${teEsperan(d)}
 ${d.chat ? `<a class="tarjeta franja" href="/chat"><span><strong>${d.chat.vivos}</strong> temas vivos en el chat</span><span class="${d.chat.urgentes ? "alerta" : ""}"><strong>${d.chat.urgentes}</strong> ${d.chat.urgentes === 1 ? "urgente" : "urgentes"}</span><span><strong>${d.chat.por_comprobar}</strong> por comprobar</span><span class="ir">Abrir el chat →</span></a>` : ""}
 <div class="rejilla">${tarjetas}</div>
 <p><a href="/versiones">Qué se hizo, qué hay en vivo y qué espera →</a> · <a href="/matriz">Matriz</a> · <a href="/diferencias">Diferencias</a></p>
 <p><a href="/sistemas">Sumar o administrar sistemas →</a></p>
-${leyenda()}`,
+${leyenda()}
+${palabras()}`,
   );
 }
 
@@ -394,7 +412,8 @@ ${categorias.length ? `<label>Área <select name="categoria">${opciones([["", "T
 ${formulario}
 <p class="entrada" role="status">Se muestran <strong>${filas.length}</strong> de ${todas.length}.</p>
 ${filas.length ? `<div class="desliza"><table class="matriz"><thead>${cabecera}</thead><tbody>${cuerpo}</tbody></table></div>` : `<p class="tarjeta">Nada coincide con esos filtros.</p>`}
-${leyenda()}`,
+${leyenda()}
+${palabras()}`,
   );
 }
 

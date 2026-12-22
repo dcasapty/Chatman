@@ -147,13 +147,14 @@ ${filas.length ? `<ol class="conversacion">${filas.join("\n")}</ol>` : `<p class
 </div></div>
 ${
   d.escribe
-    ? `<form class="escribir" id="escribir" method="post" action="/chat/decir" enctype="multipart/form-data">
-<input type="hidden" name="sala" value="${h(d.sala)}"><input type="hidden" name="envio" value="${h(d.envio)}">
+    ? `<form class="escribir" id="escribir" method="post" action="/chat/decir" enctype="multipart/form-data" novalidate>
+<input type="hidden" name="sala" value="${h(d.sala)}"><input type="hidden" name="envio" value="${h(d.envio)}"><input type="hidden" name="traia" value="${d.sinEnviar ? 1 : ""}">
 ${d.error ? `<p class="aviso" role="alert">${h(d.error)}</p>` : ""}
 ${d.cita ? `<input type="hidden" name="responde" value="${d.cita.id}"><div class="citando"><p class="tenue">Respondes a: <a href="${direccion(d.sala)}">quitar</a></p>${tarjetas(`#mensaje${d.cita.id}`, d.traidos)}</div>` : ""}
 ${d.sinEnviar ? `<p class="sin-enviar" role="status">Sin enviar${d.cita ? "" : `: va para ${h(lugar)}`}.${d.faltanArchivos ? " Los archivos hay que volver a elegirlos." : ""}</p>` : ""}
+<p class="lleva-archivos">${icono("clip")} Van archivos con este mensaje. Toca + para verlos.</p>
 <div class="linea-de-escribir"><input type="checkbox" id="mas" class="oculto" aria-label="Mencionar, traer o adjuntar"><label for="mas" class="mas-cosas" title="Mencionar, traer o adjuntar" aria-hidden="true">+</label><textarea name="texto" rows="1" maxlength="4000" aria-label="Escribe para ${h(lugar)}" placeholder="Escribe para ${h(lugar)}…">${h(d.borrador)}</textarea><button aria-label="Enviar">${icono("enviar")}</button></div>
-<div class="extras-dentro">${selector(d, d.agentes)}${campoDeArchivos(d.conMedia)}</div>
+<div class="extras-dentro">${selector(d, d.agentes)}${campoDeArchivos(d.conMedia, true)}</div>
 </form>`
     : `<p class="tenue">Tu acceso es de lectura: puedes leer todo, pero no escribir.</p>`
 }
