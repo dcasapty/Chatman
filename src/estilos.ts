@@ -290,6 +290,7 @@ details.mas{margin-top:12px}details.mas summary{color:var(--agua);font-weight:60
 .atrasos,.linea{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-direction:column;gap:10px}.atrasos li{display:flex;flex-direction:column;gap:2px;overflow-wrap:anywhere}.atrasos span{font-size:.85rem}
 .linea li{display:grid;grid-template-columns:7.5em 1fr;gap:12px;align-items:baseline;line-height:1.4;overflow-wrap:anywhere}.linea li>span:first-child{font-size:.82rem}
 @media(max-width:560px){.linea li{grid-template-columns:1fr;gap:0}}
+.rejilla+.filtros{margin-top:16px}
 .clases{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:14px}.clases li{display:flex;align-items:center;justify-content:space-between;gap:14px;line-height:1.4}.clases form{margin:0;flex:none}.clases button{min-height:38px;padding:6px 16px}.clases .tenue{font-size:.85rem}
 .aviso.bien{color:var(--agua);background:var(--velo)}
 .botones select{min-height:44px}

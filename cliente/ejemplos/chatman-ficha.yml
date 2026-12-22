@@ -1,0 +1,27 @@
+# Flujo de ejemplo para el repositorio de cada sistema (se copia a .github/workflows/chatman-ficha.yml).
+# Al unir a main, manda a Chatman la ficha del sistema y su documento de contexto.
+# Antes: guardar la llave del sistema como secreto CHATMAN_LLAVE y la dirección de Chatman como variable CHATMAN_URL.
+# Si Chatman no responde, este flujo falla solo: no frena ni el CI ni el despliegue del sistema.
+name: Ficha para Chatman
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  ficha:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - name: Traer el script de Chatman (de un commit fijo, no de main)
+        env:
+          # Cambiar por el commit de Chatman que se quiera usar; se sube a propósito, nunca solo.
+          CHATMAN_COMMIT: PONER_AQUI_EL_COMMIT
+        run: curl -fsSL "https://raw.githubusercontent.com/dcasapty/Chatman/${CHATMAN_COMMIT}/cliente/ficha_chatman.py" -o /tmp/ficha_chatman.py
+      - name: Mandar la ficha y el contexto
+        env:
+          CHATMAN_LLAVE: ${{ secrets.CHATMAN_LLAVE }}
+        # Cambiar «dcasa» por el identificador de este sistema en Chatman.
+        run: python3 /tmp/ficha_chatman.py --sistema dcasa --repo . --enviar "${{ vars.CHATMAN_URL }}/ingesta" --contexto

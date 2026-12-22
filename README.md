@@ -23,7 +23,10 @@ receta de despliegue en [`docs/DESPLIEGUE.md`](docs/DESPLIEGUE.md). Quien vaya a
 
 | Carpeta | Qué hay |
 |---|---|
-| `src/handler.ts` | El enrutador: qué dirección atiende quién. |
+| `src/handler.ts` | El enrutador: solo decide a quién le toca. |
+| `src/http.ts` · `src/entrada.ts` · `src/ingesta_http.ts` · `src/pantallas.ts` · `src/acciones.ts` · `src/tareas.ts` | Lo común de las respuestas, entrar y salir, lo que manda cada sistema, las pantallas, los formularios y lo que corre cada hora. |
+| `src/avisos.ts` · `src/incidentes.ts` · `src/commits.ts` | Los avisos al teléfono, los incidentes de cada sistema y el juicio de un commit citado. |
+| `cliente/ejemplos/` | El flujo y la regla listos para copiar a cada repositorio hermano. |
 | `src/chat.ts` · `src/memoria.ts` · `src/media.ts` · `src/usuarios.ts` · `src/sistemas.ts` · `src/versiones.ts` · `src/oauth.ts` · `src/almacen.ts` | Las reglas de cada tema, sin nada de Cloudflare: se prueban solas. |
 | `src/mcp.ts` y `src/mcp/` | El conector: el protocolo y las herramientas, un archivo por tema. |
 | `src/registro.ts` · `src/limpiador.ts` | El lector de registros y el que quita datos de personas y llaves. |

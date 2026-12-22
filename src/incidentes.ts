@@ -4,6 +4,7 @@
  * script de la ficha). Aquí se limpia, se guarda y se cruza: lo que un sistema vivió y sus hermanas no tienen escrito
  * es justo lo que conviene que lean antes de tropezar con lo mismo.
  */
+import { enTandas } from "./almacen";
 import { limpiar } from "./limpiador";
 import { tituloLlano } from "./texto";
 
@@ -112,33 +113,49 @@ export class Incidentes {
     return lista.length;
   }
 
-  private async cruzar(lista: Incidente[]): Promise<IncidenteCruzado[]> {
+  /** Qué sistemas vigentes tienen escrita cada clave. Con pocas claves se pregunta por ellas; con muchas, se lee todo de una vez. */
+  private async quienesTienen(claves: readonly string[] | null): Promise<Map<string, Set<string>>> {
     const vigentes = new Set(this.vigentes());
-    const claves = [...new Set(lista.map((i) => i.clave))];
     const donde = new Map<string, Set<string>>();
-    for (let n = 0; n < claves.length; n += 80) {
-      const tanda = claves.slice(n, n + 80);
-      const { results } = await this.db.prepare(`SELECT clave, sistema FROM incidentes WHERE clave IN (${tanda.map(() => "?").join(",")}) LIMIT 2000`).bind(...tanda).all<{ clave: string; sistema: string }>();
-      for (const r of results) if (vigentes.has(r.sistema)) (donde.get(r.clave) ?? donde.set(r.clave, new Set()).get(r.clave)!).add(r.sistema);
+    const sumar = (filas: ReadonlyArray<{ clave: string; sistema: string }>): void => {
+      for (const r of filas) if (vigentes.has(r.sistema)) (donde.get(r.clave) ?? donde.set(r.clave, new Set()).get(r.clave)!).add(r.sistema);
+    };
+    if (claves && claves.length <= 160) {
+      for (const tanda of enTandas(claves)) {
+        sumar((await this.db.prepare(`SELECT DISTINCT clave, sistema FROM incidentes WHERE clave IN (${tanda.map(() => "?").join(",")}) LIMIT 5000`).bind(...tanda).all<{ clave: string; sistema: string }>()).results);
+      }
+    } else {
+      sumar((await this.db.prepare("SELECT DISTINCT clave, sistema FROM incidentes LIMIT 30000").all<{ clave: string; sistema: string }>()).results);
     }
+    return donde;
+  }
+
+  private async cruzar(lista: Incidente[]): Promise<IncidenteCruzado[]> {
+    const donde = await this.quienesTienen([...new Set(lista.map((i) => i.clave))]);
     return lista.map((i) => ({ ...i, tambien: [...(donde.get(i.clave) ?? [])].filter((s) => s !== i.sistema).sort() }));
   }
 
   /**
-   * Busca por palabras (todas deben estar) y por sistema. `soloDe` = los que tiene escritos un solo sistema: lo que
+   * Busca por palabras (todas deben estar) y por sistema. `soloDeUno` = los que tiene escritos un solo sistema: lo que
    * sus hermanas todavía no saben.
    */
   async buscar(f: { q?: string; sistema?: string; soloDeUno?: boolean; limite?: number }): Promise<IncidenteCruzado[]> {
-    const vigentes = this.vigentes();
-    if (!vigentes.length) return [];
-    const donde = [`sistema IN (${vigentes.map(() => "?").join(",")})`];
-    const valores: Array<string | number> = [...vigentes.slice(0, 60)];
-    if (f.sistema) (donde.push("sistema = ?"), valores.push(f.sistema));
-    for (const palabra of [...new Set(tituloLlano(f.q ?? "").split(" ").filter((p) => p.length >= 3))].slice(0, 6)) (donde.push("llano LIKE ?"), valores.push(`%${palabra}%`));
-    if (f.soloDeUno) donde.push(`clave IN (SELECT clave FROM incidentes WHERE sistema IN (${vigentes.map(() => "?").join(",")}) GROUP BY clave HAVING COUNT(DISTINCT sistema) = 1)`), valores.push(...vigentes.slice(0, 60));
+    const vigentes = this.vigentes().filter((s) => !f.sistema || s === f.sistema);
     const limite = Math.min(200, Math.max(1, Math.floor(f.limite ?? 60)));
-    const { results } = await this.db.prepare(`SELECT ${SIN_TEXTO} FROM incidentes WHERE ${donde.join(" AND ")} ORDER BY fecha DESC, id LIMIT ?`).bind(...valores, limite).all<Record<string, unknown>>();
-    return this.cruzar(results.map(aIncidente));
+    const palabras = [...new Set(tituloLlano(f.q ?? "").split(" ").filter((p) => p.length >= 3))].slice(0, 6);
+    // Para saber cuáles son «de uno solo» hay que mirar todos los que cumplen, no solo los primeros.
+    const porTanda = f.soloDeUno ? 3000 : limite;
+    const hallados: Incidente[] = [];
+    for (const tanda of enTandas(vigentes, 40)) {
+      const { results } = await this.db
+        .prepare(`SELECT ${SIN_TEXTO} FROM incidentes WHERE sistema IN (${tanda.map(() => "?").join(",")})${palabras.map(() => " AND llano LIKE ?").join("")} ORDER BY fecha DESC, id LIMIT ?`)
+        .bind(...tanda, ...palabras.map((p) => `%${p}%`), porTanda)
+        .all<Record<string, unknown>>();
+      hallados.push(...results.map(aIncidente));
+    }
+    hallados.sort((a, b) => (a.fecha === b.fecha ? a.id - b.id : a.fecha < b.fecha ? 1 : -1));
+    if (!f.soloDeUno) return this.cruzar(hallados.slice(0, limite));
+    return (await this.cruzar(hallados)).filter((i) => i.tambien.length === 0).slice(0, limite);
   }
 
   async uno(id: number): Promise<IncidenteCruzado | null> {
@@ -149,17 +166,13 @@ export class Incidentes {
 
   /** Cuántos tiene cada sistema, cuándo los mandó y cuántos son solo suyos. */
   async cuentas(): Promise<Array<{ sistema: string; total: number; solo_suyos: number; recibido: string }>> {
-    const vigentes = this.vigentes();
-    if (!vigentes.length) return [];
-    const marcas = vigentes.map(() => "?").join(",");
-    const { results } = await this.db
-      .prepare(
-        `SELECT i.sistema, COUNT(*) AS total, MAX(i.recibido) AS recibido,
-                SUM(CASE WHEN (SELECT COUNT(DISTINCT o.sistema) FROM incidentes o WHERE o.clave = i.clave AND o.sistema IN (${marcas})) = 1 THEN 1 ELSE 0 END) AS solo_suyos
-           FROM incidentes i WHERE i.sistema IN (${marcas}) GROUP BY i.sistema LIMIT 60`,
-      )
-      .bind(...vigentes, ...vigentes)
-      .all<{ sistema: string; total: number; solo_suyos: number; recibido: string }>();
-    return results;
+    const vigentes = new Set(this.vigentes());
+    const [{ results }, donde] = await Promise.all([
+      this.db.prepare("SELECT sistema, COUNT(DISTINCT clave) AS total, MAX(recibido) AS recibido FROM incidentes GROUP BY sistema LIMIT 500").all<{ sistema: string; total: number; recibido: string }>(),
+      this.quienesTienen(null),
+    ]);
+    const solos = new Map<string, number>();
+    for (const sistemas of donde.values()) if (sistemas.size === 1) for (const s of sistemas) solos.set(s, (solos.get(s) ?? 0) + 1);
+    return results.filter((r) => vigentes.has(r.sistema)).map((r) => ({ ...r, solo_suyos: solos.get(r.sistema) ?? 0 }));
   }
 }

@@ -155,9 +155,9 @@ marcar «no aplica» definitivo.
 
 ### La regla que se agrega a cada `CLAUDE.md`
 
-> Al empezar: `leer_chat` y `siguiente_mejora`.
-> Antes de arreglar una falla o construir algo nuevo: `buscar_arreglo` en Chatman. Si ya existe, se parte de ahí.
-> Al terminar: `registrar_arreglo`, `cerrar_sesion`, y si sirve a las demás, `proponer_para_los_demas`.
+> La regla, con los nombres de las herramientas que de verdad existen, está lista para copiar en
+> `cliente/ejemplos/REGLA_PARA_CLAUDE_MD.md`. En resumen: al empezar `mis_pendientes`; antes de tocar una pieza
+> `antes_de_empezar`; antes de desplegar `buscar_incidentes`; al terminar `registrar_leccion`.
 > Si Chatman no responde, se sigue trabajando y se registra después: Chatman nunca frena una sesión.
 
 ## 6. Los agentes: crearlos, nombrarlos y quitarles la llave
@@ -470,12 +470,11 @@ de un error por su firma.
 
 **Lo que queda anotado, sin hacer**
 
-- Chatman no comprueba que un commit citado exista (no entra a los repositorios).
+- ~~Chatman no comprueba que un commit citado exista.~~ Cerrado a medias el 2026-12-22: lo compara con los commits que llegaron en las fichas.
 - Los registros no se traen solos de GitHub ni de Cloudflare: los pasa el agente.
-- Quien escribe en el chat se guarda por su nombre; falta guardarlo por su número para que un cambio de nombre no confunda.
+- ~~Quien escribe se guarda por su nombre.~~ Cerrado el 2026-12-22 sin migración: un nombre no se puede cambiar ni volver a usar (ni el de un agente sin acceso), así que el nombre es la identidad. Lo comprueba una prueba.
 - Una llave de solo lectura lee todo lo de todos los sistemas (es lo decidido: la IA se ve entre sí).
-- `handler.ts` sigue siendo largo; partirlo por pantallas es el siguiente orden pendiente.
-- Avisos al teléfono. (La entrada desde claude.ai ya está: ver «Entrada con inicio de sesión».)
+- ~~`handler.ts` largo~~ y ~~avisos al teléfono~~: hechos el 2026-12-22 (ver «Cierre de la construcción»).
 
 ## Sistemas desde el panel (2026-12-22)
 
@@ -509,3 +508,27 @@ Pedido del dueño: «Pantalla de Versiones». Construida y probada en local (11 
   a los repositorios. Se muestra lo que sí se sabe: lo recibido por ficha frente a lo que está en vivo.
 - Pendiente para que sirva de verdad: que Baby Caleb y MidaPTY tengan su dirección de salud en Sistemas, y que cada
   repositorio mande su ficha solo al unir a `main`.
+
+## Cierre de la construcción (2026-12-22)
+
+Pedido del dueño: «continúa con todo hasta el final». Se construyó lo que quedaba; **no se desplegó nada**.
+
+- **Avisos al teléfono** por Telegram: seis clases, cada cosa una sola vez, tope por pasada, pantalla propia
+  (`src/avisos.ts`, `docs/COMUNICACION.md`).
+- **Incidentes de cada sistema**: el script manda `docs/CONTEXTO_AGENTICO.md` partido; Chatman lo cruza y dice cuáles
+  tiene un solo sistema (`src/incidentes.ts`). Con los tres documentos reales, en local: D'CASA 75 secciones (38 solo
+  suyas), Baby Caleb 58 (20) y MidaPTY 43 (3).
+- **Commit citado**: se compara con los de las fichas (`src/commits.ts`).
+- **Sistema archivado**: lo que escribió conserva su nombre, con la marca «(archivado)».
+- **El enrutador partido en siete** archivos por tema; `handler.ts` solo decide a quién le toca.
+- **Listo para copiar, sin poner**: el flujo y la regla para los repositorios hermanos (`cliente/ejemplos/`).
+
+**Lo que queda, y por qué no se hizo aquí**
+
+- **Desplegar.** Pide el «sí» del dueño y sus secretos (`docs/DESPLIEGUE.md`).
+- **Probar con lo real**: Google, R2, claude.ai, Telegram y la salud de los sistemas solo se probaron con dobles.
+- **Poner el flujo y la regla en D'CASA, Baby Caleb y MidaPTY.** Sin dirección de Chatman no tienen a dónde mandar.
+- **La dirección de salud de Baby Caleb y MidaPTY** se escribe en Sistemas cuando estén en vivo.
+- **Traer solos los registros de GitHub y Cloudflare**: pediría darle a Chatman acceso a cada cuenta; hoy no entra a ninguna, a propósito.
+- **Búsqueda por significado** y la **pantalla para escribir alias y «no aplica»**: siguen en la etapa 4.
+- **Reordenar el Inicio** a gusto de cada persona.

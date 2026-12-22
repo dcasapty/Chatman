@@ -66,8 +66,13 @@
 En cada repositorio hermano se guarda su llave como secreto `CHATMAN_LLAVE` y un flujo corre, al unir a `main`:
 
 ```bash
-python3 ficha_chatman.py --sistema dcasa --repo . --enviar https://<la-dirección>/ingesta
+python3 ficha_chatman.py --sistema dcasa --repo . --enviar https://<la-dirección>/ingesta --contexto
 ```
+
+Con `--contexto` manda también `docs/CONTEXTO_AGENTICO.md`, partido por incidentes. El flujo completo, listo para
+copiar, está en `cliente/ejemplos/chatman-ficha.yml`, y la regla para el `CLAUDE.md` de cada sistema en
+`cliente/ejemplos/REGLA_PARA_CLAUDE_MD.md`. **Ninguno de los dos está puesto todavía en los repositorios hermanos:**
+se ponen cuando Chatman tenga dirección.
 
 El script es `cliente/ficha_chatman.py` de este repositorio, tomado **de un commit fijo** (no de `main`): así hay una
 sola copia y un cambio aquí no altera el CI de un sistema sin que alguien lo decida. El paso lleva
@@ -101,11 +106,11 @@ Las claves locales van en `.dev.vars` (que Git ignora): `SECRETO_SESION=…`, `C
 
 - «No aplica» y los alias existen en la base y en la comparación, pero aún no hay pantalla para escribirlos.
 - La salud en vivo solo se lee de los sistemas que tengan `salud_url`.
-- Los agentes entran con su llave en la cabecera; la entrada por inicio de sesión que pide claude.ai está pendiente.
+- Los registros de GitHub o de Cloudflare no se traen solos: los pasa el agente.
 
 ## Migraciones
 
-Son ocho, en orden (`migrations/0001` a `0008`). La 0008 guarda los despliegues que Chatman va viendo. La 0007 crea la entrada con inicio de sesión (no pide secretos nuevos). La 0006 crea el registro de sistemas. La 0004 crea la memoria y la 0005 el buscador del chat; las dos usan
+Son diez, en orden (`migrations/0001` a `0010`). La 0010 guarda los incidentes de cada sistema y la 0009 los avisos al teléfono. La 0008 guarda los despliegues que Chatman va viendo. La 0007 crea la entrada con inicio de sesión (no pide secretos nuevos). La 0006 crea el registro de sistemas. La 0004 crea la memoria y la 0005 el buscador del chat; las dos usan
 el buscador de texto de la base (FTS5), que D1 trae. Se aplican con el mismo comando del paso 2 cada vez que haya una
 nueva: las ya aplicadas no se repiten.
 
@@ -139,3 +144,25 @@ La primera vez, la persona dueña entra con Google usando ese correo y su cuenta
 No hay nada que configurar en Cloudflare. En claude.ai: Ajustes › Conectores › agregar un conector personalizado y
 pegar `https://<chatman>/mcp`. Lo demás pasa en pantalla (entrar, elegir el agente, aprobar). Se corta en
 Agentes. Es lo primero que hay que probar con el claude.ai real: hasta ahora solo se probó con un cliente de prueba.
+
+## Avisos al teléfono (opcional, después de desplegar)
+
+Sin esto Chatman funciona igual; solo no manda avisos.
+
+1. En Telegram, hablar con **@BotFather**, escribir `/newbot` y seguir los pasos. Entrega la clave del bot.
+2. Escribirle cualquier mensaje al bot nuevo (un bot no puede escribirle a quien nunca le habló).
+3. Guardar los dos secretos. Cada comando pide el valor en la terminal: **no se pega en ningún chat ni archivo**.
+
+   ```bash
+   npx wrangler secret put TELEGRAM_TOKEN
+   ```
+
+   ```bash
+   npx wrangler secret put TELEGRAM_CHAT_ID
+   ```
+
+   El número del chat se ve abriendo en el navegador `https://api.telegram.org/bot<la-clave>/getUpdates` después del
+   paso 2: es el `id` que aparece dentro de `chat`.
+4. Poner en `wrangler.jsonc`, en `vars`, `URL_PUBLICA` con la dirección del panel (`https://…`, sin barra final): así
+   los avisos de cada hora llevan su enlace. No es secreto.
+5. En el panel: Ajustes › Avisos al teléfono › «Mandar un aviso de prueba».

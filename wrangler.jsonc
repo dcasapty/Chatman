@@ -28,6 +28,8 @@
   //   GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET   para «Entrar con Google»
   //   DUENO_CORREO             el correo de Google de la primera persona dueña
   //   LLAVE_INGESTA_<ID>       una por sistema, en mayúsculas (LLAVE_INGESTA_DCASA…), de 24 letras o más
+  //   TELEGRAM_TOKEN / TELEGRAM_CHAT_ID   opcionales: el bot que manda los avisos al teléfono
+  // Y un valor no secreto opcional en «vars»: URL_PUBLICA (https://…), para el enlace de los avisos de cada hora.
   "vars": {
     "APP_VERSION": "etapa-2",
     // Los sistemas hermanos. "salud_url" vacío = todavía no se vigila en vivo.

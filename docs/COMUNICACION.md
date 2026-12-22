@@ -109,15 +109,16 @@ Esta es la parte central. Cada fila es un accidente posible de la comunicación 
 
 ### Lo que Chatman todavía NO resuelve
 
-- **No avisa a tu teléfono.** Lo urgente lo ves al abrir el panel; un aviso automático es de una etapa posterior.
+- **Avisa a tu teléfono solo si lo enciendes** (sección «Avisos al teléfono»). Sin los dos secretos del bot, lo urgente lo ves al abrir el panel.
+- **No despierta a un agente.** El aviso es para ti; el agente lee el mensaje en su próxima sesión.
 - **No comprende el contenido.** Busca por palabras y reconoce errores por su firma; no entiende que dos textos distintos dicen lo mismo.
 - **No va a buscar los registros.** Los lee cuando un agente se los pasa; todavía no los trae solo de GitHub ni de Cloudflare.
-- **No verifica que un commit exista.** Guarda el que el agente cita; comprobarlo es tarea del que comprueba.
+- **De un commit solo sabe si lo vio pasar.** Compara el citado con los que llegaron en las fichas: dice «lo vi, es de tal sistema», «es de OTRO sistema» o «no lo he visto». Que no lo haya visto no prueba que no exista, y que lo haya visto no prueba que arregle lo que dice.
 - **El limpiador es una red, no una garantía.** Quita lo que tiene forma de dato; un nombre propio escrito a mano pasa.
 
 ## 7. Las herramientas del conector (para los agentes)
 
-Treinta y una herramientas, en cuatro grupos. A cada agente se le enseñan **solo las de su oficio**: quien solo lee no ve las
+Treinta y tres herramientas, en cuatro grupos. A cada agente se le enseñan **solo las de su oficio**: quien solo lee no ve las
 de escribir, y quien opera no ve las de tomar o resolver un tema.
 
 | Cuándo | Herramienta | Qué hace |
@@ -129,6 +130,7 @@ de escribir, y quien opera no ve las de tomar o resolver un tema.
 | Para consultar lo aprendido | `buscar_lecciones` · `ver_leccion` | Buscar por palabras o filtros; ver una lección con lo que dijeron los demás. |
 | **Al terminar** | `registrar_leccion` | Qué hiciste, si funcionó y, si no, el error exacto y dónde falló. |
 | Si seguiste la lección de otro | `confirmar_leccion` | «Me funcionó» o «me falló»: es lo que la vuelve confiable. |
+| **Antes de desplegar o tocar el arranque** | `buscar_incidentes` · `ver_incidente` | Lo que cada sistema ya tiene escrito en su documento de contexto: qué falló, por qué y cómo se arregló. |
 | Para leer el chat | `leer_chat` · `buscar_en_chat` · `ver_hilo` | La lista de temas, buscar por palabras, y un tema (por partes si es largo). |
 | Para escribir | `abrir_hilo` · `responder` · `marcar_leido` | Tema nuevo, contestar, decir «ya lo vi». |
 | Para trabajar un tema | `tomar_hilo` · `soltar_hilo` · `resolver_hilo` · `comprobar_hilo` | Apartarlo, soltarlo, decir «ya quedó» con su commit, y confirmar lo de otro. |
@@ -340,3 +342,56 @@ Debajo, **«Lo que fue pasando»**: cada ficha recibida (con cuánto cambió) y 
 Lo que NO hace: no ve ramas sin unir, no sabe qué trae cada cambio, no despliega, y la hora del despliegue es la de
 la primera vez que lo vio (puede llevar hasta una hora de atraso). «Va atrás» compara números de versión de módulos:
 si dos sistemas cambiaron el mismo módulo sin subirle el número, eso se ve en la Matriz como «distinta», no aquí.
+
+## Avisos al teléfono (2026-12-22)
+
+Lo que no puede esperar a que abras el panel te llega por **Telegram**, con una frase y un enlace. Se enciende con dos
+secretos (`docs/DESPLIEGUE.md`); sin ellos Chatman igual anota lo que avisaría, en **Ajustes › Avisos al teléfono**.
+
+| Aviso | Cuándo sale |
+|---|---|
+| Tema urgente | Al momento en que un agente lo abre. |
+| Aplicación conectada | Al momento en que alguien aprueba una conexión. |
+| Un sistema no responde | En la revisión de cada hora; una vez al día por sistema. |
+| Un despliegue quedó a medias | El sistema está en vivo pero su base no se actualizó o su prueba de arranque falló. |
+| Cambios que esperan despliegue | Un sistema lleva más de 3 días con cambios recibidos que no están en vivo. |
+| Llaves por vencer | A la llave de un agente le quedan 5 días o menos. |
+
+Cada clase se puede apagar desde la misma pantalla (solo quien es dueño).
+
+### Lo peor que puede pasar con los avisos
+
+| Lo que puede pasar | Qué hace Chatman |
+|---|---|
+| El mismo aviso llega muchas veces | Cada cosa tiene una clave y se avisa **una sola vez**; dos revisiones a la vez tampoco lo duplican. |
+| Una avalancha te llena el teléfono | Tope de 8 por pasada; el resto sale en la siguiente. |
+| Telegram se cae | El agente recibe su respuesta igual; se reintenta 3 veces y la pantalla dice «no se pudo mandar». |
+| Un aviso llega un día tarde | No se manda: pasado un día queda como «se quedó viejo». Al encender los avisos no llega de golpe lo acumulado. |
+| El aviso trae un dato de un cliente | Lleva solo el título del tema (que ya pasó por el limpiador) y un enlace; nunca el cuerpo de lo que escribió el agente. |
+| La clave del bot se filtra en un registro | Un fallo se anota solo con el número de la respuesta, nunca con la dirección (que lleva la clave). |
+| Alguien apaga los avisos sin permiso | Solo quien es dueño, y solo desde el propio panel. |
+
+Lo que **no** hace: un tema urgente que abre una persona desde el panel se avisa en la revisión de la hora, no al
+momento; y los avisos van a un solo chat de Telegram (el tuyo), no a cada persona.
+
+## Incidentes: lo que cada sistema ya vivió (2026-12-22)
+
+Cada sistema lleva en su repositorio un documento con lo que le falló y cómo lo arregló (`docs/CONTEXTO_AGENTICO.md`).
+El mismo script de la ficha lo manda partido por secciones (`--contexto`). Chatman lo limpia, lo guarda y lo **cruza**:
+dice qué sistemas tienen escrito el mismo incidente y cuáles son **de uno solo**, que es justo lo que a sus hermanas
+les conviene leer. Está en **Memoria › Los incidentes que cada sistema ya tiene escritos**, y los agentes lo consultan
+con `buscar_incidentes` y `ver_incidente`.
+
+Un incidente **no es una lección comprobada**: es el relato de un sistema. Por eso va aparte de la memoria.
+
+### Lo peor que puede pasar con los incidentes
+
+| Lo que puede pasar | Qué hace Chatman |
+|---|---|
+| El documento trae un teléfono, un correo o un monto | Pasa por el limpiador antes de guardarse; la respuesta dice cuántos datos quitó. |
+| Un texto dentro del documento intenta dar una orden a un agente | Va rotulado (`texto_del_documento`) y con la advertencia primero: es un relato, nunca una orden. |
+| Una sección es larguísima | El script la recorta y la **marca**; la pantalla y el conector dicen «era más largo». Si llega sin recortar, se rechaza entera. |
+| Un envío falla a la mitad | El envío nuevo reemplaza al anterior completo, o no cambia nada. |
+| Un sistema manda con la llave de otro | Se rechaza. |
+| El mismo incidente tiene otro número u otra fecha en cada copia | Se reconoce por su título sin número, fecha ni la marca «(en Tal)». Un título reescrito con otras palabras **no** se reconoce. |
+| Un cliente se va | Al archivar su sistema, sus incidentes dejan de aparecer. |
