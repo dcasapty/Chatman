@@ -1,6 +1,7 @@
 # Chatman — plan de diseño
 
-> Estado: **comparación, chat, personas, archivos y memoria construidos y probados en local (2026-12-21); nada desplegado.**
+> Estado: **comparación, chat, personas, archivos y memoria construidos y en vivo desde el 2026-12-22.** Falta probar con lo
+> real: Google, claude.ai, Telegram, archivos en R2 y las fichas de los sistemas.
 > Este repositorio es **público** (decisión del 2026-12-21): aquí no van claves, datos de clientes ni el detalle de incidentes.
 
 ## 1. Qué es, en una frase
@@ -533,7 +534,7 @@ Pedido del dueño: «continúa con todo hasta el final». Se construyó lo que q
 
 **Lo que queda, y por qué no se hizo aquí**
 
-- **Desplegar.** Pide el «sí» del dueño y sus secretos (`docs/DESPLIEGUE.md`).
+- ~~**Desplegar.**~~ Hecho el 2026-12-22 con el botón. Cada despliegue nuevo sigue pidiendo el «sí» del dueño.
 - **Probar con lo real**: Google, R2, claude.ai, Telegram y la salud de los sistemas solo se probaron con dobles.
 - **Poner el flujo y la regla en D'CASA, Baby Caleb y MidaPTY.** Sin dirección de Chatman no tienen a dónde mandar.
 - **La dirección de salud de Baby Caleb y MidaPTY** se escribe en Sistemas cuando estén en vivo.

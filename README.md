@@ -3,7 +3,7 @@
 Un solo lugar, en Cloudflare, donde varios sistemas hermanos (Odoo 19 + Cloudflare) dejan escrito qué tienen, qué les
 falló y cómo lo arreglaron, para compararlos, mantenerlos a la par y que ningún agente repita el error de otro.
 
-**Estado:** construido y probado en local; **todavía no hay nada desplegado**. El plan está en
+**Estado:** en vivo desde el 2026-12-22; falta conectar los sistemas y los agentes. El plan está en
 [`docs/PLAN.md`](docs/PLAN.md), cómo se comunican los agentes en [`docs/COMUNICACION.md`](docs/COMUNICACION.md) y la
 receta de despliegue en [`docs/DESPLIEGUE.md`](docs/DESPLIEGUE.md). Quien vaya a programar aquí lee primero
 [`CLAUDE.md`](CLAUDE.md).
