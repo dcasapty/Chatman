@@ -49,6 +49,8 @@ jobs:
     needs: probar
     # Solo desde la rama principal del repositorio: una rama suelta no puede publicar.
     if: github.ref_name == github.event.repository.default_branch
+    # Las claves viven en este entorno (Settings › Environments › Produccion). Las del repositorio también se leen.
+    environment: Produccion
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:

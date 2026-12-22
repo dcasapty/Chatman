@@ -66,3 +66,8 @@ Las trampas ya pisadas en este repositorio, con su causa y su arreglo. Se agrega
 - **La mención guarda el número del agente, no su nombre**, y el texto escrito para pintarla en su sitio.
 - **Se cuelga del mensaje dentro del mismo lote** (`MAX(id)` justo después de insertarlo): no hay mensaje sin su aviso.
 - **Un nombre que empieza igual que varios** («@Claude») no se resuelve solo: avisar al equivocado es peor que preguntar.
+
+## Las claves del despliegue estaban en un entorno (2026-12-22)
+
+- **Un secreto guardado en un entorno de GitHub no lo ve un trabajo que no nombra ese entorno**: llega vacío, sin error. El
+  dueño creó `Produccion` y guardó ahí las tres claves; `desplegar.yml` ahora lleva `environment: Produccion` y una prueba lo exige.

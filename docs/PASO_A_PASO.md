@@ -10,6 +10,7 @@ complica en una pantalla, se le puede pedir ayuda a Claude en Chrome.
 En Cloudflare: tu perfil (arriba a la derecha) › **API Tokens** › **Create Token** › **Create Custom Token**.
 
 - Nombre: `Desplegar Chatman`.
+- Si la pantalla muestra *Policies*: **Start from scratch › Start with an Account policy**.
 - Permisos, los tres de tipo **Account** y con **Edit**: `Workers Scripts`, `D1`, `Workers R2 Storage`.
 - *Account Resources*: solo tu cuenta.
 
@@ -18,7 +19,8 @@ en **Workers & Pages**, a la derecha.
 
 ### 2. Guardar tres secretos en GitHub
 
-En el repositorio **Chatman**: **Settings › Secrets and variables › Actions › New repository secret**.
+En el repositorio **Chatman**: **Settings › Environments › Produccion › Add environment secret**. (Si el entorno no
+existe: *New environment*, con ese nombre exacto.)
 
 | Nombre | Qué va |
 |---|---|
@@ -62,7 +64,7 @@ Un asistente que no sea Claude entra con la llave que muestra el panel al crearl
 
 ## Parte 4. Opcional, cuando quieras
 
-Todos son secretos del repositorio **Chatman**. Después de ponerlos se vuelve a correr **desplegar**.
+Todos son secretos del entorno **Produccion** de Chatman (el mismo lugar del paso 2). Después de ponerlos se vuelve a correr **desplegar**.
 
 - **Entrar con Google:** `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` y `DUENO_CORREO` (tu correo de Google). Se sacan en
   Google Cloud › Credenciales › ID de cliente de OAuth, tipo aplicación web, con la dirección de vuelta
