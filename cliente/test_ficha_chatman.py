@@ -130,5 +130,55 @@ class TestFicha(unittest.TestCase):
         self.assertEqual(fc.main(['--sistema', 'zeta', '--repo', self.repo, '--enviar', 'https://chatman.invalid/ingesta']), 2)
 
 
+class Contexto(unittest.TestCase):
+    DOC = """# Contexto
+
+Intro general.
+
+## Reglas que salen de todo esto
+
+""" + ("1. Nunca desplegar sin mirar la base. " * 12) + """
+
+## Incidentes
+
+Dos líneas de introducción.
+
+### 1. 2026-01-02 · El arranque falló tras actualizar
+
+Qué pasó y cómo se arregló.
+
+```
+## esto es un registro, no un título
+### tampoco
+```
+
+### 2. 2026-01-05 · Texto muy largo
+
+""" + ("x" * 9000) + "\n"
+
+    def test_parte_por_titulos_sin_confundir_el_codigo(self):
+        lista = fc.partir_contexto(self.DOC)
+        self.assertEqual([i['titulo'] for i in lista], [
+            'Reglas que salen de todo esto', '1. 2026-01-02 · El arranque falló tras actualizar', '2. 2026-01-05 · Texto muy largo'])
+        self.assertEqual(lista[1]['seccion'], 'Incidentes')
+        self.assertIn('## esto es un registro', lista[1]['texto'])
+
+    def test_lo_largo_se_recorta_y_se_marca(self):
+        lista = fc.partir_contexto(self.DOC)
+        self.assertFalse(lista[1]['cortado'])
+        self.assertTrue(lista[2]['cortado'])
+        self.assertEqual(len(lista[2]['texto']), fc.MAX_TEXTO_DE_INCIDENTE)
+
+    def test_sin_documento_no_hay_contexto(self):
+        with tempfile.TemporaryDirectory() as repo:
+            self.assertIsNone(fc.armar_contexto('zeta', repo))
+            os.makedirs(os.path.join(repo, 'docs'))
+            with open(os.path.join(repo, fc.DOCUMENTO_DE_CONTEXTO), 'w', encoding='utf-8') as f:
+                f.write(self.DOC)
+            contexto = fc.armar_contexto('zeta', repo)
+            self.assertEqual(contexto['contexto_version'], 1)
+            self.assertEqual(len(contexto['incidentes']), 3)
+
+
 if __name__ == '__main__':
     unittest.main()

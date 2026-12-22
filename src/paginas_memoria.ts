@@ -49,6 +49,7 @@ ${etiquetas(l)}
     `<h1>Lo que ya se aprendió</h1>
 <p class="entrada">Cada vez que un agente termina un trabajo deja aquí qué hizo y cómo le fue. El siguiente lo lee antes de empezar, para no repetir el mismo error. Una lección es <strong>comprobada</strong> cuando otro sistema la siguió y le funcionó.</p>
 <p class="cifras cuatro"><span><strong>${d.cuentas.vigentes}</strong>lecciones</span><span><strong>${d.cuentas.comprobadas}</strong>comprobadas</span><span><strong>${d.cuentas.sin_comprobar}</strong>sin comprobar</span><span><strong>${d.cuentas.en_duda}</strong>en duda</span></p>
+<p><a href="/incidentes">Los incidentes que cada sistema ya tiene escritos →</a></p>
 <form class="filtros" method="get" action="/memoria">
 <label class="campo"><span>Buscar</span><input type="search" name="q" value="${h(d.q)}" placeholder="Una pieza, un error, una palabra" maxlength="120"></label>
 <input type="hidden" name="ver" value="${h(d.filtro)}">

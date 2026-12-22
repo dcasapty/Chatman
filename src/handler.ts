@@ -10,6 +10,8 @@ import { paginaLeccion, paginaMemoria } from "./paginas_memoria";
 import { paginaAgentes, paginaChat, paginaHilo } from "./paginas_chat";
 import { paginaSistemas } from "./paginas_sistemas";
 import type { Puerta } from "./oauth";
+import { ContextoInvalido, leerContexto, type Incidentes } from "./incidentes";
+import { paginaIncidente, paginaIncidentes } from "./paginas_incidentes";
 import { candidatos, type Avisador, type Avisos } from "./avisos";
 import { paginaAvisos } from "./paginas_avisos";
 import { paginaVersiones } from "./paginas_versiones";
@@ -63,6 +65,7 @@ export interface Deps {
   version: string;
   traer: typeof fetch;
   avisos: Avisos;
+  incidentes: Incidentes;
   /** Quien manda los avisos al teléfono (hoy, un bot de Telegram). Sin él, los avisos solo quedan anotados. */
   avisador?: Avisador;
   /** La dirección pública del panel, para poner el enlace en el aviso cuando no hay una visita de donde sacarla. */
@@ -102,7 +105,8 @@ function esTipo(valor: string | null): valor is Tipo {
 
 // ------------------------------------------------------------------ Ingesta
 
-async function ingesta(peticion: Request, idSistema: string, deps: Deps): Promise<Response> {
+/** La parte común de lo que manda un sistema: su llave, el tope de tamaño y que sea JSON. */
+async function loQueManda(peticion: Request, idSistema: string, deps: Deps): Promise<{ sistema: Sistema; dato: unknown } | Response> {
   if (peticion.method !== "POST") return json({ error: "Se envía con POST." }, 405);
   const sistema = deps.sistemas.find((s) => s.id === idSistema);
   const cabecera = peticion.headers.get("Authorization") ?? "";
@@ -113,15 +117,36 @@ async function ingesta(peticion: Request, idSistema: string, deps: Deps): Promis
   // Misma respuesta si el sistema no existe, si está archivado o si la llave no es: no se dan pistas.
   if (!sistema || !vale) return json({ error: "Llave no válida." }, 401);
 
-  if (Number(peticion.headers.get("Content-Length") ?? "0") > MAX_BYTES_FICHA) return json({ error: "La ficha es demasiado grande." }, 413);
+  if (Number(peticion.headers.get("Content-Length") ?? "0") > MAX_BYTES_FICHA) return json({ error: "Lo enviado es demasiado grande." }, 413);
   const texto = await peticion.text();
-  if (texto.length > MAX_BYTES_FICHA) return json({ error: "La ficha es demasiado grande." }, 413);
-  let dato: unknown;
+  if (texto.length > MAX_BYTES_FICHA) return json({ error: "Lo enviado es demasiado grande." }, 413);
   try {
-    dato = JSON.parse(texto);
+    return { sistema, dato: JSON.parse(texto) };
   } catch {
-    return json({ error: "La ficha no es JSON." }, 400);
+    return json({ error: "Lo enviado no es JSON." }, 400);
   }
+}
+
+/** El documento de contexto de un sistema, partido por secciones. Reemplaza lo que ese sistema había mandado. */
+async function ingestaDeContexto(peticion: Request, idSistema: string, deps: Deps): Promise<Response> {
+  const llegada = await loQueManda(peticion, idSistema, deps);
+  if (llegada instanceof Response) return llegada;
+  let contexto;
+  try {
+    contexto = leerContexto(llegada.dato);
+  } catch (error) {
+    if (error instanceof ContextoInvalido) return json({ error: error.message }, 400);
+    throw error;
+  }
+  if (contexto.sistema !== llegada.sistema.id) return json({ error: "El contexto dice ser de otro sistema." }, 400);
+  const guardados = await deps.incidentes.guardar(llegada.sistema.id, contexto.commit, contexto.incidentes, deps.ahora());
+  return json({ ok: true, sistema: llegada.sistema.id, incidentes: guardados, quitados: contexto.quitados });
+}
+
+async function ingesta(peticion: Request, idSistema: string, deps: Deps): Promise<Response> {
+  const llegada = await loQueManda(peticion, idSistema, deps);
+  if (llegada instanceof Response) return llegada;
+  const { sistema, dato } = llegada;
   let ficha;
   try {
     ficha = leerFicha(dato);
@@ -299,6 +324,15 @@ async function matriz(url: URL, deps: Deps): Promise<Response> {
       categoria: (p.get("categoria") ?? "").slice(0, 40),
     }),
   );
+}
+
+async function verIncidentes(url: URL, deps: Deps): Promise<Response> {
+  const q = (url.searchParams.get("q") ?? "").trim().slice(0, 120);
+  const pedido = url.searchParams.get("sistema") ?? "";
+  const sistema = deps.sistemas.some((s) => s.id === pedido) ? pedido : "";
+  const solo = url.searchParams.get("solo") === "1";
+  const [lista, cuentas] = await Promise.all([deps.incidentes.buscar({ q, sistema, soloDeUno: solo, limite: 81 }), deps.incidentes.cuentas()]);
+  return html(paginaIncidentes({ sistemas: deps.sistemas, lista: lista.slice(0, 80), hayMas: lista.length > 80, cuentas, q, sistema, solo, ahora: deps.ahora() }));
 }
 
 async function verAvisos(deps: Deps, yo: Persona, extra: { aviso?: string; error?: string } = {}): Promise<Response> {
@@ -655,6 +689,8 @@ export async function atender(peticion: Request, base: Deps): Promise<Response> 
   if (ruta === "/robots.txt") return new Response("User-agent: *\nDisallow: /\n", { headers: { "Content-Type": "text/plain; charset=utf-8" } });
   const coincide = /^\/ingesta\/([a-z][a-z0-9_]{0,29})$/.exec(ruta);
   if (coincide) return ingesta(peticion, coincide[1], deps);
+  const deContexto = /^\/ingesta\/([a-z][a-z0-9_]{0,29})\/contexto$/.exec(ruta);
+  if (deContexto) return ingestaDeContexto(peticion, deContexto[1], deps);
   // Los agentes entran por aquí, cada uno con su llave o con su inicio de sesión. No usa la sesión del panel.
   if (ruta === "/mcp") {
     const respuesta = await atenderMcp(peticion, deps);
@@ -713,6 +749,11 @@ async function pantalla(ruta: string, url: URL, deps: Deps, yo: Persona): Promis
   if (ruta === "/memoria/leccion") return verLeccion(Number(url.searchParams.get("id")), deps, yo);
   if (ruta === "/ajustes") return verAjustes(deps, yo);
   if (ruta === "/avisos") return verAvisos(deps, yo);
+  if (ruta === "/incidentes") return verIncidentes(url, deps);
+  if (ruta === "/incidentes/ver") {
+    const [uno, cuentas] = await Promise.all([deps.incidentes.uno(Number(url.searchParams.get("id"))), deps.incidentes.cuentas()]);
+    return uno ? html(paginaIncidente(uno, deps.sistemas, cuentas.map((c) => c.sistema), deps.ahora())) : html(paginaNoEncontrada(), 404);
+  }
   return html(paginaNoEncontrada(), 404);
 }
 

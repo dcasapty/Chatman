@@ -233,12 +233,59 @@ def armar_ficha(sistema, repo, ahora=None):
     }
 
 
-def enviar(ficha, url, llave):
+CONTEXTO_VERSION = 1
+MAX_TEXTO_DE_INCIDENTE = 8000
+MAX_INCIDENTES = 500
+DOCUMENTO_DE_CONTEXTO = os.path.join('docs', 'CONTEXTO_AGENTICO.md')
+
+
+def partir_contexto(texto):
+    """Parte el documento de contexto por sus títulos. Cada «###» es un incidente; un «##» sin «###» dentro (o con
+    una introducción larga) también lo es. Lo que pasa del tope se recorta y se marca: nada se corta en silencio."""
+    incidentes = []
+    seccion, titulo, lineas, dentro_de_codigo = '', '', [], False
+
+    def cerrar():
+        cuerpo = '\n'.join(lineas).strip()
+        # Una introducción de dos líneas bajo un «##» que solo agrupa no es un incidente.
+        if titulo and cuerpo and (titulo != seccion or len(cuerpo) >= 200):
+            cortado = len(cuerpo) > MAX_TEXTO_DE_INCIDENTE
+            incidentes.append({'seccion': '' if titulo == seccion else seccion, 'titulo': titulo[:240],
+                               'texto': cuerpo[:MAX_TEXTO_DE_INCIDENTE], 'cortado': cortado})
+
+    for linea in texto.splitlines():
+        if linea.lstrip().startswith('```'):
+            dentro_de_codigo = not dentro_de_codigo
+        if not dentro_de_codigo and linea.startswith('## '):
+            cerrar()
+            seccion = titulo = linea[3:].strip()
+            lineas = []
+        elif not dentro_de_codigo and linea.startswith('### '):
+            cerrar()
+            titulo, lineas = linea[4:].strip(), []
+        else:
+            lineas.append(linea)
+    cerrar()
+    return incidentes
+
+
+def armar_contexto(sistema, repo):
+    """El documento de contexto del sistema, partido. Devuelve ``None`` si el repositorio no lo tiene."""
+    ruta = os.path.join(repo, DOCUMENTO_DE_CONTEXTO)
+    if not os.path.isfile(ruta):
+        return None
+    with open(ruta, encoding='utf-8', errors='replace') as f:
+        incidentes = partir_contexto(f.read())
+    return {'contexto_version': CONTEXTO_VERSION, 'sistema': sistema, 'commit': leer_commit(repo)['sha'],
+            'incidentes': incidentes[:MAX_INCIDENTES], 'sobraron': max(0, len(incidentes) - MAX_INCIDENTES)}
+
+
+def enviar(ficha, url, llave, sufijo=''):
     """POST de la ficha. Devuelve ``(código HTTP, texto de la respuesta)``. La llave va en la cabecera, nunca en
     la dirección ni en un registro."""
     cuerpo = json.dumps(ficha, ensure_ascii=False, separators=(',', ':')).encode('utf-8')
     # La dirección lleva el sistema al final (/ingesta/dcasa): Chatman comprueba la llave antes de leer el cuerpo.
-    destino = url.rstrip('/') + '/' + urllib.parse.quote(ficha['sistema'], safe='')
+    destino = url.rstrip('/') + '/' + urllib.parse.quote(ficha['sistema'], safe='') + sufijo
     peticion = urllib.request.Request(destino, data=cuerpo, method='POST', headers={
         'Content-Type': 'application/json; charset=utf-8',
         'Authorization': f'Bearer {llave}',
@@ -257,6 +304,8 @@ def main(argumentos=None):
     lector.add_argument('--repo', default='.', help='Raíz del repositorio del sistema.')
     lector.add_argument('--salida', help='Archivo donde guardar la ficha (JSON).')
     lector.add_argument('--enviar', help='Dirección de /ingesta de Chatman. La llave se lee de CHATMAN_LLAVE.')
+    lector.add_argument('--contexto', action='store_true',
+                        help='Manda también docs/CONTEXTO_AGENTICO.md, partido por incidentes.')
     opciones = lector.parse_args(argumentos)
 
     ficha = armar_ficha(opciones.sistema, os.path.abspath(opciones.repo))
@@ -272,7 +321,19 @@ def main(argumentos=None):
             return 2
         codigo, texto = enviar(ficha, opciones.enviar, llave)
         print(f'Chatman respondió {codigo}: {texto}')
-        return 0 if 200 <= codigo < 300 else 1
+        if not 200 <= codigo < 300:
+            return 1
+        if opciones.contexto:
+            contexto = armar_contexto(opciones.sistema, os.path.abspath(opciones.repo))
+            if contexto is None:
+                print(f'Este repositorio no tiene {DOCUMENTO_DE_CONTEXTO}: no se manda contexto.')
+                return 0
+            if contexto['sobraron']:
+                print(f"Ojo: el documento tiene {contexto['sobraron']} secciones más que el tope; esas no se mandan.")
+            codigo, texto = enviar(contexto, opciones.enviar, llave, '/contexto')
+            print(f"Contexto ({len(contexto['incidentes'])} incidentes): Chatman respondió {codigo}: {texto}")
+            return 0 if 200 <= codigo < 300 else 1
+        return 0
     return 0
 
 

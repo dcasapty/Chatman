@@ -8,6 +8,7 @@ import { Rechazo, type Agente, type Chat, type Hilo, type Mensaje, type Quien } 
 import type { Almacen } from "../almacen";
 import { claseDe, tamano, type Adjunto, type Media } from "../media";
 import { confianzaDe, type Eco, type Leccion, type Memoria } from "../memoria";
+import type { Incidentes } from "../incidentes";
 import type { Puerta } from "../oauth";
 import type { Sistema } from "../tipos";
 
@@ -34,6 +35,7 @@ export interface DepsMcp {
   chat: Chat;
   media: Media;
   memoria: Memoria;
+  incidentes: Incidentes;
   /** La puerta de inicio de sesión (OAuth): la otra forma de entrar, además de la llave. */
   puerta: Puerta;
   sistemas: readonly Sistema[];
