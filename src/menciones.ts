@@ -281,6 +281,14 @@ export class Menciones {
       .run();
   }
 
+  /** Se contestó a ese mensaje: deja de esperar. Solo ese; si otro preguntó en el mismo chat, sigue pendiente. */
+  async marcarContestada(p: { id: number; rol: string }, mensaje: number, ahora: Date): Promise<void> {
+    await this.db
+      .prepare("UPDATE menciones SET visto = ? WHERE mensaje = ? AND clase = 'persona' AND visto = '' AND (quien = ? OR (? = 'dueno' AND quien = '0'))")
+      .bind(ahora.toISOString(), mensaje, String(p.id), p.rol)
+      .run();
+  }
+
   /** Lo que un agente le escribió a quien es dueño y sigue sin abrir: para avisarle al teléfono. */
   async alDueno(desde: string): Promise<Array<{ hilo: number; titulo: string; autor: string; cuando: string }>> {
     const { results } = await this.db

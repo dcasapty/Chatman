@@ -237,7 +237,7 @@ describe("personas y roles", () => {
     expect((await enviar(d, cookie, "/ajustes/perfil", { nombre: "Sofía", tema: "claro", inicio: "/chat" })).status).toBe(303);
     const pagina = await (await ver(d, cookie, "/chat")).text();
     expect(pagina).toContain('data-tema="claro"');
-    expect(pagina).toContain('href="/ajustes" title="Sofía"');
+    expect(pagina).toMatch(/<button class="ir persona"[^>]*title="Sofía"[^>]*value="\/ajustes"/);
     expect(await (await entrarConGoogle(d, "sofia@negocio.example")).text()).toContain('content="0;url=/chat"');
     expect((await enviar(d, cookie, "/ajustes/perfil", { nombre: "Sofía", tema: "morado", inicio: "/" })).status).toBe(400);
   });

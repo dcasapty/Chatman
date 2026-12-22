@@ -13,6 +13,7 @@ import type { Uso } from "./uso";
 import type { Repos } from "./repos";
 import type { Mejoras } from "./mejoras";
 import type { Respaldo } from "./respaldo";
+import type { Borradores } from "./borradores";
 import { TIPOS, type Tipo } from "./paginas";
 import { type Sistema } from "./tipos";
 
@@ -62,6 +63,8 @@ export interface Deps {
   /** Quién pregunta antes de tocar. */
   uso: Uso;
   respaldo: Respaldo;
+  /** Lo escrito sin enviar, y el freno del envío repetido. */
+  borradores: Borradores;
   /** «No lo necesita» y «son la misma cosa». */
   decisiones: Decisiones;
   repos: Repos;

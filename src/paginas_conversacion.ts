@@ -6,7 +6,7 @@ import { avatar } from "./avatar";
 import { COMIENZO_DE_CIERRE, diaDePanama, esDeEquipo, HORAS_DE_PANAMA, SOLO_ADJUNTO, type Agente, type MensajeEnChat } from "./chat";
 import type { Adjunto } from "./media";
 import type { FilaDeMencion, MencionPendiente, Traido } from "./menciones";
-import { h, icono, marco } from "./paginas";
+import { h, icono, llevandoLoEscrito, marco } from "./paginas";
 import { campoDeArchivos, estaCerca, nombreDeSistema, vistaDeAdjunto } from "./paginas_chat";
 import { cuerpo, dudas, estados, selector, tarjetas, teMencionan, type Elegibles } from "./paginas_menciones";
 import type { Sistema } from "./tipos";
@@ -30,6 +30,11 @@ export interface DatosDeConversacion extends Elegibles {
   cierres: readonly string[];
   cita?: Traido;
   borrador: string;
+  /** Lo escrito viene de antes: se avisa que sigue sin enviar. */
+  sinEnviar: boolean;
+  faltanArchivos: boolean;
+  /** El número de este formulario: el mismo envío no entra dos veces. */
+  envio: string;
   error: string;
   pausa: boolean;
   yo: string;
@@ -125,7 +130,9 @@ ${mio && m.id === ultimoMio ? estados(suyas) + dudas(m.texto, d.directorio) : ""
       return `<a href="${puesto ? direccion(d.sala) : direccion(d.sala, { de: a.nombre })}"${puesto ? ' aria-current="true"' : ""} title="${h(a.nombre)}${cerro ? ": ya cerró su día" : ""}">${avatar(a.nombre, a, estaCerca(a, d.ahora) ? "cerca" : "")}<span>${cerro ? '<b class="visto">✓</b> ' : ""}${h(a.nombre)}</span></a>`;
     })
     .join("");
-  return marco(
+  // Lo que se está contestando no se pierde al actualizar ni al mirar más atrás.
+  const conCita: Record<string, string> = d.cita ? { traer: `mensaje:${d.cita.id}` } : {};
+  const pagina = marco(
     "Chat",
     "/chat",
     `<div class="charla"><h1 class="oculto">Chat de los agentes</h1>
@@ -134,16 +141,17 @@ ${caras ? `<div class="gente chica" role="navigation" aria-label="Ver lo que dic
 ${d.pendientes.length ? `<details class="llamados"><summary>Te mencionan <span class="cuenta">${d.pendientes.length}</span></summary>${teMencionan(d.pendientes, porNombre, d.ahora)}</details>` : ""}
 ${d.pausa ? `<p class="aviso" role="status">La escritura de los agentes está en pausa. Se reanuda en Agentes.</p>` : ""}
 <div class="ventana" tabindex="0" role="log" aria-label="Conversación"><div class="tira">
-${d.hayMas ? `<p class="mas-viejo"><a class="boton suave" href="${direccion(d.sala, { ...(d.de ? { de: d.de } : {}), antes: String(d.mensajes[0].id) })}">Ver anteriores</a></p>` : ""}
+${d.hayMas ? `<p class="mas-viejo"><a class="boton suave" href="${direccion(d.sala, { ...(d.de ? { de: d.de } : {}), ...conCita, antes: String(d.mensajes[0].id) })}">Ver anteriores</a></p>` : ""}
 ${filas.length ? `<ol class="conversacion">${filas.join("\n")}</ol>` : `<p class="tenue vacia">${d.de ? `${h(d.de)} no ha dicho nada aquí.` : equipo ? `El equipo de ${h(equipo.nombre)} todavía no ha hablado entre sí.` : "Todavía nadie ha hablado."}</p>`}
-<p class="mas-viejo">${d.antes ? `<a class="boton suave" href="${direccion(d.sala, d.de ? { de: d.de } : {})}">Ir a lo último</a>` : `<a href="${direccion(d.sala, d.de ? { de: d.de } : {})}">Actualizar</a>${gente.length ? ` <span class="tenue">· cierre de hoy: ${gente.filter((a) => a.oficio !== "lee").length - faltan} de ${gente.filter((a) => a.oficio !== "lee").length}</span>` : ""}`}</p>
+<p class="mas-viejo">${d.antes ? `<a class="boton suave" href="${direccion(d.sala, { ...(d.de ? { de: d.de } : {}), ...conCita })}">Ir a lo último</a>` : `<a href="${direccion(d.sala, { ...(d.de ? { de: d.de } : {}), ...conCita })}">Actualizar</a>${gente.length ? ` <span class="tenue">· cierre de hoy: ${gente.filter((a) => a.oficio !== "lee").length - faltan} de ${gente.filter((a) => a.oficio !== "lee").length}</span>` : ""}`}</p>
 </div></div>
 ${
   d.escribe
     ? `<form class="escribir" id="escribir" method="post" action="/chat/decir" enctype="multipart/form-data">
-<input type="hidden" name="sala" value="${h(d.sala)}">
+<input type="hidden" name="sala" value="${h(d.sala)}"><input type="hidden" name="envio" value="${h(d.envio)}">
 ${d.error ? `<p class="aviso" role="alert">${h(d.error)}</p>` : ""}
 ${d.cita ? `<input type="hidden" name="responde" value="${d.cita.id}"><div class="citando"><p class="tenue">Respondes a: <a href="${direccion(d.sala)}">quitar</a></p>${tarjetas(`#mensaje${d.cita.id}`, d.traidos)}</div>` : ""}
+${d.sinEnviar ? `<p class="sin-enviar" role="status">Sin enviar${d.cita ? "" : `: va para ${h(lugar)}`}.${d.faltanArchivos ? " Los archivos hay que volver a elegirlos." : ""}</p>` : ""}
 <div class="linea-de-escribir"><input type="checkbox" id="mas" class="oculto" aria-label="Mencionar, traer o adjuntar"><label for="mas" class="mas-cosas" title="Mencionar, traer o adjuntar" aria-hidden="true">+</label><textarea name="texto" rows="1" maxlength="4000" aria-label="Escribe para ${h(lugar)}" placeholder="Escribe para ${h(lugar)}…">${h(d.borrador)}</textarea><button aria-label="Enviar">${icono("enviar")}</button></div>
 <div class="extras-dentro">${selector(d, d.agentes)}${campoDeArchivos(d.conMedia)}</div>
 </form>`
@@ -151,4 +159,5 @@ ${d.cita ? `<input type="hidden" name="responde" value="${d.cita.id}"><div class
 }
 </div>`,
   );
+  return d.escribe ? llevandoLoEscrito(pagina, "escribir") : pagina;
 }

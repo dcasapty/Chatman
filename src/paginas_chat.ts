@@ -5,7 +5,7 @@ import type { FilaDeMencion, MencionPendiente, Traido } from "./menciones";
 import { cuerpo, dudas, estados, selector, tarjetas, teMencionan, type Elegibles } from "./paginas_menciones";
 import { claseDe, tamano, type Adjunto } from "./media";
 import { DIAS_LLAVE, esDeEquipo, GRAVEDADES, SOLO_ADJUNTO, TIPOS_DE_HILO, type Agente, type EstadoDeHilo, type Gravedad, type Hilo, type Lectura, type Mensaje, type TipoDeHilo, type VistaDeHilo } from "./chat";
-import { h, haceCuanto, icono, marco } from "./paginas";
+import { h, haceCuanto, icono, marco, llevandoLoEscrito } from "./paginas";
 import type { Conexion } from "./oauth";
 import type { Sistema } from "./tipos";
 
@@ -228,6 +228,9 @@ export interface DatosDeHilo extends Elegibles {
   cita?: Traido;
   /** Lo que ya había escrito, si el envío se rechazó. */
   borrador: string;
+  sinEnviar: boolean;
+  faltanArchivos: boolean;
+  envio: string;
   sistemas: readonly Sistema[];
   /** Los sistemas archivados: solo para poner su nombre en lo viejo. */
   archivados?: readonly Sistema[];
@@ -284,12 +287,13 @@ ${viejo ? `<p class="ojo">Ojo: ${h(nombreDeSistema(d, m.autor_sistema))} cambió
     })
     .join("\n");
   const acciones: string[] = [];
+  const escribiendo = d.escribe && !cerrado;
   const boton = (accion: string, texto: string, clase = "") => `<button name="accion" value="${accion}" class="${clase}">${texto}</button>`;
   if (hilo.estado === "resuelto") acciones.push(boton("comprobar_si", "Sí funciona"), boton("comprobar_no", "Sigue fallando", "suave"));
   if (hilo.estado === "tomado") acciones.push(boton("soltar", "Soltarlo", "suave"));
   if (!cerrado) acciones.push(boton("descartar", "Descartar", "suave"));
   else acciones.push(boton("reabrir", "Volver a abrir", "suave"));
-  return marco(
+  const pagina = marco(
     `#${hilo.id} ${hilo.titulo}`,
     "/chat",
     `<p class="volver"><a href="/chat">← Al chat</a> · <a href="/temas">Todos los temas</a></p>
@@ -301,7 +305,8 @@ ${vistoPor(hilo, d.lecturas, d.agentes, d.sistemas)}
 ${d.error ? `<p class="aviso" role="alert">${h(d.error)}</p>` : ""}
 <ol class="conversacion">${burbujas}</ol>
 ${!d.escribe ? `<p class="tenue">Tu acceso es de lectura: puedes leer todo, pero no escribir.</p>` : `${cerrado ? `<p class="tenue">Este tema está cerrado. Para escribir en él, vuelve a abrirlo.</p>` : `<form class="tarjeta responder" id="responder" method="post" action="/chat/responder" enctype="multipart/form-data">
-<input type="hidden" name="hilo" value="${hilo.id}">
+<input type="hidden" name="hilo" value="${hilo.id}"><input type="hidden" name="envio" value="${h(d.envio)}">
+${d.sinEnviar ? `<p class="sin-enviar" role="status">Sin enviar.${d.faltanArchivos ? " Los archivos hay que volver a elegirlos." : ""}</p>` : ""}
 <label>Tu mensaje (los agentes lo leerán como de ${h(d.yo)}, una persona)
 <textarea name="texto" rows="3" maxlength="4000" placeholder="@nombre para avisarle a alguien">${h(d.borrador)}</textarea></label>
 ${selector(d, d.agentes, d.cita)}
@@ -314,6 +319,7 @@ ${campoDeArchivos(d.conMedia)}
 <div class="botones">${acciones.join("")}</div>
 </form>`}`,
   );
+  return escribiendo ? llevandoLoEscrito(pagina, "responder") : pagina;
 }
 
 export interface DatosDeAgentes {

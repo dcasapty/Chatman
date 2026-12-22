@@ -2,6 +2,9 @@
 
 export const GALLETA = "__Host-chatman";
 export const DURACION_MS = 12 * 60 * 60 * 1000;
+/** El navegador guarda la galleta más de lo que vale la sesión. Vencida no abre nada: solo dice de quién era, para
+ * guardarle a esa persona el mensaje que mandó justo después de vencerse. */
+const GUARDADA_SEGUNDOS = 30 * 24 * 60 * 60;
 
 const codificador = new TextEncoder();
 
@@ -43,13 +46,13 @@ export async function crearSesion(clavePanel: string, sesion: Sesion, ahoraMs: n
   return `${cuerpo}.${await firmar(clavePanel, `sesion-chatman:${cuerpo}`)}`;
 }
 
-export async function leerSesion(clavePanel: string, valor: string | undefined, ahoraMs: number): Promise<Sesion | null> {
+export async function leerSesion(clavePanel: string, valor: string | undefined, ahoraMs: number, aunqueVencida = false): Promise<Sesion | null> {
   if (!valor) return null;
   const partes = valor.split(".");
   if (partes.length !== 4) return null;
   const [uid, ver, vence, firma] = partes;
   if (![uid, ver, vence].every((n) => /^\d{1,16}$/.test(n)) || !firma) return null;
-  if (Number(vence) <= ahoraMs) return null;
+  if (Number(vence) <= ahoraMs && !aunqueVencida) return null;
   if (!(await iguales(firma, await firmar(clavePanel, `sesion-chatman:${uid}.${ver}.${vence}`)))) return null;
   return { uid: Number(uid), ver: Number(ver) };
 }
@@ -63,7 +66,7 @@ export function leerGalleta(cabecera: string | null, nombre: string): string | u
 }
 
 export function galletaDeSesion(valor: string): string {
-  return `${GALLETA}=${valor}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${Math.floor(DURACION_MS / 1000)}`;
+  return `${GALLETA}=${valor}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${GUARDADA_SEGUNDOS}`;
 }
 
 export const GALLETA_BORRADA = `${GALLETA}=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0`;

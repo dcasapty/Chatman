@@ -1,6 +1,9 @@
 /** Las pantallas del panel: HTML armado en el servidor, sin JavaScript. Todo texto que viene de fuera se escapa. */
 import { LENTES } from "./estilos";
 import type { HerramientaGuardada, PiezaConArchivos, Salud, UltimaFicha } from "./almacen";
+import { avatar } from "./avatar";
+import type { Agente } from "./chat";
+import type { MencionPendiente } from "./menciones";
 import { compararArchivos, type Estado, type Fila, type Resumen } from "./comparar";
 import type { Sistema } from "./tipos";
 
@@ -144,6 +147,18 @@ ${cuerpo}
 </html>`;
 }
 
+/**
+ * En una pantalla donde se escribe, cada enlace del panel pasa a ser un botón del formulario: se ve igual, va al mismo
+ * lugar, y antes deja guardado lo que se llevaba escrito. Los archivos y lo de fuera siguen siendo enlaces.
+ */
+export function llevandoLoEscrito(pagina: string, formulario: string): string {
+  return pagina.replace(/<a ([^>]*?)href="(\/(?!media\/)[^"]*)"([^>]*)>([\s\S]*?)<\/a>/g, (_todo, antes: string, a: string, despues: string, dentro: string) => {
+    const resto = `${antes}${despues}`;
+    const conClase = /class="/.test(resto) ? resto.replace('class="', 'class="ir ') : `class="ir" ${resto}`;
+    return `<button ${conClase.trim()} role="link" form="${formulario}" formmethod="post" formaction="/chat/ir" formenctype="application/x-www-form-urlencoded" formnovalidate name="a" value="${a}">${dentro}</button>`;
+  });
+}
+
 /** El icono de la aplicación (para la pestaña y para «Agregar a la pantalla de inicio»). */
 export const ICONO_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="116" fill="#161718"/><path d="M148 150h216a44 44 0 0 1 44 44v108a44 44 0 0 1-44 44H262l-78 62v-62h-36a44 44 0 0 1-44-44V194a44 44 0 0 1 44-44z" fill="#232527"/><circle cx="200" cy="248" r="26" fill="#ff8c42"/><circle cx="312" cy="248" r="26" fill="#5fe0cf"/></svg>`;
 
@@ -166,7 +181,7 @@ function leyenda(): string {
 
 // ------------------------------------------------------------------ Entrar
 
-export function paginaEntrar(mensaje = "", conGoogle = false): string {
+export function paginaEntrar(mensaje = "", conGoogle = false, escrito = ""): string {
   const clave = `<form method="post" action="/entrar">
 <label for="clave">Clave del panel</label>
 <input id="clave" name="clave" type="password" autocomplete="current-password" required${conGoogle ? "" : " autofocus"}>
@@ -179,6 +194,7 @@ export function paginaEntrar(mensaje = "", conGoogle = false): string {
 <h1>Entrar</h1>
 <p class="tenue">Este panel es solo para las personas invitadas.</p>
 ${mensaje ? `<p class="aviso" role="alert">${h(mensaje)}</p>` : ""}
+${escrito ? `<label class="rescatado">Lo que escribiste <textarea readonly rows="6">${h(escrito)}</textarea></label>` : ""}
 ${conGoogle ? `<a class="boton" href="/entrar/google">${icono("google")}<span>Entrar con Google</span></a>
 <details><summary>Entrada de emergencia</summary>${clave}</details>` : clave}
 </section>`,
@@ -228,6 +244,26 @@ export interface DatosDeInicio {
   ahora: Date;
   /** Cómo va el chat de los agentes. */
   chat?: { vivos: number; urgentes: number; por_comprobar: number };
+  /** Quién le preguntó algo a la persona que mira y sigue sin respuesta. */
+  esperan?: readonly MencionPendiente[];
+  agentes?: readonly Agente[];
+  escribe?: boolean;
+}
+
+const ESPERAN_A_LA_VISTA = 4;
+
+function teEsperan(d: DatosDeInicio): string {
+  const lista = d.esperan ?? [];
+  if (!lista.length) return d.esperan ? `<p class="nadie-espera"><span class="punto verde" aria-hidden="true"></span>Nadie espera una respuesta tuya.</p>` : "";
+  const cuantos = lista.length > 20 ? "Más de 20" : String(lista.length);
+  return `<section class="tarjeta esperan"><h2>${lista.length === 1 ? "1 pregunta espera tu respuesta" : `${cuantos} preguntas esperan tu respuesta`}</h2><ul>${lista
+    .slice(0, ESPERAN_A_LA_VISTA)
+    .map((m) => {
+      const persona = m.autor_oficio === "dueno";
+      return `<li>${avatar(m.autor, persona ? undefined : d.agentes?.find((a) => a.nombre === m.autor), persona ? "humano" : "")}<div><p><strong>${h(m.autor)}</strong> <span class="tenue">${haceCuanto(m.cuando, d.ahora)}</span></p><p class="dice">${h(m.texto)}</p>
+<p class="botones">${d.escribe ? `<a class="boton" href="/chat?traer=mensaje:${m.mensaje}#escribir">Contestar</a>` : ""}<a class="boton suave" href="/chat/hilo?id=${m.hilo}#m${m.mensaje}">Ver el tema</a></p></div></li>`;
+    })
+    .join("")}</ul>${lista.length > ESPERAN_A_LA_VISTA ? `<p><a href="/temas">Ver los demás →</a></p>` : ""}</section>`;
 }
 
 function lineaDeSalud(sistema: Sistema, salud: Salud | undefined, ahora: Date): string {
@@ -289,7 +325,8 @@ ${quitados}
     "/",
     `<h1>¿Están todos bien y a la par?</h1>
 <p class="entrada">Cada tarjeta es un sistema. Los números son enlaces: llevan a la lista de donde salen.</p>
-${d.chat ? `<a class="tarjeta franja" href="/chat"><span><strong>${d.chat.vivos}</strong> temas vivos en el chat</span><span class="${d.chat.urgentes ? "alerta" : ""}"><strong>${d.chat.urgentes}</strong> urgentes</span><span><strong>${d.chat.por_comprobar}</strong> por comprobar</span><span class="ir">Abrir el chat →</span></a>` : ""}
+${teEsperan(d)}
+${d.chat ? `<a class="tarjeta franja" href="/chat"><span><strong>${d.chat.vivos}</strong> temas vivos en el chat</span><span class="${d.chat.urgentes ? "alerta" : ""}"><strong>${d.chat.urgentes}</strong> ${d.chat.urgentes === 1 ? "urgente" : "urgentes"}</span><span><strong>${d.chat.por_comprobar}</strong> por comprobar</span><span class="ir">Abrir el chat →</span></a>` : ""}
 <div class="rejilla">${tarjetas}</div>
 <p><a href="/versiones">Qué se hizo, qué hay en vivo y qué espera →</a> · <a href="/matriz">Matriz</a> · <a href="/diferencias">Diferencias</a></p>
 <p><a href="/sistemas">Sumar o administrar sistemas →</a></p>

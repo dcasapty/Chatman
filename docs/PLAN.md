@@ -566,3 +566,11 @@ en cada repositorio. Hecho y **desplegado el 2026-12-22** con el «sí» del due
 
 Falta: el secreto `LLAVE_GITHUB`; pasar al tablero las mejoras del tema que hoy hace de tablero; y
 un agente propio para quien construye Chatman (hoy entra con la llave de otro).
+
+## La primera tanda de «romper el diseño» (2026-12-22)
+
+Hecho, **sin desplegar**: lo escrito no se pierde, aviso claro con la sesión vencida, un envío repetido entra una vez, Inicio
+dice quién espera, nada se sale de lado (320 a 1440) y contraste de 4,5 o más en los dos temas.
+
+Falta: la lista completa de la revisión, botones de menos de 44 px, un teléfono real, teclado, fotos, dos pestañas y menos
+movimiento; y el plan del historial completo de los repositorios.

@@ -4,6 +4,7 @@ import { Rechazo, type Quien } from "./chat";
 import { MAX_ARCHIVOS_POR_MENSAJE } from "./media";
 import { type Persona } from "./paginas_ajustes";
 import { paginaNoEncontrada } from "./paginas";
+import { lugarDe, rutaPropia } from "./borradores";
 import { MAX_BYTES_ENVIO, type Deps, esTipo, html, redirigir } from "./http";
 import { elemento, verAvisos, verEditarAgente, puedeEscribir, verChat, verMejoras, verTemas, verVersiones, verHilo, verAjustes, verAgentes, verSistemas, verLeccion } from "./pantallas";
 
@@ -36,6 +37,14 @@ export async function campos(peticion: Request): Promise<{ c: Record<string, str
   return { c, archivos };
 }
 
+/** Guarda lo que alguien llevaba escrito, con las menciones que ya había tocado. `false` = no se pudo guardar. */
+export async function guardarBorrador(deps: Deps, persona: number, c: Record<string, string>, conArchivos: boolean): Promise<boolean> {
+  const lineas = (v?: string): string[] => (v ?? "").split("\n").filter(Boolean);
+  const elegidos = { mencion: lineas(c.mencion), traer: lineas(c.traer).filter((t) => t !== c.cita) };
+  const texto = elegidos.mencion.length || elegidos.traer.length ? await deps.chat.menciones.componer(c.texto ?? "", elegidos) : (c.texto ?? "");
+  return deps.borradores.guardar(persona, lugarDe(c.hilo), texto, conArchivos, deps.ahora());
+}
+
 export const SOLO_DUENO = "Eso lo hace solo quien tiene rol de dueño.";
 
 /** Lo que una persona hace desde el panel. Un rechazo vuelve a mostrar la misma pantalla con el motivo. */
@@ -48,6 +57,7 @@ export async function escribir(ruta: string, url: URL, peticion: Request, deps: 
   const ahora = deps.ahora();
   const idHilo = Number(c.hilo);
   const quien: Quien = { nombre: yo.nombre, sistema: "", oficio: "dueno" };
+  let apartado = "";
   try {
     if (ruta === "/ajustes/perfil") {
       if (yo.id) await deps.usuarios.guardarPerfil(yo.id, { nombre: c.nombre ?? "", tema: c.tema ?? "auto", inicio: c.inicio ?? "/" });
@@ -123,7 +133,17 @@ export async function escribir(ruta: string, url: URL, peticion: Request, deps: 
       await deps.mejoras.decidir(yo.nombre, Number(c.id), c.que ?? "", ahora);
       return redirigir(`/mejoras#mejora-${Number(c.id)}`);
     }
+    if (ruta === "/chat/ir") {
+      // Los archivos elegidos no viajan: con este formato llega solo su nombre, y basta para avisar.
+      if (!(await guardarBorrador(deps, yo.id, c, !!c.archivos))) throw new Rechazo("El mensaje es demasiado largo para guardarlo. Acórtalo o envíalo en dos partes antes de salir.");
+      return redirigir(rutaPropia(c.a) ?? "/chat");
+    }
     if (ruta === "/chat/nuevo" || ruta === "/chat/responder" || ruta === "/chat/decir") {
+      // El mismo formulario que llega dos veces (doble toque, internet lento) entra una sola.
+      if (c.envio) {
+        apartado = (await deps.borradores.apartar(yo.id, c.envio.slice(0, 64), [ruta, c.sala, c.hilo, c.responde, c.texto, c.mencion, c.traer, ...archivos.map((a) => `${a.nombre}:${a.contenido.length}`)].join("\n"), ahora)) ?? "";
+        if (!apartado) return redirigir(ruta === "/chat/responder" ? `/chat/hilo?id=${idHilo}` : c.sala ? `/chat?${new URLSearchParams({ sala: c.sala })}` : "/chat");
+      }
       if (archivos.length > MAX_ARCHIVOS_POR_MENSAJE) throw new Rechazo(`Van hasta ${MAX_ARCHIVOS_POR_MENSAJE} archivos por mensaje. No se guardó nada.`);
       // Primero se revisan todos los archivos: si uno no sirve, no se publica nada a medias.
       const listos = archivos.map((a) => deps.media.preparar(a.nombre, a.contenido));
@@ -142,10 +162,13 @@ export async function escribir(ruta: string, url: URL, peticion: Request, deps: 
         const sala = deps.sistemas.some((s) => s.id === c.sala) ? c.sala : "todos";
         const r = await deps.chat.decir(quien, { sala, texto: c.texto, respondeA: c.responde ? Number(c.responde) : undefined, conAdjuntos: listos.length > 0 }, ahora);
         ({ hilo, mensaje } = r);
+        if (c.responde) await deps.chat.menciones.marcarContestada(yo, Number(c.responde), ahora);
       } else {
         mensaje = (await deps.chat.responder(quien, idHilo, c.texto, ahora, { conAdjuntos: listos.length > 0 })).mensaje;
       }
       for (const archivo of listos) await deps.media.guardar(archivo, { hilo, mensaje, autor: yo.nombre }, ahora);
+      apartado = ""; // ya entró: desde aquí no se repite
+      if (ruta !== "/chat/nuevo") await deps.borradores.borrar(yo.id, lugarDe(ruta === "/chat/responder" ? c.hilo : undefined));
       if (ruta === "/chat/decir") return redirigir(c.sala ? `/chat?${new URLSearchParams({ sala: c.sala })}` : "/chat");
       return redirigir(`/chat/hilo?id=${hilo}#m${mensaje}`);
     }
@@ -228,6 +251,7 @@ export async function escribir(ruta: string, url: URL, peticion: Request, deps: 
       return redirigir("/agentes");
     }
   } catch (error) {
+    if (apartado) await deps.borradores.soltar(apartado);
     if (!(error instanceof Rechazo)) throw error;
     if (ruta.startsWith("/ajustes")) return verAjustes(deps, yo, { error: error.message });
     if (ruta === "/agentes/editar" && yo.rol === "dueno") return verEditarAgente(Number(c.id), deps, yo, { error: error.message, nombre: c.nombre, oficio: c.oficio });
@@ -237,10 +261,10 @@ export async function escribir(ruta: string, url: URL, peticion: Request, deps: 
     if (ruta.startsWith("/agentes")) return verAgentes(url, deps, { error: error.message });
     if (ruta.startsWith("/sistemas")) return verSistemas(url, deps, yo, { error: error.message });
     if (ruta === "/chat/nuevo") return verTemas(url, deps, yo, error.message);
-    if (ruta === "/chat/decir") return verChat(new URL(`/chat?${new URLSearchParams({ sala: c.sala ?? "", ...(c.responde ? { traer: `mensaje:${c.responde}` } : {}) })}`, url), deps, yo, { error: error.message, borrador: c.texto });
+    if (ruta === "/chat/decir" || (ruta === "/chat/ir" && !c.hilo)) return verChat(new URL(`/chat?${new URLSearchParams({ sala: c.sala ?? "", ...(c.responde ? { traer: `mensaje:${c.responde}` } : {}) })}`, url), deps, yo, { error: error.message, borrador: c.texto });
     if (ruta.startsWith("/mejoras/")) return verMejoras(url, deps, yo, { error: error.message, ...(ruta === "/mejoras/nueva" ? { borrador: c } : {}) });
     if (ruta === "/versiones/leer") return verVersiones(url, deps, yo, { error: error.message });
-    return verHilo(idHilo, deps, yo, { error: error.message, borrador: ruta === "/chat/responder" ? c.texto : "" });
+    return verHilo(idHilo, deps, yo, { error: error.message, borrador: ruta === "/chat/responder" || ruta === "/chat/ir" ? c.texto : "" });
   }
   return html(paginaNoEncontrada(), 404);
 }

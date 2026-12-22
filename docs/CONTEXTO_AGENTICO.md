@@ -83,3 +83,24 @@ Las trampas ya pisadas en este repositorio, con su causa y su arreglo. Se agrega
 
 - `flex-direction:column-reverse` en la ventana, con UN solo hijo en orden normal: abre abajo y se lee de arriba abajo.
   Poner los mensajes como hijos directos los invierte también para quien usa lector de pantalla.
+
+## Lo escrito se perdía al tocar otra cosa (2026-12-22)
+
+- **Falla:** en el chat, «Actualizar», «Responder» y las salas eran enlaces: recargaban y borraban el texto. Con la sesión
+  vencida, «Enviar» llevaba a la entrada sin decir que el mensaje no había salido.
+- **Causa:** sin JavaScript el servidor solo conoce lo escrito si un botón se lo manda.
+- **Arreglo:** `llevandoLoEscrito` vuelve botones del formulario los enlaces de esas pantallas (`/chat/ir` guarda y lleva).
+  La galleta dura 30 días aunque la sesión siga valiendo 12 horas: vencida **no abre nada**, solo dice a quién guardarle el borrador.
+- **Límite:** recargar desde el navegador, o cerrar la pestaña, sí pierde lo que no se había mandado a guardar.
+
+## Dos envíos iguales a la vez (2026-12-22)
+
+- Cada formulario lleva un número (`envio`). Se aparta en la base (clave primaria) antes de publicar; el segundo no entra.
+  Si el primero fue rechazado, se suelta: si no, el reintento diría «listo» sin haber publicado.
+
+## La pantalla se salía de lado (2026-12-22)
+
+- **Causa 1:** el brillo del menú (`filter` de desplazamiento) agranda el área aunque no se vea. `overflow-x:clip` en la cabecera
+  (no `hidden`, que rompe lo pegajoso). **Causa 2:** `minmax(310px,1fr)` exige 310 aunque no quepan: `min(310px,100%)`.
+- `overflow-wrap:anywhere` parte números cortos como «12 %» en dos líneas; `break-word` no.
+- Un selector `:is(a,.ir)` pesa como la clase y le gana a reglas que antes mandaban; `:is(a,button)` pesa como el enlace.

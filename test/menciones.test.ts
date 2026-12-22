@@ -96,7 +96,7 @@ describe("mencionar a un agente", () => {
     await deps.chat.editarAgente(beto.agente.id, { nombre: "Bruno", oficio: "programa" }, "Dueño", AHORA);
     expect((await usar(deps, beto.llave, "mis_pendientes")).te_mencionan).toHaveLength(1);
     const pagina = await (await panel(deps)).ver(`/chat/hilo?id=${hilo}`);
-    expect(pagina).toContain('<a class="mencion" href="/chat?de=Bruno">@Bruno</a> mira');
+    expect(pagina).toMatch(/<button class="ir mencion"[^>]*value="\/chat\?de=Bruno">@Bruno<\/button> mira/);
     expect(pagina).toContain("Bruno: no lo ha visto");
   });
 

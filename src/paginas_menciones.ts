@@ -108,7 +108,7 @@ export function selector(e: Elegibles, agentes: readonly Agente[], cita?: Traido
   const ficha = (d: Mencionable): string =>
     `<label class="ficha-chica"><input type="checkbox" name="mencion" value="${h(`${d.clase}:${d.quien}`)}">${avatar(d.nombre, d.clase === "agente" ? porId.get(d.quien) : undefined, d.clase === "persona" ? "humano" : "")}<span>${h(d.clase === "todos" ? "Todos" : d.clase === "sistema" ? `Todo ${d.nombre}` : d.nombre)}</span></label>`;
   const { capturas, temas } = e.recientes;
-  return `${cita ? `<div class="citando"><input type="hidden" name="traer" value="${claveDe(cita)}"><p class="tenue">Citando ${codigoDe(cita)}</p>${tarjeta(cita)}</div>` : ""}
+  return `${cita ? `<div class="citando"><input type="hidden" name="traer" value="${claveDe(cita)}"><input type="hidden" name="cita" value="${claveDe(cita)}"><p class="tenue">Citando ${codigoDe(cita)}</p>${tarjeta(cita)}</div>` : ""}
 <details class="ancho elegir"><summary>@ Mencionar a alguien</summary><div class="fichas">${gente.map(ficha).join("")}${personas.map(ficha).join("")}</div></details>
 ${
   capturas.length || temas.length

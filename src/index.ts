@@ -1,4 +1,5 @@
 /** Entrada de Cloudflare: arma las dependencias con lo que da el entorno y llama al enrutador. */
+import { Borradores } from "./borradores";
 import { Almacen } from "./almacen";
 import { Memoria } from "./memoria";
 import { Chat } from "./chat";
@@ -94,6 +95,7 @@ function deps(env: Env): Deps {
     mejoras: new Mejoras(env.DB, () => registro.ids()),
     llaveGithub: env.LLAVE_GITHUB || undefined,
     decisiones: new Decisiones(env.DB, new Almacen(env.DB)),
+    borradores: new Borradores(env.DB),
     respaldo: new Respaldo(env.DB, env.MEDIA as unknown as Deposito | undefined),
     avisador: porTelegram(env.TELEGRAM_TOKEN, env.TELEGRAM_CHAT_ID),
     origenPublico: typeof env.URL_PUBLICA === "string" && /^https:\/\/[a-z0-9.-]+$/.test(env.URL_PUBLICA) ? env.URL_PUBLICA : undefined,

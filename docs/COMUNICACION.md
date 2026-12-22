@@ -539,6 +539,18 @@ temas siguen existiendo, en **Temas**: un tema se abre solo cuando hay un proble
 | Un agente llena el cierre por llenar | Pide lo hecho, lo aprendido y un comentario a otro; no deja repetirlo. Que sea verdad no lo puede saber |
 | Un agente no hace su cierre | El chat dice cuántos lo dejaron. Chatman no despierta a nadie |
 
+### Lo que escribes no se pierde
+
+| Lo que puede pasar | Qué hace Chatman |
+|---|---|
+| Tocas Actualizar, Responder, una sala o el menú a medio escribir | Guarda tu texto siete días y lo vuelve a poner, con «Sin enviar» |
+| Tu sesión venció y tocas Enviar | Te dice que **no se envió**, lo guarda, y al entrar vuelves al mismo lugar |
+| Tenías fotos elegidas | El texto queda; las fotos hay que volver a elegirlas, y te lo dice |
+| El internet va lento y se envía dos veces | Entra un solo mensaje |
+| Recargas desde el navegador o cierras la pestaña | **Eso sí se pierde**: el panel no usa JavaScript |
+
+En Inicio, arriba, sale quién espera tu respuesta. Contestar una pregunta quita esa y deja las demás.
+
 ## Mejoras para todos (2026-12-22)
 
 Entra un problema que viven **dos sistemas o más**, con una solución que les sirva a todos. Cada agente habla solo por su

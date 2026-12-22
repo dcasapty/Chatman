@@ -35,10 +35,10 @@ export async function conFicha(deps: Deps): Promise<Sistema[]> {
   return deps.sistemas.filter((s) => llegaron.has(s.id));
 }
 
-export async function inicio(deps: Deps): Promise<Response> {
+export async function inicio(deps: Deps, yo: Persona): Promise<Response> {
   const fichas = await deps.almacen.ultimasFichas();
   const ids = deps.sistemas.filter((s) => fichas.some((f) => f.sistema === s.id)).map((s) => s.id);
-  const chat = await deps.chat.cuentas();
+  const [chat, esperan, agentes] = await Promise.all([deps.chat.cuentas(), deps.chat.menciones.paraPersona(yo), deps.chat.agentes()]);
   const [salud, ...matrices] = await Promise.all([
     deps.almacen.salud(), ...TIPOS.map(([tipo]) => matrizDe(tipo, deps, ids)),
   ]);
@@ -46,7 +46,7 @@ export async function inicio(deps: Deps): Promise<Response> {
   TIPOS.forEach(([tipo], i) => {
     resumenes[tipo] = Object.fromEntries(ids.map((id) => [id, resumir(matrices[i], id)]));
   });
-  return html(paginaInicio({ sistemas: deps.sistemas, fichas, salud, resumenes, ahora: deps.ahora(), chat }));
+  return html(paginaInicio({ sistemas: deps.sistemas, fichas, salud, resumenes, ahora: deps.ahora(), chat, esperan, agentes, escribe: puedeEscribir(yo) }));
 }
 
 export async function matriz(url: URL, deps: Deps): Promise<Response> {
@@ -209,10 +209,11 @@ export async function verChat(url: URL, deps: Deps, yo: Persona, extra: { error?
   const [menciones, pendientes, traidos, directorio, recientes, agentes, adjuntos, pausa, cierres] = await Promise.all([
     m.deMensajes(ids), m.paraPersona(yo), m.traer(cita ? [...refs, cita] : refs), m.directorio(), m.recientes(), deps.chat.agentes(), deps.media.deMensajes(ids), deps.chat.enPausa(), deps.chat.cierresDeHoy(ahora),
   ]);
+  const guardado = extra.borrador === undefined ? await deps.borradores.leer(yo.id, "chat", ahora) : null;
   return html(
     paginaConversacion({
       mensajes, hayMas, antes, sala, de, sistemas: deps.sistemas, archivados: archivados(deps), agentes, menciones, pendientes, traidos, adjuntos, cierres, directorio, recientes,
-      cita: cita && traidos.get(claveDe(cita)), borrador: extra.borrador ?? "", error: extra.error ?? "", pausa, yo: yo.nombre, escribe: puedeEscribir(yo), conMedia: deps.media.disponible, ahora,
+      cita: cita && traidos.get(claveDe(cita)), borrador: extra.borrador ?? guardado?.texto ?? "", sinEnviar: guardado !== null, faltanArchivos: guardado?.archivos === 1, envio: crypto.randomUUID(), error: extra.error ?? "", pausa, yo: yo.nombre, escribe: puedeEscribir(yo), conMedia: deps.media.disponible, ahora,
     }),
     extra.error ? 400 : 200,
   );
@@ -253,8 +254,9 @@ export async function verHilo(id: number, deps: Deps, yo: Persona, extra: { erro
         if (bytes) textos.set(a.id, new TextDecoder().decode(bytes) + (a.bytes > 4000 ? "\n…" : ""));
       }),
   );
+  const guardado = extra.borrador === undefined ? await deps.borradores.leer(yo.id, `hilo:${id}`, deps.ahora()) : null;
   return html(
-    paginaHilo({ menciones, traidos, directorio, recientes, cita: cita && traidos.get(claveDe(cita)), borrador: extra.borrador ?? "", sistemas: deps.sistemas, archivados: archivados(deps), conocidos, ...dato, lecturas, agentes, commits, ahora: deps.ahora(), error, yo: yo.nombre, escribe: puedeEscribir(yo), conMedia: deps.media.disponible, adjuntos, textos }),
+    paginaHilo({ sinEnviar: guardado !== null, faltanArchivos: guardado?.archivos === 1, envio: crypto.randomUUID(), menciones, traidos, directorio, recientes, cita: cita && traidos.get(claveDe(cita)), borrador: extra.borrador ?? guardado?.texto ?? "", sistemas: deps.sistemas, archivados: archivados(deps), conocidos, ...dato, lecturas, agentes, commits, ahora: deps.ahora(), error, yo: yo.nombre, escribe: puedeEscribir(yo), conMedia: deps.media.disponible, adjuntos, textos }),
     error ? 400 : 200,
   );
 }
@@ -354,7 +356,7 @@ export async function verLeccion(id: number, deps: Deps, yo: Persona, error?: st
 }
 
 export async function pantalla(ruta: string, url: URL, deps: Deps, yo: Persona): Promise<Response> {
-  if (ruta === "/") return inicio(deps);
+  if (ruta === "/") return inicio(deps, yo);
   if (ruta === "/matriz") return matriz(url, deps);
   if (ruta === "/diferencias") return diferencias(url, deps, yo);
   if (ruta === "/versiones") return verVersiones(url, deps, yo);

@@ -10,6 +10,7 @@ import { ingestaDeContexto, ingesta } from "./ingesta_http";
 import { entrar, entrarConGoogle, vieneDelPanel, personaDe, vestir } from "./entrada";
 import { verMedia, pantalla } from "./pantallas";
 import { escribir } from "./acciones";
+import { dondeEstaba, GALLETA_VOLVER_BORRADA, sinSesion } from "./sin_sesion";
 import { alDia, revisarAvisos } from "./tareas";
 
 export * from "./http";
@@ -61,10 +62,13 @@ export async function atender(peticion: Request, base: Deps): Promise<Response> 
     const pantallaDePermiso = await autorizar(peticion, url, deps, yo, html);
     return yo ? vestir(pantallaDePermiso, yo) : pantallaDePermiso;
   }
-  if (!yo) return redirigir("/entrar");
+  if (!yo) return sinSesion(peticion, url, deps, clave);
   // Si antes de entrar había un pedido de conexión esperando, se vuelve a él.
   const pendiente = peticion.method === "GET" && (ruta === "/" || ruta === yo.inicio) ? pedidoPendiente(peticion) : null;
   if (pendiente) return redirigir(pendiente, { "Set-Cookie": GALLETA_PEDIDO_BORRADA });
+  // Y si la sesión se venció a mitad de algo, se vuelve a donde estaba.
+  const antes = peticion.method === "GET" && (ruta === "/" || ruta === yo.inicio) ? dondeEstaba(peticion) : null;
+  if (antes) return redirigir(antes, { "Set-Cookie": GALLETA_VOLVER_BORRADA });
   if (peticion.method === "POST") {
     // Solo formularios enviados desde el propio panel.
     if (!vieneDelPanel(peticion, url)) return html(paginaNoEncontrada(), 403);

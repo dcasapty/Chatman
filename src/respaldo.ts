@@ -19,6 +19,7 @@ export const TABLAS_CON_COPIA = [
 export const TABLAS_SIN_COPIA: Record<string, string> = {
   fichas: "vuelve con la próxima ficha", piezas: "vuelve con la próxima ficha", herramientas: "vuelve con la próxima ficha",
   cambios_de_repo: "se vuelve a leer de GitHub", incidentes: "vuelve con la próxima ficha", salud: "se lee cada hora", intentos: "caduca en minutos",
+  borradores: "es lo que alguien está escribiendo", envios: "caduca en un día",
   avisos: "ya salieron", respaldos: "es la lista de esto mismo",
   oauth_clientes: "se vuelve a conectar", oauth_conexiones: "se vuelve a aprobar", oauth_codigos: "caduca en minutos", oauth_fichas: "caduca en una hora",
 };

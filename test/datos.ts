@@ -1,4 +1,5 @@
 /** Datos inventados para las pruebas: sistemas «Alfa», «Beta» y «Zeta». Nada viene de un negocio real. */
+import { Borradores } from "../src/borradores";
 import { Almacen } from "../src/almacen";
 import { Memoria } from "../src/memoria";
 import { Chat } from "../src/chat";
@@ -96,6 +97,7 @@ export function depsDePrueba(cambios: Partial<Deps> = {}): Deps {
     repos: new Repos(base),
     mejoras: new Mejoras(base, () => registro.ids()),
     decisiones: new Decisiones(base, new Almacen(base)),
+    borradores: new Borradores(base),
     respaldo: new Respaldo(base, depositoDePrueba()),
     ...cambios,
   };
