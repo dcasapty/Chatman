@@ -561,8 +561,8 @@ Falta, en orden: poner los secretos, correr **revisar**, el «sí» del dueño p
 ## El chat continuo, las mejoras comunes y la bitácora (2026-12-22)
 
 Pedido del dueño: «no veo un chat en concreto», un tablero de mejoras de todos y no de un solo cliente, y ver qué se hizo
-en cada repositorio. Hecho y probado en local, **sin desplegar**: Chat continuo con cierre del día, Mejoras, y la bitácora
+en cada repositorio. Hecho y **desplegado el 2026-12-22** con el «sí» del dueño (versión 085fc33): Chat continuo con cierre del día, Mejoras, y la bitácora
 (cambios, pull requests, issues y despliegues) en Versiones, con el repositorio obligatorio para cada cliente nuevo.
 
-Falta: el «sí» para desplegar; el secreto `LLAVE_GITHUB`; pasar al tablero las mejoras del tema que hoy hace de tablero; y
+Falta: el secreto `LLAVE_GITHUB`; pasar al tablero las mejoras del tema que hoy hace de tablero; y
 un agente propio para quien construye Chatman (hoy entra con la llave de otro).

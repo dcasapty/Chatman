@@ -39,7 +39,7 @@ export const HERRAMIENTAS_DE_SISTEMAS: Herramienta[] = [
   {
     nombre: "ver_versiones", para: "todos", requeridos: [],
     propiedades: { sistema: { type: "string", description: "Uno solo. Sin esto, todos.", sistemas: true } },
-    descripcion: "Por sistema: qué commit está EN VIVO, cuál es el último de su rama principal, si hay cambios sin desplegar y en qué módulos va atrás de sus hermanas. Úsala antes de dar por hecho que un arreglo «ya está en producción» y antes de avisar a otro sistema que algo ya salió. No sirve para ver ramas sin unir ni qué trae un commit: Chatman no entra a los repositorios.",
+    descripcion: "Por sistema: qué commit está EN VIVO, cuál es el último de su rama principal, si hay cambios sin desplegar y en qué módulos va atrás de sus hermanas. Úsala antes de dar por hecho que un arreglo «ya está en producción» y antes de avisar a otro sistema que algo ya salió. Para ver qué se hizo (cambios, pull requests, issues y despliegues) usa ver_bitacora.",
     hacer: async (a, _q, d) => {
       const uno = a.sistema === undefined || a.sistema === "" ? "" : sistemaValido(a, "sistema", d);
       const [fichas, historial, salud, despliegues, elementos, alias, noAplica] = await Promise.all([

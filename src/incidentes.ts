@@ -1,6 +1,6 @@
 /**
  * Los incidentes que cada sistema ya tiene escritos en su documento de contexto (`docs/CONTEXTO_AGENTICO.md`).
- * Chatman no entra a los repositorios: cada sistema manda su documento partido por secciones (lo hace el mismo
+ * Chatman no lee los archivos de los repositorios: cada sistema manda su documento partido por secciones (lo hace el mismo
  * script de la ficha). Aquí se limpia, se guarda y se cruza: lo que un sistema vivió y sus hermanas no tienen escrito
  * es justo lo que conviene que lean antes de tropezar con lo mismo.
  */
