@@ -51,7 +51,10 @@ export interface Leccion {
   estado: "vigente" | "superada" | "retirada";
   superada_por: number | null;
   retirada_por: string;
+  /** A cuántos sistemas les funcionó, con su commit visto por Chatman. */
   n_funciono: number;
+  /** Cuántos dicen que les funcionó sin que Chatman haya visto el commit. No suman confianza. */
+  n_sin_prueba: number;
   n_fallo: number;
   quitados: number;
   creado: string;
@@ -67,7 +70,13 @@ export interface Eco {
   registro: string;
   commit_ref: string;
   cuando: string;
+  /** 1 = el commit llegó en una ficha de ese sistema y es posterior a la lección. */
+  visto: number;
 }
+
+/** La prueba de un «me funcionó»: el commit existe en ESE sistema y se hizo DESPUÉS de escrita la lección. */
+const SQL_CON_PRUEBA = `EXISTS (SELECT 1 FROM commits_vistos c, lecciones l WHERE l.id = ecos.leccion AND c.sistema = ecos.sistema
+  AND substr(c.sha, 1, length(ecos.commit_ref)) = ecos.commit_ref AND c.fecha >= substr(l.creado, 1, 19))`;
 
 /** Cuánto fiarse de una lección. Lo decide lo que dijeron OTROS sistemas, nunca su autor. */
 export function confianzaDe(l: Pick<Leccion, "n_funciono" | "n_fallo">): Confianza {
@@ -209,6 +218,20 @@ export class Memoria {
   }
 
   /** El veredicto de OTRO sistema. Uno por sistema: si cambia de opinión, vale el último. */
+  /** Al llegar una ficha: los «me funcionó» de ese sistema cuyo commit por fin se vio pasan a tener prueba. */
+  async revisarPruebas(sistema: string): Promise<void> {
+    await this.db.batch([
+      this.db.prepare(`UPDATE ecos SET visto = 1 WHERE sistema = ? AND visto = 0 AND veredicto = 'me_funciono' AND length(commit_ref) >= 7 AND ${SQL_CON_PRUEBA}`).bind(sistema),
+      this.db
+        .prepare(
+          `UPDATE lecciones SET n_funciono = (SELECT COUNT(*) FROM ecos WHERE leccion = lecciones.id AND veredicto = 'me_funciono' AND visto = 1),
+             n_sin_prueba = (SELECT COUNT(*) FROM ecos WHERE leccion = lecciones.id AND veredicto = 'me_funciono' AND visto = 0)
+           WHERE id IN (SELECT leccion FROM ecos WHERE sistema = ?)`,
+        )
+        .bind(sistema),
+    ]);
+  }
+
   async confirmar(quien: Quien, id: number, datos: Record<string, unknown>, ahora: Date, enPausa = false): Promise<Leccion> {
     if (quien.oficio === "lee") throw new Rechazo("Tu llave es de solo lectura.");
     if (quien.oficio === "dueno") throw new Rechazo("El veredicto lo da un agente desde su sistema, no una persona desde el panel.");
@@ -231,12 +254,14 @@ export class Memoria {
         .prepare(
           `INSERT INTO ecos (leccion, sistema, autor, veredicto, nota, donde_fallo, registro, commit_ref, cuando) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
            ON CONFLICT (leccion, sistema) DO UPDATE SET autor = excluded.autor, veredicto = excluded.veredicto, nota = excluded.nota,
-             donde_fallo = excluded.donde_fallo, registro = excluded.registro, commit_ref = excluded.commit_ref, cuando = excluded.cuando`,
+             donde_fallo = excluded.donde_fallo, registro = excluded.registro, commit_ref = excluded.commit_ref, cuando = excluded.cuando, visto = 0`,
         )
         .bind(id, quien.sistema, quien.nombre, datos.veredicto, nota.texto, donde, registro.texto, commit, ahora.toISOString()),
+      this.db.prepare(`UPDATE ecos SET visto = 1 WHERE leccion = ? AND sistema = ? AND veredicto = 'me_funciono' AND length(commit_ref) >= 7 AND ${SQL_CON_PRUEBA}`).bind(id, quien.sistema),
       this.db
         .prepare(
-          `UPDATE lecciones SET n_funciono = (SELECT COUNT(*) FROM ecos WHERE leccion = ?1 AND veredicto = 'me_funciono'),
+          `UPDATE lecciones SET n_funciono = (SELECT COUNT(*) FROM ecos WHERE leccion = ?1 AND veredicto = 'me_funciono' AND visto = 1),
+             n_sin_prueba = (SELECT COUNT(*) FROM ecos WHERE leccion = ?1 AND veredicto = 'me_funciono' AND visto = 0),
              n_fallo = (SELECT COUNT(*) FROM ecos WHERE leccion = ?1 AND veredicto = 'me_fallo') WHERE id = ?1`,
         )
         .bind(id),

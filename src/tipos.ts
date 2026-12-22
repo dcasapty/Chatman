@@ -40,6 +40,8 @@ export interface Ficha {
   commit: { sha: string; fecha: string; rama: string };
   piezas: Pieza[];
   herramientas: Herramienta[];
+  /** Los commits recientes de la rama: la prueba de lo que otros citan. Vacío si el script es viejo. */
+  commits: Array<{ sha: string; fecha: string }>;
   /** Cuántos datos con forma de teléfono, correo, monto o llave se quitaron al entrar. */
   quitados: number;
 }
@@ -82,6 +84,14 @@ function shaValido(valor: unknown): string {
   // Vacío se acepta (un repositorio sin git a mano): solo se pierde el aviso de «mensaje viejo».
   if (sha && !/^[0-9a-f]{7,64}$/.test(sha)) throw new FichaInvalida("commit.sha debe ser el identificador del commit (de 7 a 64 letras y números en hexadecimal).");
   return sha;
+}
+
+const MAX_COMMITS = 300;
+
+/** Una fecha con cualquier zona, en hora universal y sin milésimas, para poder compararlas entre sí. */
+export function fechaUniversal(valor: unknown): string {
+  const n = typeof valor === "string" ? Date.parse(valor) : NaN;
+  return Number.isFinite(n) ? `${new Date(n).toISOString().slice(0, 19)}Z` : "";
 }
 
 export function leerFicha(dato: unknown): Ficha {
@@ -152,8 +162,13 @@ export function leerFicha(dato: unknown): Ficha {
     });
   }
 
+  const propio = { sha: shaValido(commit.sha), fecha: fechaUniversal(commit.fecha) };
+  const commits = [propio, ...(Array.isArray(dato.commits) ? dato.commits.slice(0, MAX_COMMITS) : []).map((c: unknown) => (esObjeto(c) && typeof c.sha === "string" ? { sha: c.sha.toLowerCase(), fecha: fechaUniversal(c.fecha) } : { sha: "", fecha: "" }))]
+    .filter((c) => /^[0-9a-f]{40}$/.test(c.sha)); // uno mal escrito se salta: no tumba la ficha
+
   return {
     ficha_version: FICHA_VERSION,
+    commits,
     sistema,
     generada: texto(dato.generada, 40),
     commit: { sha: shaValido(commit.sha), fecha: texto(commit.fecha, 40), rama: texto(commit.rama, 120) },

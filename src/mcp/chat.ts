@@ -42,7 +42,10 @@ export const HERRAMIENTAS_DE_CHAT: Herramienta[] = [
     hacer: async (_a, q, d) => {
       const ahora = d.ahora();
       const yo = quienEs(q);
-      const [pendientes, mio, cuentas] = await Promise.all([d.chat.pendientes(yo), d.chat.miTrabajo(yo), d.memoria.cuentas()]);
+      const [pendientes, mio, cuentas, sinPreguntar] = await Promise.all([
+        d.chat.pendientes(yo), d.chat.miTrabajo(yo), d.memoria.cuentas(),
+        q.sistema && q.oficio === "programa" ? d.uso.sinPreguntar({ sistema: q.sistema, dias: 7, limite: 6 }, ahora) : Promise.resolve([]),
+      ]);
       return {
         nota: NOTA,
         ahora: ahora.toISOString(),
@@ -56,6 +59,12 @@ export const HERRAMIENTAS_DE_CHAT: Herramienta[] = [
         cuantos_pendientes: pendientes.length,
         de_tu_equipo: pendientes.filter(esDeEquipo).length,
         pendientes: pendientes.map((h) => resumenDeHilo(h, ahora)),
+        ...(sinPreguntar.length
+          ? {
+              tu_sistema_cambio_sin_preguntar: sinPreguntar.slice(0, 5).map((c) => `${c.nombre} (${hace(c.cuando, ahora)})`),
+              que_hacer_con_eso: "Estas piezas cambiaron en tu sistema sin que nadie llamara antes_de_empezar. Llámala ahora con cada una: puede que otro sistema ya haya tenido una falla ahí. Si el cambio enseñó algo, déjalo con registrar_leccion.",
+            }
+          : {}),
         memoria: `${cuentas.vigentes} lecciones (${cuentas.comprobadas} comprobadas, ${cuentas.en_duda} en duda).`,
       };
     },
@@ -142,7 +151,7 @@ export const HERRAMIENTAS_DE_CHAT: Herramienta[] = [
       const hayMas = dato.mensajes.length > limite;
       // Solo se marca leído cuando de verdad llegó al final.
       if (!hayMas) await d.chat.marcarLeido(quienEs(q), id, d.ahora());
-      const [actual, adjuntos, conocidos] = await Promise.all([commits(d), d.media.deHilo(id), commitsConocidos(d)]);
+      const [actual, adjuntos, conocidos] = await Promise.all([commits(d), d.media.deHilo(id), commitsConocidos(d, mensajes.map((m) => m.commit_ref))]);
       return {
         nota: NOTA,
         ...resumenDeHilo(dato.hilo, d.ahora()),

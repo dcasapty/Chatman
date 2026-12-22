@@ -9,10 +9,11 @@
 import type { Salud } from "./almacen";
 import type { Agente, Hilo } from "./chat";
 import type { Conexion } from "./oauth";
+import type { FilaDeRespaldo } from "./respaldo";
 import type { Sistema } from "./tipos";
 import type { VersionDeSistema } from "./versiones";
 
-export const CLASES_DE_AVISO = ["urgente", "salud", "arranque", "conexion", "despliegue", "llave"] as const;
+export const CLASES_DE_AVISO = ["urgente", "salud", "arranque", "conexion", "despliegue", "llave", "respaldo"] as const;
 export type ClaseDeAviso = (typeof CLASES_DE_AVISO)[number];
 
 export const NOMBRE_DE_CLASE: Record<ClaseDeAviso, { titulo: string; cuando: string }> = {
@@ -22,6 +23,7 @@ export const NOMBRE_DE_CLASE: Record<ClaseDeAviso, { titulo: string; cuando: str
   conexion: { titulo: "Aplicación conectada", cuando: "Alguien aprobó que una aplicación entre como un agente (inicio de sesión)." },
   despliegue: { titulo: "Cambios que esperan despliegue", cuando: `Un sistema lleva más de ${3} días con cambios recibidos que no están en vivo.` },
   llave: { titulo: "Llaves por vencer", cuando: "A la llave de un agente le quedan cinco días o menos." },
+  respaldo: { titulo: "Problema con el respaldo", cuando: "Pasaron más de dos días sin un respaldo completo, o el último salió con mucho menos de lo normal." },
 };
 
 export const DIAS_SIN_DESPLEGAR = 3;
@@ -60,6 +62,8 @@ export function candidatos(d: {
   versiones: readonly VersionDeSistema[];
   conexiones: readonly Conexion[];
   agentes: readonly Agente[];
+  /** Los últimos respaldos, el más nuevo primero. Sin este dato (no hay depósito) no se avisa. */
+  respaldos?: readonly FilaDeRespaldo[];
   ahora: Date;
 }): Candidato[] {
   const lista: Candidato[] = [];
@@ -100,6 +104,13 @@ export function candidatos(d: {
     const faltan = Math.ceil((Date.parse(a.vence) - d.ahora.getTime()) / 86400000);
     if (faltan < 0 || faltan > DIAS_AVISO_DE_LLAVE) continue;
     lista.push({ clave: `llave:${a.id}:${a.vence.slice(0, 10)}`, clase: "llave", texto: `La llave de ${a.nombre} vence ${faltan <= 0 ? "hoy" : faltan === 1 ? "mañana" : `en ${faltan} días`}. Se renueva en Agentes.`, ruta: "/agentes" });
+  }
+  if (d.respaldos?.length) {
+    const bueno = d.respaldos.find((r) => r.estado === "completo");
+    const limite = new Date(d.ahora.getTime() - 2 * VIDA_MS).toISOString().slice(0, 10);
+    if (bueno ? bueno.dia < limite : d.respaldos[d.respaldos.length - 1].dia < limite)
+      lista.push({ clave: `respaldo:${hoy}`, clase: "respaldo", texto: bueno ? `El último respaldo completo es del ${bueno.dia}.` : "Todavía no se ha podido hacer ningún respaldo completo.", ruta: "/control" });
+    else if (bueno?.detalle) lista.push({ clave: `respaldo:menos:${bueno.dia}`, clase: "respaldo", texto: `El respaldo del ${bueno.dia} salió con menos de la mitad de lo normal. Puede que se haya perdido algo.`, ruta: "/control" });
   }
   return lista;
 }

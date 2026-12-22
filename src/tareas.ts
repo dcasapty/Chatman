@@ -20,12 +20,14 @@ export async function revisarAvisos(deps: Deps, origen: string, rapido = false):
   const [hilos, conexiones, agentes] = await Promise.all([deps.chat.hilos({ vivos: true, limite: 200 }), deps.puerta.conexiones(ahora), deps.chat.agentes()]);
   let salud: Awaited<ReturnType<Almacen["salud"]>> = [];
   let versiones: ReturnType<typeof armarVersiones> = [];
+  let respaldos: Awaited<ReturnType<Deps["respaldo"]["ultimos"]>> = [];
   if (!rapido) {
     const [fichas, historial, despliegues] = await Promise.all([deps.almacen.ultimasFichas(), deps.almacen.historialDeFichas(), deps.almacen.despliegues()]);
     salud = await deps.almacen.salud();
+    if (deps.respaldo.disponible) respaldos = await deps.respaldo.ultimos();
     versiones = armarVersiones({ sistemas: deps.sistemas, fichas, historial, salud, despliegues, filas: [] });
   }
-  const lista = candidatos({ sistemas: deps.sistemas, hilos, salud, versiones, conexiones, agentes: rapido ? agentes.map((a) => ({ ...a, vence: "" })) : agentes, ahora });
+  const lista = candidatos({ sistemas: deps.sistemas, hilos, salud, versiones, conexiones, agentes: rapido ? agentes.map((a) => ({ ...a, vence: "" })) : agentes, respaldos, ahora });
   const nuevos = await deps.avisos.anotar(lista, ahora);
   const envio = await deps.avisos.mandar(deps.avisador, origen || deps.origenPublico || "", ahora);
   return { nuevos, enviados: envio.enviados, fallidos: envio.fallidos };
@@ -34,8 +36,14 @@ export async function revisarAvisos(deps: Deps, origen: string, rapido = false):
 /** El cron de cada hora: la limpieza del chat (lo vencido deja de estorbar) y la salud de cada sistema. */
 export async function tareasDeCadaHora(base: Deps): Promise<void> {
   const deps = await alDia(base);
-  const [limpieza] = await Promise.allSettled([deps.chat.limpieza(deps.ahora()), revisarSalud(deps), deps.puerta.limpieza(deps.ahora())]);
+  const [limpieza] = await Promise.allSettled([deps.chat.limpieza(deps.ahora()), revisarSalud(deps), deps.puerta.limpieza(deps.ahora()), deps.uso.limpieza(deps.ahora())]);
   if (limpieza.status === "rejected") console.error("chatman: la limpieza falló", limpieza.reason);
+  // El respaldo del día: la primera pasada que lo encuentre sin hacer.
+  try {
+    await deps.respaldo.hacer(deps.ahora());
+  } catch (error) {
+    console.error("chatman: el respaldo falló", error instanceof Error ? error.message : error);
+  }
   // Los avisos van al final: cuentan con la salud recién leída. Si fallan, lo demás ya quedó hecho.
   try {
     await revisarAvisos(deps, "");

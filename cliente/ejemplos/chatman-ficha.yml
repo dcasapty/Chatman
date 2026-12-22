@@ -15,6 +15,9 @@ jobs:
     continue-on-error: true
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Sin esto solo llega el último commit y Chatman no puede comprobar los que citan los agentes.
+          fetch-depth: 300
       - name: Traer el script de Chatman (de un commit fijo, no de main)
         env:
           # Cambiar por el commit de Chatman que se quiera usar; se sube a propósito, nunca solo.

@@ -10,6 +10,7 @@
  *   mcp/sistemas.ts  comparar los sistemas
  * Para sumar una herramienta basta agregarla a la lista de su tema: la lista de abajo, la ayuda y las pruebas la toman solas.
  */
+import { HERRAMIENTAS_DE_CONSULTA } from "./uso";
 import { Rechazo } from "./chat";
 import { HERRAMIENTAS_DE_ARCHIVOS } from "./mcp/archivos";
 import { INSTRUCCIONES, puedeUsar, type Args, type Contenido, type DepsMcp, type Herramienta, type Propiedad } from "./mcp/base";
@@ -112,7 +113,16 @@ export async function atenderMcp(peticion: Request, d: DepsMcp): Promise<Respons
       return contenido({ no_se_hizo: `Tu oficio («${agente.oficio}») no usa «${nombre}». ${agente.oficio === "lee" ? "Tu llave es de solo lectura." : "Eso lo hace quien programa: cuéntalo en el hilo con responder."}` }, true);
     const args = typeof p.params?.arguments === "object" && p.params.arguments !== null ? (p.params.arguments as Args) : {};
     try {
-      return contenido(await herramienta.hacer(args, agente, d));
+      const hecho = await herramienta.hacer(args, agente, d);
+      // Se anota quién preguntó. Si anotar falla, el agente recibe su respuesta igual.
+      if ((HERRAMIENTAS_DE_CONSULTA as readonly string[]).includes(nombre)) {
+        try {
+          await d.uso.anotar(agente, nombre, nombre === "antes_de_empezar" && typeof args.pieza === "string" ? args.pieza : "", d.ahora());
+        } catch (error) {
+          console.error("chatman: no se anotó la consulta", error instanceof Error ? error.message : error);
+        }
+      }
+      return contenido(hecho);
     } catch (error) {
       // Un rechazo no es una falla de Chatman: es la respuesta, y dice qué hacer.
       if (error instanceof Rechazo) return contenido({ no_se_hizo: error.message }, true);

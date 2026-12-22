@@ -6,6 +6,7 @@ import { paginaAgentes, paginaChat, paginaHilo } from "./paginas_chat";
 import { paginaSistemas } from "./paginas_sistemas";
 import { paginaIncidente, paginaIncidentes } from "./paginas_incidentes";
 import { paginaAvisos } from "./paginas_avisos";
+import { MAX_SIN_PREGUNTAR, paginaControl } from "./paginas_control";
 import { paginaVersiones } from "./paginas_versiones";
 import { armarVersiones, lineaDeTiempo } from "./versiones";
 import type { SistemaGuardado } from "./sistemas";
@@ -76,6 +77,23 @@ export async function verIncidentes(url: URL, deps: Deps): Promise<Response> {
 export async function verAvisos(deps: Deps, yo: Persona, extra: { aviso?: string; error?: string } = {}): Promise<Response> {
   const [apagadas, ultimos] = await Promise.all([deps.avisos.apagadas(), deps.avisos.ultimos()]);
   return html(paginaAvisos({ configurado: !!deps.avisador, apagadas, ultimos, esDueno: yo.rol === "dueno", ahora: deps.ahora(), ...extra }), extra.error ? 400 : 200);
+}
+
+const DIAS_DE_CONTROL = 30;
+
+export async function verControl(deps: Deps): Promise<Response> {
+  const ahora = deps.ahora();
+  const activos = new Set(deps.sistemas.map((s) => s.id));
+  const [uso, porAgente, sinPreguntar, agentes, respaldos, llegaron] = await Promise.all([
+    deps.uso.porSistema(DIAS_DE_CONTROL, ahora), deps.uso.porAgente(DIAS_DE_CONTROL, ahora), deps.uso.sinPreguntar({ dias: DIAS_DE_CONTROL, limite: MAX_SIN_PREGUNTAR * 5 }, ahora),
+    deps.chat.agentes(), deps.respaldo.ultimos(), conFicha(deps),
+  ]);
+  return html(
+    paginaControl({
+      sistemas: deps.sistemas, conFicha: new Set(llegaron.map((s) => s.id)), dias: DIAS_DE_CONTROL, uso, porAgente, sinPreguntar: sinPreguntar.filter((c) => activos.has(c.sistema)),
+      agentes: agentes.filter((a) => !a.sistema || activos.has(a.sistema)), respaldos, hayDeposito: deps.respaldo.disponible, ahora,
+    }),
+  );
 }
 
 export async function verVersiones(deps: Deps): Promise<Response> {
@@ -153,7 +171,8 @@ export function archivados(deps: Deps): Sistema[] {
 export async function verHilo(id: number, deps: Deps, yo: Persona, error = ""): Promise<Response> {
   const dato = Number.isInteger(id) && id > 0 ? await deps.chat.hilo(id) : null;
   if (!dato) return html(paginaNoEncontrada(), 404);
-  const [lecturas, agentes, fichas, adjuntos, conocidos] = await Promise.all([deps.chat.lecturas([id]), deps.chat.agentes(), deps.almacen.ultimasFichas(), deps.media.deHilo(id), deps.almacen.historialDeFichas(300)]);
+  const [lecturas, agentes, fichas, adjuntos] = await Promise.all([deps.chat.lecturas([id]), deps.chat.agentes(), deps.almacen.ultimasFichas(), deps.media.deHilo(id)]);
+  const conocidos = await deps.almacen.commitsCitados(dato.mensajes.map((m) => m.commit_ref));
   const commits = new Map(fichas.map((f) => [f.sistema, f.commit_sha.slice(0, 12)]));
   // El comienzo de cada archivo de texto, para leerlo sin abrirlo.
   const textos = new Map<number, string>();
@@ -238,7 +257,8 @@ export async function verMemoria(url: URL, deps: Deps): Promise<Response> {
 export async function verLeccion(id: number, deps: Deps, yo: Persona, error?: string): Promise<Response> {
   const leccion = await deps.memoria.leccion(id);
   if (!leccion) return html(paginaNoEncontrada(), 404);
-  const [ecos, sucesoras, anterior, conocidos] = await Promise.all([deps.memoria.ecos(id), deps.memoria.sucesoras(id), leccion.sigue_a ? deps.memoria.leccion(leccion.sigue_a) : Promise.resolve(null), deps.almacen.historialDeFichas(300)]);
+  const [ecos, sucesoras, anterior] = await Promise.all([deps.memoria.ecos(id), deps.memoria.sucesoras(id), leccion.sigue_a ? deps.memoria.leccion(leccion.sigue_a) : Promise.resolve(null)]);
+  const conocidos = await deps.almacen.commitsCitados([leccion.commit_ref, ...ecos.map((e) => e.commit_ref)]);
   return html(
     paginaLeccion({ ahora: deps.ahora(), sistemas: [...deps.sistemas, ...archivados(deps)], conocidos, leccion, ecos, sucesoras, anterior, faltan: deps.memoria.faltanPorOpinar(leccion, ecos), puedeRetirar: yo.rol === "dueno", error }),
     error ? 400 : 200,
@@ -259,6 +279,7 @@ export async function pantalla(ruta: string, url: URL, deps: Deps, yo: Persona):
   if (ruta === "/memoria/leccion") return verLeccion(Number(url.searchParams.get("id")), deps, yo);
   if (ruta === "/ajustes") return verAjustes(deps, yo);
   if (ruta === "/avisos") return verAvisos(deps, yo);
+  if (ruta === "/control") return verControl(deps);
   if (ruta === "/incidentes") return verIncidentes(url, deps);
   if (ruta === "/incidentes/ver") {
     const [uno, cuentas] = await Promise.all([deps.incidentes.uno(Number(url.searchParams.get("id"))), deps.incidentes.cuentas()]);

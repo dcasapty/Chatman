@@ -54,7 +54,17 @@ export async function ingesta(peticion: Request, idSistema: string, deps: Deps):
     throw error;
   }
   if (ficha.sistema !== sistema.id) return json({ error: "La ficha dice ser de otro sistema." }, 400);
+  // Medir nunca frena una ficha: si algo de esto falla, la ficha entra igual.
+  const sinFrenar = async (que: string, tarea: () => Promise<unknown>): Promise<void> => {
+    try {
+      await tarea();
+    } catch (error) {
+      console.error(`chatman: ${que} falló`, error instanceof Error ? error.message : error);
+    }
+  };
+  await sinFrenar("la comparación de la ficha", () => deps.uso.compararFicha(ficha, deps.ahora()));
   await deps.almacen.guardarFicha(ficha, deps.ahora().toISOString());
+  await sinFrenar("la revisión de pruebas", () => deps.memoria.revisarPruebas(sistema.id));
   return json({
     ok: true,
     sistema: sistema.id,

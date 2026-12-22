@@ -219,6 +219,16 @@ def leer_commit(repo):
     }
 
 
+MAX_COMMITS = 300
+
+
+def leer_commits(repo):
+    """Los commits recientes de la rama (identificador y fecha, nunca el mensaje ni el autor): con ellos Chatman puede
+    comprobar que el commit que cita un agente existe de verdad."""
+    lineas = _git(repo, 'log', f'-{MAX_COMMITS}', '--format=%H %cI').splitlines()
+    return [{'sha': sha, 'fecha': fecha} for sha, _, fecha in (linea.partition(' ') for linea in lineas) if sha]
+
+
 def armar_ficha(sistema, repo, ahora=None):
     modulos, herramientas = leer_modulos(repo)
     ahora = ahora or datetime.datetime.now(datetime.timezone.utc)
@@ -227,6 +237,7 @@ def armar_ficha(sistema, repo, ahora=None):
         'sistema': sistema,
         'generada': ahora.strftime('%Y-%m-%dT%H:%M:%SZ'),
         'commit': leer_commit(repo),
+        'commits': leer_commits(repo),
         'modulos': modulos,
         'componentes': leer_componentes(repo),
         'herramientas': herramientas,

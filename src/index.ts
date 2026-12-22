@@ -9,6 +9,8 @@ import { Puerta } from "./oauth";
 import { Incidentes } from "./incidentes";
 import { Avisos, type Avisador } from "./avisos";
 import { Sistemas } from "./sistemas";
+import { Uso } from "./uso";
+import { Respaldo } from "./respaldo";
 import { leerSistemas } from "./tipos";
 
 export interface Env {
@@ -82,6 +84,8 @@ function deps(env: Env): Deps {
     traer: (entrada, opciones) => fetch(entrada, opciones),
     avisos: new Avisos(env.DB),
     incidentes: new Incidentes(env.DB, () => registro.ids()),
+    uso: new Uso(env.DB),
+    respaldo: new Respaldo(env.DB, env.MEDIA as unknown as Deposito | undefined),
     avisador: porTelegram(env.TELEGRAM_TOKEN, env.TELEGRAM_CHAT_ID),
     origenPublico: typeof env.URL_PUBLICA === "string" && /^https:\/\/[a-z0-9.-]+$/.test(env.URL_PUBLICA) ? env.URL_PUBLICA : undefined,
   };

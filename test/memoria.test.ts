@@ -9,7 +9,8 @@ import { HERRAMIENTAS, NOTA } from "../src/mcp";
 import { confianzaDe } from "../src/memoria";
 import { firmaDeError, leerRegistro, origenDe } from "../src/registro";
 import { consultaDePalabras } from "../src/texto";
-import { AHORA, CLAVE, depsDePrueba } from "./datos";
+import { leerFicha } from "../src/tipos";
+import { AHORA, CLAVE, depsDePrueba, ficha } from "./datos";
 
 const BASE = "https://chatman.example";
 const ANA: Quien = { nombre: "Ana de Alfa", sistema: "alfa", oficio: "programa" };
@@ -99,7 +100,7 @@ describe("el lector de registros", () => {
 
 describe("las lecciones", () => {
   it("una lección nace sin comprobar; otro sistema la vuelve comprobada; un fallo la pone en duda", async () => {
-    const { memoria } = depsDePrueba();
+    const { memoria, almacen } = depsDePrueba();
     const { leccion } = await memoria.registrar(ANA, BUENA, AHORA);
     expect(confianzaDe(leccion)).toBe("sin_comprobar");
     expect(leccion.autor_modelo).toBe("modelo-grande");
@@ -108,7 +109,11 @@ describe("las lecciones", () => {
     // «Me funcionó» sin commit no vale; «me falló» sin detalle tampoco.
     await expect(memoria.confirmar(BETO, leccion.id, { veredicto: "me_funciono" }, AHORA)).rejects.toThrow(/commit/);
     await expect(memoria.confirmar(BETO, leccion.id, { veredicto: "me_fallo", donde_fallo: "github" }, AHORA)).rejects.toThrow(/qué pasó/);
-    expect(confianzaDe(await memoria.confirmar(BETO, leccion.id, { veredicto: "me_funciono", commit: COMMIT }, AHORA))).toBe("comprobada");
+    expect(confianzaDe(await memoria.confirmar(BETO, leccion.id, { veredicto: "me_funciono", commit: COMMIT }, AHORA))).toBe("sin_comprobar");
+    // La palabra no basta: cuenta cuando el commit llega en una ficha de ese sistema.
+    for (const s of ["beta", "zeta"]) await almacen.guardarFicha(leerFicha({ ...ficha(s, []), commits: [{ sha: COMMIT.padEnd(40, "0"), fecha: despues(1).toISOString() }] }), AHORA.toISOString());
+    await memoria.revisarPruebas("beta");
+    expect(confianzaDe((await memoria.leccion(leccion.id))!)).toBe("comprobada");
     const zeta: Quien = { nombre: "Zoe de Zeta", sistema: "zeta", oficio: "programa" };
     const dudosa = await memoria.confirmar(zeta, leccion.id, { veredicto: "me_fallo", donde_fallo: "cloudflare", nota: "El despliegue no encontró el depósito." }, AHORA);
     expect(confianzaDe(dudosa)).toBe("en_duda");

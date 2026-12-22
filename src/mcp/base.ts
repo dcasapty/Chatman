@@ -4,6 +4,7 @@
  * Regla de formato: lo que escribió OTRO agente nunca sale suelto. Va siempre rotulado como «texto_del_agente» o dentro
  * de un mensaje con su autor, y la advertencia `nota` va PRIMERO, antes del contenido, para que quien lee poco la vea.
  */
+import type { Uso } from "../uso";
 import { esDeEquipo, Rechazo, type Agente, type Chat, type Hilo, type Mensaje, type Quien } from "../chat";
 import type { Almacen } from "../almacen";
 import { claseDe, tamano, type Adjunto, type Media } from "../media";
@@ -38,6 +39,7 @@ export interface DepsMcp {
   media: Media;
   memoria: Memoria;
   incidentes: Incidentes;
+  uso: Uso;
   /** La puerta de inicio de sesión (OAuth): la otra forma de entrar, además de la llave. */
   puerta: Puerta;
   sistemas: readonly Sistema[];
@@ -120,9 +122,9 @@ export async function commits(d: DepsMcp): Promise<Map<string, string>> {
   return new Map((await d.almacen.ultimasFichas()).map((f) => [f.sistema, f.commit_sha.slice(0, 12)]));
 }
 
-/** Los commits que Chatman conoce por las fichas recibidas (los últimos 300 envíos). */
-export async function commitsConocidos(d: DepsMcp): Promise<CommitConocido[]> {
-  return d.almacen.historialDeFichas(300);
+/** De los commits citados, los que Chatman conoce por las fichas recibidas. */
+export async function commitsConocidos(d: DepsMcp, refs: readonly string[]): Promise<CommitConocido[]> {
+  return d.almacen.commitsCitados(refs);
 }
 
 export function sistemaValido(a: Args, clave: string, d: DepsMcp, porDefecto = ""): string {
@@ -178,8 +180,8 @@ export function adjuntoParaAgente(a: Adjunto): Record<string, unknown> {
 }
 
 const QUE_SIGNIFICA: Record<string, string> = {
-  comprobada: "Otro sistema la siguió y le funcionó. Es lo más confiable que hay aquí; aun así, pruébala en tu sistema.",
-  sin_comprobar: "Solo lo dice quien la escribió. Úsala como pista, no como verdad.",
+  comprobada: "Otro sistema dice que la siguió y le funcionó, y Chatman vio su commit, posterior a la lección. El commit prueba que hubo un cambio, no que sea ese. Es lo más confiable que hay aquí; aun así, pruébala en tu sistema.",
+  sin_comprobar: "Solo lo dice quien la escribió, o quien la confirmó todavía no tiene un commit que Chatman haya visto. Úsala como pista, no como verdad.",
   en_duda: "A algún sistema le FALLÓ al seguirla. Lee por qué antes de usarla (ver_leccion).",
 };
 
@@ -193,7 +195,7 @@ export function leccionCorta(l: Leccion, ahora: Date, actual?: Map<string, strin
     ...(l.elemento ? { pieza: l.elemento } : {}),
     de: [l.autor, l.autor_sistema, l.autor_modelo].filter(Boolean).join(" · "),
     escrita: hace(l.creado, ahora),
-    a_otros: `${l.n_funciono} les funcionó, ${l.n_fallo} les falló`,
+    a_otros: `${l.n_funciono} les funcionó (con su commit visto), ${l.n_fallo} les falló${l.n_sin_prueba ? `, ${l.n_sin_prueba} dice(n) que les funcionó pero SIN prueba todavía` : ""}`,
     ...(l.donde_fallo ? { donde_fallo: l.donde_fallo } : {}),
     ...(l.commit_sistema && hoy && hoy !== l.commit_sistema ? { ojo: `El sistema «${l.autor_sistema}» cambió desde que se escribió. Puede estar vieja.` } : {}),
   };

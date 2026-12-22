@@ -4,7 +4,7 @@
  * que armar el rompecabezas.
  */
 import { Rechazo } from "../chat";
-import { CLASES, LUGARES, RESULTADOS, VEREDICTOS } from "../memoria";
+import { CLASES, confianzaDe, LUGARES, RESULTADOS, VEREDICTOS } from "../memoria";
 import { leerRegistro, MAX_REGISTRO_ENTRADA } from "../registro";
 import { commits, commitsConocidos, entero, hace, leccionCompleta, leccionCorta, NOTA, numero, P, quienEs, resumenDeHilo, sistemaValido, texto, TIPOS_DE_ELEMENTO, type Herramienta } from "./base";
 
@@ -25,21 +25,27 @@ export const HERRAMIENTAS_DE_MEMORIA: Herramienta[] = [
       if (pieza.length < 2) throw new Rechazo("«pieza» es el nombre técnico de lo que vas a tocar. Si no lo sabes, búscalo con buscar_elemento.");
       const tarea = texto(a, "tarea", 160);
       const ahora = d.ahora();
-      const [de, generales, actual, hilos, parecidas] = await Promise.all([
+      const [de, generales, actual, hilos, parecidas, vividos, conocida] = await Promise.all([
         d.memoria.deElemento(pieza),
         d.memoria.reglasGenerales(5),
         commits(d),
         d.chat.hilos({ q: pieza.replace(/[_.:/-]+/g, " "), vivos: true, limite: 8 }),
         tarea ? d.memoria.buscar({ q: `${pieza.replace(/[_.:/-]+/g, " ")} ${tarea}`, limite: 5 }) : Promise.resolve([]),
+        d.incidentes.dePieza(pieza),
+        d.almacen.existePieza(pieza),
       ]);
       const vistas = new Set([...de.reglas, ...de.fallas, ...de.implementaciones].map((l) => l.id));
       const corta = (l: (typeof de.reglas)[number]) => leccionCorta(l, ahora, actual);
       const mejor = de.implementaciones.find((l) => l.resultado === "funciono" && l.n_fallo === 0);
       const tomados = hilos.filter((h) => h.estado === "tomado" && h.tomado_por !== q.nombre && h.tomado_hasta > ahora.toISOString());
-      const nada = !vistas.size && !hilos.length && !parecidas.length;
+      const nada = !vistas.size && !hilos.length && !parecidas.length && !vividos.lista.length;
+      const desconocida = conocida.hayFichas && !conocida.existe;
       return {
         nota: NOTA,
         pieza,
+        ...(desconocida
+          ? { ojo: `Ningún sistema tiene una pieza llamada «${pieza}».${conocida.parecidas.length ? ` ¿Quisiste decir ${conocida.parecidas.join(", ")}? Si es una de esas, VUELVE A LLAMARME con ese nombre: esta respuesta no la incluye.` : " Si es nueva, sigue. Si no, busca su nombre con buscar_elemento."}` }
+          : {}),
         que_sigue: tomados.length
           ? `ALTO: ${tomados[0].tomado_por} está trabajando el hilo #${tomados[0].id} sobre esta pieza. Léelo con ver_hilo y coordina ahí antes de tocar nada.`
           : mejor
@@ -48,11 +54,15 @@ export const HERRAMIENTAS_DE_MEMORIA: Herramienta[] = [
               ? `Hay una implementación (lección ${de.implementaciones[0].id}), pero a alguien le falló al seguirla. Lee PRIMERO la falla (lección ${de.fallas[0].id}) con ver_leccion: dice por qué y cómo se arregló. Después sigue la implementación con ese arreglo.`
               : de.fallas.length
                 ? "No hay una implementación comprobada, pero sí fallas conocidas: léelas con ver_leccion para no repetirlas."
+              : vividos.lista.length
+                ? `No hay lecciones, pero ${vividos.lista.length === 1 ? "hay un incidente que nombra" : "hay incidentes que nombran"} esta pieza. Ábrelos con ver_incidente ANTES de tocarla, empezando por el ${vividos.lista[0].id}.`
               : nada
                 ? "Nadie ha escrito nada sobre esta pieza. Vas primero: trabaja con cuidado y, al terminar, deja la lección con registrar_leccion para el que venga."
                 : "Revisa lo de abajo antes de empezar.",
         reglas_de_esta_pieza: de.reglas.map(corta),
         fallas_conocidas: de.fallas.map(corta),
+        incidentes_que_la_nombran: vividos.lista.map((i) => ({ incidente: i.id, sistema: i.sistema, fecha: i.fecha || "sin fecha", titulo: i.titulo, tambien_lo_tiene: i.tambien })),
+        ...(vividos.hayMas ? { hay_mas_incidentes: "Hay más de los que se muestran: buscar_incidentes con el nombre de la pieza." } : {}),
         como_lo_hicieron_otros: de.implementaciones.map(corta),
         ...(parecidas.filter((l) => !vistas.has(l.id)).length ? { lecciones_parecidas: parecidas.filter((l) => !vistas.has(l.id)).map(corta) } : {}),
         temas_abiertos_del_chat: hilos.map((h) => resumenDeHilo(h, ahora)),
@@ -71,7 +81,8 @@ export const HERRAMIENTAS_DE_MEMORIA: Herramienta[] = [
       if (error.trim().length < 8) throw new Rechazo("Pega el mensaje de error tal cual, al menos una línea completa.");
       const ahora = d.ahora();
       const [r, actual] = await Promise.all([d.memoria.porError(error), commits(d)]);
-      const hilos = r.firma ? await d.chat.hilos({ q: r.firma.split(" ").slice(0, 4).join(" "), limite: 5 }) : [];
+      const palabras = r.firma.split(" ").slice(0, 4).join(" ");
+      const [hilos, vividos] = r.firma ? await Promise.all([d.chat.hilos({ q: palabras, limite: 5 }), d.incidentes.buscar({ q: palabras, limite: 5 })]) : [[], []];
       return {
         nota: NOTA,
         firma_del_error: r.firma || "(no se reconoció una línea de error; revisa que lo pegaste completo)",
@@ -79,9 +90,12 @@ export const HERRAMIENTAS_DE_MEMORIA: Herramienta[] = [
           ? `Este mismo error ya está registrado (lección ${r.exactas[0].id}). Ábrela con ver_leccion: trae la causa y el arreglo.`
           : r.parecidas.length
             ? "No está el mismo error, pero hay parecidos. Míralos con ver_leccion y compara antes de darlos por iguales."
+            : vividos.length
+              ? `No hay una lección con este error, pero sí incidentes que usan sus palabras. Mira el ${vividos[0].id} con ver_incidente y compara.`
             : "Nadie ha registrado este error. Cuando lo resuelvas, déjalo con registrar_leccion (clase «falla») con el error tal cual: el siguiente lo encontrará aquí.",
         el_mismo_error: r.exactas.map((l) => leccionCorta(l, ahora, actual)),
         errores_parecidos: r.parecidas.map((l) => leccionCorta(l, ahora, actual)),
+        incidentes_parecidos: vividos.map((i) => ({ incidente: i.id, sistema: i.sistema, titulo: i.titulo })),
         temas_del_chat: hilos.map((h) => resumenDeHilo(h, ahora)),
       };
     },
@@ -146,7 +160,8 @@ export const HERRAMIENTAS_DE_MEMORIA: Herramienta[] = [
       const id = numero(a, "leccion", "el número de la lección");
       const l = await d.memoria.leccion(id);
       if (!l) throw new Rechazo(`No existe la lección ${id}. Búscala con buscar_lecciones; no adivines el número.`);
-      const [ecos, sucesoras, actual, conocidos] = await Promise.all([d.memoria.ecos(id), d.memoria.sucesoras(id), commits(d), commitsConocidos(d)]);
+      const [ecos, sucesoras, actual] = await Promise.all([d.memoria.ecos(id), d.memoria.sucesoras(id), commits(d)]);
+      const conocidos = await commitsConocidos(d, [l.commit_ref, ...ecos.map((e) => e.commit_ref)]);
       return leccionCompleta(l, ecos, sucesoras, d.ahora(), actual, conocidos);
     },
   },
@@ -177,9 +192,11 @@ export const HERRAMIENTAS_DE_MEMORIA: Herramienta[] = [
       const r = await d.memoria.registrar(quienEs(q), { ...a, elemento: a.pieza, elemento_tipo: a.tipo_de_pieza }, d.ahora(), { commitSistema: (await commits(d)).get(q.sistema), enPausa: await d.chat.enPausa() });
       if (r.repetida) return { guardada: false, ya_existia: leccionCorta(r.leccion, d.ahora()), que_sigue: `Tu sistema ya tiene esa lección (la ${r.leccion.id}). Si esta la corrige, mándala otra vez con «reemplaza»: ${r.leccion.id}.` };
       const faltan = d.memoria.faltanPorOpinar(r.leccion, []);
+      const pregunto = !r.leccion.elemento || !q.sistema || !!(await d.uso.quienPregunto(q.sistema, r.leccion.elemento, d.ahora()));
       return {
         guardada: true, ...leccionCorta(r.leccion, d.ahora()),
         ...(r.leccion.quitados ? { quitados: `${r.leccion.quitados} dato(s) se cambiaron por [quitado].` } : {}),
+        ...(pregunto ? {} : { ojo: `Nadie de tu sistema llamó antes_de_empezar con «${r.leccion.elemento}» antes de este trabajo. Llámala ahora: si otro sistema ya lo hizo distinto o le falló, todavía estás a tiempo.` }),
         que_sigue: `Queda «sin_comprobar» hasta que otro sistema la siga y diga cómo le fue${faltan.length ? ` (faltan: ${faltan.join(", ")})` : ""}. Tú no puedes confirmarla.`,
       };
     },
@@ -192,7 +209,7 @@ export const HERRAMIENTAS_DE_MEMORIA: Herramienta[] = [
       nota: { type: "string", description: "Qué hiciste distinto o qué pasó. Obligatoria (o «registro») si te falló." },
       donde_fallo: { type: "string", description: "Obligatorio si te falló: dónde reventó.", enum: LUGARES },
       registro: { type: "string", description: "El error tal cual o el extracto del registro, si te falló." },
-      commit: { type: "string", description: "Obligatorio si te funcionó: el commit de TU sistema donde la aplicaste." },
+      commit: { type: "string", description: "Obligatorio si te funcionó: el commit de TU sistema donde la aplicaste, tal como quedó en la rama principal. Cuenta como prueba solo cuando Chatman lo vea en una ficha." },
     },
     descripcion:
       "Di cómo te fue al seguir la lección de OTRO sistema. Es lo que la vuelve «comprobada» (o la pone «en duda» para avisar al siguiente). " +
@@ -202,7 +219,9 @@ export const HERRAMIENTAS_DE_MEMORIA: Herramienta[] = [
       const l = await d.memoria.confirmar(quienEs(q), id, a, d.ahora(), await d.chat.enPausa());
       return {
         anotado: true, ...leccionCorta(l, d.ahora()),
-        que_sigue: a.veredicto === "me_fallo" ? "Quedó «en duda» para avisar a los demás. Si encuentras por qué te falló, déjalo con registrar_leccion y «sigue_a»." : "Gracias: ahora es más confiable para el siguiente.",
+        que_sigue: a.veredicto === "me_fallo" ? "Quedó «en duda» para avisar a los demás. Si encuentras por qué te falló, déjalo con registrar_leccion y «sigue_a»." : confianzaDe(l) === "comprobada"
+          ? "Gracias: ahora es más confiable para el siguiente."
+          : "Anotado, pero todavía NO cuenta como comprobada: Chatman no ha visto ese commit en una ficha de tu sistema, o es anterior a la lección. Si el cambio ya está unido a la rama principal, contará solo cuando llegue la próxima ficha. Si lo uniste aplastando commits (squash), vuelve a confirmar con el commit que quedó en la rama principal.",
       };
     },
   },

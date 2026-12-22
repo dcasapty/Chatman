@@ -174,7 +174,8 @@ Así aprende un modelo pequeño de uno grande, paso a paso:
 
 1. El primero implementa algo y lo registra con su commit.
 2. El segundo llama a `antes_de_empezar` y recibe: «hay una implementación, es la lección 1, síguela tal cual».
-3. Si le funciona, lo confirma: la lección pasa a **comprobada**.
+3. Si le funciona, lo confirma con su commit: la lección pasa a **comprobada** cuando Chatman ve ese commit en una
+   ficha de su sistema (ver «Que se use, y que sea verdad»).
 4. Si le falla, pasa el registro por `leer_registro`, lo dice con «me falló» (la lección queda **en duda**) y, cuando
    encuentra la causa, deja su propia lección enlazada a la que siguió.
 5. El tercero ve todo junto: la implementación, a quién le falló, dónde, por qué y el arreglo.
@@ -431,3 +432,35 @@ Un incidente **no es una lección comprobada**: es el relato de un sistema. Por 
 | Un sistema manda con la llave de otro | Se rechaza. |
 | El mismo incidente tiene otro número u otra fecha en cada copia | Se reconoce por su título sin número, fecha ni la marca «(en Tal)». Un título reescrito con otras palabras **no** se reconoce. |
 | Un cliente se va | Al archivar su sistema, sus incidentes dejan de aparecer. |
+
+## Que se use, y que sea verdad (2026-12-22)
+
+Chatman no puede obligar a un agente a preguntar. Lo que sí hace es verlo, decirlo y pedir prueba. La pantalla está en
+**Ajustes › Control**.
+
+- **Antes de tocar una pieza**, `antes_de_empezar` también enseña los incidentes que la nombran, de cualquier sistema.
+- **Quién pregunta:** cuando llega una ficha, Chatman mira qué piezas cambiaron y si alguien de ese sistema preguntó por
+  ellas en los 14 días anteriores. Lo que cambió sin preguntar sale en Control y en `mis_pendientes` de ese sistema.
+- **«Comprobada» pide prueba:** el commit tiene que haber llegado en una ficha de ese mismo sistema y ser posterior a la
+  lección. Mientras no, se dice «sin prueba todavía» y no suma.
+- **Respaldo de cada día** en R2: chat, memoria, agentes y personas.
+
+| Lo peor que puede pasar | Qué hace Chatman |
+|---|---|
+| La pieza ya falló en otro sistema, pero no hay lección escrita | Enseña el incidente y pide leerlo antes de tocar |
+| El agente escribe mal el nombre de la pieza | Le dice que no existe y cuál se parece, en vez de «no hay nada» |
+| Dos piezas de nombre parecido | Solo cuenta el nombre entero |
+| Un agente inventa el commit, o cita el de otro sistema o uno viejo | No sube la confianza, y se le explica por qué |
+| El commit es bueno pero la ficha no ha llegado | Queda anotado y sube solo cuando llega |
+| Los commits se aplastaron al unir (squash) | Se le dice que confirme con el que quedó en la rama principal |
+| Un «me falló» sin prueba | Sí cuenta: avisar de más es lo seguro |
+| Primera ficha de un sistema | No se cuenta como cambios |
+| Un agente pregunta mil veces | Una fila por agente, pieza y día |
+| Falla la medición | El agente recibe su respuesta y la ficha entra igual |
+| El respaldo se corta a la mitad | No cuenta como completo y se reintenta |
+| La base se vacía | Avisa, y el respaldo con más datos no se borra nunca |
+| El respaldo deja de hacerse | Aviso al teléfono a los dos días |
+| Un archivo del respaldo está dañado | La restauración se niega entera |
+
+**Lo que esto no prueba:** que quien preguntó hiciera caso, que el commit haga lo que dice, ni que un cambio sin
+pregunta esté mal.

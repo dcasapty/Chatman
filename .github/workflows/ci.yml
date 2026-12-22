@@ -1,8 +1,8 @@
 name: CI
 
 on:
+  # En cada envío a cualquier rama: mientras no haya rama principal, un «solo main» no corre nunca.
   push:
-    branches: [main]
   pull_request:
 
 permissions:

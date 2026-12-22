@@ -40,7 +40,7 @@ export function paginaMemoria(d: DatosDeMemoria): string {
 ${etiquetas(l)}
 <h2>${h(l.titulo)}</h2>
 <p class="tenue"><strong class="quien">${h(l.autor)}</strong>${l.autor_sistema ? ` · ${h(sistema(d.sistemas, l.autor_sistema))}` : ""}${l.elemento ? ` · <code>${h(l.elemento)}</code>` : ""} · ${haceCuanto(l.creado, d.ahora)}</p>
-<p class="tenue">A otros sistemas: ${l.n_funciono} les funcionó · ${l.n_fallo} les falló</p>
+<p class="tenue">A otros sistemas: ${l.n_funciono} les funcionó · ${l.n_fallo} les falló${l.n_sin_prueba ? ` · ${l.n_sin_prueba} sin prueba todavía` : ""}</p>
 </a>`,
     )
     .join("\n");

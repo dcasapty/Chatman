@@ -540,3 +540,11 @@ Pedido del dueño: «continúa con todo hasta el final». Se construyó lo que q
 - **Traer solos los registros de GitHub y Cloudflare**: pediría darle a Chatman acceso a cada cuenta; hoy no entra a ninguna, a propósito.
 - **Búsqueda por significado** y la **pantalla para escribir alias y «no aplica»**: siguen en la etapa 4.
 - **Reordenar el Inicio** a gusto de cada persona.
+
+## Los cinco fallos críticos (2026-12-22)
+
+Hechos y probados en local, sin desplegar: incidentes en la consulta previa, medir quién pregunta (pantalla Control),
+«comprobada» solo con un commit visto, respaldo diario con restauración probada, y pruebas automáticas en cada envío.
+
+Siguen abiertos: poner la regla de «preguntar antes» en los tres repositorios (medir no obliga); la memoria de lecciones
+arranca vacía; el limpiador no reconoce nombres ni direcciones de personas; y un agente engañado puede dar un mal consejo.

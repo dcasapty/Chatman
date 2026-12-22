@@ -125,7 +125,45 @@ export class Almacen {
     }
     // De cada sistema se guardan las últimas 30 fichas: lo anterior ya no se consulta.
     pasos.push(this.db.prepare("DELETE FROM fichas WHERE sistema = ?1 AND id NOT IN (SELECT id FROM fichas WHERE sistema = ?1 ORDER BY id DESC LIMIT 30)").bind(s));
+    for (const tanda of enTandas(ficha.commits, 20)) {
+      pasos.push(
+        this.db
+          .prepare(`INSERT INTO commits_vistos (sistema, sha, fecha, visto) VALUES ${tanda.map(() => "(?, ?, ?, ?)").join(", ")} ON CONFLICT (sistema, sha) DO NOTHING`)
+          .bind(...tanda.flatMap((c) => [s, c.sha, c.fecha, recibida])),
+      );
+    }
+    // Los 5000 más recientes por sistema bastan para comprobar lo que se cita.
+    pasos.push(this.db.prepare("DELETE FROM commits_vistos WHERE sistema = ?1 AND sha IN (SELECT sha FROM commits_vistos WHERE sistema = ?1 ORDER BY fecha DESC LIMIT -1 OFFSET 5000)").bind(s));
     await this.db.batch(pasos);
+  }
+
+  /** De los commits citados, los que Chatman conoce (de cualquier sistema). */
+  async commitsCitados(refs: readonly string[]): Promise<Array<{ sistema: string; commit_sha: string; recibida: string }>> {
+    const validos = [...new Set(refs.map((r) => r.toLowerCase()))].filter((r) => /^[0-9a-f]{7,40}$/.test(r));
+    const hallados: Array<{ sistema: string; commit_sha: string; recibida: string }> = [];
+    for (const tanda of enTandas(validos, 40)) {
+      const { results } = await this.db
+        .prepare(`SELECT sistema, sha AS commit_sha, visto AS recibida FROM commits_vistos WHERE ${tanda.map(() => "(sha >= ? AND sha < ?)").join(" OR ")} LIMIT 1000`)
+        .bind(...tanda.flatMap((r) => [r, `${r}g`]))
+        .all<{ sistema: string; commit_sha: string; recibida: string }>();
+      hallados.push(...results);
+    }
+    return hallados;
+  }
+
+  /** ¿Alguna ficha tiene una pieza o herramienta con este nombre? Si no, las que se parecen. */
+  async existePieza(nombre: string): Promise<{ existe: boolean; parecidas: string[]; hayFichas: boolean }> {
+    const { results } = await this.db.prepare("SELECT DISTINCT lower(nombre) AS nombre FROM piezas UNION SELECT DISTINCT lower(nombre) FROM herramientas LIMIT 5000").all<{ nombre: string }>();
+    const nombres = results.map((r) => r.nombre);
+    if (nombres.includes(nombre)) return { existe: true, parecidas: [], hayFichas: true };
+    const palabras = nombre.split(/[^a-z0-9]+/).filter((p) => p.length >= 4);
+    const parecidas = nombres
+      .map((n) => ({ n, puntos: palabras.filter((p) => n.includes(p)).length }))
+      .filter((x) => x.puntos > 0)
+      .sort((a, b) => b.puntos - a.puntos || a.n.length - b.n.length)
+      .slice(0, 5)
+      .map((x) => x.n);
+    return { existe: false, parecidas, hayFichas: nombres.length > 0 };
   }
 
   async ultimasFichas(): Promise<UltimaFicha[]> {

@@ -158,6 +158,28 @@ export class Incidentes {
     return (await this.cruzar(hallados)).filter((i) => i.tambien.length === 0).slice(0, limite);
   }
 
+  /** Los que nombran esta pieza con su nombre entero (no palabras sueltas): lo que se enseña antes de tocarla. */
+  async dePieza(pieza: string, limite = 5): Promise<{ lista: IncidenteCruzado[]; hayMas: boolean }> {
+    const frase = tituloLlano(pieza).trim();
+    if (frase.length < 3) return { lista: [], hayMas: false };
+    // En lo «llano» los guiones bajos son espacios: ahí «mod_x» y «mod_x_viejo» se confunden. Se decide con el texto tal cual.
+    const exacta = new RegExp(`(?<![a-z0-9_])${frase.split(/\s+/).join("[_ .:/-]")}(?![a-z0-9_])`, "i");
+    const hallados: Incidente[] = [];
+    for (const tanda of enTandas(this.vigentes(), 40)) {
+      const { results } = await this.db
+        .prepare(`SELECT ${SIN_TEXTO}, texto AS cuerpo FROM incidentes WHERE sistema IN (${tanda.map(() => "?").join(",")}) AND instr(' ' || llano || ' ', ?) > 0 ORDER BY fecha DESC, id LIMIT 200`)
+        .bind(...tanda, ` ${frase} `)
+        .all<Record<string, unknown>>();
+      hallados.push(...results.filter((r) => exacta.test(`${String(r.titulo)}\n${String(r.cuerpo)}`)).map(({ cuerpo: _cuerpo, ...r }) => aIncidente(r)));
+    }
+    // Primero los que la llevan en el título; el mismo incidente escrito en varios sistemas sale una sola vez.
+    const enTitulo = (i: Incidente): number => (exacta.test(i.titulo) ? 0 : 1);
+    hallados.sort((a, b) => enTitulo(a) - enTitulo(b) || (a.fecha === b.fecha ? a.id - b.id : a.fecha < b.fecha ? 1 : -1));
+    const claves = new Set<string>();
+    const unicos = hallados.filter((i) => !claves.has(i.clave) && claves.add(i.clave));
+    return { lista: await this.cruzar(unicos.slice(0, limite)), hayMas: unicos.length > limite };
+  }
+
   async uno(id: number): Promise<IncidenteCruzado | null> {
     const f = await this.db.prepare("SELECT * FROM incidentes WHERE id = ? LIMIT 1").bind(id).first<Record<string, unknown>>();
     if (!f || !this.vigentes().includes(String(f.sistema))) return null;

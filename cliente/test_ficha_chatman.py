@@ -5,6 +5,7 @@
 import json
 import os
 import tempfile
+import subprocess
 import unittest
 
 import ficha_chatman as fc
@@ -178,6 +179,24 @@ Qué pasó y cómo se arregló.
             contexto = fc.armar_contexto('zeta', repo)
             self.assertEqual(contexto['contexto_version'], 1)
             self.assertEqual(len(contexto['incidentes']), 3)
+
+
+class Commits(unittest.TestCase):
+    def test_manda_los_commits_recientes_sin_mensaje_ni_autor(self):
+        with tempfile.TemporaryDirectory() as repo:
+            git = ['git', '-C', repo, '-c', 'user.name=Prueba', '-c', 'user.email=prueba' + '@' + 'zeta.example', '-c', 'commit.gpgsign=false']
+            subprocess.run([*git, 'init', '-q'], check=True)
+            for n in range(3):
+                subprocess.run([*git, 'commit', '-q', '--allow-empty', '-m', f'mensaje privado {n}'], check=True)
+            commits = fc.leer_commits(repo)
+            self.assertEqual(len(commits), 3)
+            self.assertEqual(sorted(commits[0]), ['fecha', 'sha'])
+            self.assertTrue(all(len(c['sha']) == 40 for c in commits))
+            self.assertNotIn('privado', str(commits))
+
+    def test_sin_git_no_falla(self):
+        with tempfile.TemporaryDirectory() as carpeta:
+            self.assertEqual(fc.leer_commits(carpeta), [])
 
 
 if __name__ == '__main__':

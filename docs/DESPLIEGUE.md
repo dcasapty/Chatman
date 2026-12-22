@@ -166,3 +166,23 @@ Sin esto Chatman funciona igual; solo no manda avisos.
 4. Poner en `wrangler.jsonc`, en `vars`, `URL_PUBLICA` con la dirección del panel (`https://…`, sin barra final): así
    los avisos de cada hora llevan su enlace. No es secreto.
 5. En el panel: Ajustes › Avisos al teléfono › «Mandar un aviso de prueba».
+
+## Respaldo y cómo volver atrás
+
+El respaldo se hace solo, una vez al día, en la misma cubeta R2 (carpeta `respaldos/`). Se guardan 30 días. No incluye
+las capturas ni los videos, que ya viven en R2, ni las conexiones de claude.ai, que se vuelven a aprobar. Lleva los
+nombres y correos de las personas del panel: **no se sube a ningún repositorio**.
+
+Para restaurar, en una base **nueva** (el SQL no pisa nada: sobre una base con datos, se niega):
+
+1. Bajar el del día que se quiera: `node scripts/bajar_respaldo.mjs 2026-12-22 respaldo-2026-12-22`
+2. Armar el SQL, que comprueba cada archivo: `node scripts/restaurar.mjs respaldo-2026-12-22 > restaurar.sql`
+3. Crear la base nueva: `npx wrangler d1 create chatman-restaurada`, y poner su nombre y su número en `wrangler.jsonc`.
+4. Ponerle las tablas: `npx wrangler d1 migrations apply chatman-restaurada --remote`
+5. Cargar los datos: `npx wrangler d1 execute chatman-restaurada --remote --file restaurar.sql`
+6. Desplegar, mirar el panel y pedir una ficha nueva a cada sistema. Al terminar, borrar la carpeta y `restaurar.sql`.
+
+Los pasos 1, 2, 4 y 5 se probaron en local (2026-12-22). En Cloudflare real, todavía no.
+
+El flujo de la ficha necesita `fetch-depth: 300` (está en `cliente/ejemplos/chatman-ficha.yml`): sin eso Chatman solo ve
+el último commit y no puede comprobar los que citan los agentes.

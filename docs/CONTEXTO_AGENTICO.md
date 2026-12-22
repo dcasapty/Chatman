@@ -29,3 +29,8 @@ Las trampas ya pisadas en este repositorio, con su causa y su arreglo. Se agrega
 | El aviso no podía frenar la respuesta al agente | Mandar a Telegram tarda y puede fallar | Corre después de responder (`luego`, que en Cloudflare es `waitUntil`) y todo fallo se traga y se anota |
 | Un agente no recibía como pendiente lo que escribía otro de su mismo sistema de forma clara, y el dueño no veía esa conversación aparte | El chat se pensó «entre sistemas»; lo interno solo salía mezclado | Sala de equipo derivada (`esDeEquipo`: va a un sistema y lo abrió alguien de ese sistema), sin columna nueva. `para: "mi_equipo"` lo resuelve el conector con el sistema de la llave |
 | Dos equipos no podían tener cada uno su «Relevo del día» | El freno de tema repetido miraba título y tipo, no el destino | El repetido se busca también por `para` |
+| El respaldo se hacía bien pero no se podía restaurar | El guion rechazaba columnas con números (`sha256`, en los adjuntos) y la prueba no tenía ningún adjunto | La prueba de ida y vuelta mete una fila en CADA tabla. Un respaldo no existe hasta que se restaura |
+| `mod_x_viejo` salía como incidente de `mod_x` | En el texto «llano» los guiones bajos son espacios | El buscador propone y una expresión sobre el texto tal cual decide |
+| Un commit mal escrito en la lista tumbaba la ficha entera | Se usó la función estricta del commit principal | Lo opcional se salta si está mal; lo obligatorio se rechaza |
+| Un commit viejo podía pasar por posterior | Las fechas de git traen zona horaria y como texto no se comparan | `fechaUniversal` las pasa todas a hora universal |
+| Las pruebas de GitHub no habían corrido nunca | Solo se disparaban en `main`, que no existe | `push` sin filtro de rama |

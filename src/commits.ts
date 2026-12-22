@@ -1,7 +1,7 @@
 /**
  * ¿Chatman conoce el commit que alguien cita como prueba? No entra a los repositorios, pero sí guarda el commit de
  * cada ficha que recibió: si el citado es uno de esos, se puede decir «lo vi, y es de tal sistema». Si no, NO quiere
- * decir que no exista (una ficha trae solo el último commit de cada envío): quiere decir «compruébalo tú».
+ * decir que no exista (una ficha trae solo los recientes de la rama): quiere decir «compruébalo tú».
  */
 export interface CommitConocido {
   sistema: string;
@@ -28,7 +28,7 @@ export function juzgarCommit(ref: string, sistemaDelAutor: string, conocidos: re
 export function fraseDeCommit(j: JuicioDeCommit, sistemaDelAutor: string): string {
   if (j.estado === "visto") return `Chatman SÍ vio ese commit: llegó en una ficha de «${j.sistema}» el ${j.recibida.slice(0, 10)}. Eso prueba que existe, no que arregle lo que dice.`;
   if (j.estado === "de_otro") return `OJO: ese commit llegó en una ficha de «${j.sistema}», no de «${sistemaDelAutor}». Puede ser un error al citarlo: compruébalo.`;
-  return "Chatman no vio ese commit. No quiere decir que no exista (solo conoce el último de cada envío de ficha): míralo tú en el repositorio de ese sistema antes de darlo por bueno.";
+  return "Chatman no vio ese commit. No quiere decir que no exista (solo conoce los que llegaron en las fichas): míralo tú en el repositorio de ese sistema antes de darlo por bueno.";
 }
 
 /** La marca corta para el panel: [clase de estilo, texto]. */
