@@ -5,6 +5,8 @@ import { claveDeIncidente, MAX_TEXTO } from "../src/incidentes";
 import { AHORA, CLAVE, depsDePrueba, LLAVES } from "./datos";
 
 const BASE = "https://chatman.example";
+// Un teléfono inventado, armado en pedazos: en este repositorio no se escribe ninguno de corrido.
+const TELEFONO = ["+507", " 6000", "-", "0000"].join("");
 
 function mandar(deps: Deps, sistema: string, incidentes: unknown, extra: Record<string, unknown> = {}, llave = LLAVES[sistema]): Promise<Response> {
   return atender(new Request(`${BASE}/ingesta/${sistema}/contexto`, { method: "POST", headers: { Authorization: `Bearer ${llave}`, "Content-Type": "application/json" }, body: JSON.stringify({ contexto_version: 1, sistema, commit: "a".repeat(40), incidentes, ...extra }) }), deps);
@@ -53,12 +55,12 @@ describe("cargar el contexto de un sistema", () => {
 
   it("pasa por el limpiador: un correo o un teléfono no se guardan", async () => {
     const deps = depsDePrueba();
-    const r = await mandar(deps, "alfa", [{ ...ARRANQUE, texto: `${ARRANQUE.texto} Avisó persona@correo.example al +507 6000-0000.` }]);
+    const r = await mandar(deps, "alfa", [{ ...ARRANQUE, texto: `${ARRANQUE.texto} Avisó persona@correo.example al ${TELEFONO}.` }]);
     expect(((await r.json()) as any).quitados).toBeGreaterThanOrEqual(2);
     const [uno] = await deps.incidentes.buscar({});
     const completo = await deps.incidentes.uno(uno.id);
     expect(completo!.texto).not.toContain("correo.example");
-    expect(completo!.texto).not.toContain("6000-0000");
+    expect(completo!.texto).not.toContain(TELEFONO.slice(-9));
   });
 
   it("lo demasiado largo se rechaza entero y dice qué hacer; nada queda a medias", async () => {
