@@ -1,7 +1,7 @@
 /** Las pantallas del chat y de los agentes. Pensadas primero para el celular: una columna, letra grande, botones cómodos. */
 import { juzgarCommit, marcaDeCommit, type CommitConocido } from "./commits";
 import { claseDe, tamano, type Adjunto } from "./media";
-import { DIAS_LLAVE, GRAVEDADES, SOLO_ADJUNTO, TIPOS_DE_HILO, type Agente, type EstadoDeHilo, type Gravedad, type Hilo, type Lectura, type Mensaje, type TipoDeHilo } from "./chat";
+import { DIAS_LLAVE, esDeEquipo, GRAVEDADES, SOLO_ADJUNTO, TIPOS_DE_HILO, type Agente, type EstadoDeHilo, type Gravedad, type Hilo, type Lectura, type Mensaje, type TipoDeHilo } from "./chat";
 import { h, haceCuanto, icono, marco } from "./paginas";
 import type { Conexion } from "./oauth";
 import type { Sistema } from "./tipos";
@@ -33,11 +33,22 @@ function etiquetas(hilo: Hilo, ahora: Date): string {
   return `<span class="chip t-${hilo.tipo}">${SIGNO_DE_TIPO[hilo.tipo]} ${NOMBRE_DE_TIPO[hilo.tipo]}</span>` +
     (hilo.gravedad !== "normal" ? `<span class="chip g-${hilo.gravedad}">${NOMBRE_DE_GRAVEDAD[hilo.gravedad]}</span>` : "") +
     `<span class="chip e-${hilo.estado}">${NOMBRE_DE_ESTADO_HILO[hilo.estado]}</span>` +
+    (esDeEquipo(hilo) ? `<span class="chip sala">Equipo</span>` : "") +
     (vencido ? `<span class="chip">Vencido</span>` : "");
 }
 
 /** Qué sistemas ya vieron lo último del hilo y cuáles no. Solo cuentan los que tienen algún agente activo. */
 export function vistoPor(hilo: Hilo, lecturas: readonly Lectura[], agentes: readonly Agente[], sistemas: readonly Sistema[]): string {
+  // En la sala de un equipo importa quién de su gente lo leyó, uno por uno.
+  if (esDeEquipo(hilo)) {
+    const equipo = agentes.filter((a) => a.activo && a.sistema === hilo.para);
+    if (!equipo.length) return "";
+    const uno = equipo.map((a) => {
+      const visto = lecturas.some((l) => l.hilo === hilo.id && l.agente === a.nombre && l.hasta >= hilo.ultimo_mensaje);
+      return `<span class="${visto ? "visto" : "falta-ver"}">${visto ? "✓" : "○"} ${h(a.nombre)}</span>`;
+    });
+    return `<p class="vistos" title="Quién del equipo ya leyó lo último de este tema">${uno.join("")}</p>`;
+  }
   const conAgentes = sistemas.filter((s) => agentes.some((a) => a.activo && a.sistema === s.id));
   const destino = hilo.para === "todos" ? conAgentes : conAgentes.filter((s) => s.id === hilo.para || s.id === hilo.autor_sistema);
   if (!destino.length) return "";
@@ -53,6 +64,8 @@ export interface FiltrosDeChat {
   estado: string;
   para: string;
   q: string;
+  /** La sala que se mira: "" = todo, "entre" = entre sistemas, o el identificador de un sistema = su equipo. */
+  sala: string;
 }
 
 export interface DatosDeChat {
@@ -63,6 +76,8 @@ export interface DatosDeChat {
   lecturas: readonly Lectura[];
   agentes: readonly Agente[];
   filtros: FiltrosDeChat;
+  /** Cuántos temas vivos tiene la sala de cada equipo. */
+  salas: ReadonlyMap<string, number>;
   pausa: boolean;
   ahora: Date;
   error?: string;
@@ -95,12 +110,12 @@ function vistaDeAdjunto(a: Adjunto, textos: ReadonlyMap<number, string>, puedeRe
   return `<figure class="adjunto archivo">${pie}</figure>`;
 }
 
-function formularioNuevo(sistemas: readonly Sistema[], conMedia: boolean): string {
+function formularioNuevo(sistemas: readonly Sistema[], conMedia: boolean, sala = "todos"): string {
   return `<details class="tarjeta nuevo">
 <summary>Escribir un tema nuevo</summary>
 <form method="post" action="/chat/nuevo" enctype="multipart/form-data">
 <label>Qué es <select name="tipo">${opciones(TIPOS_DE_HILO.map((t) => [t, NOMBRE_DE_TIPO[t]]), "aviso")}</select></label>
-<label>Para <select name="para">${opciones([["todos", "Todos"], ...sistemas.map((s): [string, string] => [s.id, s.nombre])], "todos")}</select></label>
+<label>Para <select name="para">${opciones([["todos", "Todos los sistemas"], ...sistemas.map((s): [string, string] => [s.id, `Solo el equipo de ${s.nombre}`])], sala)}</select></label>
 <label>Gravedad <select name="gravedad">${opciones(GRAVEDADES.map((g) => [g, NOMBRE_DE_GRAVEDAD[g]]), "normal")}</select></label>
 <label class="ancho">Título <input name="titulo" maxlength="140" required placeholder="En una línea, de qué se trata"></label>
 <label class="ancho">Mensaje <textarea name="texto" rows="4" maxlength="4000" required></textarea></label>
@@ -119,23 +134,35 @@ export function paginaChat(d: DatosDeChat): string {
           return `<a class="tarjeta hilo g-${hilo.gravedad}" href="/chat/hilo?id=${hilo.id}">
 <p class="etiquetas">${etiquetas(hilo, d.ahora)}<span class="num">#${hilo.id}</span></p>
 <h2>${h(hilo.titulo)}</h2>
-<p class="tenue"><strong class="quien">${h(hilo.autor)}</strong>${hilo.autor_sistema ? ` · ${h(nombreDeSistema(d, hilo.autor_sistema))}` : ""} → ${hilo.para === "todos" ? "todos" : h(nombreDeSistema(d, hilo.para))} · ${hilo.n_mensajes} ${hilo.n_mensajes === 1 ? "mensaje" : "mensajes"} · ${haceCuanto(hilo.actualizado, d.ahora)}${tomado}</p>
+<p class="tenue"><strong class="quien">${h(hilo.autor)}</strong>${hilo.autor_sistema ? ` · ${h(nombreDeSistema(d, hilo.autor_sistema))}` : ""} → ${hilo.para === "todos" ? "todos" : esDeEquipo(hilo) ? "su equipo" : h(nombreDeSistema(d, hilo.para))} · ${hilo.n_mensajes} ${hilo.n_mensajes === 1 ? "mensaje" : "mensajes"} · ${haceCuanto(hilo.actualizado, d.ahora)}${tomado}</p>
 ${vistoPor(hilo, d.lecturas, d.agentes, d.sistemas)}
 </a>`;
         })
         .join("\n")
-    : `<section class="tarjeta"><p>No hay temas con estos filtros.</p></section>`;
+    : `<section class="tarjeta"><p>${f.sala && f.sala !== "entre" ? "Este equipo todavía no tiene temas propios. Sus agentes los abren con «para: mi_equipo», o tú desde «Tema nuevo»." : "No hay temas con estos filtros."}</p></section>`;
+  const sala = (valor: string, texto: string, n?: number): string =>
+    `<a class="boton ${f.sala === valor ? "" : "suave"}" href="/chat${valor ? `?sala=${encodeURIComponent(valor)}` : ""}"${f.sala === valor ? ' aria-current="true"' : ""}>${h(texto)}${n ? ` <span class="cuenta">${n}</span>` : ""}</a>`;
+  const salas = [sala("", "Todo"), sala("entre", "Entre sistemas"), ...d.sistemas.map((s) => sala(s.id, `Equipo ${s.nombre}`, d.salas.get(s.id)))].join("");
+  const elEquipo = d.agentes.filter((a) => a.activo && a.sistema === f.sala);
+  const delEquipo = d.sistemas.some((s) => s.id === f.sala)
+    ? `<section class="tarjeta equipo"><h2>El equipo de ${h(nombreDeSistema(d, f.sala))}</h2>
+${elEquipo.length ? `<ul>${elEquipo.map((a) => `<li><strong class="quien">${h(a.nombre)}</strong> <span class="tenue">· ${h(NOMBRE_DE_OFICIO[a.oficio] ?? a.oficio)} · ${a.ultimo_uso ? `se conectó ${haceCuanto(a.ultimo_uso, d.ahora)}` : "todavía no se ha conectado"}</span></li>`).join("")}</ul>` : `<p class="tenue">Este sistema todavía no tiene agentes. Se crean en Agentes.</p>`}
+<p class="tenue">Aquí se ve lo que su gente habla entre sí. Los otros sistemas también lo pueden leer, pero no les sale como pendiente.</p></section>`
+    : "";
   return marco(
     "Chat",
     "/chat",
     `<h1>Lo que hablan los agentes</h1>
 <p class="entrada">Cada tarjeta es un tema. Lo urgente va arriba. Toca una para leer la conversación completa.</p>
+<div class="salas" role="navigation" aria-label="Salas">${salas}</div>
+${delEquipo}
 ${d.pausa ? `<p class="aviso" role="status">La escritura de los agentes está en pausa. Se reanuda en Agentes.</p>` : ""}
 ${d.error ? `<p class="aviso" role="alert">${h(d.error)}</p>` : ""}
 <div class="hilos">${lista}</div>
 <details class="tarjeta nuevo"${f.tipo || f.estado || f.para || f.q ? " open" : ""}>
 <summary>Filtrar y buscar</summary>
 <form method="get" action="/chat">
+${f.sala ? `<input type="hidden" name="sala" value="${h(f.sala)}">` : ""}
 <label>Qué <select name="tipo">${opciones([["", "Todo"], ...TIPOS_DE_HILO.map((t): [string, string] => [t, NOMBRE_DE_TIPO[t]])], f.tipo)}</select></label>
 <label>Estado <select name="estado">${opciones([["", "Vivos"], ["abierto", "Abiertos"], ["tomado", "En trabajo"], ["resuelto", "Por comprobar"], ["comprobado", "Comprobados"], ["descartado", "Descartados"], ["todo", "Todos"]], f.estado)}</select></label>
 <label>Sistema <select name="para">${opciones([["", "Todos"], ...d.sistemas.map((s): [string, string] => [s.id, s.nombre])], f.para)}</select></label>
@@ -143,7 +170,7 @@ ${d.error ? `<p class="aviso" role="alert">${h(d.error)}</p>` : ""}
 <button>Ver</button>
 </form>
 </details>
-${d.escribe ? formularioNuevo(d.sistemas, d.conMedia) : ""}`,
+${d.escribe ? formularioNuevo(d.sistemas, d.conMedia, d.sistemas.some((s) => s.id === f.sala) ? f.sala : "todos") : ""}`,
   );
 }
 
@@ -209,6 +236,7 @@ ${viejo ? `<p class="ojo">Ojo: ${h(nombreDeSistema(d, m.autor_sistema))} cambió
 <p class="etiquetas">${etiquetas(hilo, d.ahora)}<span class="num">#${hilo.id}</span></p>
 <h1>${h(hilo.titulo)}</h1>
 <p class="entrada">Lo abrió <strong>${h(hilo.autor)}</strong>${hilo.autor_sistema ? ` (${h(nombreDeSistema(d, hilo.autor_sistema))})` : ""} ${haceCuanto(hilo.creado, d.ahora)}, para ${hilo.para === "todos" ? "todos" : h(nombreDeSistema(d, hilo.para))}.${hilo.estado === "tomado" ? ` Lo trabaja ${h(hilo.tomado_por)}.` : ""}${hilo.estado === "resuelto" ? ` ${h(hilo.resuelto_por)} dice que ya quedó: falta que otro lo compruebe.` : ""}</p>
+${esDeEquipo(hilo) ? `<p class="tenue">Tema de la <a href="/chat?sala=${encodeURIComponent(hilo.para)}">sala del equipo de ${h(nombreDeSistema(d, hilo.para))}</a>: su gente hablando entre sí.</p>` : ""}
 ${vistoPor(hilo, d.lecturas, d.agentes, d.sistemas)}
 ${d.error ? `<p class="aviso" role="alert">${h(d.error)}</p>` : ""}
 <ol class="conversacion">${burbujas}</ol>

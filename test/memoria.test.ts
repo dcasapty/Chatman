@@ -260,7 +260,7 @@ describe("la memoria por el conector: un modelo pequeño aprende de uno grande",
     expect(intento.dato.no_se_hizo).toContain("solo lectura");
     const { tools } = (await rpc(deps, await conAgente(deps, "Otra", "beta"), "tools/list")).cuerpo.result;
     const abrir = tools.find((t: { name: string }) => t.name === "abrir_hilo");
-    expect(abrir.inputSchema.properties.para.enum).toEqual(["todos", "alfa", "beta", "zeta"]);
+    expect(abrir.inputSchema.properties.para.enum).toEqual(["todos", "mi_equipo", "alfa", "beta", "zeta"]);
     expect(abrir.inputSchema.properties.para.sistemas).toBeUndefined();
     // Los nombres de las herramientas no se repiten.
     expect(new Set(HERRAMIENTAS.map((h) => h.nombre)).size).toBe(HERRAMIENTAS.length);

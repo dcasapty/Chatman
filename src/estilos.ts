@@ -291,6 +291,10 @@ details.mas{margin-top:12px}details.mas summary{color:var(--agua);font-weight:60
 .linea li{display:grid;grid-template-columns:7.5em 1fr;gap:12px;align-items:baseline;line-height:1.4;overflow-wrap:anywhere}.linea li>span:first-child{font-size:.82rem}
 @media(max-width:560px){.linea li{grid-template-columns:1fr;gap:0}}
 .rejilla+.filtros{margin-top:16px}
+.salas{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 10px;margin:0 -2px 6px;scrollbar-width:none;-webkit-overflow-scrolling:touch}.salas::-webkit-scrollbar{display:none}.salas .boton{flex:none;white-space:nowrap}
+.cuenta{display:inline-block;min-width:1.5em;margin-left:4px;padding:0 6px;border-radius:999px;background:rgba(127,127,127,.22);font-size:.78rem;text-align:center}
+.chip.sala{color:var(--agua)}
+.equipo ul{list-style:none;margin:0 0 10px;padding:0;display:flex;flex-direction:column;gap:6px}
 .clases{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:14px}.clases li{display:flex;align-items:center;justify-content:space-between;gap:14px;line-height:1.4}.clases form{margin:0;flex:none}.clases button{min-height:38px;padding:6px 16px}.clases .tenue{font-size:.85rem}
 .aviso.bien{color:var(--agua);background:var(--velo)}
 .botones select{min-height:44px}

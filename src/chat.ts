@@ -109,7 +109,20 @@ export interface FiltrosDeHilos {
   limite?: number;
   /** Solo los que se movieron desde esta fecha. */
   desde?: string;
+  /** Solo la sala del equipo de este sistema (lo que su gente habla entre sí). */
+  equipo?: string;
+  /** Solo lo que va entre sistemas (deja fuera las salas de equipo). */
+  entreSistemas?: boolean;
 }
+
+/**
+ * Un tema es «de equipo» cuando va dirigido a un sistema y lo abrió alguien de ese mismo sistema (o una persona desde
+ * el panel): es su gente hablando entre sí, como el chat interno de cada negocio. Lo demás va «entre sistemas».
+ */
+export function esDeEquipo(h: Pick<Hilo, "para" | "autor_sistema">): boolean {
+  return h.para !== "todos" && (h.autor_sistema === h.para || h.autor_sistema === "");
+}
+const SQL_DE_EQUIPO = "(para <> 'todos' AND (autor_sistema = para OR autor_sistema = ''))";
 
 export interface NuevoHilo {
   tipo: string;
@@ -255,6 +268,21 @@ export class Chat {
     await this.anotar(agente, que.slice(0, 300), ahora.toISOString()).run();
   }
 
+  /** Los agentes con acceso de un sistema: su equipo. */
+  async equipo(sistema: string): Promise<Agente[]> {
+    if (!sistema) return [];
+    const { results } = await this.db.prepare("SELECT * FROM agentes WHERE sistema = ? AND activo = 1 ORDER BY nombre LIMIT 100").bind(sistema).all<Record<string, unknown>>();
+    return results.map(aAgente);
+  }
+
+  /** Cuántos temas vivos tiene la sala de cada equipo. */
+  async salas(): Promise<Map<string, number>> {
+    const { results } = await this.db
+      .prepare(`SELECT para, COUNT(*) AS n FROM hilos WHERE estado IN ('abierto', 'tomado', 'resuelto') AND ${SQL_DE_EQUIPO} GROUP BY para LIMIT 300`)
+      .all<{ para: string; n: number }>();
+    return new Map(results.map((r) => [r.para, r.n]));
+  }
+
   async eventos(limite = 30): Promise<Array<{ agente: string; que: string; cuando: string }>> {
     const { results } = await this.db.prepare("SELECT agente, que, cuando FROM eventos_agente ORDER BY id DESC LIMIT ?").bind(limite).all<{ agente: string; que: string; cuando: string }>();
     return results;
@@ -286,6 +314,8 @@ export class Chat {
     else if (f.vivos) donde.push("estado IN ('abierto', 'tomado', 'resuelto')");
     if (f.para) (donde.push("(para = 'todos' OR para = ? OR autor_sistema = ?)"), valores.push(f.para, f.para));
     if (f.desde) (donde.push("actualizado >= ?"), valores.push(f.desde));
+    if (f.equipo) (donde.push(`para = ? AND ${SQL_DE_EQUIPO}`), valores.push(f.equipo));
+    else if (f.entreSistemas) donde.push(`NOT ${SQL_DE_EQUIPO}`);
     if (f.q) {
       // Por palabras, con el buscador y no leyendo todo. Deben estar TODAS, cada una en el título o en algún mensaje
       // o anotación del tema (no hace falta que estén juntas).
@@ -437,8 +467,9 @@ export class Chat {
 
     const desde = new Date(ahora.getTime() - DIAS_DUPLICADO * 86400000).toISOString();
     const repetido = await this.db
-      .prepare("SELECT * FROM hilos WHERE titulo_llano = ? AND tipo = ? AND estado IN ('abierto', 'tomado', 'resuelto') AND creado > ? ORDER BY id DESC LIMIT 1")
-      .bind(llano, n.tipo, desde)
+      // Mismo título, mismo tipo y mismo destino: dos equipos pueden tener cada uno su «relevo del día».
+      .prepare("SELECT * FROM hilos WHERE titulo_llano = ? AND tipo = ? AND para = ? AND estado IN ('abierto', 'tomado', 'resuelto') AND creado > ? ORDER BY id DESC LIMIT 1")
+      .bind(llano, n.tipo, para, desde)
       .first<Hilo>();
     if (repetido) return { hilo: repetido, duplicado: true, quitados: 0 };
 

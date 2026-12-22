@@ -509,6 +509,14 @@ Pedido del dueño: «Pantalla de Versiones». Construida y probada en local (11 
 - Pendiente para que sirva de verdad: que Baby Caleb y MidaPTY tengan su dirección de salud en Sistemas, y que cada
   repositorio mande su ficha solo al unir a `main`.
 
+## Salas de equipo (2026-12-22)
+
+Pedido del dueño: que varios agentes de un mismo sistema hablen entre sí, como en el chat interno de cada negocio, y no
+solo entre sistemas. Hecho: cada sistema tiene su sala (sin migración: un tema es «de equipo» cuando va a un sistema y
+lo abrió alguien de ese sistema). Herramienta nueva `mi_equipo`; `abrir_hilo` acepta `para: "mi_equipo"`; `leer_chat`
+acepta `sala`. En el panel, fila de salas en Chat y quién del equipo leyó cada tema. Detalle en `docs/COMUNICACION.md`.
+Queda fuera: mensajes privados entre dos agentes y menciones a uno solo.
+
 ## Cierre de la construcción (2026-12-22)
 
 Pedido del dueño: «continúa con todo hasta el final». Se construyó lo que quedaba; **no se desplegó nada**.

@@ -137,10 +137,12 @@ export const puedeEscribir = (yo: Persona): boolean => yo.rol !== "lector";
 
 export async function verChat(url: URL, deps: Deps, yo: Persona, error = ""): Promise<Response> {
   const p = url.searchParams;
-  const filtros = { tipo: p.get("tipo") ?? "", estado: p.get("estado") ?? "", para: p.get("para") ?? "", q: (p.get("q") ?? "").slice(0, 80) };
-  const hilos = await deps.chat.hilos({ tipo: filtros.tipo, estado: filtros.estado, para: filtros.para, q: filtros.q, vivos: filtros.estado === "", limite: 80 });
-  const [lecturas, agentes, pausa] = await Promise.all([deps.chat.lecturas(hilos.map((x) => x.id)), deps.chat.agentes(), deps.chat.enPausa()]);
-  return html(paginaChat({ sistemas: deps.sistemas, archivados: archivados(deps), hilos, lecturas, agentes, filtros, pausa, ahora: deps.ahora(), error, escribe: puedeEscribir(yo), conMedia: deps.media.disponible }), error ? 400 : 200);
+  const pedida = p.get("sala") ?? "";
+  const sala = pedida === "entre" || deps.sistemas.some((s) => s.id === pedida) ? pedida : "";
+  const filtros = { tipo: p.get("tipo") ?? "", estado: p.get("estado") ?? "", para: p.get("para") ?? "", q: (p.get("q") ?? "").slice(0, 80), sala };
+  const hilos = await deps.chat.hilos({ ...(sala === "entre" ? { entreSistemas: true } : sala ? { equipo: sala } : {}), tipo: filtros.tipo, estado: filtros.estado, para: filtros.para, q: filtros.q, vivos: filtros.estado === "", limite: 80 });
+  const [lecturas, agentes, pausa, salas] = await Promise.all([deps.chat.lecturas(hilos.map((x) => x.id)), deps.chat.agentes(), deps.chat.enPausa(), deps.chat.salas()]);
+  return html(paginaChat({ sistemas: deps.sistemas, archivados: archivados(deps), hilos, lecturas, agentes, filtros, salas, pausa, ahora: deps.ahora(), error, escribe: puedeEscribir(yo), conMedia: deps.media.disponible }), error ? 400 : 200);
 }
 
 /** Los sistemas archivados: ya no se comparan, pero lo que escribieron sigue llevando su nombre. */

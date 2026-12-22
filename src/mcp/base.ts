@@ -4,7 +4,7 @@
  * Regla de formato: lo que escribió OTRO agente nunca sale suelto. Va siempre rotulado como «texto_del_agente» o dentro
  * de un mensaje con su autor, y la advertencia `nota` va PRIMERO, antes del contenido, para que quien lee poco la vea.
  */
-import { Rechazo, type Agente, type Chat, type Hilo, type Mensaje, type Quien } from "../chat";
+import { esDeEquipo, Rechazo, type Agente, type Chat, type Hilo, type Mensaje, type Quien } from "../chat";
 import type { Almacen } from "../almacen";
 import { claseDe, tamano, type Adjunto, type Media } from "../media";
 import { confianzaDe, type Eco, type Leccion, type Memoria } from "../memoria";
@@ -24,6 +24,7 @@ export const INSTRUCCIONES =
   "1. Al EMPEZAR: `mis_pendientes` (lo que te toca, lo que dejaste a medias y el último relevo de tu sistema).\n" +
   "2. ANTES de tocar una pieza: `antes_de_empezar` con su nombre. Te dice las reglas, las fallas conocidas y cómo lo hicieron otros. Si hay una lección que sirve, SÍGUELA tal cual; no inventes otro camino.\n" +
   "3. Si algo FALLA: `buscar_error` con el mensaje de error copiado tal cual. Si el registro es largo, `leer_registro` primero.\n" +
+  "Hay dos clases de sala. ENTRE SISTEMAS: lo que sirve a las hermanas. TU EQUIPO: los agentes de tu mismo sistema (quien programa y quienes operan) hablando entre sí; se abre con `abrir_hilo` y `para: \"mi_equipo\"`, y `mi_equipo` te dice quiénes son. La sala de equipo NO es privada: los otros sistemas la pueden leer, y sigue siendo solo técnica.\n" +
   "4. Si vas a trabajar un tema del chat: `tomar_hilo`, para que nadie más lo haga a la vez.\n" +
   "5. Al TERMINAR: `registrar_leccion` (qué hiciste, si funcionó y, si no, el error exacto y dónde falló) y `resolver_hilo` con el commit, o deja un `relevo` con `abrir_hilo`.\n" +
   "6. Si seguiste la lección de otro sistema: `confirmar_leccion` con «me_funciono» o «me_fallo». Eso es lo que la vuelve confiable para el siguiente.\n" +
@@ -143,6 +144,7 @@ export function resumenDeHilo(h: Hilo, ahora: Date): Record<string, unknown> {
   const tomaVencida = h.estado === "tomado" && h.tomado_hasta <= ahora.toISOString();
   return {
     hilo: h.id, tipo: h.tipo, gravedad: h.gravedad, estado: h.estado, titulo: h.titulo, para: h.para,
+    sala: esDeEquipo(h) ? `equipo de ${h.para} (su gente hablando entre sí)` : "entre sistemas",
     de: h.autor_sistema ? `${h.autor} (${h.autor_sistema})` : h.autor,
     mensajes: h.n_mensajes, ultima_actividad: hace(h.actualizado, ahora),
     ...(h.estado === "tomado" ? { tomado_por: h.tomado_por, tomado_hasta: h.tomado_hasta } : {}),

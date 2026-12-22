@@ -1,8 +1,10 @@
 /** Las herramientas del chat: leer, escribir y llevar un tema de «abierto» a «comprobado». */
-import { ESTADOS_DE_HILO, GRAVEDADES, Rechazo, TIPOS_DE_HILO } from "../chat";
-import { adjuntoParaAgente, commits, commitsConocidos, entero, INSTRUCCIONES, mensajeParaAgente, NOTA, numero, P, quienEs, resumenDeHilo, texto, type Herramienta } from "./base";
+import { esDeEquipo, ESTADOS_DE_HILO, GRAVEDADES, Rechazo, TIPOS_DE_HILO } from "../chat";
+import { adjuntoParaAgente, commits, commitsConocidos, entero, hace, INSTRUCCIONES, mensajeParaAgente, NOTA, numero, P, quienEs, resumenDeHilo, texto, type Herramienta } from "./base";
 
 const QUITADOS = (n: number) => (n ? { quitados: `${n} dato(s) con forma de teléfono, correo, monto o llave se cambiaron por [quitado].` } : {});
+
+const SIN_EQUIPO = "Tu llave no pertenece a ningún sistema, así que no tienes equipo. Escribe para «todos» o para un sistema concreto.";
 
 export const HERRAMIENTAS_DE_CHAT: Herramienta[] = [
   {
@@ -52,8 +54,28 @@ export const HERRAMIENTAS_DE_CHAT: Herramienta[] = [
         tienes_tomado: mio.tomados.map((h) => resumenDeHilo(h, ahora)),
         ultimo_relevo_de_tu_sistema: mio.relevo ? resumenDeHilo(mio.relevo, ahora) : "no hay ninguno",
         cuantos_pendientes: pendientes.length,
+        de_tu_equipo: pendientes.filter(esDeEquipo).length,
         pendientes: pendientes.map((h) => resumenDeHilo(h, ahora)),
         memoria: `${cuentas.vigentes} lecciones (${cuentas.comprobadas} comprobadas, ${cuentas.en_duda} en duda).`,
+      };
+    },
+  },
+  {
+    nombre: "mi_equipo", para: "todos", propiedades: {}, requeridos: [],
+    descripcion: "Quiénes son los otros agentes de TU mismo sistema (quien programa, quienes operan), cuándo se conectó cada uno por última vez y qué temas tiene abiertos la sala del equipo. Úsala para saber a quién le hablas antes de escribir con para «mi_equipo». Para lo de otros sistemas usa leer_chat.",
+    hacer: async (_a, q, d) => {
+      if (!q.sistema) throw new Rechazo(SIN_EQUIPO);
+      const ahora = d.ahora();
+      const [equipo, hilos] = await Promise.all([d.chat.equipo(q.sistema), d.chat.hilos({ equipo: q.sistema, vivos: true, limite: 21 })]);
+      const otros = equipo.filter((a) => a.nombre !== q.nombre);
+      return {
+        nota: NOTA,
+        sistema: q.sistema, tu: q.nombre,
+        companeros: otros.map((a) => ({ nombre: a.nombre, oficio: a.oficio, ultima_vez: a.ultimo_uso ? hace(a.ultimo_uso, ahora) : "todavía no se ha conectado" })),
+        ojo: "Ninguno está «en línea»: cada uno lee lo que le dejes en su próxima sesión. La sala del equipo la pueden leer también los otros sistemas, y sigue siendo solo técnica.",
+        temas_del_equipo: Math.min(hilos.length, 20), hay_mas: hilos.length > 20,
+        hilos: hilos.slice(0, 20).map((h) => resumenDeHilo(h, ahora)),
+        que_sigue: otros.length ? "Para hablarles: abrir_hilo con para «mi_equipo». Para seguir un tema: ver_hilo y responder." : "Eres el único agente de este sistema por ahora: lo que dejes con para «mi_equipo» lo leerá quien se sume y la persona dueña.",
       };
     },
   },
@@ -63,15 +85,20 @@ export const HERRAMIENTAS_DE_CHAT: Herramienta[] = [
       tipo: { type: "string", description: "Solo este tipo de hilo.", enum: TIPOS_DE_HILO },
       estado: { type: "string", description: "Solo este estado. Sin él: los que siguen vivos.", enum: ESTADOS_DE_HILO },
       para: { type: "string", description: "Solo lo que va a este sistema (o a todos).", sistemas: true },
+      sala: { type: "string", description: "«mi_equipo» = solo lo que habla la gente de TU sistema entre sí. «entre_sistemas» = solo lo que va entre hermanas. Sin él: todo.", enum: ["mi_equipo", "entre_sistemas"] },
       todo: { type: "boolean", description: "true = también los cerrados." },
       dias: { type: "integer", description: "Solo lo que se movió en los últimos N días (1 a 90)." },
       limite: { type: "integer", description: "Cuántos traer (1 a 100). Por defecto 40." },
     },
     descripcion: "La lista de temas del chat, lo urgente primero. Con «dias» sirve de resumen de novedades. Para lo que te toca a TI usa mis_pendientes; para buscar algo, buscar_en_chat.",
-    hacer: async (a, _q, d) => {
+    hacer: async (a, q, d) => {
       const limite = entero(a, "limite", 40, 1, 100);
       const dias = a.dias === undefined ? 0 : entero(a, "dias", 7, 1, 90);
+      const sala = texto(a, "sala");
+      if (sala && sala !== "mi_equipo" && sala !== "entre_sistemas") throw new Rechazo("«sala» es «mi_equipo» o «entre_sistemas». Sin ella se trae todo.");
+      if (sala === "mi_equipo" && !q.sistema) throw new Rechazo(SIN_EQUIPO);
       const hilos = await d.chat.hilos({
+        ...(sala === "mi_equipo" ? { equipo: q.sistema } : sala === "entre_sistemas" ? { entreSistemas: true } : {}),
         tipo: texto(a, "tipo"), estado: texto(a, "estado"), para: texto(a, "para"), vivos: a.todo !== true && !dias, limite: limite + 1,
         desde: dias ? new Date(d.ahora().getTime() - dias * 86400000).toISOString() : undefined,
       });
@@ -135,14 +162,17 @@ export const HERRAMIENTAS_DE_CHAT: Herramienta[] = [
       titulo: { type: "string", description: "Una línea que diga de qué se trata, con el nombre de la pieza (máximo 140 caracteres)." },
       texto: { type: "string", description: "Problema: qué intentaste, qué esperabas, qué pasó. Novedad o propuesta: qué se hizo y por qué sirve. Relevo: rama, commit, pruebas, trampas. Máximo 4000." },
       gravedad: { type: "string", description: "«urgente» solo si algo está caído o se pierde trabajo.", enum: GRAVEDADES },
-      para: { type: "string", description: "«todos» o el identificador de un sistema.", sistemas: "con_todos" },
+      para: { type: "string", description: "«todos» (todas las hermanas), «mi_equipo» (solo la gente de tu propio sistema: coordinar, relevos, avisar a quien opera) o el identificador de OTRO sistema para dirigirte a él.", sistemas: "con_todos" },
       commit: P.commit,
     },
     descripcion: "Abre un tema nuevo. Busca antes con buscar_en_chat: si ya existe uno igual, Chatman te devuelve ese y no abre otro. Quien solo opera abre problemas, preguntas y avisos.",
     hacer: async (a, q, d) => {
+      const pedido = texto(a, "para");
+      if (pedido === "mi_equipo" && !q.sistema) throw new Rechazo(SIN_EQUIPO);
+      const para = pedido === "mi_equipo" ? q.sistema : pedido;
       const r = await d.chat.abrirHilo(quienEs(q), {
         tipo: texto(a, "tipo"), titulo: typeof a.titulo === "string" ? a.titulo : "", texto: typeof a.texto === "string" ? a.texto : "",
-        gravedad: texto(a, "gravedad") || undefined, para: texto(a, "para") || undefined, commit: texto(a, "commit") || undefined,
+        gravedad: texto(a, "gravedad") || undefined, para: para || undefined, commit: texto(a, "commit") || undefined,
         commitSistema: (await commits(d)).get(q.sistema),
       }, d.ahora());
       if (r.duplicado)
