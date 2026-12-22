@@ -1,0 +1,266 @@
+/** Las pantallas del panel (lo que se lee). Cada función junta los datos y arma su página. */
+import { claseDe } from "./media";
+import { paginaAjustes, type Persona } from "./paginas_ajustes";
+import { paginaLeccion, paginaMemoria } from "./paginas_memoria";
+import { paginaAgentes, paginaChat, paginaHilo } from "./paginas_chat";
+import { paginaSistemas } from "./paginas_sistemas";
+import { paginaIncidente, paginaIncidentes } from "./paginas_incidentes";
+import { paginaAvisos } from "./paginas_avisos";
+import { paginaVersiones } from "./paginas_versiones";
+import { armarVersiones, lineaDeTiempo } from "./versiones";
+import type { SistemaGuardado } from "./sistemas";
+import { armarMatriz, compararArchivos, ESTADOS, resumir, sugerirAlias, type Estado, type Fila, type Resumen } from "./comparar";
+import { paginaDiferencias, paginaFaltanFichas, paginaHerramienta, paginaInicio, paginaMatriz, paginaNoEncontrada, paginaPieza, TIPOS, type Tipo } from "./paginas";
+import { type Sistema } from "./tipos";
+import { type Deps, html, esTipo } from "./http";
+
+export async function matrizDe(tipo: Tipo, deps: Deps, sistemas: readonly string[]): Promise<Fila[]> {
+  const [elementos, alias, noAplica] = await Promise.all([
+    deps.almacen.elementos(tipo), deps.almacen.alias(tipo), deps.almacen.noAplica(tipo),
+  ]);
+  return armarMatriz(sistemas, elementos, alias, noAplica);
+}
+
+/**
+ * Los sistemas que ya mandaron su ficha. Solo esos se comparan: a uno que todavía no ha mandado nada no «le falta
+ * todo», simplemente no se sabe (y en el Inicio se dice así).
+ */
+export async function conFicha(deps: Deps): Promise<Sistema[]> {
+  const llegaron = new Set((await deps.almacen.ultimasFichas()).map((f) => f.sistema));
+  return deps.sistemas.filter((s) => llegaron.has(s.id));
+}
+
+export async function inicio(deps: Deps): Promise<Response> {
+  const fichas = await deps.almacen.ultimasFichas();
+  const ids = deps.sistemas.filter((s) => fichas.some((f) => f.sistema === s.id)).map((s) => s.id);
+  const chat = await deps.chat.cuentas();
+  const [salud, ...matrices] = await Promise.all([
+    deps.almacen.salud(), ...TIPOS.map(([tipo]) => matrizDe(tipo, deps, ids)),
+  ]);
+  const resumenes = {} as Record<Tipo, Record<string, Resumen>>;
+  TIPOS.forEach(([tipo], i) => {
+    resumenes[tipo] = Object.fromEntries(ids.map((id) => [id, resumir(matrices[i], id)]));
+  });
+  return html(paginaInicio({ sistemas: deps.sistemas, fichas, salud, resumenes, ahora: deps.ahora(), chat }));
+}
+
+export async function matriz(url: URL, deps: Deps): Promise<Response> {
+  const p = url.searchParams;
+  const tipo: Tipo = esTipo(p.get("tipo")) ? (p.get("tipo") as Tipo) : "modulo";
+  const estado = p.get("estado") ?? "";
+  const sistema = p.get("sistema") ?? "";
+  const sistemas = await conFicha(deps);
+  if (!sistemas.length) return html(paginaFaltanFichas("/matriz"));
+  const filas = await matrizDe(tipo, deps, sistemas.map((s) => s.id));
+  return html(
+    paginaMatriz(sistemas, filas, {
+      tipo,
+      ver: p.get("ver") === "diferencias" ? "diferencias" : "todo",
+      sistema: sistemas.some((s) => s.id === sistema) ? sistema : "",
+      estado: (ESTADOS as readonly string[]).includes(estado) ? (estado as Estado) : "",
+      q: (p.get("q") ?? "").slice(0, 80),
+      categoria: (p.get("categoria") ?? "").slice(0, 40),
+    }),
+  );
+}
+
+export async function verIncidentes(url: URL, deps: Deps): Promise<Response> {
+  const q = (url.searchParams.get("q") ?? "").trim().slice(0, 120);
+  const pedido = url.searchParams.get("sistema") ?? "";
+  const sistema = deps.sistemas.some((s) => s.id === pedido) ? pedido : "";
+  const solo = url.searchParams.get("solo") === "1";
+  const [lista, cuentas] = await Promise.all([deps.incidentes.buscar({ q, sistema, soloDeUno: solo, limite: 81 }), deps.incidentes.cuentas()]);
+  return html(paginaIncidentes({ sistemas: deps.sistemas, lista: lista.slice(0, 80), hayMas: lista.length > 80, cuentas, q, sistema, solo, ahora: deps.ahora() }));
+}
+
+export async function verAvisos(deps: Deps, yo: Persona, extra: { aviso?: string; error?: string } = {}): Promise<Response> {
+  const [apagadas, ultimos] = await Promise.all([deps.avisos.apagadas(), deps.avisos.ultimos()]);
+  return html(paginaAvisos({ configurado: !!deps.avisador, apagadas, ultimos, esDueno: yo.rol === "dueno", ahora: deps.ahora(), ...extra }), extra.error ? 400 : 200);
+}
+
+export async function verVersiones(deps: Deps): Promise<Response> {
+  const [fichas, historial, salud, despliegues, elementos, alias, noAplica] = await Promise.all([
+    deps.almacen.ultimasFichas(), deps.almacen.historialDeFichas(), deps.almacen.salud(), deps.almacen.despliegues(),
+    deps.almacen.elementos("modulo"), deps.almacen.alias("modulo"), deps.almacen.noAplica("modulo"),
+  ]);
+  const conFichaIds = deps.sistemas.filter((s) => fichas.some((f) => f.sistema === s.id)).map((s) => s.id);
+  const filas = armarMatriz(conFichaIds, elementos, alias, noAplica);
+  // Solo lo de los sistemas vigentes: uno archivado no sale en la línea de tiempo.
+  const vigente = (x: { sistema: string }): boolean => deps.sistemas.some((s) => s.id === x.sistema);
+  const tiempo = lineaDeTiempo(historial.filter(vigente), despliegues.filter(vigente));
+  return html(paginaVersiones({ versiones: armarVersiones({ sistemas: deps.sistemas, fichas, historial, salud, despliegues, filas }), sucesos: tiempo.sucesos, hayMas: tiempo.hay_mas, sistemas: deps.sistemas, ahora: deps.ahora() }));
+}
+
+export async function diferencias(url: URL, deps: Deps): Promise<Response> {
+  const sistemas = await conFicha(deps);
+  if (sistemas.length < 2) return html(paginaFaltanFichas("/diferencias"));
+  const p = url.searchParams;
+  const tipo: Tipo = esTipo(p.get("tipo")) ? (p.get("tipo") as Tipo) : "modulo";
+  const a = sistemas.find((s) => s.id === p.get("a")) ?? sistemas[0];
+  const b = sistemas.find((s) => s.id === p.get("b") && s.id !== a.id) ?? sistemas.find((s) => s.id !== a.id)!;
+  const filas = await matrizDe(tipo, deps, [a.id, b.id]);
+  const falta = (f: Fila, id: string): boolean => f.celdas[id].estado === "falta" || f.celdas[id].estado === "no_aplica";
+  const parecido = new Map<string, number>();
+  if (tipo !== "herramienta") {
+    const distintas = filas.filter((f) => f.diferencia && !falta(f, a.id) && !falta(f, b.id));
+    const nombres = [...new Set(distintas.flatMap((f) => [f.celdas[a.id].nombre, f.celdas[b.id].nombre]))];
+    const piezas = await deps.almacen.piezas(tipo, nombres);
+    for (const f of distintas) {
+      const pa = piezas.find((x) => x.sistema === a.id && x.nombre === f.celdas[a.id].nombre);
+      const pb = piezas.find((x) => x.sistema === b.id && x.nombre === f.celdas[b.id].nombre);
+      if (pa && pb) parecido.set(f.clave, compararArchivos(pa.archivos, pb.archivos).porcentaje);
+    }
+  }
+  const alias = sugerirAlias(
+    filas.filter((f) => falta(f, b.id)).map((f) => f.clave),
+    filas.filter((f) => falta(f, a.id)).map((f) => f.clave),
+  );
+  return html(paginaDiferencias({ sistemas, tipo, a, b, filas, parecido, alias }));
+}
+
+export async function elemento(url: URL, deps: Deps): Promise<Response> {
+  const p = url.searchParams;
+  const nombre = (p.get("nombre") ?? "").slice(0, 80);
+  const tipo = p.get("tipo");
+  if (!esTipo(tipo) || !nombre) return html(paginaNoEncontrada(), 404);
+  const sistemas = await conFicha(deps);
+  const filas = await matrizDe(tipo, deps, sistemas.map((s) => s.id));
+  const fila = filas.find((f) => f.clave === nombre);
+  if (!fila) return html(paginaNoEncontrada(), 404);
+  // Los nombres reales en cada sistema (por si hay alias).
+  const nombres = [...new Set(Object.values(fila.celdas).map((c) => c.nombre).filter(Boolean))];
+  if (tipo === "herramienta") return html(paginaHerramienta(nombre, sistemas, fila, await deps.almacen.herramientas(nombres)));
+  return html(paginaPieza(tipo, nombre, sistemas, fila, await deps.almacen.piezas(tipo, nombres)));
+}
+
+export const puedeEscribir = (yo: Persona): boolean => yo.rol !== "lector";
+
+export async function verChat(url: URL, deps: Deps, yo: Persona, error = ""): Promise<Response> {
+  const p = url.searchParams;
+  const filtros = { tipo: p.get("tipo") ?? "", estado: p.get("estado") ?? "", para: p.get("para") ?? "", q: (p.get("q") ?? "").slice(0, 80) };
+  const hilos = await deps.chat.hilos({ tipo: filtros.tipo, estado: filtros.estado, para: filtros.para, q: filtros.q, vivos: filtros.estado === "", limite: 80 });
+  const [lecturas, agentes, pausa] = await Promise.all([deps.chat.lecturas(hilos.map((x) => x.id)), deps.chat.agentes(), deps.chat.enPausa()]);
+  return html(paginaChat({ sistemas: deps.sistemas, archivados: archivados(deps), hilos, lecturas, agentes, filtros, pausa, ahora: deps.ahora(), error, escribe: puedeEscribir(yo), conMedia: deps.media.disponible }), error ? 400 : 200);
+}
+
+/** Los sistemas archivados: ya no se comparan, pero lo que escribieron sigue llevando su nombre. */
+export function archivados(deps: Deps): Sistema[] {
+  return deps.registro.todos.filter((s) => s.archivado);
+}
+
+export async function verHilo(id: number, deps: Deps, yo: Persona, error = ""): Promise<Response> {
+  const dato = Number.isInteger(id) && id > 0 ? await deps.chat.hilo(id) : null;
+  if (!dato) return html(paginaNoEncontrada(), 404);
+  const [lecturas, agentes, fichas, adjuntos, conocidos] = await Promise.all([deps.chat.lecturas([id]), deps.chat.agentes(), deps.almacen.ultimasFichas(), deps.media.deHilo(id), deps.almacen.historialDeFichas(300)]);
+  const commits = new Map(fichas.map((f) => [f.sistema, f.commit_sha.slice(0, 12)]));
+  // El comienzo de cada archivo de texto, para leerlo sin abrirlo.
+  const textos = new Map<number, string>();
+  await Promise.all(
+    adjuntos
+      .filter((a) => !a.retirado && claseDe(a.tipo) === "texto")
+      .slice(0, 12)
+      .map(async (a) => {
+        const bytes = await deps.media.contenido(a, { offset: 0, length: Math.min(a.bytes, 4000) });
+        if (bytes) textos.set(a.id, new TextDecoder().decode(bytes) + (a.bytes > 4000 ? "\n…" : ""));
+      }),
+  );
+  return html(
+    paginaHilo({ sistemas: deps.sistemas, archivados: archivados(deps), conocidos, ...dato, lecturas, agentes, commits, ahora: deps.ahora(), error, yo: yo.nombre, escribe: puedeEscribir(yo), conMedia: deps.media.disponible, adjuntos, textos }),
+    error ? 400 : 200,
+  );
+}
+
+export async function verAjustes(deps: Deps, yo: Persona, extra: { error?: string; aviso?: string } = {}): Promise<Response> {
+  const personas = yo.rol === "dueno" ? await deps.usuarios.lista() : [];
+  return html(
+    paginaAjustes({ yo, personas, conGoogle: deps.google !== undefined, conMedia: deps.media.disponible, hayDuenoDeclarado: Boolean(deps.duenoCorreo), ahora: deps.ahora(), ...extra }),
+    extra.error ? 400 : 200,
+  );
+}
+
+/** Sirve un archivo del chat. Siempre con su tipo exacto y dentro de una caja cerrada: nunca como página. */
+export async function verMedia(id: number, peticion: Request, deps: Deps): Promise<Response> {
+  const adjunto = await deps.media.porId(id);
+  if (!adjunto || adjunto.retirado) return html(paginaNoEncontrada(), 404);
+  const cabeceras: Record<string, string> = {
+    "Content-Type": adjunto.tipo === "text/plain" ? "text/plain; charset=utf-8" : adjunto.tipo,
+    "X-Content-Type-Options": "nosniff",
+    "Content-Security-Policy": adjunto.tipo === "application/pdf" ? "default-src 'none'; frame-ancestors 'none'" : "default-src 'none'; sandbox; frame-ancestors 'none'",
+    "Content-Disposition": `inline; filename*=UTF-8''${encodeURIComponent(adjunto.nombre)}`,
+    "Cache-Control": "private, max-age=3600",
+    "Referrer-Policy": "no-referrer",
+    "Accept-Ranges": "bytes",
+  };
+  // Los videos se piden por tramos (sin eso un iPhone no los reproduce).
+  const tramo = /^bytes=(\d*)-(\d*)$/.exec(peticion.headers.get("Range") ?? "");
+  if (tramo && (tramo[1] || tramo[2])) {
+    let desde = tramo[1] ? Number(tramo[1]) : Math.max(0, adjunto.bytes - Number(tramo[2]));
+    let hasta = tramo[1] && tramo[2] ? Math.min(Number(tramo[2]), adjunto.bytes - 1) : adjunto.bytes - 1;
+    if (desde >= adjunto.bytes || desde > hasta) return new Response(null, { status: 416, headers: { "Content-Range": `bytes */${adjunto.bytes}` } });
+    hasta = Math.min(hasta, desde + 8 * 1024 * 1024 - 1);
+    const parte = await deps.media.contenido(adjunto, { offset: desde, length: hasta - desde + 1 });
+    if (!parte) return html(paginaNoEncontrada(), 404);
+    desde = Math.min(desde, hasta);
+    return new Response(parte, { status: 206, headers: { ...cabeceras, "Content-Range": `bytes ${desde}-${hasta}/${adjunto.bytes}`, "Content-Length": String(parte.length) } });
+  }
+  const todo = await deps.media.contenido(adjunto);
+  if (!todo) return html(paginaNoEncontrada(), 404);
+  return new Response(todo, { headers: { ...cabeceras, "Content-Length": String(todo.length) } });
+}
+
+export async function verAgentes(url: URL, deps: Deps, extra: { llave?: { nombre: string; llave: string }; error?: string } = {}): Promise<Response> {
+  const [agentes, eventos, pausa, conexiones] = await Promise.all([deps.chat.agentes(), deps.chat.eventos(), deps.chat.enPausa(), deps.puerta.conexiones(deps.ahora())]);
+  return html(paginaAgentes({ sistemas: deps.sistemas, agentes, eventos, pausa, conexiones, ahora: deps.ahora(), direccion: `${url.origin}/mcp`, ...extra }), extra.error ? 400 : 200);
+}
+
+export async function verSistemas(url: URL, deps: Deps, yo: Persona, extra: { llave?: { sistema: SistemaGuardado; llave: string; nuevo: boolean }; error?: string } = {}): Promise<Response> {
+  const [fichas, agentes, eventos] = await Promise.all([deps.almacen.ultimasFichas(), deps.chat.agentes(), deps.registro.eventos()]);
+  return html(
+    paginaSistemas({ sistemas: deps.registro.todos, fichas, agentes, eventos, ahora: deps.ahora(), origen: url.origin, esDueno: yo.rol === "dueno", conSecreto: (id) => !!deps.llaveIngesta(id), ...extra }),
+    extra.error ? 400 : 200,
+  );
+}
+
+export async function verMemoria(url: URL, deps: Deps): Promise<Response> {
+  const q = (url.searchParams.get("q") ?? "").trim().slice(0, 120);
+  const ver = url.searchParams.get("ver") ?? "";
+  const filtro = ["comprobadas", "fallas", "reglas", "en_duda"].includes(ver) ? ver : "";
+  const [todas, cuentas] = await Promise.all([
+    deps.memoria.buscar({ q, clase: filtro === "fallas" ? "falla" : filtro === "reglas" ? "regla" : "", limite: 50 }),
+    deps.memoria.cuentas(),
+  ]);
+  const lecciones = todas.filter((l) => (filtro === "comprobadas" ? l.n_fallo === 0 && l.n_funciono > 0 : filtro === "en_duda" ? l.n_fallo > 0 : true));
+  return html(paginaMemoria({ ahora: deps.ahora(), sistemas: deps.sistemas, lecciones, cuentas, q, filtro }));
+}
+
+export async function verLeccion(id: number, deps: Deps, yo: Persona, error?: string): Promise<Response> {
+  const leccion = await deps.memoria.leccion(id);
+  if (!leccion) return html(paginaNoEncontrada(), 404);
+  const [ecos, sucesoras, anterior, conocidos] = await Promise.all([deps.memoria.ecos(id), deps.memoria.sucesoras(id), leccion.sigue_a ? deps.memoria.leccion(leccion.sigue_a) : Promise.resolve(null), deps.almacen.historialDeFichas(300)]);
+  return html(
+    paginaLeccion({ ahora: deps.ahora(), sistemas: [...deps.sistemas, ...archivados(deps)], conocidos, leccion, ecos, sucesoras, anterior, faltan: deps.memoria.faltanPorOpinar(leccion, ecos), puedeRetirar: yo.rol === "dueno", error }),
+    error ? 400 : 200,
+  );
+}
+
+export async function pantalla(ruta: string, url: URL, deps: Deps, yo: Persona): Promise<Response> {
+  if (ruta === "/") return inicio(deps);
+  if (ruta === "/matriz") return matriz(url, deps);
+  if (ruta === "/diferencias") return diferencias(url, deps);
+  if (ruta === "/versiones") return verVersiones(deps);
+  if (ruta === "/elemento") return elemento(url, deps);
+  if (ruta === "/chat") return verChat(url, deps, yo);
+  if (ruta === "/chat/hilo") return verHilo(Number(url.searchParams.get("id")), deps, yo);
+  if (ruta === "/agentes") return verAgentes(url, deps);
+  if (ruta === "/sistemas") return verSistemas(url, deps, yo);
+  if (ruta === "/memoria") return verMemoria(url, deps);
+  if (ruta === "/memoria/leccion") return verLeccion(Number(url.searchParams.get("id")), deps, yo);
+  if (ruta === "/ajustes") return verAjustes(deps, yo);
+  if (ruta === "/avisos") return verAvisos(deps, yo);
+  if (ruta === "/incidentes") return verIncidentes(url, deps);
+  if (ruta === "/incidentes/ver") {
+    const [uno, cuentas] = await Promise.all([deps.incidentes.uno(Number(url.searchParams.get("id"))), deps.incidentes.cuentas()]);
+    return uno ? html(paginaIncidente(uno, deps.sistemas, cuentas.map((c) => c.sistema), deps.ahora())) : html(paginaNoEncontrada(), 404);
+  }
+  return html(paginaNoEncontrada(), 404);
+}

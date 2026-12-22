@@ -1,0 +1,92 @@
+/** Lo común de todas las respuestas: lo que recibe Chatman (`Deps`), los topes y las cabeceras de seguridad. */
+import type { Almacen } from "./almacen";
+import { Chat } from "./chat";
+import { Media } from "./media";
+import { Usuarios, type Google } from "./usuarios";
+import type { Memoria } from "./memoria";
+import type { Puerta } from "./oauth";
+import { type Incidentes } from "./incidentes";
+import { type Avisador, type Avisos } from "./avisos";
+import type { Sistemas } from "./sistemas";
+import { TIPOS, type Tipo } from "./paginas";
+import { type Sistema } from "./tipos";
+
+export const MAX_BYTES_FICHA = 8 * 1024 * 1024;
+
+export const MAX_INTENTOS = 8;
+
+export const VENTANA_INTENTOS_MS = 15 * 60 * 1000;
+
+export const PLAZO_SALUD_MS = 15000;
+
+/** Un envío del panel con archivos: por debajo del tope de Cloudflare para una petición. */
+export const MAX_BYTES_ENVIO = 40 * 1024 * 1024;
+
+/** El secreto que firma las sesiones tiene que ser largo y al azar: no es algo que una persona teclee. */
+export const MIN_SECRETO_SESION = 32;
+
+export interface Deps {
+  almacen: Almacen;
+  chat: Chat;
+  memoria: Memoria;
+  usuarios: Usuarios;
+  media: Media;
+  /** Los dos secretos de Google; sin ellos solo se entra con la clave de emergencia. */
+  google?: Google;
+  /** El correo de la primera persona dueña (secreto DUENO_CORREO): la única cuenta que nace sin invitación. */
+  duenoCorreo?: string;
+  /** El registro de sistemas (en la base). `sistemas` son los activos, leídos al empezar cada petición. */
+  registro: Sistemas;
+  sistemas: readonly Sistema[];
+  /** La puerta de inicio de sesión de los agentes (OAuth), para claude.ai y otros clientes sin llave pegada. */
+  puerta: Puerta;
+  /**
+   * El secreto SECRETO_SESION firma las sesiones. Va aparte de la clave que se teclea: si firmara la misma clave,
+   * cualquiera podría probar claves en su casa contra una galleta. Sin él el panel no abre.
+   */
+  secretoSesion: string | undefined;
+  /** El secreto CLAVE_PANEL: la entrada de emergencia. Sin él solo se entra con Google. */
+  clavePanel: string | undefined;
+  /** Llave de fichas guardada como secreto (LLAVE_INGESTA_<ID>). Es opcional: la normal se crea en el panel. */
+  llaveIngesta: (sistema: string) => string | undefined;
+  ahora: () => Date;
+  version: string;
+  traer: typeof fetch;
+  avisos: Avisos;
+  incidentes: Incidentes;
+  /** Quien manda los avisos al teléfono (hoy, un bot de Telegram). Sin él, los avisos solo quedan anotados. */
+  avisador?: Avisador;
+  /** La dirección pública del panel, para poner el enlace en el aviso cuando no hay una visita de donde sacarla. */
+  origenPublico?: string;
+  /** Deja algo andando después de responder (lo da Cloudflare). Sin él, se espera a que termine. */
+  luego?: (tarea: Promise<unknown>) => void;
+}
+
+export const SEGURIDAD: Record<string, string> = {
+  "Content-Security-Policy": "default-src 'none'; style-src 'self'; img-src 'self'; media-src 'self'; manifest-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+  "X-Content-Type-Options": "nosniff",
+  // «same-origin» y no «no-referrer»: con «no-referrer» el navegador manda «Origin: null» en los formularios y el
+  // panel no podría saber que vienen de él mismo.
+  "Referrer-Policy": "same-origin",
+  "X-Frame-Options": "DENY",
+  "Cache-Control": "no-store",
+};
+
+export function html(cuerpo: string, status = 200, extra: Record<string, string> = {}): Response {
+  return new Response(cuerpo, { status, headers: { "Content-Type": "text/html; charset=utf-8", ...SEGURIDAD, ...extra } });
+}
+
+export function json(dato: unknown, status = 200): Response {
+  return new Response(JSON.stringify(dato), {
+    status,
+    headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" },
+  });
+}
+
+export function redirigir(a: string, extra: Record<string, string> = {}): Response {
+  return new Response(null, { status: 303, headers: { Location: a, "Cache-Control": "no-store", ...extra } });
+}
+
+export function esTipo(valor: string | null): valor is Tipo {
+  return TIPOS.some(([t]) => t === valor);
+}

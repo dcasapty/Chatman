@@ -1,0 +1,69 @@
+/** Lo que corre solo: la revisión de cada hora (limpieza, salud, avisos) y la lista de sistemas al día. */
+import type { Almacen } from "./almacen";
+import { candidatos } from "./avisos";
+import { armarVersiones } from "./versiones";
+import { leerSalud, sinRespuesta } from "./salud";
+import { PLAZO_SALUD_MS, type Deps } from "./http";
+
+/** Lee el registro de sistemas una vez y deja en `sistemas` los activos. */
+export async function alDia(deps: Deps): Promise<Deps> {
+  await deps.registro.cargar(deps.ahora());
+  return { ...deps, sistemas: deps.registro.activos };
+}
+
+/**
+ * Mira qué merece un aviso, lo anota y manda lo que falte. `rapido` (tras una llamada de un agente) solo mira lo que
+ * no puede esperar: los temas urgentes y las conexiones nuevas.
+ */
+export async function revisarAvisos(deps: Deps, origen: string, rapido = false): Promise<{ nuevos: number; enviados: number; fallidos: number }> {
+  const ahora = deps.ahora();
+  const [hilos, conexiones, agentes] = await Promise.all([deps.chat.hilos({ vivos: true, limite: 200 }), deps.puerta.conexiones(ahora), deps.chat.agentes()]);
+  let salud: Awaited<ReturnType<Almacen["salud"]>> = [];
+  let versiones: ReturnType<typeof armarVersiones> = [];
+  if (!rapido) {
+    const [fichas, historial, despliegues] = await Promise.all([deps.almacen.ultimasFichas(), deps.almacen.historialDeFichas(), deps.almacen.despliegues()]);
+    salud = await deps.almacen.salud();
+    versiones = armarVersiones({ sistemas: deps.sistemas, fichas, historial, salud, despliegues, filas: [] });
+  }
+  const lista = candidatos({ sistemas: deps.sistemas, hilos, salud, versiones, conexiones, agentes: rapido ? agentes.map((a) => ({ ...a, vence: "" })) : agentes, ahora });
+  const nuevos = await deps.avisos.anotar(lista, ahora);
+  const envio = await deps.avisos.mandar(deps.avisador, origen || deps.origenPublico || "", ahora);
+  return { nuevos, enviados: envio.enviados, fallidos: envio.fallidos };
+}
+
+/** El cron de cada hora: la limpieza del chat (lo vencido deja de estorbar) y la salud de cada sistema. */
+export async function tareasDeCadaHora(base: Deps): Promise<void> {
+  const deps = await alDia(base);
+  const [limpieza] = await Promise.allSettled([deps.chat.limpieza(deps.ahora()), revisarSalud(deps), deps.puerta.limpieza(deps.ahora())]);
+  if (limpieza.status === "rejected") console.error("chatman: la limpieza falló", limpieza.reason);
+  // Los avisos van al final: cuentan con la salud recién leída. Si fallan, lo demás ya quedó hecho.
+  try {
+    await revisarAvisos(deps, "");
+  } catch (error) {
+    console.error("chatman: los avisos fallaron", error instanceof Error ? error.message : error);
+  }
+}
+
+/** Lee la salud en vivo de cada sistema que tenga dirección. Una falla de uno no frena a los demás. */
+export async function revisarSalud(deps: Deps): Promise<void> {
+  await Promise.all(
+    deps.sistemas
+      .filter((s) => s.salud_url)
+      .map(async (s) => {
+        const cuando = deps.ahora().toISOString();
+        let salud;
+        try {
+          const respuesta = await deps.traer(s.salud_url, {
+            headers: { Accept: "application/json", "User-Agent": "chatman-salud/1" },
+            signal: AbortSignal.timeout(PLAZO_SALUD_MS),
+            redirect: "manual",
+          });
+          salud = leerSalud(s.id, respuesta.status, (await respuesta.text()).slice(0, 20000), cuando);
+        } catch (error) {
+          salud = sinRespuesta(s.id, cuando, error instanceof Error ? error.name : "error");
+        }
+        await deps.almacen.guardarSalud(salud);
+        if (salud.version) await deps.almacen.anotarDespliegue(s.id, salud.version, cuando);
+      }),
+  );
+}

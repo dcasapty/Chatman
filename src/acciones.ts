@@ -1,0 +1,173 @@
+/** Lo que se hace desde el panel (los formularios). Todo pasa por aquí, con sus permisos. */
+import { Rechazo, type Quien } from "./chat";
+import { MAX_ARCHIVOS_POR_MENSAJE } from "./media";
+import { type Persona } from "./paginas_ajustes";
+import { paginaNoEncontrada } from "./paginas";
+import { MAX_BYTES_ENVIO, type Deps, html, redirigir } from "./http";
+import { verAvisos, puedeEscribir, verChat, verHilo, verAjustes, verAgentes, verSistemas, verLeccion } from "./pantallas";
+
+export interface Subido {
+  nombre: string;
+  contenido: Uint8Array;
+}
+
+export async function campos(peticion: Request): Promise<{ c: Record<string, string>; archivos: Subido[] }> {
+  const c: Record<string, string> = {};
+  const archivos: Subido[] = [];
+  try {
+    for (const [clave, valor] of (await peticion.formData()).entries() as IterableIterator<[string, string | File]>) {
+      if (typeof valor === "string") c[clave] = valor;
+      // Un campo de archivos vacío llega como un archivo sin nombre y sin peso: no cuenta.
+      else if (clave === "archivos" && valor.size > 0) archivos.push({ nombre: valor.name, contenido: new Uint8Array(await valor.arrayBuffer()) });
+    }
+  } catch {
+    // Sin formulario legible: se trata como vacío.
+  }
+  return { c, archivos };
+}
+
+export const SOLO_DUENO = "Eso lo hace solo quien tiene rol de dueño.";
+
+/** Lo que una persona hace desde el panel. Un rechazo vuelve a mostrar la misma pantalla con el motivo. */
+export async function escribir(ruta: string, url: URL, peticion: Request, deps: Deps, yo: Persona): Promise<Response> {
+  // El peso se revisa ANTES de leer nada, y quien solo lee no llega a subir archivos.
+  const peso = Number(peticion.headers.get("Content-Length") ?? 0);
+  if (peso > MAX_BYTES_ENVIO) return verChat(url, deps, yo, "El envío pesa demasiado. Sube menos archivos a la vez (hasta 40 MB en total).");
+  if (peso > 64 * 1024 && !puedeEscribir(yo)) return verChat(url, deps, yo, "Tu acceso es de lectura: puedes leer todo, pero no escribir.");
+  const { c, archivos } = await campos(peticion);
+  const ahora = deps.ahora();
+  const idHilo = Number(c.hilo);
+  const quien: Quien = { nombre: yo.nombre, sistema: "", oficio: "dueno" };
+  try {
+    if (ruta === "/ajustes/perfil") {
+      if (yo.id) await deps.usuarios.guardarPerfil(yo.id, { nombre: c.nombre ?? "", tema: c.tema ?? "auto", inicio: c.inicio ?? "/" });
+      else await deps.usuarios.guardarTemaDeClave(c.tema ?? "auto");
+      return redirigir("/ajustes");
+    }
+    if (ruta === "/memoria/retirar") {
+      if (yo.rol !== "dueno") throw new Rechazo("Retirar una lección lo hace solo quien tiene rol de dueño.");
+      await deps.memoria.retirar(Number(c.id), yo.nombre);
+      return redirigir(`/memoria/leccion?id=${Number(c.id)}`);
+    }
+    if (ruta.startsWith("/ajustes/") || ruta.startsWith("/agentes/") || ruta.startsWith("/sistemas/") || ruta.startsWith("/avisos/")) {
+      if (yo.rol !== "dueno") throw new Rechazo(SOLO_DUENO);
+    } else if (!puedeEscribir(yo)) throw new Rechazo("Tu acceso es de lectura: puedes leer todo, pero no escribir.");
+
+    if (ruta === "/avisos/clase") {
+      await deps.avisos.encender(c.clase ?? "", c.activo === "1", yo.nombre, ahora);
+      return redirigir("/avisos");
+    }
+    if (ruta === "/avisos/probar") {
+      if (!deps.avisador) throw new Rechazo("Todavía no hay a dónde mandar avisos. Mira «Cómo se enciende».");
+      try {
+        await deps.avisador(`Chatman · Prueba\nSi lees esto, los avisos llegan bien.\n${url.origin}/avisos`);
+      } catch (error) {
+        throw new Rechazo(`El aviso de prueba no salió (${error instanceof Error ? error.message : "error"}). Revisa los dos secretos de Telegram y que le hayas escrito antes a tu bot.`);
+      }
+      return verAvisos(deps, yo, { aviso: "Aviso de prueba enviado. Mira tu Telegram." });
+    }
+    if (ruta === "/ajustes/invitar") {
+      const nueva = await deps.usuarios.invitar({ correo: c.correo ?? "", nombre: c.nombre ?? "", rol: c.rol ?? "" }, ahora);
+      return verAjustes(deps, yo, { aviso: `${nueva.nombre} ya puede entrar con Google usando ${nueva.correo}.` });
+    }
+    if (ruta === "/ajustes/persona") {
+      const id = Number(c.id);
+      if (c.accion === "rol") await deps.usuarios.cambiar(id, { rol: c.rol });
+      else if (c.accion === "quitar") await deps.usuarios.cambiar(id, { activo: false });
+      else if (c.accion === "devolver") await deps.usuarios.cambiar(id, { activo: true });
+      else if (c.accion === "cerrar") await deps.usuarios.cerrarSesiones(id);
+      else if (c.accion === "cerrar_clave") await deps.usuarios.cerrarSesionesDeClave();
+      else return html(paginaNoEncontrada(), 400);
+      return redirigir("/ajustes");
+    }
+    if (ruta === "/chat/nuevo" || ruta === "/chat/responder") {
+      if (archivos.length > MAX_ARCHIVOS_POR_MENSAJE) throw new Rechazo(`Van hasta ${MAX_ARCHIVOS_POR_MENSAJE} archivos por mensaje. No se guardó nada.`);
+      // Primero se revisan todos los archivos: si uno no sirve, no se publica nada a medias.
+      const listos = archivos.map((a) => deps.media.preparar(a.nombre, a.contenido));
+      await deps.media.hayCupo(yo.nombre, listos.reduce((n, a) => n + a.contenido.length, 0), ahora);
+      let hilo = idHilo;
+      let mensaje: number;
+      if (ruta === "/chat/nuevo") {
+        const r = await deps.chat.abrirHilo(quien, { tipo: c.tipo ?? "", titulo: c.titulo ?? "", texto: c.texto ?? "", gravedad: c.gravedad, para: c.para }, ahora);
+        // Ya había un tema vivo con ese título: no se pierde lo escrito ni se cuelgan archivos de un mensaje ajeno.
+        if (r.duplicado) throw new Rechazo(`Ya hay un tema abierto con ese título (el #${r.hilo.id}). Entra a ese tema y escribe ahí; no se publicó nada.`);
+        hilo = r.hilo.id;
+        mensaje = listos.length ? ((await deps.chat.hilo(hilo))?.mensajes[0]?.id ?? 0) : 0;
+      } else {
+        mensaje = (await deps.chat.responder(quien, idHilo, c.texto, ahora, { conAdjuntos: listos.length > 0 })).mensaje;
+      }
+      for (const archivo of listos) await deps.media.guardar(archivo, { hilo, mensaje, autor: yo.nombre }, ahora);
+      return redirigir(`/chat/hilo?id=${hilo}`);
+    }
+    if (ruta === "/chat/adjunto/retirar") {
+      await deps.media.retirar(Number(c.id), yo.nombre, ahora);
+      return redirigir(`/chat/hilo?id=${idHilo}`);
+    }
+    if (ruta === "/chat/accion") {
+      const motivo = (c.texto ?? "").trim() || `Lo decidió ${yo.nombre} desde el panel.`;
+      if (c.accion === "comprobar_si" || c.accion === "comprobar_no") await deps.chat.comprobar(quien, idHilo, c.accion === "comprobar_si", motivo, ahora);
+      else if (c.accion === "descartar" && yo.rol !== "dueno") throw new Rechazo("Descartar un tema lo hace solo quien tiene rol de dueño.");
+      else if (c.accion === "descartar") await deps.chat.descartar(quien, idHilo, motivo, ahora);
+      else if (c.accion === "reabrir") await deps.chat.reabrir(quien, idHilo, ahora);
+      else if (c.accion === "soltar") await deps.chat.soltar(quien, idHilo, ahora);
+      else return html(paginaNoEncontrada(), 400);
+      return redirigir(`/chat/hilo?id=${idHilo}`);
+    }
+    if (ruta === "/agentes/nuevo") {
+      const r = await deps.chat.crearAgente({ nombre: c.nombre ?? "", sistema: c.sistema ?? "", oficio: c.oficio ?? "", dias: Number(c.dias) || undefined }, ahora);
+      return verAgentes(url, deps, { llave: { nombre: r.agente.nombre, llave: r.llave } });
+    }
+    if (ruta === "/sistemas/nuevo") {
+      const r = await deps.registro.crear({ nombre: c.nombre ?? "", id: c.id ?? "", salud_url: c.salud_url ?? "" }, yo.nombre, ahora);
+      return verSistemas(url, deps, yo, { llave: { sistema: r.sistema, llave: r.llave, nuevo: true } });
+    }
+    if (ruta === "/sistemas/editar") {
+      await deps.registro.editar(c.id ?? "", { nombre: c.nombre ?? "", salud_url: c.salud_url ?? "" }, yo.nombre, ahora);
+      return redirigir("/sistemas");
+    }
+    if (ruta === "/sistemas/llave") {
+      const r = await deps.registro.renovarLlave(c.id ?? "", yo.nombre, ahora);
+      return verSistemas(url, deps, yo, { llave: { sistema: r.sistema, llave: r.llave, nuevo: false } });
+    }
+    if (ruta === "/sistemas/archivar") {
+      // Hay que escribir el identificador: archivar corta el acceso de sus agentes.
+      if ((c.confirma ?? "").trim().toLowerCase() !== (c.id ?? "")) throw new Rechazo(`Para archivar, escribe el identificador del sistema («${c.id ?? ""}») en la casilla. No se archivó nada.`);
+      await deps.registro.archivar(c.id ?? "", yo.nombre, ahora);
+      await deps.chat.desactivarAgentesDe(c.id ?? "", ahora);
+      return redirigir("/sistemas");
+    }
+    if (ruta === "/sistemas/devolver") {
+      await deps.registro.devolver(c.id ?? "", yo.nombre, ahora);
+      return redirigir("/sistemas");
+    }
+    if (ruta === "/agentes/renovar") {
+      const r = await deps.chat.renovarLlave(Number(c.id), ahora);
+      return verAgentes(url, deps, { llave: { nombre: r.agente.nombre, llave: r.llave } });
+    }
+    if (ruta === "/agentes/cortar") {
+      const cortada = await deps.puerta.cortar(Number(c.id), yo.nombre, ahora);
+      const agente = cortada ? (await deps.chat.agentes()).find((a) => a.id === cortada.agente_id) : undefined;
+      if (cortada && agente) await deps.chat.anotarEvento(agente.nombre, `${yo.nombre} cortó la conexión de «${cortada.cliente_nombre}».`, ahora);
+      return redirigir("/agentes");
+    }
+    if (ruta === "/agentes/quitar") {
+      await deps.puerta.cortarLasDe(Number(c.id), yo.nombre, ahora);
+      await deps.chat.desactivarAgente(Number(c.id), ahora);
+      return redirigir("/agentes");
+    }
+    if (ruta === "/agentes/pausa") {
+      await deps.chat.ponerPausa(c.pausa === "1", ahora);
+      return redirigir("/agentes");
+    }
+  } catch (error) {
+    if (!(error instanceof Rechazo)) throw error;
+    if (ruta.startsWith("/ajustes")) return verAjustes(deps, yo, { error: error.message });
+    if (ruta.startsWith("/avisos")) return verAvisos(deps, yo, { error: error.message });
+    if (ruta === "/memoria/retirar") return verLeccion(Number(c.id), deps, yo, error.message);
+    if (ruta.startsWith("/agentes")) return verAgentes(url, deps, { error: error.message });
+    if (ruta.startsWith("/sistemas")) return verSistemas(url, deps, yo, { error: error.message });
+    if (ruta === "/chat/nuevo") return verChat(url, deps, yo, error.message);
+    return verHilo(idHilo, deps, yo, error.message);
+  }
+  return html(paginaNoEncontrada(), 404);
+}
