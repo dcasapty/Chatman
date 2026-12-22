@@ -4,6 +4,23 @@
 > Las claves nunca se pegan en un chat ni en un archivo del repositorio: se escriben en la terminal cuando
 > `wrangler` las pide, o en *Settings › Secrets* de GitHub.
 
+## La forma normal: un botón
+
+**Actions › «Desplegar Chatman» › Run workflow.** Los pasos, sin terminal, están en
+[PASO_A_PASO.md](PASO_A_PASO.md). El flujo corre las pruebas, crea la base y el depósito si no existen, inventa el
+secreto de las sesiones, aplica las migraciones, publica y comprueba que quedó bien y con las puertas cerradas.
+Repetirlo es seguro: no duplica nada ni cambia lo que ya está.
+
+- `scripts/preparar_despliegue.mjs` decide qué falta y arma la configuración con el número real de la base. El de
+  `wrangler.jsonc` se queda en ceros a propósito.
+- `scripts/comprobar_en_vivo.mjs` mira la versión y que el panel, el conector y las fichas rechacen a quien no tiene llave.
+- Si la publicación sale mal: en Cloudflare, *Workers & Pages › chatman › Deployments*, volver a la anterior.
+- Si se dañó la base: la hora anterior al cambio queda en el resumen de la corrida. Se vuelve con
+  `npx wrangler d1 time-travel restore chatman --timestamp=<esa hora>` (30 días de historia). **Eso borra lo escrito
+  después de esa hora**: primero se pregunta.
+
+Lo que sigue es la receta a mano, por si algún día hace falta.
+
 ## Lo que hay que tener
 
 - La cuenta de Cloudflare con el plan de Workers de pago (el mismo que ya usan los sistemas).
@@ -71,8 +88,8 @@ python3 ficha_chatman.py --sistema dcasa --repo . --enviar https://<la-direcció
 
 Con `--contexto` manda también `docs/CONTEXTO_AGENTICO.md`, partido por incidentes. El flujo completo, listo para
 copiar, está en `cliente/ejemplos/chatman-ficha.yml`, y la regla para el `CLAUDE.md` de cada sistema en
-`cliente/ejemplos/REGLA_PARA_CLAUDE_MD.md`. **Ninguno de los dos está puesto todavía en los repositorios hermanos:**
-se ponen cuando Chatman tenga dirección.
+`cliente/ejemplos/REGLA_PARA_CLAUDE_MD.md`. Los dos están preparados en un
+pull request de cada repositorio hermano. El flujo viene **apagado**: se enciende al crear la variable `CHATMAN_URL`.
 
 El script es `cliente/ficha_chatman.py` de este repositorio, tomado **de un commit fijo** (no de `main`): así hay una
 sola copia y un cambio aquí no altera el CI de un sistema sin que alguien lo decida. El paso lleva
@@ -104,13 +121,12 @@ Las claves locales van en `.dev.vars` (que Git ignora): `SECRETO_SESION=…`, `C
 
 ## Lo que todavía NO hace
 
-- «No aplica» y los alias existen en la base y en la comparación, pero aún no hay pantalla para escribirlos.
 - La salud en vivo solo se lee de los sistemas que tengan `salud_url`.
 - Los registros de GitHub o de Cloudflare no se traen solos: los pasa el agente.
 
 ## Migraciones
 
-Son diez, en orden (`migrations/0001` a `0010`). La 0010 guarda los incidentes de cada sistema y la 0009 los avisos al teléfono. La 0008 guarda los despliegues que Chatman va viendo. La 0007 crea la entrada con inicio de sesión (no pide secretos nuevos). La 0006 crea el registro de sistemas. La 0004 crea la memoria y la 0005 el buscador del chat; las dos usan
+Son doce, en orden (`migrations/0001` a `0012`). La 0012 guarda quién decidió cada «no lo necesita» y «son la misma»; la 0011, los commits vistos, las consultas, los cambios y los respaldos. La 0010 guarda los incidentes de cada sistema y la 0009 los avisos al teléfono. La 0008 guarda los despliegues que Chatman va viendo. La 0007 crea la entrada con inicio de sesión (no pide secretos nuevos). La 0006 crea el registro de sistemas. La 0004 crea la memoria y la 0005 el buscador del chat; las dos usan
 el buscador de texto de la base (FTS5), que D1 trae. Se aplican con el mismo comando del paso 2 cada vez que haya una
 nueva: las ya aplicadas no se repiten.
 

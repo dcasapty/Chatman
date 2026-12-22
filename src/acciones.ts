@@ -3,8 +3,8 @@ import { Rechazo, type Quien } from "./chat";
 import { MAX_ARCHIVOS_POR_MENSAJE } from "./media";
 import { type Persona } from "./paginas_ajustes";
 import { paginaNoEncontrada } from "./paginas";
-import { MAX_BYTES_ENVIO, type Deps, html, redirigir } from "./http";
-import { verAvisos, puedeEscribir, verChat, verHilo, verAjustes, verAgentes, verSistemas, verLeccion } from "./pantallas";
+import { MAX_BYTES_ENVIO, type Deps, esTipo, html, redirigir } from "./http";
+import { elemento, verAvisos, puedeEscribir, verChat, verHilo, verAjustes, verAgentes, verSistemas, verLeccion } from "./pantallas";
 
 export interface Subido {
   nombre: string;
@@ -53,6 +53,18 @@ export async function escribir(ruta: string, url: URL, peticion: Request, deps: 
       if (yo.rol !== "dueno") throw new Rechazo(SOLO_DUENO);
     } else if (!puedeEscribir(yo)) throw new Rechazo("Tu acceso es de lectura: puedes leer todo, pero no escribir.");
 
+    if (ruta.startsWith("/decidir/")) {
+      const tipo = c.tipo ?? null;
+      if (!esTipo(tipo)) return html(paginaNoEncontrada(), 404);
+      const activos = new Set(deps.sistemas.map((s) => s.id));
+      let nombre = c.nombre ?? "";
+      if (ruta === "/decidir/no-aplica") await deps.decisiones.noAplica({ tipo, nombre, sistema: c.sistema ?? "", motivo: c.motivo ?? "" }, activos, yo.nombre, ahora);
+      else if (ruta === "/decidir/si-aplica") await deps.decisiones.siAplica(tipo, nombre, c.sistema ?? "");
+      else if (ruta === "/decidir/unir") nombre = await deps.decisiones.unir(tipo, nombre, c.otro ?? "", activos, yo.nombre, ahora);
+      else if (ruta === "/decidir/separar") await deps.decisiones.separar(tipo, c.otro ?? "");
+      else return html(paginaNoEncontrada(), 404);
+      return redirigir(`/elemento?${new URLSearchParams({ tipo, nombre })}`);
+    }
     if (ruta === "/avisos/clase") {
       await deps.avisos.encender(c.clase ?? "", c.activo === "1", yo.nombre, ahora);
       return redirigir("/avisos");
@@ -162,6 +174,7 @@ export async function escribir(ruta: string, url: URL, peticion: Request, deps: 
   } catch (error) {
     if (!(error instanceof Rechazo)) throw error;
     if (ruta.startsWith("/ajustes")) return verAjustes(deps, yo, { error: error.message });
+    if (ruta.startsWith("/decidir/")) return elemento(new URL(`/elemento?${new URLSearchParams({ tipo: c.tipo ?? "", nombre: c.nombre ?? "" })}`, url), deps, yo, error.message);
     if (ruta.startsWith("/avisos")) return verAvisos(deps, yo, { error: error.message });
     if (ruta === "/memoria/retirar") return verLeccion(Number(c.id), deps, yo, error.message);
     if (ruta.startsWith("/agentes")) return verAgentes(url, deps, { error: error.message });

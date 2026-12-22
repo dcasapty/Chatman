@@ -34,3 +34,16 @@ Las trampas ya pisadas en este repositorio, con su causa y su arreglo. Se agrega
 | Un commit mal escrito en la lista tumbaba la ficha entera | Se usó la función estricta del commit principal | Lo opcional se salta si está mal; lo obligatorio se rechaza |
 | Un commit viejo podía pasar por posterior | Las fechas de git traen zona horaria y como texto no se comparan | `fechaUniversal` las pasa todas a hora universal |
 | Las pruebas de GitHub no habían corrido nunca | Solo se disparaban en `main`, que no existe | `push` sin filtro de rama |
+
+## Preparar el despliegue (2026-12-22)
+
+- **Un commit con `[skip ci]` apaga los flujos `on: push`.** Los hermanos lo usan a menudo: la ficha no saldría. Arreglo:
+  el flujo corre además una vez al día. Y como repite commit, se guarda solo la primera ficha y la última de cada uno.
+- **D1 corta los patrones de `LIKE` a 50 letras**; `node:sqlite` no, así que la prueba local no lo ve. Se busca con
+  `instr(…) > 0`.
+- **Un error que se perdía:** la pantalla de un elemento redirige del nombre viejo al principal; si venía de un rechazo,
+  la redirección se tragaba el motivo. Con un error que enseñar no se redirige.
+- **Crear lo que falta puede esconder lo que hay:** si Chatman ya está en vivo y su base no aparece, el despliegue se
+  detiene. Crear una vacía daría un «todo bien» con los datos perdidos de vista.
+- **El secreto de las sesiones se crea una vez y no se toca:** cambiarlo en cada despliegue sacaría a todo el mundo.
+- **Sin probar con Cloudflare real:** el flujo se probó contra un Cloudflare de mentira y con `--dry-run`.

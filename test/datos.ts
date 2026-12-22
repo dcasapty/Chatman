@@ -9,6 +9,7 @@ import { Puerta } from "../src/oauth";
 import { Incidentes } from "../src/incidentes";
 import { Avisos } from "../src/avisos";
 import { Sistemas } from "../src/sistemas";
+import { Decisiones } from "../src/decisiones";
 import { Uso } from "../src/uso";
 import { Respaldo } from "../src/respaldo";
 import type { Sistema } from "../src/tipos";
@@ -90,6 +91,7 @@ export function depsDePrueba(cambios: Partial<Deps> = {}): Deps {
     avisos: new Avisos(base),
     incidentes: new Incidentes(base, () => registro.ids()),
     uso: new Uso(base),
+    decisiones: new Decisiones(base, new Almacen(base)),
     respaldo: new Respaldo(base, depositoDePrueba()),
     ...cambios,
   };

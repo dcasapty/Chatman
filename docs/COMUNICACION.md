@@ -464,3 +464,14 @@ Chatman no puede obligar a un agente a preguntar. Lo que sí hace es verlo, deci
 
 **Lo que esto no prueba:** que quien preguntó hiciera caso, que el commit haga lo que dice, ni que un cambio sin
 pregunta esté mal.
+
+## Decidir sobre la comparación (2026-12-22)
+
+No todo lo que tiene un sistema le hace falta a otro, y a veces la misma cosa se llama distinto. En la pantalla de una
+pieza o herramienta, el apartado **Decidir** deja escribir las dos cosas:
+
+- **«No lo necesita»**, siempre con un motivo. Deja de contar como diferencia y baja la presión falsa sobre la paridad.
+- **«Son la misma cosa»**, con otro nombre. Diferencias también lo propone, con un botón. Si algún sistema tiene las dos
+  a la vez, Chatman se niega: entonces son cosas distintas.
+
+Las dos se pueden deshacer. Las decide una persona desde el panel; un agente puede proponerlas en el chat, no escribirlas.

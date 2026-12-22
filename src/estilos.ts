@@ -295,7 +295,7 @@ details.mas{margin-top:12px}details.mas summary{color:var(--agua);font-weight:60
 .cuenta{display:inline-block;min-width:1.5em;margin-left:4px;padding:0 6px;border-radius:999px;background:rgba(127,127,127,.22);font-size:.78rem;text-align:center}
 .chip.sala{color:var(--agua)}
 .equipo ul{list-style:none;margin:0 0 10px;padding:0;display:flex;flex-direction:column;gap:6px}
-.rejilla+.tarjeta{margin-top:16px}
+.rejilla+.tarjeta{margin-top:16px}.tarjeta form.apilado{display:flex;flex-direction:column;align-items:stretch;gap:12px;margin-top:28px;text-align:left}.tarjeta form.apilado label{display:flex;flex-direction:column;align-items:stretch;gap:6px;width:100%}.tarjeta form.apilado input,.tarjeta form.apilado select{width:100%;min-width:0}.tarjeta form.apilado button{align-self:flex-start}.nombres form{display:block;margin:8px 0 16px}
 .clases{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:14px}.clases li{display:flex;align-items:center;justify-content:space-between;gap:14px;line-height:1.4}.clases form{margin:0;flex:none}.clases button{min-height:38px;padding:6px 16px}.clases .tenue{font-size:.85rem}
 .aviso.bien{color:var(--agua);background:var(--velo)}
 .botones select{min-height:44px}

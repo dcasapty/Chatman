@@ -148,8 +148,8 @@ export class Incidentes {
     const hallados: Incidente[] = [];
     for (const tanda of enTandas(vigentes, 40)) {
       const { results } = await this.db
-        .prepare(`SELECT ${SIN_TEXTO} FROM incidentes WHERE sistema IN (${tanda.map(() => "?").join(",")})${palabras.map(() => " AND llano LIKE ?").join("")} ORDER BY fecha DESC, id LIMIT ?`)
-        .bind(...tanda, ...palabras.map((p) => `%${p}%`), porTanda)
+        .prepare(`SELECT ${SIN_TEXTO} FROM incidentes WHERE sistema IN (${tanda.map(() => "?").join(",")})${palabras.map(() => " AND instr(llano, ?) > 0").join("")} ORDER BY fecha DESC, id LIMIT ?`)
+        .bind(...tanda, ...palabras, porTanda)
         .all<Record<string, unknown>>();
       hallados.push(...results.map(aIncidente));
     }

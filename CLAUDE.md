@@ -22,7 +22,7 @@ Antes de programar: `README.md` (dónde está cada cosa), `docs/COMUNICACION.md`
 4. **Nada se corta en silencio.** Un texto largo se rechaza entero; una lista larga dice `hay_mas`.
 5. **Un rechazo (`Rechazo`) es una respuesta**, y dice qué hacer en su lugar. Nunca pide inventar un dato.
 6. **Nadie comprueba lo suyo**: ni su arreglo en el chat ni la lección de su propio sistema.
-7. **La lógica no depende de Cloudflare.** `chat.ts`, `memoria.ts`, `media.ts`, `usuarios.ts`, `sistemas.ts`, `oauth.ts`, `avisos.ts`, `incidentes.ts`, `uso.ts`, `respaldo.ts` y `almacen.ts` reciben la
+7. **La lógica no depende de Cloudflare.** `chat.ts`, `memoria.ts`, `media.ts`, `usuarios.ts`, `sistemas.ts`, `oauth.ts`, `avisos.ts`, `incidentes.ts`, `uso.ts`, `respaldo.ts`, `decisiones.ts` y `almacen.ts` reciben la
    base y se prueban con `node:sqlite` (`test/d1.ts`). `index.ts` es lo único que conoce el entorno.
 8. **Un cambio de estado se escribe con condición** (`UPDATE … WHERE` lo que se leyó, y se mira si entró): dos agentes
    pueden llegar a la vez.

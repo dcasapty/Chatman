@@ -371,6 +371,7 @@ export interface DatosDeDiferencias {
   /** % de archivos iguales por nombre de pieza (solo módulos y componentes). */
   parecido: ReadonlyMap<string, number>;
   alias: ReadonlyArray<[string, string]>;
+  escribe: boolean;
 }
 
 function listaDeNombres(tipo: Tipo, filas: readonly Fila[]): string {
@@ -398,7 +399,7 @@ ${d.tipo === "herramienta" ? "" : `<td>${parecido === undefined ? "" : `${pareci
   const alias = d.alias.length
     ? `<section class="tarjeta"><h2>¿La misma cosa con otro nombre?</h2>
 <p class="tenue">Nombres que se parecen en todo salvo una palabra. Es una sugerencia: hay que confirmarla.</p>
-<ul class="nombres">${d.alias.map(([x, y]) => `<li><code>${h(x)}</code> en ${h(d.a.nombre)} ↔ <code>${h(y)}</code> en ${h(d.b.nombre)}</li>`).join("")}</ul></section>`
+<ul class="nombres">${d.alias.map(([x, y]) => `<li><code>${h(x)}</code> en ${h(d.a.nombre)} ↔ <code>${h(y)}</code> en ${h(d.b.nombre)}${d.escribe ? `<form method="post" action="/decidir/unir"><input type="hidden" name="tipo" value="${d.tipo}"><input type="hidden" name="nombre" value="${h(x)}"><input type="hidden" name="otro" value="${h(y)}"><button class="suave">Son la misma</button></form>` : ""}</li>`).join("")}</ul></section>`
     : "";
   return marco(
     "Diferencias",
@@ -429,7 +430,7 @@ function listaDeArchivos(titulo: string, rutas: readonly string[]): string {
   return `<details><summary>${h(titulo)} (${rutas.length})</summary><ul class="archivos">${visibles.map((r) => `<li><code>${h(r)}</code></li>`).join("")}${resto > 0 ? `<li class="tenue">y ${resto} más</li>` : ""}</ul></details>`;
 }
 
-export function paginaPieza(tipo: Tipo, nombre: string, sistemas: readonly Sistema[], fila: Fila | undefined, piezas: readonly PiezaConArchivos[]): string {
+export function paginaPieza(tipo: Tipo, nombre: string, sistemas: readonly Sistema[], fila: Fila | undefined, piezas: readonly PiezaConArchivos[], decidir = ""): string {
   const de = (id: string): PiezaConArchivos | undefined => piezas.find((p) => p.sistema === id);
   const tabla = `<div class="desliza"><table class="matriz"><thead><tr><th scope="col">Sistema</th><th scope="col">Estado</th><th scope="col">Versión</th><th scope="col">Archivos</th><th scope="col">Pruebas</th><th scope="col">Migraciones</th></tr></thead><tbody>${sistemas
     .map((s) => {
@@ -462,11 +463,37 @@ ${listaDeArchivos(`Solo en ${sistemas[j].nombre}`, c.soloB)}</section>`);
 ${titulo ? `<p class="entrada">${h(titulo)}</p>` : ""}
 ${piezas.length ? tabla : `<p class="tarjeta">Ningún sistema tiene esto.</p>`}
 ${depende.length ? `<p class="tenue">Depende de: ${depende.map((x) => `<code>${h(x)}</code>`).join(", ")}</p>` : ""}
+${decidir}
 ${pares.join("\n")}`,
   );
 }
 
-export function paginaHerramienta(nombre: string, sistemas: readonly Sistema[], fila: Fila | undefined, herramientas: readonly HerramientaGuardada[]): string {
+/** Lo que una persona decide sobre un elemento: a quién no le hace falta, y si es lo mismo que otro con otro nombre. */
+export function seccionDecidir(d: { tipo: Tipo; nombre: string; sistemas: readonly Sistema[]; fila: Fila; otros: readonly string[]; escribe: boolean; error?: string }): string {
+  const oculto = `<input type="hidden" name="tipo" value="${d.tipo}"><input type="hidden" name="nombre" value="${h(d.nombre)}">`;
+  const faltan = d.sistemas.filter((s) => d.fila.celdas[s.id]?.estado === "falta");
+  const decididos = d.sistemas.filter((s) => d.fila.celdas[s.id]?.estado === "no_aplica");
+  if (!faltan.length && !decididos.length && !d.otros.length && !d.error) return "";
+  const no = decididos
+    .map((s) => `<li><span><strong>${h(s.nombre)}</strong> no lo necesita<br><span class="tenue">${h(d.fila.celdas[s.id].motivo)}</span></span>${d.escribe ? `<form method="post" action="/decidir/si-aplica">${oculto}<input type="hidden" name="sistema" value="${h(s.id)}"><button class="suave">Sí lo necesita</button></form>` : ""}</li>`)
+    .join("");
+  const nombres = d.otros
+    .map((o) => `<li><span>También es <code>${h(o)}</code></span>${d.escribe ? `<form method="post" action="/decidir/separar">${oculto}<input type="hidden" name="otro" value="${h(o)}"><button class="suave">Separar</button></form>` : ""}</li>`)
+    .join("");
+  const formularios = d.escribe && faltan.length
+    ? `<form class="apilado" method="post" action="/decidir/no-aplica">${oculto}
+<label>¿A quién no le hace falta? <select name="sistema">${faltan.map((s) => `<option value="${h(s.id)}">${h(s.nombre)}</option>`).join("")}</select></label>
+<label>¿Por qué? <input name="motivo" required minlength="8" maxlength="200" placeholder="Por ejemplo: no vende por esa vía"></label>
+<button>No lo necesita</button></form>
+<form class="apilado" method="post" action="/decidir/unir">${oculto}
+<label>¿Existe con otro nombre? <input name="otro" required maxlength="80" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="como sale en la Matriz"></label>
+<button class="suave">Son la misma cosa</button></form>`
+    : "";
+  return `<section class="tarjeta"><h2>Decidir</h2>
+${d.error ? `<p class="aviso" role="alert">${h(d.error)}</p>` : ""}${no || nombres ? `<ul class="clases">${no}${nombres}</ul>` : ""}${formularios}</section>`;
+}
+
+export function paginaHerramienta(nombre: string, sistemas: readonly Sistema[], fila: Fila | undefined, herramientas: readonly HerramientaGuardada[], decidir = ""): string {
   const tarjetas = sistemas
     .map((s) => {
       const c = fila?.celdas[s.id];
@@ -485,6 +512,7 @@ export function paginaHerramienta(nombre: string, sistemas: readonly Sistema[], 
     "/matriz",
     `<p><a href="/matriz${consulta({ tipo: "herramienta" })}">← Matriz</a></p>
 <h1><code>${h(nombre)}</code></h1>
-<div class="rejilla">${tarjetas}</div>`,
+<div class="rejilla">${tarjetas}</div>
+${decidir}`,
   );
 }

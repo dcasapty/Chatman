@@ -90,6 +90,10 @@ export class Almacen {
     const s = ficha.sistema;
     const modulos = ficha.piezas.filter((p) => p.tipo === "modulo");
     const pasos: D1PreparedStatement[] = [
+      // La ficha llega también una vez al día: del mismo commit se guarda la primera (desde cuándo se conoce) y la última.
+      this.db
+        .prepare("DELETE FROM fichas WHERE sistema = ?1 AND commit_sha = ?2 AND commit_sha <> '' AND id > (SELECT MIN(id) FROM fichas WHERE sistema = ?1 AND commit_sha = ?2)")
+        .bind(s, ficha.commit.sha),
       this.db.prepare("DELETE FROM piezas WHERE sistema = ?").bind(s),
       this.db.prepare("DELETE FROM herramientas WHERE sistema = ?").bind(s),
       this.db
@@ -247,7 +251,7 @@ export class Almacen {
 
   async alias(tipo: string): Promise<Map<string, string>> {
     const { results } = await this.db
-      .prepare("SELECT nombre, canonico FROM alias WHERE tipo = ?")
+      .prepare("SELECT nombre, canonico FROM alias WHERE tipo = ? LIMIT 5000")
       .bind(tipo)
       .all<{ nombre: string; canonico: string }>();
     return new Map(results.map((r) => [r.nombre, r.canonico]));
@@ -255,7 +259,7 @@ export class Almacen {
 
   async noAplica(tipo: string): Promise<NoAplica[]> {
     const { results } = await this.db
-      .prepare("SELECT nombre, sistema, motivo FROM no_aplica WHERE tipo = ?")
+      .prepare("SELECT nombre, sistema, motivo FROM no_aplica WHERE tipo = ? LIMIT 10000")
       .bind(tipo)
       .all<NoAplica>();
     return results;

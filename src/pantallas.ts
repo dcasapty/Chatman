@@ -11,9 +11,9 @@ import { paginaVersiones } from "./paginas_versiones";
 import { armarVersiones, lineaDeTiempo } from "./versiones";
 import type { SistemaGuardado } from "./sistemas";
 import { armarMatriz, compararArchivos, ESTADOS, resumir, sugerirAlias, type Estado, type Fila, type Resumen } from "./comparar";
-import { paginaDiferencias, paginaFaltanFichas, paginaHerramienta, paginaInicio, paginaMatriz, paginaNoEncontrada, paginaPieza, TIPOS, type Tipo } from "./paginas";
+import { paginaDiferencias, paginaFaltanFichas, paginaHerramienta, paginaInicio, paginaMatriz, paginaNoEncontrada, paginaPieza, seccionDecidir, TIPOS, type Tipo } from "./paginas";
 import { type Sistema } from "./tipos";
-import { type Deps, html, esTipo } from "./http";
+import { type Deps, html, esTipo, redirigir } from "./http";
 
 export async function matrizDe(tipo: Tipo, deps: Deps, sistemas: readonly string[]): Promise<Fila[]> {
   const [elementos, alias, noAplica] = await Promise.all([
@@ -109,7 +109,7 @@ export async function verVersiones(deps: Deps): Promise<Response> {
   return html(paginaVersiones({ versiones: armarVersiones({ sistemas: deps.sistemas, fichas, historial, salud, despliegues, filas }), sucesos: tiempo.sucesos, hayMas: tiempo.hay_mas, sistemas: deps.sistemas, ahora: deps.ahora() }));
 }
 
-export async function diferencias(url: URL, deps: Deps): Promise<Response> {
+export async function diferencias(url: URL, deps: Deps, yo: Persona): Promise<Response> {
   const sistemas = await conFicha(deps);
   if (sistemas.length < 2) return html(paginaFaltanFichas("/diferencias"));
   const p = url.searchParams;
@@ -133,22 +133,30 @@ export async function diferencias(url: URL, deps: Deps): Promise<Response> {
     filas.filter((f) => falta(f, b.id)).map((f) => f.clave),
     filas.filter((f) => falta(f, a.id)).map((f) => f.clave),
   );
-  return html(paginaDiferencias({ sistemas, tipo, a, b, filas, parecido, alias }));
+  return html(paginaDiferencias({ sistemas, tipo, a, b, filas, parecido, alias, escribe: puedeEscribir(yo) }));
 }
 
-export async function elemento(url: URL, deps: Deps): Promise<Response> {
+export async function elemento(url: URL, deps: Deps, yo: Persona, error?: string): Promise<Response> {
   const p = url.searchParams;
-  const nombre = (p.get("nombre") ?? "").slice(0, 80);
+  let nombre = (p.get("nombre") ?? "").slice(0, 80);
   const tipo = p.get("tipo");
   if (!esTipo(tipo) || !nombre) return html(paginaNoEncontrada(), 404);
   const sistemas = await conFicha(deps);
   const filas = await matrizDe(tipo, deps, sistemas.map((s) => s.id));
+  // Un enlace viejo con el otro nombre lleva al principal.
+  const principal = (await deps.almacen.alias(tipo)).get(nombre);
+  if (principal && principal !== nombre) {
+    if (!error) return redirigir(`/elemento?${new URLSearchParams({ tipo, nombre: principal })}`);
+    nombre = principal; // con un error que enseñar no se redirige: se perdería el motivo
+  }
   const fila = filas.find((f) => f.clave === nombre);
   if (!fila) return html(paginaNoEncontrada(), 404);
   // Los nombres reales en cada sistema (por si hay alias).
   const nombres = [...new Set(Object.values(fila.celdas).map((c) => c.nombre).filter(Boolean))];
-  if (tipo === "herramienta") return html(paginaHerramienta(nombre, sistemas, fila, await deps.almacen.herramientas(nombres)));
-  return html(paginaPieza(tipo, nombre, sistemas, fila, await deps.almacen.piezas(tipo, nombres)));
+  const decidir = seccionDecidir({ tipo, nombre, sistemas, fila, otros: await deps.decisiones.otrosNombres(tipo, nombre), escribe: puedeEscribir(yo), error });
+  const estado = error ? 400 : 200;
+  if (tipo === "herramienta") return html(paginaHerramienta(nombre, sistemas, fila, await deps.almacen.herramientas(nombres), decidir), estado);
+  return html(paginaPieza(tipo, nombre, sistemas, fila, await deps.almacen.piezas(tipo, nombres), decidir), estado);
 }
 
 export const puedeEscribir = (yo: Persona): boolean => yo.rol !== "lector";
@@ -268,9 +276,9 @@ export async function verLeccion(id: number, deps: Deps, yo: Persona, error?: st
 export async function pantalla(ruta: string, url: URL, deps: Deps, yo: Persona): Promise<Response> {
   if (ruta === "/") return inicio(deps);
   if (ruta === "/matriz") return matriz(url, deps);
-  if (ruta === "/diferencias") return diferencias(url, deps);
+  if (ruta === "/diferencias") return diferencias(url, deps, yo);
   if (ruta === "/versiones") return verVersiones(deps);
-  if (ruta === "/elemento") return elemento(url, deps);
+  if (ruta === "/elemento") return elemento(url, deps, yo);
   if (ruta === "/chat") return verChat(url, deps, yo);
   if (ruta === "/chat/hilo") return verHilo(Number(url.searchParams.get("id")), deps, yo);
   if (ruta === "/agentes") return verAgentes(url, deps);

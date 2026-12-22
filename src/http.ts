@@ -8,6 +8,7 @@ import type { Puerta } from "./oauth";
 import { type Incidentes } from "./incidentes";
 import { type Avisador, type Avisos } from "./avisos";
 import type { Sistemas } from "./sistemas";
+import type { Decisiones } from "./decisiones";
 import type { Uso } from "./uso";
 import type { Respaldo } from "./respaldo";
 import { TIPOS, type Tipo } from "./paginas";
@@ -59,6 +60,8 @@ export interface Deps {
   /** Quién pregunta antes de tocar. */
   uso: Uso;
   respaldo: Respaldo;
+  /** «No lo necesita» y «son la misma cosa». */
+  decisiones: Decisiones;
   /** Quien manda los avisos al teléfono (hoy, un bot de Telegram). Sin él, los avisos solo quedan anotados. */
   avisador?: Avisador;
   /** La dirección pública del panel, para poner el enlace en el aviso cuando no hay una visita de donde sacarla. */

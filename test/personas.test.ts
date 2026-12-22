@@ -190,6 +190,9 @@ describe("personas y roles", () => {
     const r = await enviar(d, cookie, "/chat/nuevo", { tipo: "aviso", titulo: "Un aviso de prueba", texto: "Texto", para: "todos" });
     expect(r.status).toBe(400);
     expect(await d.chat.hilos({ limite: 10 })).toHaveLength(0);
+    // Tampoco decide sobre la comparación.
+    const base = { tipo: "modulo", nombre: "mod_comun", sistema: "beta", motivo: "un motivo cualquiera", otro: "mod_otro" };
+    for (const que of ["no-aplica", "si-aplica", "unir", "separar"]) expect((await enviar(d, cookie, `/decidir/${que}`, base)).status).toBeGreaterThanOrEqual(400);
     expect(await (await ver(d, cookie, "/chat")).text()).not.toContain('action="/chat/nuevo"');
   });
 
