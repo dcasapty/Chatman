@@ -48,7 +48,7 @@ ${yo.id ? `<label class="ancho">Al entrar, abrir <select name="inicio">${opcione
 
   const mas = `<section class="tarjeta">
 <h2>Más pantallas</h2>
-<div class="botones"><a class="boton suave" href="/sistemas">Sistemas (sumar un cliente)</a><a class="boton suave" href="/agentes">Agentes y sus llaves</a><a class="boton suave" href="/diferencias">Diferencias entre sistemas</a></div>
+<div class="botones"><a class="boton suave" href="/sistemas">Sistemas (sumar un cliente)</a><a class="boton suave" href="/agentes">Agentes y sus llaves</a><a class="boton suave" href="/diferencias">Diferencias entre sistemas</a><a class="boton suave" href="/versiones">Versiones (en vivo y por desplegar)</a></div>
 </section>`;
 
   const estado = `<section class="tarjeta">

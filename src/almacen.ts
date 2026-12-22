@@ -26,6 +26,12 @@ export interface Salud {
   detalle: string;
 }
 
+export interface Despliegue {
+  sistema: string;
+  version: string;
+  visto: string;
+}
+
 export interface PiezaConArchivos {
   sistema: string;
   nombre: string;
@@ -229,6 +235,40 @@ export class Almacen {
       .bind(salud.sistema, salud.cuando, salud.estado, salud.http, salud.version, salud.base_al_dia, salud.humo,
         salud.detalle)
       .run();
+  }
+
+  /**
+   * Si la versión en vivo cambió respecto de la última anotada, anota un despliegue. Devuelve true si anotó.
+   * Con condición: dos revisiones a la vez no lo anotan dos veces.
+   */
+  async anotarDespliegue(sistema: string, version: string, visto: string): Promise<boolean> {
+    if (!/^[0-9a-f]{7,64}$/.test(version)) return false;
+    const fila = await this.db
+      .prepare(
+        `INSERT INTO despliegues (sistema, version, visto)
+           SELECT ?1, ?2, ?3 WHERE COALESCE((SELECT version FROM despliegues WHERE sistema = ?1 ORDER BY id DESC LIMIT 1), '') <> ?2
+         RETURNING id`,
+      )
+      .bind(sistema, version, visto)
+      .first();
+    if (!fila) return false;
+    await this.db.prepare("DELETE FROM despliegues WHERE sistema = ?1 AND id NOT IN (SELECT id FROM despliegues WHERE sistema = ?1 ORDER BY id DESC LIMIT 30)").bind(sistema).run();
+    return true;
+  }
+
+  /** Los despliegues vistos, del más nuevo al más viejo. */
+  async despliegues(limite = 200): Promise<Despliegue[]> {
+    const { results } = await this.db.prepare("SELECT sistema, version, visto FROM despliegues ORDER BY id DESC LIMIT ?").bind(limite).all<Despliegue>();
+    return results;
+  }
+
+  /** Las fichas recibidas (lo que fue llegando a main), de la más nueva a la más vieja. */
+  async historialDeFichas(limite = 200): Promise<UltimaFicha[]> {
+    const { results } = await this.db
+      .prepare("SELECT sistema, commit_sha, commit_fecha, rama, recibida, n_modulos, n_componentes, n_herramientas, n_pruebas, quitados FROM fichas ORDER BY id DESC LIMIT ?")
+      .bind(limite)
+      .all<UltimaFicha>();
+    return results;
   }
 
   async salud(): Promise<Salud[]> {

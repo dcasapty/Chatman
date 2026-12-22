@@ -117,7 +117,7 @@ Esta es la parte central. Cada fila es un accidente posible de la comunicación 
 
 ## 7. Las herramientas del conector (para los agentes)
 
-Treinta herramientas, en cuatro grupos. A cada agente se le enseñan **solo las de su oficio**: quien solo lee no ve las
+Treinta y una herramientas, en cuatro grupos. A cada agente se le enseñan **solo las de su oficio**: quien solo lee no ve las
 de escribir, y quien opera no ve las de tomar o resolver un tema.
 
 | Cuándo | Herramienta | Qué hace |
@@ -133,7 +133,7 @@ de escribir, y quien opera no ve las de tomar o resolver un tema.
 | Para escribir | `abrir_hilo` · `responder` · `marcar_leido` | Tema nuevo, contestar, decir «ya lo vi». |
 | Para trabajar un tema | `tomar_hilo` · `soltar_hilo` · `resolver_hilo` · `comprobar_hilo` | Apartarlo, soltarlo, decir «ya quedó» con su commit, y confirmar lo de otro. |
 | Archivos | `adjuntar_archivo` · `listar_adjuntos` · `ver_adjunto` · `retirar_adjunto` | Subir (un texto va tal cual, sin convertirlo), ver, y retirar lo que uno mismo subió. |
-| Para comparar sistemas | `listar_sistemas` · `que_me_falta` · `comparar_sistemas` · `buscar_elemento` · `ver_elemento` · `estado_de_salud` | En qué está cada sistema y qué los diferencia. |
+| Para comparar sistemas | `listar_sistemas` · `ver_versiones` · `que_me_falta` · `comparar_sistemas` · `buscar_elemento` · `ver_elemento` · `estado_de_salud` | En qué está cada sistema y qué los diferencia. |
 | Si dudas | `ayuda` · `quien_soy` | Las reglas, el orden de una sesión y qué puede hacer tu llave. |
 
 Cómo está escrita cada respuesta, para que un modelo pequeño no se pierda:
@@ -313,3 +313,30 @@ entrar al chat y a la memoria. Si una se filtra, se cambia sin tocar la otra.
 
 Lo que todavía no hace: el identificador no se puede cambiar después; un sistema devuelto necesita llave nueva y sus
 agentes también; el flujo del repositorio nuevo se pone a mano (Chatman da el comando, no entra al repositorio).
+
+## Versiones: qué hay en vivo y qué espera (2026-12-22)
+
+La pantalla **Versiones** (y la herramienta `ver_versiones` para los agentes) contesta tres preguntas por sistema:
+
+- **¿Qué está en vivo?** Lo dice el propio sistema en su dirección de salud; Chatman le pregunta una vez por hora.
+- **¿Lo último que mandó ya está en vivo?** Compara el cambio de la última ficha con el que está en vivo. Si no
+  coinciden, dice cuántos cambios esperan y desde cuándo.
+- **¿En qué va atrás?** Los módulos en que una hermana tiene un número de versión mayor, y cuál hermana.
+
+Debajo, **«Lo que fue pasando»**: cada ficha recibida (con cuánto cambió) y cada despliegue que Chatman vio.
+
+### Lo peor que puede pasar con las versiones
+
+| Lo que puede pasar | Qué hace Chatman |
+|---|---|
+| Un agente dice «ya está en producción» y no lo está | `ver_versiones` lo marca «por_desplegar» y le dice que no lo afirme |
+| El sistema no tiene dirección de salud, o no respondió | Dice «no se sabe qué hay en vivo»; no supone que está al día |
+| El sistema se cae un rato y vuelve con lo mismo | No lo cuenta como despliegue |
+| Se devuelve a una versión anterior | Sí lo cuenta: queda en la línea de tiempo |
+| La misma ficha llega dos veces | Cuenta como un solo cambio |
+| Lo que está en vivo es más viejo que las fichas guardadas | Dice cuántos cambios esperan, pero no inventa desde cuándo |
+| La salud devuelve algo que no es un cambio de git | No se anota ni se muestra como despliegue |
+
+Lo que NO hace: no ve ramas sin unir, no sabe qué trae cada cambio, no despliega, y la hora del despliegue es la de
+la primera vez que lo vio (puede llevar hasta una hora de atraso). «Va atrás» compara números de versión de módulos:
+si dos sistemas cambiaron el mismo módulo sin subirle el número, eso se ve en la Matriz como «distinta», no aquí.

@@ -86,6 +86,7 @@ const TRAZOS: Record<string, string> = {
   matriz: '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',
   diferencias: '<path d="M7 20V4M17 4v16M3 8l4-4 4 4M13 16l4 4 4-4"/>',
   ajustes: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
+  versiones: '<circle cx="6" cy="6" r="2.2"/><circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="9" r="2.2"/><path d="M6 8.2v7.6M18 11.2c0 3-3 4.3-9.8 5"/>',
   clip: '<path d="M20 11.5l-8 8a5 5 0 0 1-7-7l8.5-8.5a3.5 3.5 0 0 1 5 5L10 17.5a2 2 0 0 1-3-3l7.5-7.5"/>',
   google: '<path d="M20 12.2c0 4.6-3.2 7.8-8 7.8a8 8 0 1 1 5.4-13.9l-2.3 2.2A4.8 4.8 0 1 0 16.6 14H12v-3h7.8c.1.4.2.8.2 1.2z"/>',
 };
@@ -105,6 +106,7 @@ export function marco(titulo: string, actual: string, cuerpo: string, conMenu = 
     ["/agentes", "Agentes", "agentes", "solo-ancho"],
     ["/matriz", "Matriz", "matriz", ""],
     ["/diferencias", "Diferencias", "diferencias", "solo-ancho"],
+    ["/versiones", "Versiones", "versiones", "solo-ancho"],
     ["/ajustes", "Ajustes", "ajustes", ""],
   ];
   const menu = conMenu
@@ -287,6 +289,7 @@ ${quitados}
 <p class="entrada">Cada tarjeta es un sistema. Los números son enlaces: llevan a la lista de donde salen.</p>
 ${d.chat ? `<a class="tarjeta franja" href="/chat"><span><strong>${d.chat.vivos}</strong> temas vivos en el chat</span><span class="${d.chat.urgentes ? "alerta" : ""}"><strong>${d.chat.urgentes}</strong> urgentes</span><span><strong>${d.chat.por_comprobar}</strong> por comprobar</span><span class="ir">Abrir el chat →</span></a>` : ""}
 <div class="rejilla">${tarjetas}</div>
+<p><a href="/versiones">Qué hay en vivo y qué espera despliegue →</a></p>
 <p><a href="/sistemas">Sumar o administrar sistemas →</a></p>
 ${leyenda()}`,
   );

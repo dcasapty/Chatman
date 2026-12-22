@@ -1,6 +1,7 @@
 /** Las herramientas de comparación: qué tiene cada sistema, en qué versión y cómo está su salud. */
 import { Rechazo } from "../chat";
 import { armarMatriz, resumir, type Fila } from "../comparar";
+import { armarVersiones } from "../versiones";
 import { hace, sistemaValido, texto, tipoDeElemento, P, type DepsMcp, type Herramienta } from "./base";
 
 async function filas(tipo: string, d: DepsMcp): Promise<{ ids: string[]; filas: Fila[] }> {
@@ -32,6 +33,42 @@ export const HERRAMIENTAS_DE_SISTEMAS: Herramienta[] = [
             salud: sa ? { estado: sa.estado, version: sa.version, base_al_dia: sa.base_al_dia, revisada: hace(sa.cuando, d.ahora()) } : "sin lectura",
           };
         }),
+      };
+    },
+  },
+  {
+    nombre: "ver_versiones", para: "todos", requeridos: [],
+    propiedades: { sistema: { type: "string", description: "Uno solo. Sin esto, todos.", sistemas: true } },
+    descripcion: "Por sistema: qué commit está EN VIVO, cuál es el último de su rama principal, si hay cambios sin desplegar y en qué módulos va atrás de sus hermanas. Úsala antes de dar por hecho que un arreglo «ya está en producción» y antes de avisar a otro sistema que algo ya salió. No sirve para ver ramas sin unir ni qué trae un commit: Chatman no entra a los repositorios.",
+    hacer: async (a, _q, d) => {
+      const uno = a.sistema === undefined || a.sistema === "" ? "" : sistemaValido(a, "sistema", d);
+      const [fichas, historial, salud, despliegues, elementos, alias, noAplica] = await Promise.all([
+        d.almacen.ultimasFichas(), d.almacen.historialDeFichas(), d.almacen.salud(), d.almacen.despliegues(),
+        d.almacen.elementos("modulo"), d.almacen.alias("modulo"), d.almacen.noAplica("modulo"),
+      ]);
+      const ids = d.sistemas.filter((s) => fichas.some((f) => f.sistema === s.id)).map((s) => s.id);
+      const versiones = armarVersiones({ sistemas: d.sistemas, fichas, historial, salud, despliegues, filas: armarMatriz(ids, elementos, alias, noAplica) }).filter((v) => !uno || v.sistema.id === uno);
+      const FRASE: Record<string, string> = {
+        al_dia: "lo último de la rama principal ya está en vivo",
+        por_desplegar: "la rama principal tiene cambios que NO están en vivo",
+        sin_vivo: "no se sabe qué hay en vivo (sin dirección de salud o no respondió con su versión)",
+        sin_ficha: "todavía no ha mandado su ficha",
+      };
+      return {
+        ahora: d.ahora().toISOString(),
+        nota: "«En vivo» lo reporta cada sistema y Chatman lo lee una vez por hora: puede llevar hasta una hora de atraso. Si necesitas certeza, mira la salud del propio sistema.",
+        sistemas: versiones.map((v) => {
+          const atrasos = hasta(v.atrasos, 60);
+          return {
+            id: v.sistema.id, nombre: v.sistema.nombre, estado: v.estado, quiere_decir: FRASE[v.estado],
+            en_vivo: v.vivo ? { commit: v.vivo, visto_por_primera_vez: v.vivoDesde ? hace(v.vivoDesde, d.ahora()) : "no se sabe", salud_leida: hace(v.saludLeida, d.ahora()), base_al_dia: v.baseAlDia, humo: v.humo } : "sin dato",
+            rama_principal: v.principal ? { commit: v.principal.slice(0, 12), rama: v.rama, llego: hace(v.fichaLlego, d.ahora()) } : "sin ficha",
+            ...(v.estado === "por_desplegar" ? { sin_desplegar: { cambios: v.fichasEnEspera, espera_desde: v.esperaDesde ? hace(v.esperaDesde, d.ahora()) : "no se sabe" } } : {}),
+            modulos_atras: atrasos.lista.map((x) => ({ modulo: x.modulo, aqui: x.aqui, mayor: x.mayor, la_tiene: x.quienes })),
+            ...(atrasos.ojo ? { ojo: `Son ${v.atrasos.length} módulos atrás; se muestran 60. Usa que_me_falta para la lista entera.` } : {}),
+          };
+        }),
+        que_sigue: "Si algo figura «por_desplegar», no digas que ya está en producción: desplegar lo decide la persona dueña. Para el detalle de un módulo atrás, ver_elemento.",
       };
     },
   },

@@ -10,6 +10,8 @@ import { paginaLeccion, paginaMemoria } from "./paginas_memoria";
 import { paginaAgentes, paginaChat, paginaHilo } from "./paginas_chat";
 import { paginaSistemas } from "./paginas_sistemas";
 import type { Puerta } from "./oauth";
+import { paginaVersiones } from "./paginas_versiones";
+import { armarVersiones, lineaDeTiempo } from "./versiones";
 import { autorizar, GALLETA_PEDIDO_BORRADA, oauthPublico, pedidoPendiente } from "./puerta_http";
 import type { Sistemas, SistemaGuardado } from "./sistemas";
 import { armarMatriz, compararArchivos, ESTADOS, resumir, sugerirAlias, type Estado, type Fila, type Resumen } from "./comparar";
@@ -288,6 +290,19 @@ async function matriz(url: URL, deps: Deps): Promise<Response> {
       categoria: (p.get("categoria") ?? "").slice(0, 40),
     }),
   );
+}
+
+async function verVersiones(deps: Deps): Promise<Response> {
+  const [fichas, historial, salud, despliegues, elementos, alias, noAplica] = await Promise.all([
+    deps.almacen.ultimasFichas(), deps.almacen.historialDeFichas(), deps.almacen.salud(), deps.almacen.despliegues(),
+    deps.almacen.elementos("modulo"), deps.almacen.alias("modulo"), deps.almacen.noAplica("modulo"),
+  ]);
+  const conFichaIds = deps.sistemas.filter((s) => fichas.some((f) => f.sistema === s.id)).map((s) => s.id);
+  const filas = armarMatriz(conFichaIds, elementos, alias, noAplica);
+  // Solo lo de los sistemas vigentes: uno archivado no sale en la línea de tiempo.
+  const vigente = (x: { sistema: string }): boolean => deps.sistemas.some((s) => s.id === x.sistema);
+  const tiempo = lineaDeTiempo(historial.filter(vigente), despliegues.filter(vigente));
+  return html(paginaVersiones({ versiones: armarVersiones({ sistemas: deps.sistemas, fichas, historial, salud, despliegues, filas }), sucesos: tiempo.sucesos, hayMas: tiempo.hay_mas, sistemas: deps.sistemas, ahora: deps.ahora() }));
 }
 
 async function diferencias(url: URL, deps: Deps): Promise<Response> {
@@ -631,6 +646,7 @@ async function pantalla(ruta: string, url: URL, deps: Deps, yo: Persona): Promis
   if (ruta === "/") return inicio(deps);
   if (ruta === "/matriz") return matriz(url, deps);
   if (ruta === "/diferencias") return diferencias(url, deps);
+  if (ruta === "/versiones") return verVersiones(deps);
   if (ruta === "/elemento") return elemento(url, deps);
   if (ruta === "/chat") return verChat(url, deps, yo);
   if (ruta === "/chat/hilo") return verHilo(Number(url.searchParams.get("id")), deps, yo);
@@ -690,6 +706,7 @@ export async function revisarSalud(deps: Deps): Promise<void> {
           salud = sinRespuesta(s.id, cuando, error instanceof Error ? error.name : "error");
         }
         await deps.almacen.guardarSalud(salud);
+        if (salud.version) await deps.almacen.anotarDespliegue(s.id, salud.version, cuando);
       }),
   );
 }

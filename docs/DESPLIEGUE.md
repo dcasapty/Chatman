@@ -105,7 +105,7 @@ Las claves locales van en `.dev.vars` (que Git ignora): `SECRETO_SESION=…`, `C
 
 ## Migraciones
 
-Son siete, en orden (`migrations/0001` a `0007`). La 0007 crea la entrada con inicio de sesión (no pide secretos nuevos). La 0006 crea el registro de sistemas. La 0004 crea la memoria y la 0005 el buscador del chat; las dos usan
+Son ocho, en orden (`migrations/0001` a `0008`). La 0008 guarda los despliegues que Chatman va viendo. La 0007 crea la entrada con inicio de sesión (no pide secretos nuevos). La 0006 crea el registro de sistemas. La 0004 crea la memoria y la 0005 el buscador del chat; las dos usan
 el buscador de texto de la base (FTS5), que D1 trae. Se aplican con el mismo comando del paso 2 cada vez que haya una
 nueva: las ya aplicadas no se repiten.
 

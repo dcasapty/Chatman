@@ -497,3 +497,15 @@ real**, porque eso exige que Chatman esté desplegado en una dirección pública
 
 Queda por hacer cuando haya despliegue: conectarlo de verdad desde claude.ai y confirmar que su dirección de vuelta y
 su forma de descubrir la puerta coinciden con lo construido.
+
+## Pantalla de Versiones (2026-12-22)
+
+Pedido del dueño: «Pantalla de Versiones». Construida y probada en local (11 pruebas en `test/versiones.test.ts`);
+**no se probó contra la salud real de ningún sistema**.
+
+- `src/versiones.ts` (reglas), `src/paginas_versiones.ts` (pantalla), herramienta `ver_versiones` y migración
+  `0008_versiones.sql` (la historia de despliegues vistos).
+- Cambio frente a la sección 8 del plan: las **ramas que esperan despliegue no se muestran**, porque Chatman no entra
+  a los repositorios. Se muestra lo que sí se sabe: lo recibido por ficha frente a lo que está en vivo.
+- Pendiente para que sirva de verdad: que Baby Caleb y MidaPTY tengan su dirección de salud en Sistemas, y que cada
+  repositorio mande su ficha solo al unir a `main`.
