@@ -140,3 +140,9 @@ Las trampas ya pisadas en este repositorio, con su causa y su arreglo. Se agrega
   hace con luz: desenfoque, filo rojo y azul y un reflejo que se desliza.
 - **Lección:** `@supports` dice que el navegador entiende la frase, no que la dibuje. Y una captura de Chrome en tamaño de
   teléfono no es un iPhone: aquí solo se imitó la rama; lo confirma un teléfono de verdad.
+- **Segunda vuelta, el mismo día:** el dueño lo vio en su teléfono y dijo «parece vidrio, no líquido». Los brillos quietos no
+  son líquido: hace falta que algo se deforme. Como Safari no dobla el fondo, se dobla el propio texto al pasar bajo la barra
+  (`doblar`, con `animation-timeline:view()`: se estira, se tuerce y se abre en rojo y azul), la barra cambia de forma y
+  lleva corrientes de luz. Sin JavaScript, y no en el chat (tiene su propio desplazamiento).
+- **Para verlo como Safari sin un iPhone:** `apt-get install webkit2gtk-driver xvfb` trae el motor de verdad y se maneja por
+  WebDriver. No guarda cookies `Secure` sin https: hace falta un intermediario local que ponga la sesión.
