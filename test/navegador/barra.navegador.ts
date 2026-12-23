@@ -9,7 +9,7 @@
  * El panel se sirve aquí mismo (`servidor.ts`), sin Cloudflare. Chromium recorre los dos caminos de la hoja de estilos:
  * el suyo, y el del iPhone (se presenta como iPhone para que le llegue la copia de la página, y a ese se le sirve la hoja
  * con la pregunta `@supports` que aparta a Safari cambiada). Con `NAVEGADOR=webkit` corre en el WebKit de Playwright, que
- * toma ese camino solo. La franja de abajo del iPhone (34) se finge en la hoja: ningún navegador de escritorio la tiene.
+ * en una Mac toma ese camino solo y en Linux necesita el mismo disfraz (no es el Safari de Apple). La franja de abajo del iPhone (34) se finge en la hoja: ningún navegador de escritorio la tiene.
  */
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { chromium, webkit, type Browser, type BrowserContext, type Page } from "playwright";
@@ -49,7 +49,8 @@ function disfrazar(hoja: string, agente: string): string {
     return texto.replaceAll(de, a);
   };
   const conFranja = cambiar(hoja, /env\(safe-area-inset-bottom(?:,0px)?\)/g, `${FRANJA}px`);
-  return agente.includes("iPhone") && MOTOR === "chromium" ? cambiar(conFranja, "(not (font:-apple-system-body))", "(not (color:red))") : conFranja;
+  // El WebKit de Linux (el del CI) tampoco entiende `-apple-system-body`: sin el disfraz se cree Chromium y esconde el agua.
+  return agente.includes("iPhone") && (MOTOR === "chromium" || process.platform !== "darwin") ? cambiar(conFranja, "(not (font:-apple-system-body))", "(not (color:red))") : conFranja;
 }
 
 interface Perfil {
