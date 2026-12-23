@@ -108,12 +108,12 @@ export const HUECO_DE_PERSONA = "<!--persona-->";
  * Es solo dibujo: nadie la toca, la lee ni la envía. En el chat no hace falta: allí nada pasa por debajo de la barra.
  */
 /** La copia solo le sirve al iPhone: a los demás no se les manda. */
-export const sinReflejo = (pagina: string): string => pagina.replace(/<div class="reflejo"[\s\S]*<!--fin-reflejo-->/, "");
+export const sinReflejo = (pagina: string): string => pagina.replace(/<div class="reflejo-marco"[\s\S]*<!--fin-reflejo-->/, "");
 
 function reflejo(cuerpo: string): string {
   if (cuerpo.includes('class="charla')) return "";
   const dibujo = cuerpo.replace(/<[a-z][^>]*>/g, (e) => e.replace(/ (?:id|for|name|form|action|formaction|autofocus|required)(?:="[^"]*")?(?=[\s>])/g, ""));
-  return `<div class="reflejo" aria-hidden="true" inert><div class="reflejo-lente"><div class="reflejo-agua"><div class="reflejo-ventana"><div class="reflejo-hoja"><header class="cabecera"><span class="marca">Chatman</span></header><main>${dibujo}</main></div></div></div></div></div><!--fin-reflejo-->`;
+  return `<div class="reflejo-marco"><div class="reflejo" aria-hidden="true" inert><div class="reflejo-lente"><div class="reflejo-agua"><div class="reflejo-ventana"><div class="reflejo-hoja"><header class="cabecera"><span class="marca">Chatman</span></header><main>${dibujo}</main></div></div></div></div></div></div><!--fin-reflejo-->`;
 }
 
 export function marco(titulo: string, actual: string, cuerpo: string, conMenu = true): string {

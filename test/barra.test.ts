@@ -34,14 +34,22 @@ it("la barra y su capa de agua están ancladas al mismo sitio y tienen el mismo 
   expect(ESTILOS).toContain("@keyframes bajar{to{margin-top:calc(84px + var(--pie) - 100dvh - 40000px)}}");
 });
 
-it("al bajar, la barra y el recorte del agua se achican a la misma forma y con el mismo recorrido", () => {
-  expect(ESTILOS).toContain("\nnav{animation:encoger linear both;animation-timeline:--pagina;animation-range:0px 160px}");
-  expect(ESTILOS).toContain("\n.reflejo{animation:recortar linear both;animation-timeline:--pagina;animation-range:0px 160px}");
-  expect(ESTILOS).toContain("@keyframes encoger{to{left:calc(12px + 16vw);right:calc(12px + 16vw);height:52px;");
-  expect(ESTILOS).toContain("to{clip-path:inset(18px 16vw 0 16vw round 26px)}");
-  // 70 − 18 = 52: el recorte deja justo el alto de la barra chica.
-  // En el chat nada baja: sin esto la barra quedaba chica para siempre.
-  expect(ESTILOS).toContain("body:has(.charla) nav,body:has(.charla) nav span{animation:none}");
+it("la barra se achica mientras la página se mueve y vuelve a su tamaño al soltar, igual que el recorte del agua", () => {
+  // --p sigue lo bajado (en el padre), --q lo persigue (en el hijo) y --t es 1 mientras haya diferencia.
+  expect(ESTILOS).toContain('@property --p{syntax:"<number>";inherits:true;initial-value:0}');
+  expect(ESTILOS).toContain("\n.cabecera,.reflejo-marco{animation:medir linear both;animation-timeline:--pagina;animation-range:0px 40000px}");
+  expect(ESTILOS).toContain("@keyframes medir{to{--p:40000}}");
+  expect(ESTILOS).toContain("\nnav,.reflejo{--q:var(--p);--t:min(1,max(var(--p) - var(--q),var(--q) - var(--p)))}");
+  // La vuelta tiene que ser corta: el dueño sintió torpe una barra que tardaba en volver.
+  const tiempos = [...regla("nav", "transition:--q").matchAll(/ (\.\d+)s/g), ...regla(".reflejo", "transition:--q").matchAll(/ (\.\d+)s/g)].map((m) => Number(m[1]));
+  expect(tiempos.length).toBeGreaterThan(5);
+  for (const s of tiempos) expect(s).toBeLessThanOrEqual(0.25);
+  // La barra chica mide 52 de alto y deja 16vw a cada lado; el recorte del agua llega a lo mismo (70 − 18 = 52).
+  expect(regla("nav", "transition:--q")).toContain("left:calc(12px + 16vw*var(--t));right:calc(12px + 16vw*var(--t));height:calc(70px - 18px*var(--t))");
+  expect(regla(".reflejo", "transition:--q")).toContain("clip-path:inset(calc(18px*var(--t)) calc(16vw*var(--t)) 0 calc(16vw*var(--t)) round calc(30px - 4px*var(--t)))");
+  // Ya no depende de la posición: antes solo volvía al llegar arriba del todo.
+  expect(ESTILOS).not.toContain("@keyframes encoger");
+  expect(ESTILOS).toContain("body:has(.charla) nav{--t:0}");
 });
 
 it("la página deja sitio para la barra al final, y el chat no usa la hoja que baja", () => {

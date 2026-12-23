@@ -188,3 +188,7 @@ Las trampas ya pisadas en este repositorio, con su causa y su arreglo. Se agrega
   No se pudo reproducir aquí (WebKit de escritorio no tiene esa falla): se comprueba en el teléfono real.
 - **El contrato de la barra vive en `test/barra.test.ts`**: anclaje, tamaño igual al de su capa de agua, quién baja, y la forma
   chica. Si una prueba de ahí falla, no se «arregla la prueba»: se revisa la barra en Safari y en Chrome.
+- **Novena vuelta: «tarda demasiado en volver a su tamaño».** La barra se achicaba según la POSICIÓN (solo volvía arriba del
+  todo); el dueño esperaba que volviera al SOLTAR. Ahora sigue el movimiento, sin JavaScript: `--p` (píxeles bajados, animado
+  en el padre), `--q` (lo persigue con .12 s, en el hijo) y `--t` = hay diferencia. En el mismo elemento la persecución no
+  arranca: por eso `.cabecera` y `.reflejo-marco` existen como padres. Lección: preguntar qué dispara un efecto, no solo cómo se ve.

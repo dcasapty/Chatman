@@ -34,7 +34,7 @@ it("la barra es liviana: nada se mueve solo, las tarjetas no desenfocan un fondo
 it("la copia es solo dibujo: no se toca, no se lee, no repite nombres ni envía nada; y en el chat no va", () => {
   const cuerpo = '<form id="f" method="post" action="/x"><label for="a">Di id y name</label><input id="a" name="clave" required autofocus></form><details class="x" open><summary>s</summary></details><details><summary>t</summary></details>';
   const pagina = marco("Prueba", "/", cuerpo);
-  const copia = pagina.slice(pagina.indexOf('<div class="reflejo"'));
+  const copia = pagina.slice(pagina.indexOf('<div class="reflejo-marco"'));
   expect(copia).toContain('aria-hidden="true" inert');
   expect(copia).toContain("Di id y name");
   expect(copia).not.toMatch(/<[^>]* (?:id|for|name|action|required|autofocus)[=\s>]/);

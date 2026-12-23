@@ -425,16 +425,20 @@ body:has(nav)>main:not(:has(.charla)){height:100dvh;overflow-y:auto;overscroll-b
 /* En el celular no va el nombre arriba: la pantalla es para el contenido. */
 @media (max-width:640px){.marca{display:none}
 nav :is(a,button){transition:transform .12s}nav :is(a,button):active{transform:scale(.9);background:var(--toque)}}
-/* Al bajar, la barra se achica a solo iconos (como las barras del propio teléfono) y vuelve a crecer arriba del todo.
-   La mueve scroll(), sin JavaScript; la capa del agua se recorta a la misma forma. */
+/* Mientras la página se mueve, la barra se achica a solo iconos; al soltar, vuelve a su tamaño. Sin JavaScript: --p sigue
+   los píxeles bajados, --q lo persigue con un instante de atraso, y la diferencia (--t) dice si hay movimiento. --p se anima
+   en el padre y --q en el hijo: en el mismo elemento la persecución no arranca. La capa del agua se recorta igual. */
+@property --p{syntax:"<number>";inherits:true;initial-value:0}
+@property --q{syntax:"<number>";inherits:false;initial-value:0}
 @supports (animation-timeline:scroll()) and (timeline-scope:--a){@media (max-width:640px) and (prefers-reduced-motion:no-preference){
-nav{animation:encoger linear both;animation-timeline:--pagina;animation-range:0px 160px}
-nav :is(a,button) span{animation:callar linear both;animation-timeline:--pagina;animation-range:0px 110px}
-.reflejo{animation:recortar linear both;animation-timeline:--pagina;animation-range:0px 160px}
-body:has(.charla) nav,body:has(.charla) nav span{animation:none}}}
-@keyframes encoger{to{left:calc(12px + 16vw);right:calc(12px + 16vw);height:52px;padding:4px;border-radius:26px}}
-@keyframes callar{to{font-size:0;opacity:0}}
-@keyframes recortar{from{clip-path:inset(0 0 0 0 round 30px)}to{clip-path:inset(18px 16vw 0 16vw round 26px)}}
+.reflejo-marco{display:contents}
+.cabecera,.reflejo-marco{animation:medir linear both;animation-timeline:--pagina;animation-range:0px 40000px}
+nav,.reflejo{--q:var(--p);--t:min(1,max(var(--p) - var(--q),var(--q) - var(--p)))}
+nav{transition:--q .12s linear,left .22s,right .22s,height .22s,padding .22s,border-radius .22s;left:calc(12px + 16vw*var(--t));right:calc(12px + 16vw*var(--t));height:calc(70px - 18px*var(--t));padding:calc(6px - 2px*var(--t));border-radius:calc(30px - 4px*var(--t))}
+nav :is(a,button) span{transition:font-size .22s,opacity .22s;font-size:calc(.66rem*(1 - var(--t)));opacity:calc(1 - var(--t))}
+.reflejo{transition:--q .12s linear,clip-path .22s;clip-path:inset(calc(18px*var(--t)) calc(16vw*var(--t)) 0 calc(16vw*var(--t)) round calc(30px - 4px*var(--t)))}
+body:has(.charla) nav{--t:0}}}
+@keyframes medir{to{--p:40000}}
 /* Safari no ondula lo de atrás, pero sí una capa propia: dentro de la píldora va una copia de la página que baja al mismo
    ritmo que ella (scroll() la mueve, sin JavaScript) y a esa copia se le pone el filtro. Fuera de la píldora no se toca nada. */
 @supports (animation-timeline:scroll()) and (timeline-scope:--a) and (not (${SABE_DOBLAR})){@media (max-width:640px){
