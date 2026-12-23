@@ -60,7 +60,7 @@ export async function atender(peticion: Request, base: Deps): Promise<Response> 
   if (ruta === "/oauth/autorizar") {
     if (peticion.method === "POST" && !vieneDelPanel(peticion, url)) return html(paginaNoEncontrada(), 403);
     const pantallaDePermiso = await autorizar(peticion, url, deps, yo, html);
-    return yo ? vestir(pantallaDePermiso, yo) : pantallaDePermiso;
+    return yo ? vestir(pantallaDePermiso, yo, peticion) : pantallaDePermiso;
   }
   if (!yo) return sinSesion(peticion, url, deps, clave);
   // Si antes de entrar había un pedido de conexión esperando, se vuelve a él.
@@ -72,10 +72,10 @@ export async function atender(peticion: Request, base: Deps): Promise<Response> 
   if (peticion.method === "POST") {
     // Solo formularios enviados desde el propio panel.
     if (!vieneDelPanel(peticion, url)) return html(paginaNoEncontrada(), 403);
-    return vestir(await escribir(ruta, url, peticion, deps, yo), yo);
+    return vestir(await escribir(ruta, url, peticion, deps, yo), yo, peticion);
   }
   if (peticion.method !== "GET" && peticion.method !== "HEAD") return html(paginaNoEncontrada(), 405);
   const archivo = /^\/media\/(\d{1,12})$/.exec(ruta);
   if (archivo) return verMedia(Number(archivo[1]), peticion, deps);
-  return vestir(await pantalla(ruta, url, deps, yo), yo);
+  return vestir(await pantalla(ruta, url, deps, yo), yo, peticion);
 }

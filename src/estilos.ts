@@ -1,50 +1,33 @@
 /**
  * La hoja de estilos del panel: líquido, oscuro y mínimo (decisiones del 2026-12-21). Fondo gris oscuro y solo tres
  * colores: gris, naranja (atención y acción) y aguamarina (lo que está bien y lo que se toca). Superficies sin borde.
- * Líquido, no solo vidrio: lo que pasa detrás de cada superficie se ondula (refracción) y se abre en colores en
- * los bordes de cada forma (aberración cromática). La técnica es la de la cabecera de los sistemas: un filtro SVG
- * de ruido + desplazamiento aplicado con `backdrop-filter: url(#…)`; aquí además se desplaza cada canal de color
- * una distancia distinta. Los filtros viven en el HTML (LENTES); no hace falta JavaScript.
+ * Líquido, no solo vidrio: lo que pasa detrás de cada superficie se ondula (refracción): en
+ * Chromium con `backdrop-filter: url(#…)`, con el mismo filtro de la cabecera de D'CASA. Los filtros viven en el HTML (LENTES); no hace falta JavaScript.
  * Safari (todo iPhone) y Firefox CONTESTAN que sí a `@supports (backdrop-filter:url(#a))` pero no lo dibujan: por eso no
  * basta con preguntar, hay que apartarlos (SABE_DOBLAR). Ahí el líquido se hace sin doblar: una copia
  * de la página dentro de la píldora (`.reflejo`), que sí se puede ondular. Quien
  * pide menos transparencia recibe superficies sólidas, y quien pide menos movimiento, el líquido quieto.
  */
 
-/** Un filtro de refracción con aberración cromática: rojo, verde y azul se desplazan distancias distintas. */
-function lente(id: string, frecuencia: string, fuerza: [number, number, number], animado: boolean): string {
-  const canal = (n: number, escala: number, matriz: string, nombre: string): string =>
-    `<feDisplacementMap in="SourceGraphic" in2="onda" scale="${escala}" xChannelSelector="R" yChannelSelector="G" result="d${n}"/>` +
-    `<feColorMatrix in="d${n}" type="matrix" values="${matriz}" result="${nombre}"/>`;
-  const mover = animado
-    ? `<animate attributeName="baseFrequency" dur="22s" repeatCount="indefinite" values="${frecuencia};0.011 0.016;${frecuencia}"/>`
-    : "";
+/**
+ * El agua de la barra: el mismo filtro de la cabecera de D'CASA (`layout_filtro_liquido`), número por número. Va quieto: lo que
+ * se mueve es la página al pasar. `k` lo encoge parejo (mismo dibujo con menos puntos): en Safari cuesta según cuántos procesa.
+ */
+const agua = (id: string, k: number): string => {
+  const n = (x: number): string => String(Math.round(x * 1000) / 1000);
   return (
-    `<filter id="${id}" x="-6%" y="-30%" width="112%" height="160%" color-interpolation-filters="sRGB">` +
-    `<feTurbulence type="fractalNoise" baseFrequency="${frecuencia}" numOctaves="2" seed="7" result="ruido">${mover}</feTurbulence>` +
-    `<feGaussianBlur in="ruido" stdDeviation="1.6" result="onda"/>` +
-    canal(1, fuerza[0], "1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0", "rojo") +
-    canal(2, fuerza[1], "0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0", "verde") +
-    canal(3, fuerza[2], "0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0", "azul") +
-    `<feBlend in="rojo" in2="verde" mode="screen" result="rv"/><feBlend in="rv" in2="azul" mode="screen"/>` +
-    `</filter>`
+    `<filter id="${id}" x="-10%" y="-40%" width="120%" height="180%" color-interpolation-filters="sRGB">` +
+    `<feTurbulence type="fractalNoise" baseFrequency="${n(0.009 * k)} ${n(0.022 * k)}" numOctaves="2" seed="7" result="ruido"/>` +
+    `<feGaussianBlur in="ruido" stdDeviation="${n(1.5 / k)}" result="ruido_suave"/>` +
+    `<feDisplacementMap in="SourceGraphic" in2="ruido_suave" scale="${n(38 / k)}" xChannelSelector="R" yChannelSelector="G"/></filter>`
   );
-}
-
-/** El agua de la barra: el mismo filtro de la cabecera de D'CASA (`layout_filtro_liquido`), número por número. */
-const agua = (id: string, animado: boolean): string =>
-  `<filter id="${id}" x="-10%" y="-40%" width="120%" height="180%" color-interpolation-filters="sRGB">` +
-  `<feTurbulence type="fractalNoise" baseFrequency="0.009 0.022" numOctaves="2" seed="7" result="ruido">` +
-  (animado ? `<animate attributeName="baseFrequency" dur="18s" repeatCount="indefinite" values="0.009 0.022;0.012 0.018;0.009 0.022"/>` : "") +
-  `</feTurbulence><feGaussianBlur in="ruido" stdDeviation="1.5" result="ruido_suave"/>` +
-  `<feDisplacementMap in="SourceGraphic" in2="ruido_suave" scale="38" xChannelSelector="R" yChannelSelector="G"/></filter>`;
+};
 
 /** Los filtros del líquido. Van una vez en cada página, justo al abrir el cuerpo. */
 export const LENTES =
   `<svg class="lentes" aria-hidden="true" focusable="false" width="0" height="0">` +
-  agua("liquido", true) +
-  agua("liquido-quieto", false) +
-  lente("liquido-suave", "0.005 0.012", [56, 40, 24], false) +
+  agua("liquido", 1) +
+  agua("liquido-tercio", 3) +
   `</svg>`;
 
 /** Solo quien de verdad dobla el fondo (Chromium). `-apple-system-body` lo entiende Safari y nadie más; `-moz-…`, Firefox. */
@@ -89,10 +72,9 @@ strong{font-weight:600}
 :where(button.ir):hover{text-decoration:underline;text-underline-offset:3px}
 
 /* ---- Líquido: sin borde ni sombra. Un relleno muy leve que dobla lo que pasa detrás. ---- */
-.tarjeta,.filtros,.desliza,nav,.marca{position:relative;border:0;background:var(--liquido);box-shadow:var(--gota);
--webkit-backdrop-filter:blur(22px) saturate(140%);backdrop-filter:blur(22px) saturate(140%)}
+/* Detrás de una tarjeta solo hay fondo liso: desenfocarlo no se ve y cuesta en cada una. El vidrio va solo en la barra. */
+.tarjeta,.filtros,.desliza,nav,.marca{position:relative;border:0;background:var(--liquido);box-shadow:var(--gota)}
 @supports ${SABE_DOBLAR}{
-.tarjeta,.filtros,.desliza{backdrop-filter:url(#liquido-suave) blur(6px) saturate(160%) brightness(1.06)}
 /* En la barra el líquido va en una capa más grande que la pastilla y recortada a su forma: así el filtro tiene de
    dónde traer lo que dobla y no deja un hueco en la orilla. */
 nav,.marca{isolation:isolate;background:none;-webkit-backdrop-filter:none;backdrop-filter:none}
@@ -106,7 +88,6 @@ nav,.marca{box-shadow:none}nav::after{content:"";position:absolute;inset:0;borde
 nav,.marca{isolation:isolate;background:var(--barra-agua);-webkit-backdrop-filter:blur(16px) saturate(210%) brightness(1.08);backdrop-filter:blur(16px) saturate(210%) brightness(1.08);box-shadow:var(--burbuja)}
 }
 .reflejo{display:none}
-@media (prefers-reduced-motion:reduce){@supports ${SABE_DOBLAR}{nav::before,.marca::after{backdrop-filter:url(#liquido-quieto) blur(3px) saturate(220%) brightness(1.08)}}}
 
 /* ---- Marco ---- */
 .cabecera{overflow-x:clip;position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:14px 20px;max-width:1120px;margin:0 auto}
@@ -260,7 +241,7 @@ a.hilo h2{font-size:1.15rem;margin:8px 0;line-height:1.3}
 .burbuja,.cifras span,nav :is(a,button)[aria-current=page],button.suave,select,input,textarea{box-shadow:var(--gota)}
 select,input,textarea{box-shadow:var(--hundido)}
 button:where(:not(.ir)){box-shadow:inset 0 14px 16px -12px rgba(255,255,255,.55),inset 0 -12px 14px -12px rgba(120,50,0,.45)}
-button.suave{box-shadow:var(--gota);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+button.suave{box-shadow:var(--gota)}
 .enlace{box-shadow:none}
 .cifras span{padding:14px 11px;font-size:.76rem;border-radius:22px;background:var(--velo)}
 .tarjeta,.burbuja,button,nav :is(a,button){transition:border-radius .6s cubic-bezier(.34,1.56,.64,1),transform .35s cubic-bezier(.34,1.56,.64,1),opacity .2s,color .2s,background .2s}
@@ -287,7 +268,8 @@ progress::-webkit-progress-value{box-shadow:inset 0 2px 2px rgba(255,255,255,.5)
 .adjuntar input{flex:1 1 220px;width:auto;font-weight:400;font-size:.85rem;color:var(--tenue);padding:8px 10px}
 input[type=file]::file-selector-button{font:inherit;font-weight:600;color:var(--tinta);background:var(--toque);border:0;border-radius:999px;padding:6px 14px;margin-right:10px;cursor:pointer}
 .adjunto{margin:10px 0 4px;padding:0}
-.adjunto img,.adjunto video{display:block;max-width:100%;max-height:70vh;border-radius:18px;background:var(--hueco)}
+/* Alto fijo: al cargar la foto nada salta (y la copia de la barra sigue calzando). Tocarla la abre entera. */
+.adjunto img,.adjunto video{display:block;max-width:100%;height:min(260px,50vh);object-fit:contain;border-radius:18px;background:var(--hueco)}
 .adjunto pre{margin:0;padding:14px 16px;max-height:260px;overflow:auto;border-radius:16px;background:var(--hueco);box-shadow:var(--hundido);font:.8rem/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--tinta)}
 .adjunto figcaption{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;margin-top:6px;font-size:.78rem;color:var(--apagado)}
 .adjunto figcaption form{margin:0 0 0 auto}
@@ -429,25 +411,35 @@ main:has(.charla){padding-top:8px;padding-bottom:14px}
 @media (min-width:641px) and (max-height:520px){.cabecera{padding-top:8px;padding-bottom:6px}main:has(.charla){padding-top:0;padding-bottom:6px}.charla{height:calc(100dvh - 66px);min-height:0;gap:5px}.charla .gente{display:none}.llamados[open]{max-height:60dvh}}
 /* Sin desenfoque disponible, o si la persona pide menos transparencia: superficies sólidas, mismo orden visual. */
 @media (max-width:640px){nav :is(a,button){color:var(--tinta)}
-nav :is(a,button)[aria-current=page]{color:var(--naranja);background:var(--gota-menu);box-shadow:var(--burbuja-chica);animation:gotita 6s ease-in-out infinite alternate}
-.marca{animation:gotita 8s ease-in-out infinite alternate}}
-/* Solo respiran las gotas chicas: si cambiara de forma la barra entera, Safari rehacía el filtro en cada cuadro. */
-@keyframes gotita{0%{border-radius:28px 20px 26px 18px/26px 20px 28px 20px}50%{border-radius:18px 28px 20px 28px/22px 28px 18px 26px}100%{border-radius:26px 22px 18px 28px/18px 26px 24px 28px}}
-@media (prefers-reduced-motion:reduce){.marca,nav :is(a,button)[aria-current=page]{animation:none}}
+nav :is(a,button)[aria-current=page]{color:var(--naranja);background:var(--gota-menu);box-shadow:var(--burbuja-chica)}}
 /* Safari no ondula lo de atrás, pero sí una capa propia: dentro de la píldora va una copia de la página que baja al mismo
    ritmo que ella (scroll() la mueve, sin JavaScript) y a esa copia se le pone el filtro. Fuera de la píldora no se toca nada. */
 @supports (animation-timeline:scroll()) and (not (${SABE_DOBLAR})){@media (max-width:640px){
 body:has(.reflejo) nav{-webkit-backdrop-filter:none;backdrop-filter:none}
 .reflejo{display:block;position:fixed;z-index:4;left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom,0px));height:70px;border-radius:30px;overflow:hidden;background:var(--fondo);pointer-events:none}
-.reflejo-agua{position:absolute;inset:-30px;overflow:hidden;background:var(--fondo);filter:url(#liquido-quieto) blur(3px) saturate(220%) brightness(1.08)}
+/* Se ondula a un tercio del tamaño y se agranda después: nueve veces menos puntos por cuadro, y como va borroso no se nota. */
+.reflejo-lente{position:absolute;left:0;top:0;width:33.3334%;height:23.334px;transform-origin:0 0;transform:scale(3);will-change:transform}
+.reflejo-agua{position:absolute;inset:-4.667px;overflow:hidden;background:var(--fondo);filter:url(#liquido-tercio) blur(1px) saturate(220%) brightness(1.08)}
+.reflejo-ventana{width:calc(100vw + 4px);height:98px;overflow:hidden;transform-origin:0 0;transform:scale(.33333)}
+/* Si alguien abre o cierra un desplegable, la copia ya no calza: ahí queda el vidrio sin agua. */
+body:has(>main details[open]:not([data-abierto]),>main details[data-abierto]:not([open])) .reflejo{display:none}
+body:has(>main details[open]:not([data-abierto]),>main details[data-abierto]:not([open])) nav{-webkit-backdrop-filter:blur(16px) saturate(210%) brightness(1.08);backdrop-filter:blur(16px) saturate(210%) brightness(1.08)}
 /* La hoja sube un píxel por cada píxel que se baja (el rango va en píxeles, no hace falta saber el largo de la página).
    Va con margin y sin capas propias adentro: una capa hija haría que Safari pasara el filtro por la página entera. */
-.reflejo-hoja{width:100vw;margin-left:18px;margin-top:calc(110px + env(safe-area-inset-bottom,0px) - 100dvh);animation:bajar linear both;animation-timeline:scroll(root block);animation-range:0px 40000px}
+.reflejo-hoja{width:100vw;margin-left:2px;margin-top:calc(94px + env(safe-area-inset-bottom,0px) - 100dvh);animation:bajar linear both;animation-timeline:scroll(root block);animation-range:0px 40000px}
 .reflejo-hoja .cabecera{visibility:hidden}
 .reflejo-hoja *{position:static!important;transform:none!important;filter:none!important;opacity:1!important;overflow:visible!important;isolation:auto!important;animation:none!important;transition:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;clip-path:none!important;will-change:auto!important}
+/* Los botones ocultos de una opción van sueltos en la página; quietos aquí ocuparían lugar. */
+.reflejo-hoja :is(.opciones,.miniaturas) input{display:none!important}
 }}
 @media (max-width:640px) and (max-height:440px){body:has(.charla) .reflejo{display:none}}
-@keyframes bajar{to{margin-top:calc(110px + env(safe-area-inset-bottom,0px) - 100dvh - 40000px)}}
+@keyframes bajar{to{margin-top:calc(94px + env(safe-area-inset-bottom,0px) - 100dvh - 40000px)}}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.tarjeta,.filtros,.desliza,nav,.marca{background:var(--solido)}}
-@media (prefers-reduced-transparency:reduce){.tarjeta,.filtros,.desliza,nav,.marca{background:var(--solido);-webkit-backdrop-filter:none;backdrop-filter:none}nav::before,.marca::after{display:none}}
+@media (prefers-reduced-transparency:reduce){.tarjeta,.filtros,.desliza,nav,.marca{background:var(--solido);-webkit-backdrop-filter:none;backdrop-filter:none}nav::before,.marca::after,.reflejo{display:none}}
 `;
+
+/**
+ * La dirección de la hoja cambia cuando cambia su contenido: así, tras un despliegue, nadie ve la página nueva con el diseño
+ * viejo que guardó su navegador.
+ */
+export const RUTA_ESTILOS = `/estilos.css?v=${[...ESTILOS].reduce((n, c) => (Math.imul(n, 31) + c.charCodeAt(0)) >>> 0, 7).toString(36)}`;

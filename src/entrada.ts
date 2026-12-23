@@ -1,7 +1,7 @@
 /** Entrar y salir del panel: la clave de emergencia, Google, la sesión y el freno de intentos. */
 import { type Persona } from "./paginas_ajustes";
 import { EntradaFallida, GALLETA_GOOGLE, GALLETA_GOOGLE_BORRADA, idaAGoogle, NOMBRE_DE_CLAVE, vueltaDeGoogle } from "./usuarios";
-import { HUECO_DE_PERSONA, paginaEntrando, paginaEntrar, paginaNoEncontrada, h, llevandoLoEscrito } from "./paginas";
+import { HUECO_DE_PERSONA, paginaEntrando, paginaEntrar, paginaNoEncontrada, h, llevandoLoEscrito, sinReflejo } from "./paginas";
 import { crearSesion, GALLETA, galletaDeSesion, iguales, leerGalleta, leerSesion } from "./sesion";
 import { MAX_INTENTOS, VENTANA_INTENTOS_MS, type Deps, html, redirigir, SEGURIDAD } from "./http";
 
@@ -101,7 +101,7 @@ export async function personaDe(peticion: Request, deps: Deps, clave: string, au
 }
 
 /** Pone en la página el tema de la persona y su inicial en el menú. */
-export async function vestir(respuesta: Response, yo: Persona): Promise<Response> {
+export async function vestir(respuesta: Response, yo: Persona, peticion: Request): Promise<Response> {
   if (!(respuesta.headers.get("Content-Type") ?? "").startsWith("text/html")) return respuesta;
   const inicial = h([...yo.nombre][0]?.toUpperCase() ?? "?");
   const texto = (await respuesta.text())
@@ -112,5 +112,6 @@ export async function vestir(respuesta: Response, yo: Persona): Promise<Response
       const formulario = /<form class="[^"]*" id="(escribir|responder)"/.exec(todo.slice(donde))?.[1];
       return formulario ? llevandoLoEscrito(enlace, formulario) : enlace;
     });
-  return new Response(texto, { status: respuesta.status, headers: respuesta.headers });
+  const paraIphone = /iPhone|iPod/.test(peticion.headers.get("User-Agent") ?? "");
+  return new Response(paraIphone ? texto : sinReflejo(texto), { status: respuesta.status, headers: respuesta.headers });
 }

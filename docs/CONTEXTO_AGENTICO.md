@@ -157,5 +157,19 @@ Las trampas ya pisadas en este repositorio, con su causa y su arreglo. Se agrega
   (posición, transform, opacidad) hace que el filtro procese la página entera: medio segundo por cuadro y vacío en páginas
   largas, por eso la hoja se mueve con `margin` y sus hijos van sin capas; (3) `animation-range` en píxeles calca el
   desplazamiento sin saber el largo de la página.
-- **Quinta vuelta (la que pidió dejar):** la forma de burbuja de antes (`--burbuja`: volumen y filos rojo y azul) con el agua de
-  D'CASA por dentro. Respiran solo las gotas chicas; la barra no, para no rehacer el filtro en cada cuadro.
+- **Quinta vuelta:** la forma de burbuja de antes (`--burbuja`: volumen y filos rojo y azul) con el agua de D'CASA por dentro.
+- **Sexta vuelta: el dueño la sintió lenta.** Mi error: medí la fluidez a escala 1 y la di por buena; el iPhone dibuja a escala
+  3, nueve veces más puntos. A escala 3, Historial pasó de 258 a 67 ms por cuadro (sin nada de agua, 58) en la misma máquina sin tarjeta gráfica: los
+  milisegundos no son los del teléfono, sirve la comparación. Qué pesaba y qué se hizo:
+  1. Cada tarjeta desenfocaba un fondo liso: no se veía y era lo más caro. El vidrio queda solo en la barra y el nombre.
+  2. El filtro trabajaba a tamaño real. Ahora ondula a un tercio y se agranda (`#liquido-tercio`, mismos números entre 3).
+     Encoger con `zoom` no sirve: Safari cambia el alto de las letras y la copia deja de calzar; se encoge con `transform`.
+  3. Las animaciones sin fin (gota, onda) obligaban a rehacer el filtro aun quieto. No queda ninguna.
+  4. La copia se le mandaba a todos; ahora solo al iPhone (`sinReflejo`).
+- **Trampas de la copia:** todo lo que cambie de alto la descuadra. Fotos: alto fijo. Botones ocultos: fuera de la copia. Un
+  desplegable abierto o cerrado a mano: se quita el agua y queda el vidrio.
+- **Antes de dar por buena la barra:** (a) medir a escala 3 contra la misma página sin la copia; (b) recorrer TODAS las
+  pantallas, no solo Inicio, y comparar la copia con la página; (c) mirar oscuro, claro y Chrome. El chat no lleva agua porque
+  los mensajes no pasan por debajo.
+- **La hoja de estilos lleva versión en la dirección** (`RUTA_ESTILOS`): antes, tras desplegar, se veía hasta cinco minutos la
+  página nueva con el diseño viejo.
