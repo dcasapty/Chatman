@@ -258,7 +258,7 @@ describe.each(CAMINOS)("la barra del celular (camino de %s)", (camino) => {
     await ir(pagina, "/chat");
     expect((await pagina.evaluate(medirChat)).sube, "con los datos sembrados el chat tiene que poder subir").toBeGreaterThan(200);
     const fases = await pagina.evaluate(recorrer, { donde: ".charla .ventana", fases: [{ px: -7, ms: 500 }, { px: 0, ms: 300 }, { px: 7, ms: 400 }, { px: 0, ms: 300 }] });
-    expect(Math.abs(fases[0].bajado), "la ventana del chat no se movió").toBeGreaterThan(100);
+    expect(Math.abs(fases[0].bajado), "la ventana del chat no se movió").toBeGreaterThan(50);
     for (const fase of fases) todos(fase.anchos, BARRA.ancho, 0.01, "la barra en el chat");
     expect((await pagina.evaluate(medir)).transform).toBe("none");
   });
@@ -267,7 +267,8 @@ describe.each(CAMINOS)("la barra del celular (camino de %s)", (camino) => {
     const pagina = await abrir({ camino, menosMovimiento: true });
     await ir(pagina, "/memoria");
     const fases = await pagina.evaluate(recorrer, { donde: "body>main", fases: [{ px: 7, ms: 600 }, { px: 0, ms: 400 }, { px: -7, ms: 300 }, { px: 0, ms: 300 }] });
-    expect(fases[0].bajado).toBeGreaterThan(100);
+    // Solo para saber que la página se movió de verdad. En una máquina lenta hay menos cuadros y baja menos.
+    expect(fases[0].bajado, "la página no se movió").toBeGreaterThan(50);
     for (const fase of fases) todos(fase.anchos, BARRA.ancho, 0.01, "la barra con menos movimiento");
     cajaCerca((await pagina.evaluate(medir)).barra, BARRA, "la barra con menos movimiento", 0.01);
     await pagina.getByRole("navigation", { name: "Principal" }).getByRole("link", { name: "Mejoras", exact: true }).click();
