@@ -58,6 +58,11 @@ describe("el despliegue", () => {
     expect(r.config.d1_databases[0].database_id).toBe("uuid-de-chatman");
   });
 
+  it("el programa corre pegado a la base (oeste de Norteamérica), no donde caiga cada visita", () => {
+    expect(config.placement.mode).toBe("targeted");
+    expect(config.placement.region).toMatch(/^aws:us-west-\d$/);
+  });
+
   it("dice en qué región vive la base: el programa tiene que correr cerca de ella", async () => {
     const n = nube({ bases: ["chatman"], cubetas: ["chatman-media"], secretos: ["CLAVE_PANEL", "SECRETO_SESION"] });
     const r = await pedir("revisar", {}, n);
