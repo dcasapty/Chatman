@@ -572,7 +572,7 @@ un agente propio para quien construye Chatman (hoy entra con la llave de otro).
 Hecho y **desplegado el 2026-12-22** con el «sí» del dueño (versión 5be41cc): lo escrito no se pierde, aviso claro con la sesión vencida, un envío repetido entra una vez, Inicio
 dice quién espera, nada se sale de lado (320 a 1440) y contraste de 4,5 o más en los dos temas.
 
-Segunda tanda (hecha, **sin desplegar**): la caja de escribir ya no queda bajo el menú con el teclado abierto, se avisa que un
+Segunda tanda (hecha y **desplegada el 2026-12-23** con el «sí» del dueño, versión 9e029c2): la caja de escribir ya no queda bajo el menú con el teclado abierto, se avisa que un
 mensaje lleva archivos, áreas de toque de unos 40 px, las palabras técnicas explicadas, y Versiones no dice «0» de lo que no leyó.
 
 Falta: un teléfono real, un lector de pantalla real, y el plan del historial completo de los repositorios.
