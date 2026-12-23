@@ -575,4 +575,4 @@ dice quién espera, nada se sale de lado (320 a 1440) y contraste de 4,5 o más 
 Segunda tanda (hecha y **desplegada el 2026-12-23** con el «sí» del dueño, versión 9e029c2): la caja de escribir ya no queda bajo el menú con el teclado abierto, se avisa que un
 mensaje lleva archivos, áreas de toque de unos 40 px, las palabras técnicas explicadas, y Versiones no dice «0» de lo que no leyó.
 
-Falta: un teléfono real, un lector de pantalla real, y el plan del historial completo de los repositorios.
+Falta: un teléfono real, un lector de pantalla real. El historial completo de los repositorios tiene su plan en `docs/PLAN_HISTORIAL.md`, sin construir.
