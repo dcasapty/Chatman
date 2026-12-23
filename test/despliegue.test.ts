@@ -58,9 +58,8 @@ describe("el despliegue", () => {
     expect(r.config.d1_databases[0].database_id).toBe("uuid-de-chatman");
   });
 
-  it("el programa corre pegado a la base (oeste de Norteamérica), no donde caiga cada visita", () => {
-    expect(config.placement.mode).toBe("targeted");
-    expect(config.placement.region).toMatch(/^aws:us-west-\d$/);
+  it("el programa no se clava lejos de quien lo usa: se midió y toda visita pagaba un viaje de más", () => {
+    expect(config.placement).toEqual({ mode: "smart" });
   });
 
   it("dice en qué región vive la base: el programa tiene que correr cerca de ella", async () => {

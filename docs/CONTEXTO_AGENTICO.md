@@ -298,3 +298,21 @@ Las trampas ya pisadas en este repositorio, con su causa y su arreglo. Se agrega
 - En el CI hay ahora tres trabajos: las pruebas rápidas, la barra en Chromium (30) y la barra con WebKit (17, solo el camino
   del iPhone). En la propia máquina: `NAVEGADOR=webkit npm run test:navegador` (pide `npx playwright install webkit`).
 - Sigue sin poder probarse aquí: el Safari de Apple de verdad (iPhone, app instalada).
+
+## Por qué Chatman se siente lento, medido (2026-12-23)
+
+- **Cómo se midió:** el Worker pone en cada respuesta la cabecera `Server-Timing` (milisegundos en el servidor y cuántas
+  consultas hizo a la base; `src/index.ts`). Se lee con `curl -D -` contra `/__salud` y `/entrar` (una consulta cada una)
+  y contra la hoja de estilos (ninguna). La cabecera `cf-placement` dice dónde corrió el programa.
+- **La causa:** la base (D1) vive en **WNAM** (oeste de Norteamérica; `revisar` lo dice al desplegar) y el programa corre
+  en el borde más cercano a quien visita. Cada ida a la base costaba **73–91 ms** desde el este de EE. UU. (más desde
+  Panamá). Inicio hace 20 consultas en tres idas seguidas y el Chat 17: un tercio de segundo esperando.
+- **Lo que NO sirvió: clavar el programa junto a la base** (`placement` «targeted»). En `aws:us-west-2` cayó en Seattle
+  (37–56 ms por ida); en `aws:us-west-1`, en San José (17–53 ms, ~28 de media). Pero toda visita pasó a pagar el viaje
+  hasta allá: la hoja de estilos, sin consultas, pasó de ~90 a ~220 ms, y una página de una consulta de ~150 a ~265 ms.
+  Solo empata con tres idas seguidas. Se revirtió a «smart» (que en la práctica corre local: `cf-placement: local-…`).
+- **Lo que sí toca hacer:** (1) que cada pantalla vaya a la base UNA vez y no tres (la sesión, la lista de sistemas y los
+  datos, a la vez); (2) acercar los datos a quien los usa: mudar la base a ENAM (este) o encender las réplicas de lectura
+  de D1 con su API de sesiones. Lo segundo cambia dónde viven los datos: lo decide el dueño.
+- **Lección:** mover el cómputo hacia los datos no es gratis: cambia N viajes cortos por un viaje largo en CADA visita.
+  Se mide con una ruta sin consultas antes de darlo por bueno.
