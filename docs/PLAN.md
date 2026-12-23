@@ -612,7 +612,7 @@ programadas.
 
 ## Velocidad: la base con memoria (2026-12-23)
 
-Hecho, antes de mudar la base: `src/base_rapida.ts` (junta, recuerda con sellos, se adelanta y acompaña) deja cada
+Hecho y **desplegado el 2026-12-23** (versión `294f850f283b`), antes de mudar la base: `src/base_rapida.ts` (junta, recuerda con sellos, se adelanta y acompaña) deja cada
 pantalla ya vista en **un viaje** a la base y cada llamada repetida de un agente en uno o dos. El detalle, las medidas y
 las reglas que lo sostienen están en `docs/CONTEXTO_AGENTICO.md` y en la regla 12 de `CLAUDE.md`.
 

@@ -364,3 +364,7 @@ mudar la base. Lo que se encontró al contar de verdad (cada lote es un viaje; `
   minutos en ponerse al día. Para que sea al instante:
   `INSERT INTO marcas (tabla, n) VALUES ('*', hex(randomblob(16))) ON CONFLICT (tabla) DO UPDATE SET n = excluded.n;`
   (`scripts/restaurar.mjs` ya lo hace).
+- **En vivo (versión `294f850f283b`):** la salud y la entrada siguen en un viaje (70 a 90 ms, igual que antes: ahí no
+  había nada que ahorrar); `quien_soy` y `mi_turno` contestan bien con un agente real, y el Historial quedó completo en
+  los tres sistemas. Las pantallas de dentro no se pudieron medir desde fuera (piden la clave del dueño): su número de
+  viajes sale de las pruebas y del motor local, no de su teléfono.
