@@ -15,7 +15,8 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { chromium, webkit, type Browser, type BrowserContext, type Page } from "playwright";
 import { ESTILOS, RUTA_ESTILOS } from "../../src/estilos";
 import { depsDePrueba } from "../datos";
-import { asentar, bajarAlFinal, compararCopia, medir, medirChat, pestanas, ponerEn, recorrer, ritmo, transicionTerminada, vigilarTransicion, yaBajo, type Caja } from "./en_pagina";
+import { asentar, bajarAlFinal, compararCopia, medir, medirChat, pestanas, ponerEn, recorrer, ritmo, transicionTerminada, vigilarAnchoAlCargar,
+  vigilarTransicion, yaBajo, type Caja } from "./en_pagina";
 import { sembrar, servirPanel, type Panel } from "./servidor";
 
 type Camino = "chromium" | "iphone";
@@ -71,6 +72,7 @@ async function abrir(cambios: Partial<Perfil> = {}): Promise<Page> {
   });
   abiertos.push(contexto);
   await contexto.addInitScript(vigilarTransicion);
+  await contexto.addInitScript(vigilarAnchoAlCargar);
   return contexto.newPage();
 }
 
@@ -317,6 +319,8 @@ describe.each(CAMINOS)("la barra del celular (camino de %s)", (camino) => {
   it("al tocar otra pestaña se enciende ahí una cápsula tenue, y solo cambia ese color", async () => {
     const pagina = await abrir({ camino });
     await ir(pagina, "/");
+    // Se compara al píxel exacto: primero hay que dejar que la barra termine de asentarse tras cargar.
+    await pagina.evaluate(asentar);
     const antes = await pagina.evaluate(pestanas);
     const barra = pagina.getByRole("navigation", { name: "Principal" });
     await barra.getByRole("link", { name: "Memoria", exact: true }).hover();
@@ -330,6 +334,18 @@ describe.each(CAMINOS)("la barra del celular (camino de %s)", (camino) => {
     await barra.getByRole("link", { name: "Inicio", exact: true }).hover();
     await expect.poll(async () => (await pagina.evaluate(pestanas)).lista[2].toque, { timeout: 5000 }).toBe("rgba(0, 0, 0, 0)");
     expect((await pagina.evaluate(pestanas)).lista[0].toque).toBe("rgba(0, 0, 0, 0)");
+  });
+
+  it("al cargar una página la barra sale entera desde el primer cuadro: no crece ni se achica sola", async () => {
+    const pagina = await abrir({ camino });
+    for (const ruta of ["/", "/memoria", "/chat"]) {
+      await ir(pagina, ruta);
+      await pagina.waitForTimeout(700);
+      const anchos = (await pagina.evaluate("window.__anchosAlCargar")) as number[];
+      expect(anchos.length, `${ruta} [${camino}]: no se midió ningún cuadro`).toBeGreaterThan(5);
+      // Un cuarto de píxel de margen: al activarse el ritmo hay un ajuste de centésimas que no se ve. Crecer desde chica serían 55.
+      todos(anchos, BARRA.ancho, 0.25, `el ancho de la barra al cargar ${ruta} [${camino}]`);
+    }
   });
 
   it("de una pestaña a otra solo viaja la cápsula: ni la página ni la barra entran en la transición", async () => {

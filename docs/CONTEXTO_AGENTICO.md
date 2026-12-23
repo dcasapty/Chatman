@@ -277,3 +277,15 @@ Las trampas ya pisadas en este repositorio, con su causa y su arreglo. Se agrega
 - **En las pruebas, adelantar el reloj vence la sesión del panel:** la ayuda `ver` vuelve a entrar sola.
 - **Para sembrar la copia local con un guion** hay que entrar por `http://localhost:8787` y con el formulario (abriendo el
   `details`); con `127.0.0.1` las escrituras devolvían 401.
+
+## La barra, con el motor de Safari en el CI (2026-12-23)
+
+- **El WebKit de Linux (el de Playwright en el CI) no es el Safari de Apple:** no entiende `font:-apple-system-body`, contesta
+  que sí a `backdrop-filter:url(#a)` y por eso se cree Chromium y esconde el agua. Fallaban 5 de 16 pruebas, todas por lo
+  mismo. Arreglo: el disfraz de la hoja se aplica también a WebKit fuera de una Mac (`test/navegador/barra.navegador.ts`).
+  Con eso pasan las mismas pruebas que en Chromium por el camino del iPhone.
+- **Al cargar, la barra se mueve 0,05 px durante unos cuadros** (escala 0,99984), en Chromium y en WebKit: es el ritmo al
+  activarse, no se ve. Una prueba que comparaba cajas al píxel exacto justo tras cargar fallaba solo en WebKit, que mide
+  antes. Arreglo: esperar con `asentar` antes de comparar. No es que la barra «crezca» al cargar: hay una prueba nueva que
+  mide cada cuadro desde el primero y falla si se aparta un cuarto de píxel (probada rompiendo la hoja a propósito: 55 px).
+- Sigue sin poder probarse aquí: el Safari de Apple de verdad (iPhone, app instalada).

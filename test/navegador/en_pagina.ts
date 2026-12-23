@@ -205,6 +205,18 @@ export function pestanas() {
   };
 }
 
+/** Se pone antes de cargar cada página: apunta el ancho de la barra en CADA cuadro, desde el primero en que ya tiene su estilo. */
+export function vigilarAnchoAlCargar() {
+  const anchos: number[] = [];
+  (window as any).__anchosAlCargar = anchos;
+  const paso = () => {
+    const nav = document.querySelector("nav");
+    if (nav && getComputedStyle(nav).position === "fixed") anchos.push(nav.getBoundingClientRect().width);
+    requestAnimationFrame(paso);
+  };
+  requestAnimationFrame(paso);
+}
+
 /** Se pone antes de cargar cada página: apunta si el navegador hizo la transición entre páginas y qué piezas movió. */
 export function vigilarTransicion() {
   window.addEventListener("pagereveal", (suceso: any) => {
