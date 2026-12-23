@@ -42,7 +42,7 @@ lista de herramientas, el filtro por oficio y las pruebas la toman solas.
 ## Comandos
 
 - `npm test` · `npm run typecheck` · `python3 scripts/revisar_datos.py`
-- `npm run test:navegador`: la barra del celular medida en un navegador de verdad (pide `npx playwright install chromium`). **Si se toca la barra, el marco o `src/estilos.ts`, se corre.**
+- `npm run test:navegador`: la barra del celular medida en un navegador de verdad (pide `npx playwright install chromium`). **Si se toca la barra, el marco o `src/estilos.ts`, se corre.** El CI la repite con el motor de Safari (`NAVEGADOR=webkit`).
 - `npx wrangler d1 migrations apply chatman --local` y `npx wrangler dev` para verlo en la propia máquina.
 
 ## Al terminar una sesión

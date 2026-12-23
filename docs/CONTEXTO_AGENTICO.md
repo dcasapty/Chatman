@@ -288,4 +288,13 @@ Las trampas ya pisadas en este repositorio, con su causa y su arreglo. Se agrega
   activarse, no se ve. Una prueba que comparaba cajas al píxel exacto justo tras cargar fallaba solo en WebKit, que mide
   antes. Arreglo: esperar con `asentar` antes de comparar. No es que la barra «crezca» al cargar: hay una prueba nueva que
   mide cada cuadro desde el primero y falla si se aparta un cuarto de píxel (probada rompiendo la hoja a propósito: 55 px).
+- **WebKit da el valor del instante en cada medida, no el del cuadro.** Comparar la copia del agua con la página mientras
+  la barra se achica daba 1,2 px de desvío falso: medir cientos de piezas tarda y la escala cambiaba entre la primera y la
+  última. Arreglo: congelar las transiciones en marcha (`pause()`), medir y soltarlas (`play()`).
+- **Un mínimo que depende de la velocidad de la máquina falla en la lenta:** «la página bajó más de 100 px en 600 ms» dio 91
+  en el CI con WebKit. Esos mínimos solo comprueban que algo se movió: quedaron en 50.
+- **Un error de tipos se me fue en un envío** porque encadené las pruebas de navegador sin `tsc` delante. Antes de subir:
+  `npx tsc --noEmit && npm test && npm run test:navegador && python3 scripts/revisar_datos.py`, todo en una sola cadena.
+- En el CI hay ahora tres trabajos: las pruebas rápidas, la barra en Chromium (30) y la barra con WebKit (17, solo el camino
+  del iPhone). En la propia máquina: `NAVEGADOR=webkit npm run test:navegador` (pide `npx playwright install webkit`).
 - Sigue sin poder probarse aquí: el Safari de Apple de verdad (iPhone, app instalada).
