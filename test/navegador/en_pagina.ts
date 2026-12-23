@@ -93,13 +93,15 @@ export async function recorrer({ donde, fases }: { donde: string; fases: Array<{
     const pasos = Array.isArray(fase.px) ? fase.px : [fase.px];
     const t0 = performance.now();
     let aguaIgual = true;
-    // Si la fase mueve la página, se dan los mismos pasos que daría un teléfono a 60 cuadros por segundo, aunque esta
-    // máquina vaya lenta y tarde más: así lo que se baja no depende de la velocidad de quien corre la prueba.
-    const seMueve = pasos.some((x) => x !== 0);
-    const cuadrosDebidos = seMueve ? Math.ceil(fase.ms / (1000 / 60)) : 0;
-    for (let i = 0; performance.now() - t0 < fase.ms || i < cuadrosDebidos; i++) {
-      const px = pasos[Math.floor(i / (fase.cada ?? 1)) % pasos.length];
-      if (px && i % (fase.cada ?? 1) === 0) hoja.scrollBy(0, px);
+    // La página se mueve POR TIEMPO: un «paso» es lo que dura un cuadro a 60 por segundo. En una máquina lenta, que
+    // dibuja menos cuadros, cada cuadro junta los pasos que se le pasaron: la velocidad del dedo es la misma.
+    const cadaCuantos = fase.cada ?? 1;
+    let dados = 0;
+    for (let i = 0; performance.now() - t0 < fase.ms; i++) {
+      const debidos = Math.floor((performance.now() - t0) / (1000 / 60)) + 1;
+      let mover = 0;
+      for (; dados < debidos; dados++) if (dados % cadaCuantos === 0) mover += pasos[Math.floor(dados / cadaCuantos) % pasos.length];
+      if (mover) hoja.scrollBy(0, mover);
       await cuadro();
       const r = nav.getBoundingClientRect();
       anchos.push(r.width);
