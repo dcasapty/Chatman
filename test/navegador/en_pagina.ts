@@ -93,7 +93,11 @@ export async function recorrer({ donde, fases }: { donde: string; fases: Array<{
     const pasos = Array.isArray(fase.px) ? fase.px : [fase.px];
     const t0 = performance.now();
     let aguaIgual = true;
-    for (let i = 0; performance.now() - t0 < fase.ms; i++) {
+    // Si la fase mueve la página, se dan los mismos pasos que daría un teléfono a 60 cuadros por segundo, aunque esta
+    // máquina vaya lenta y tarde más: así lo que se baja no depende de la velocidad de quien corre la prueba.
+    const seMueve = pasos.some((x) => x !== 0);
+    const cuadrosDebidos = seMueve ? Math.ceil(fase.ms / (1000 / 60)) : 0;
+    for (let i = 0; performance.now() - t0 < fase.ms || i < cuadrosDebidos; i++) {
       const px = pasos[Math.floor(i / (fase.cada ?? 1)) % pasos.length];
       if (px && i % (fase.cada ?? 1) === 0) hoja.scrollBy(0, px);
       await cuadro();
