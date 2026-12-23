@@ -125,7 +125,7 @@ export async function compararCopia(altura: number | "fin") {
   for (let i = 0; i < 3; i++) await new Promise((listo) => requestAnimationFrame(listo));
   // La barra puede ir a medio achicarse. Medir cientos de piezas tarda, y WebKit da el valor del instante de cada medida:
   // sin congelar ese movimiento, la escala del marco y la de la última pieza no serían la misma foto.
-  const enMarcha = document.getAnimations().filter((a: any) => a instanceof CSSTransition && a.playState === "running");
+  const enMarcha = document.getAnimations().filter((a: any) => a instanceof (globalThis as any).CSSTransition && a.playState === "running");
   enMarcha.forEach((a: any) => a.pause());
   const enPagina = [...hoja.querySelectorAll("*")];
   const enCopia = [...copia.querySelectorAll("*")];
