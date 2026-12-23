@@ -8,19 +8,36 @@ interface Resultado {
   meta: { changes: number };
 }
 
+/**
+ * Para medir viajes a la base: con `demora` > 0 cada consulta tarda eso, y `viajes` cuenta las que salieron sin otra en
+ * camino (las que van juntas cuentan como un viaje). En producción cada viaje seguido es una espera más.
+ */
+export const medidor = { demora: 0, viajes: 0, enCamino: 0 };
+async function viaje<T>(hacer: () => T): Promise<T> {
+  if (!medidor.demora) return hacer();
+  if (medidor.enCamino === 0) medidor.viajes++;
+  medidor.enCamino++;
+  await new Promise((listo) => setTimeout(listo, medidor.demora));
+  try {
+    return hacer();
+  } finally {
+    medidor.enCamino--;
+  }
+}
+
 class Sentencia {
   constructor(private readonly db: DatabaseSync, private readonly sql: string, private readonly valores: SQLInputValue[] = []) {}
   bind(...valores: SQLInputValue[]): Sentencia {
     return new Sentencia(this.db, this.sql, valores);
   }
   async all<T>(): Promise<{ results: T[] }> {
-    return { results: this.db.prepare(this.sql).all(...this.valores) as T[] };
+    return viaje(() => ({ results: this.db.prepare(this.sql).all(...this.valores) as T[] }));
   }
   async first<T>(): Promise<T | null> {
-    return (this.db.prepare(this.sql).get(...this.valores) as T | undefined) ?? null;
+    return viaje(() => (this.db.prepare(this.sql).get(...this.valores) as T | undefined) ?? null);
   }
   async run(): Promise<Resultado> {
-    return this.correr();
+    return viaje(() => this.correr());
   }
   correr(): Resultado {
     return { success: true, meta: { changes: Number(this.db.prepare(this.sql).run(...this.valores).changes) } };

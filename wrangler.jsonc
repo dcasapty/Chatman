@@ -4,6 +4,8 @@
   "main": "src/index.ts",
   "compatibility_date": "2026-09-01",
   "observability": { "enabled": true },
+  // El Worker corre cerca de la base: una pantalla hace varias consultas seguidas y cada una dejaba de costar un viaje largo.
+  "placement": { "mode": "smart" },
 
   // La base de datos. El "database_id" se pone al crearla (docs/DESPLIEGUE.md); el de abajo es un marcador.
   "d1_databases": [

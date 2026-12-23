@@ -40,12 +40,9 @@ export async function conFicha(deps: Deps): Promise<Sistema[]> {
 }
 
 export async function inicio(deps: Deps, yo: Persona): Promise<Response> {
-  const fichas = await deps.almacen.ultimasFichas();
+  const [fichas, chat, esperan, agentes, salud] = await Promise.all([deps.almacen.ultimasFichas(), deps.chat.cuentas(), deps.chat.menciones.paraPersona(yo), deps.chat.agentes(), deps.almacen.salud()]);
   const ids = deps.sistemas.filter((s) => fichas.some((f) => f.sistema === s.id)).map((s) => s.id);
-  const [chat, esperan, agentes] = await Promise.all([deps.chat.cuentas(), deps.chat.menciones.paraPersona(yo), deps.chat.agentes()]);
-  const [salud, ...matrices] = await Promise.all([
-    deps.almacen.salud(), ...TIPOS.map(([tipo]) => matrizDe(tipo, deps, ids)),
-  ]);
+  const matrices = await Promise.all(TIPOS.map(([tipo]) => matrizDe(tipo, deps, ids)));
   const resumenes = {} as Record<Tipo, Record<string, Resumen>>;
   TIPOS.forEach(([tipo], i) => {
     resumenes[tipo] = Object.fromEntries(ids.map((id) => [id, resumir(matrices[i], id)]));
@@ -254,15 +251,14 @@ export async function verChat(url: URL, deps: Deps, yo: Persona, extra: { error?
   const antes = /^\d{1,12}$/.test(p.get("antes") ?? "") ? Number(p.get("antes")) : 0;
   const citada = /^mensaje:(\d{1,9})$/.exec(p.get("traer") ?? "");
   const cita = citada ? { clase: "mensaje" as const, id: Number(citada[1]) } : undefined;
-  const { mensajes, hayMas } = await deps.chat.corriente({ sala, de, antesDe: antes || undefined });
+  const ahora = deps.ahora();
+  const [{ mensajes, hayMas }, guardado] = await Promise.all([deps.chat.corriente({ sala, de, antesDe: antes || undefined }), extra.borrador === undefined ? deps.borradores.leer(yo.id, "chat", ahora) : null]);
   const ids = mensajes.map((m) => m.id);
   const refs = mensajes.flatMap((m) => referencias(m.texto));
   const { menciones: m } = deps.chat;
-  const ahora = deps.ahora();
   const [menciones, pendientes, traidos, directorio, recientes, agentes, adjuntos, pausa, cierres] = await Promise.all([
     m.deMensajes(ids), m.paraPersona(yo), m.traer(cita ? [...refs, cita] : refs), m.directorio(), m.recientes(), deps.chat.agentes(), deps.media.deMensajes(ids), deps.chat.enPausa(), deps.chat.cierresDeHoy(ahora),
   ]);
-  const guardado = extra.borrador === undefined ? await deps.borradores.leer(yo.id, "chat", ahora) : null;
   return html(
     paginaConversacion({
       mensajes, hayMas, antes, sala, de, sistemas: deps.sistemas, archivados: archivados(deps), agentes, menciones, pendientes, traidos, adjuntos, cierres, directorio, recientes,

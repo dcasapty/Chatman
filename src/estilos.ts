@@ -412,6 +412,18 @@ main:has(.charla){padding-top:8px;padding-bottom:14px}
 /* Sin desenfoque disponible, o si la persona pide menos transparencia: superficies sólidas, mismo orden visual. */
 @media (max-width:640px){nav :is(a,button){color:var(--tinta)}
 nav :is(a,button)[aria-current=page]{color:var(--naranja);background:var(--gota-menu);box-shadow:var(--burbuja-chica)}}
+/* En el celular no va el nombre arriba: la pantalla es para el contenido. */
+@media (max-width:640px){.marca{display:none}.cabecera{padding:env(safe-area-inset-top,0px) 0 0;gap:0;min-height:0}
+nav :is(a,button){transition:transform .12s}nav :is(a,button):active{transform:scale(.9);background:var(--toque)}}
+/* Al bajar, la barra se achica a solo iconos (como las barras del propio teléfono) y vuelve a crecer arriba del todo.
+   La mueve scroll(), sin JavaScript; la capa del agua se recorta a la misma forma. */
+@supports (animation-timeline:scroll()){@media (max-width:640px) and (prefers-reduced-motion:no-preference){
+nav{animation:encoger linear both;animation-timeline:scroll(root block);animation-range:0px 160px}
+nav :is(a,button) span{animation:callar linear both;animation-timeline:scroll(root block);animation-range:0px 110px}
+.reflejo{animation:recortar linear both;animation-timeline:scroll(root block);animation-range:0px 160px}}}
+@keyframes encoger{to{left:calc(12px + 16vw);right:calc(12px + 16vw);height:52px;padding:4px;border-radius:26px}}
+@keyframes callar{to{font-size:0;opacity:0}}
+@keyframes recortar{from{clip-path:inset(0 0 0 0 round 30px)}to{clip-path:inset(18px 16vw 0 16vw round 26px)}}
 /* Safari no ondula lo de atrás, pero sí una capa propia: dentro de la píldora va una copia de la página que baja al mismo
    ritmo que ella (scroll() la mueve, sin JavaScript) y a esa copia se le pone el filtro. Fuera de la píldora no se toca nada. */
 @supports (animation-timeline:scroll()) and (not (${SABE_DOBLAR})){@media (max-width:640px){

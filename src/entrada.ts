@@ -93,8 +93,11 @@ export async function personaDe(peticion: Request, deps: Deps, clave: string, au
   const sesion = await leerSesion(clave, leerGalleta(peticion.headers.get("Cookie"), GALLETA), deps.ahora().getTime(), aunqueVencida);
   if (!sesion) return null;
   // La entrada de emergencia también se puede cerrar: basta subir su vuelta en Ajustes.
-  if (sesion.uid === 0 && (!deps.clavePanel || sesion.ver !== (await deps.usuarios.vueltaDeClave()))) return null;
-  if (sesion.uid === 0) return { id: 0, nombre: NOMBRE_DE_CLAVE, correo: "", rol: "dueno", tema: await deps.usuarios.temaDeClave(), inicio: "/" };
+  if (sesion.uid === 0) {
+    if (!deps.clavePanel) return null;
+    const [vuelta, tema] = await Promise.all([deps.usuarios.vueltaDeClave(), deps.usuarios.temaDeClave()]);
+    return sesion.ver === vuelta ? { id: 0, nombre: NOMBRE_DE_CLAVE, correo: "", rol: "dueno", tema, inicio: "/" } : null;
+  }
   const u = await deps.usuarios.porId(sesion.uid);
   if (!u || !u.activo || u.sesiones !== sesion.ver) return null;
   return { id: u.id, nombre: u.nombre, correo: u.correo, rol: u.rol, tema: u.tema, inicio: u.inicio };

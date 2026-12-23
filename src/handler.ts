@@ -20,7 +20,13 @@ export async function atender(peticion: Request, base: Deps): Promise<Response> 
   const url = new URL(peticion.url);
   const ruta = url.pathname;
   // Los estilos y el icono no necesitan la base.
-  const deps = ruta === "/estilos.css" || ruta === "/icono.svg" || ruta === "/robots.txt" || ruta === "/manifiesto.webmanifest" ? base : await alDia(base);
+  const sinBase = ruta === "/estilos.css" || ruta === "/icono.svg" || ruta === "/robots.txt" || ruta === "/manifiesto.webmanifest";
+  // En el panel, la persona y los sistemas se leen a la vez: cada viaje seguido a la base es una espera más al cambiar de página.
+  const secreto = base.secretoSesion;
+  const delPanel = !sinBase && ruta !== "/mcp" && !ruta.startsWith("/ingesta") && !ruta.startsWith("/__") && !!secreto && secreto.length >= MIN_SECRETO_SESION;
+  const quien = delPanel ? personaDe(peticion, base, secreto) : null;
+  quien?.catch(() => undefined);
+  const deps = sinBase ? base : await alDia(base);
 
   if (ruta === "/__salud") return json({ ok: true, version: deps.version, sistemas: deps.sistemas.length });
   if (ruta === "/estilos.css") {
@@ -56,7 +62,7 @@ export async function atender(peticion: Request, base: Deps): Promise<Response> 
   if (ruta === "/entrar") return entrar(peticion, deps, clave);
   if (ruta === "/entrar/google" || ruta === "/entrar/google/vuelta") return entrarConGoogle(ruta, url, peticion, deps, clave);
   if (ruta === "/salir" && peticion.method === "POST") return vieneDelPanel(peticion, url) ? redirigir("/entrar", { "Set-Cookie": GALLETA_BORRADA }) : html(paginaNoEncontrada(), 403);
-  const yo = await personaDe(peticion, deps, clave);
+  const yo = await (quien ?? personaDe(peticion, deps, clave));
   if (ruta === "/oauth/autorizar") {
     if (peticion.method === "POST" && !vieneDelPanel(peticion, url)) return html(paginaNoEncontrada(), 403);
     const pantallaDePermiso = await autorizar(peticion, url, deps, yo, html);

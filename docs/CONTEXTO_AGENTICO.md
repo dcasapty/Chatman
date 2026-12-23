@@ -173,3 +173,11 @@ Las trampas ya pisadas en este repositorio, con su causa y su arreglo. Se agrega
   los mensajes no pasan por debajo.
 - **La hoja de estilos lleva versión en la dirección** (`RUTA_ESTILOS`): antes, tras desplegar, se veía hasta cinco minutos la
   página nueva con el diseño viejo.
+- **Séptima vuelta: «muy lento al cambiar de página».** No era el dibujo: era la base. En vivo una consulta cuesta unos 100 ms
+  de viaje y cada pantalla hacía de 4 a 6 viajes SEGUIDOS (sistemas, luego la sesión, luego el tema, luego la página). Arreglo:
+  la persona y los sistemas se leen a la vez, Inicio y Chat juntan lo suyo (quedan en 2 o 3 viajes) y el Worker corre cerca de
+  la base (`placement: smart` en `wrangler.jsonc`). Lo vigila `test/viajes.test.ts` con el medidor de `test/d1.ts`. Lección:
+  en local la base contesta en 0 ms y todo parece rápido; lo que hay que contar son los viajes seguidos, no los milisegundos.
+- En el celular ya no va el nombre arriba (lo pidió el dueño) y la barra se achica a solo iconos al bajar (`encoger`, con
+  `scroll()`); la capa del agua se recorta a la misma forma (`recortar`). Depende de la posición, no de la dirección: vuelve a
+  crecer al llegar arriba. Saber la dirección pediría JavaScript.
