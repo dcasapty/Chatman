@@ -6,8 +6,8 @@
  * de ruido + desplazamiento aplicado con `backdrop-filter: url(#…)`; aquí además se desplaza cada canal de color
  * una distancia distinta. Los filtros viven en el HTML (LENTES); no hace falta JavaScript.
  * Safari (todo iPhone) y Firefox CONTESTAN que sí a `@supports (backdrop-filter:url(#a))` pero no lo dibujan: por eso no
- * basta con preguntar, hay que apartarlos (SABE_DOBLAR). Ahí el líquido se hace sin doblar: la receta de
- * la cabecera de D'CASA (poco desenfoque, mucho color, filos de luz) y el texto se tuerce al pasar bajo la barra. Quien
+ * basta con preguntar, hay que apartarlos (SABE_DOBLAR). Ahí el líquido se hace sin doblar: una copia
+ * de la página dentro de la píldora (`.reflejo`), que sí se puede ondular. Quien
  * pide menos transparencia recibe superficies sólidas, y quien pide menos movimiento, el líquido quieto.
  */
 
@@ -31,11 +31,19 @@ function lente(id: string, frecuencia: string, fuerza: [number, number, number],
   );
 }
 
+/** El agua de la barra: el mismo filtro de la cabecera de D'CASA (`layout_filtro_liquido`), número por número. */
+const agua = (id: string, animado: boolean): string =>
+  `<filter id="${id}" x="-10%" y="-40%" width="120%" height="180%" color-interpolation-filters="sRGB">` +
+  `<feTurbulence type="fractalNoise" baseFrequency="0.009 0.022" numOctaves="2" seed="7" result="ruido">` +
+  (animado ? `<animate attributeName="baseFrequency" dur="18s" repeatCount="indefinite" values="0.009 0.022;0.012 0.018;0.009 0.022"/>` : "") +
+  `</feTurbulence><feGaussianBlur in="ruido" stdDeviation="1.5" result="ruido_suave"/>` +
+  `<feDisplacementMap in="SourceGraphic" in2="ruido_suave" scale="38" xChannelSelector="R" yChannelSelector="G"/></filter>`;
+
 /** Los filtros del líquido. Van una vez en cada página, justo al abrir el cuerpo. */
 export const LENTES =
   `<svg class="lentes" aria-hidden="true" focusable="false" width="0" height="0">` +
-  lente("liquido", "0.008 0.021", [74, 52, 30], true) +
-  lente("liquido-quieto", "0.008 0.021", [74, 52, 30], false) +
+  agua("liquido", true) +
+  agua("liquido-quieto", false) +
   lente("liquido-suave", "0.005 0.012", [56, 40, 24], false) +
   `</svg>`;
 
@@ -50,7 +58,7 @@ const CLARO = `color-scheme:light;
 --gota:inset 0 30px 36px -32px rgba(255,255,255,1),inset 0 -22px 30px -28px rgba(0,0,0,.07);
 --hueco:rgba(0,0,0,.055);--hueco-fuerte:rgba(0,0,0,.09);--hundido:inset 0 10px 14px -12px rgba(0,0,0,.16),inset 0 -12px 16px -16px rgba(255,255,255,.9);
 --raya:rgba(0,0,0,.09);--toque:rgba(0,0,0,.07);--velo:rgba(255,255,255,.5);--solido:#f6f6f4;--sobre-naranja:#fff;
---barra:linear-gradient(155deg,rgba(255,255,255,.72),rgba(246,246,244,.56));--barra-agua:rgba(255,255,255,.62);--filos:inset 0 1.5px 0 rgba(255,255,255,.95),inset 0 -1px 0 rgba(255,255,255,.5),inset 0 0 0 1px rgba(0,0,0,.09);--gota-menu:rgba(0,0,0,.07);--filos-gota:inset 0 1px 0 rgba(255,255,255,.9),inset 0 0 0 1px rgba(0,0,0,.05);--barra-movil:linear-gradient(155deg,rgba(255,255,255,.90),rgba(246,246,244,.80))`;
+--barra:linear-gradient(155deg,rgba(255,255,255,.72),rgba(246,246,244,.56));--barra-agua:rgba(255,255,255,.62);--filos:inset 0 1.5px 0 rgba(255,255,255,.95),inset 0 -1px 0 rgba(255,255,255,.35),inset 0 0 0 1px rgba(255,255,255,.7);--gota-menu:rgba(0,0,0,.07);--filos-gota:inset 0 1px 0 rgba(255,255,255,.9),inset 0 0 0 1px rgba(0,0,0,.05);--barra-movil:linear-gradient(155deg,rgba(255,255,255,.90),rgba(246,246,244,.80))`;
 
 export const ESTILOS = `
 /* Tres colores y nada más: gris (fondo y texto), naranja (lo que pide atención y la acción) y aguamarina (lo que
@@ -63,7 +71,7 @@ export const ESTILOS = `
 --gota:inset 0 30px 36px -32px rgba(255,255,255,.20),inset 0 -22px 30px -28px rgba(255,255,255,.07);
 --hueco:rgba(0,0,0,.26);--hueco-fuerte:rgba(0,0,0,.4);--hundido:inset 0 12px 16px -14px rgba(0,0,0,.6),inset 0 -14px 18px -18px rgba(255,255,255,.10);
 --raya:rgba(255,255,255,.06);--toque:rgba(255,255,255,.09);--velo:rgba(255,255,255,.03);--solido:#202123;--sobre-naranja:#1a1209;
---barra:linear-gradient(155deg,rgba(38,39,41,.74),rgba(30,31,32,.60));--barra-agua:rgba(40,42,45,.52);--filos:inset 0 1.5px 0 rgba(255,255,255,.42),inset 0 -1px 0 rgba(255,255,255,.18),inset 0 0 0 1px rgba(255,255,255,.12);--gota-menu:rgba(255,255,255,.15);--filos-gota:inset 0 1px 0 rgba(255,255,255,.5),inset 0 -1px 0 rgba(255,255,255,.18),inset 0 0 0 1px rgba(255,255,255,.1);--barra-movil:linear-gradient(155deg,rgba(34,35,37,.88),rgba(28,29,30,.78));--radio:28px}
+--barra:linear-gradient(155deg,rgba(38,39,41,.74),rgba(30,31,32,.60));--barra-agua:rgba(0,0,0,.26);--filos:inset 0 1.5px 0 rgba(255,255,255,.55),inset 0 -1px 0 rgba(255,255,255,.18),inset 0 0 0 1px rgba(255,255,255,.38);--gota-menu:rgba(255,255,255,.15);--filos-gota:inset 0 1px 0 rgba(255,255,255,.5),inset 0 -1px 0 rgba(255,255,255,.18),inset 0 0 0 1px rgba(255,255,255,.1);--barra-movil:linear-gradient(155deg,rgba(34,35,37,.88),rgba(28,29,30,.78));--radio:28px}
 /* Tema: automático sigue al teléfono; claro u oscuro lo fija la persona en Ajustes. */
 :root[data-tema=claro]{${CLARO}}
 @media (prefers-color-scheme:light){:root[data-tema=auto]{${CLARO}}}
@@ -89,15 +97,16 @@ strong{font-weight:600}
    dónde traer lo que dobla y no deja un hueco en la orilla. */
 nav,.marca{isolation:isolate;background:none;-webkit-backdrop-filter:none;backdrop-filter:none}
 nav::before,.marca::after{content:"";position:absolute;inset:-48px;z-index:-1;pointer-events:none;clip-path:inset(48px round 999px);
-background:var(--barra);
-backdrop-filter:url(#liquido) blur(1.5px) saturate(170%) brightness(1.1)}
+background:var(--barra-agua);
+backdrop-filter:url(#liquido) blur(3px) saturate(220%) brightness(1.08)}
+nav,.marca{box-shadow:none}nav::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;box-shadow:var(--filos)}
 }
-/* Donde no se puede doblar el fondo: la receta de la cabecera de D'CASA. Poco desenfoque, mucho color y filos finos de luz. */
+/* Donde no se puede doblar el fondo, el vidrio que D'CASA enseña ahí: más desenfoque y los mismos filos. */
 @supports not (${SABE_DOBLAR}){
-nav,.marca{isolation:isolate;background:var(--barra-agua);-webkit-backdrop-filter:blur(3px) saturate(220%) brightness(1.08);backdrop-filter:blur(3px) saturate(220%) brightness(1.08);box-shadow:var(--filos)}
-.marca{-webkit-backdrop-filter:blur(16px) saturate(210%) brightness(1.08);backdrop-filter:blur(16px) saturate(210%) brightness(1.08)}
+nav,.marca{isolation:isolate;background:var(--barra-agua);-webkit-backdrop-filter:blur(16px) saturate(210%) brightness(1.08);backdrop-filter:blur(16px) saturate(210%) brightness(1.08);box-shadow:var(--filos)}
 }
-@media (prefers-reduced-motion:reduce){@supports ${SABE_DOBLAR}{nav::before,.marca::after{backdrop-filter:url(#liquido-quieto) blur(1.5px) saturate(170%) brightness(1.1)}}}
+.reflejo{display:none}
+@media (prefers-reduced-motion:reduce){@supports ${SABE_DOBLAR}{nav::before,.marca::after{backdrop-filter:url(#liquido-quieto) blur(3px) saturate(220%) brightness(1.08)}}}
 
 /* ---- Marco ---- */
 .cabecera{overflow-x:clip;position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:14px 20px;max-width:1120px;margin:0 auto}
@@ -360,10 +369,10 @@ span.cuenta{display:inline-block;min-width:1.5em;margin-left:4px;padding:0 6px;b
 .clases{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:14px}.clases li{display:flex;align-items:center;justify-content:space-between;gap:14px;line-height:1.4}.clases form{margin:0;flex:none}.clases button{min-height:38px;padding:6px 16px}.clases .tenue{font-size:.85rem}
 .aviso.bien{color:var(--agua);background:var(--velo)}
 .botones select{min-height:44px}
-@media (max-width:640px){main{padding:14px 14px 56px}.cabecera{padding:10px 14px;gap:8px}.marca{padding:8px 14px;font-size:1.05rem}.tarjeta{padding:22px}a.hilo,.responder,.franja{padding:20px 22px}.nuevo{padding:16px 22px}.filtros label{flex:1 1 140px}nav :is(a,button),.enlace{padding:7px 12px}.cifras strong{font-size:1.4rem}.burbuja{max-width:94%}.franja .ir{margin-left:0;flex:1 1 100%}button:where(:not(.ir)){min-height:46px}.botones button{flex:1 1 auto}@supports ${SABE_DOBLAR}{nav::before,.marca::after{background:var(--barra-movil)}}}
+@media (max-width:640px){main{padding:14px 14px 56px}.cabecera{padding:10px 14px;gap:8px}.marca{padding:8px 14px;font-size:1.05rem}.tarjeta{padding:22px}a.hilo,.responder,.franja{padding:20px 22px}.nuevo{padding:16px 22px}.filtros label{flex:1 1 140px}nav :is(a,button),.enlace{padding:7px 12px}.cifras strong{font-size:1.4rem}.burbuja{max-width:94%}.franja .ir{margin-left:0;flex:1 1 100%}button:where(:not(.ir)){min-height:46px}.botones button{flex:1 1 auto}}
 /* En el celular el menú baja al pie, como en una aplicación: cinco pestañas con icono, al alcance del pulgar. */
 @media (max-width:640px){
-nav{position:fixed;left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:6;flex:none;padding:6px;border-radius:30px}
+nav{position:fixed;left:12px;right:12px;height:70px;bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:6;flex:none;padding:6px;border-radius:30px}
 nav::before{clip-path:inset(48px round 30px)}
 nav ul{justify-content:space-between;overflow:visible;gap:0}
 nav li{flex:1 1 0;min-width:0}nav button{width:100%}
@@ -419,24 +428,21 @@ main:has(.charla){padding-top:8px;padding-bottom:14px}
 @media (max-width:640px) and (max-height:440px){body:has(.charla) nav,.charla .gente,.charla .llamados:not([open]),.charla .salas{display:none}main:has(.charla){padding-top:4px;padding-bottom:4px}.charla{height:calc(100dvh - 10px)}}
 @media (min-width:641px) and (max-height:520px){.cabecera{padding-top:8px;padding-bottom:6px}main:has(.charla){padding-top:0;padding-bottom:6px}.charla{height:calc(100dvh - 66px);min-height:0;gap:5px}.charla .gente{display:none}.llamados[open]{max-height:60dvh}}
 /* Sin desenfoque disponible, o si la persona pide menos transparencia: superficies sólidas, mismo orden visual. */
-@supports not (${SABE_DOBLAR}){@media (max-width:640px){
-/* La pestaña donde estás: la gota del menú de D'CASA. */
-nav :is(a,button)[aria-current=page]{background:var(--gota-menu);box-shadow:var(--filos-gota)}
-/* Lo que queda debajo de la barra y en sus dos esquinas de abajo se tapa con el fondo: la distorsión se ve solo dentro. */
-.cabecera::after{content:"";position:fixed;left:0;right:0;bottom:0;height:calc(40px + env(safe-area-inset-bottom,0px));pointer-events:none;
-background:radial-gradient(circle at 42px 0,transparent 29.5px,var(--fondo) 30px) 0 0/42px 30px no-repeat,radial-gradient(circle at 0 0,transparent 29.5px,var(--fondo) 30px) 100% 0/42px 30px no-repeat,linear-gradient(var(--fondo),var(--fondo)) 0 100%/100% calc(10.5px + env(safe-area-inset-bottom,0px)) no-repeat}
-}
-/* La refracción: aquí no se puede doblar el fondo, así que se dobla el propio texto. Termina justo cuando toca el filo de arriba. */
-@media (max-width:640px) and (prefers-reduced-motion:no-preference){@supports (animation-timeline:view()){
-main:not(:has(.charla)) :is(h2,h3,p,li,summary):not(:has(p,li,h3,input,textarea,select)){animation:doblar linear both;animation-timeline:view();animation-range:cover calc(env(safe-area-inset-bottom,0px) - 12px) cover calc(80px + env(safe-area-inset-bottom,0px))}
-main{overflow-x:clip}
+@media (max-width:640px){nav :is(a,button)[aria-current=page]{background:var(--gota-menu);box-shadow:var(--filos-gota)}}
+/* Safari no ondula lo de atrás, pero sí una capa propia: dentro de la píldora va una copia de la página que baja al mismo
+   ritmo que ella (scroll() la mueve, sin JavaScript) y a esa copia se le pone el filtro. Fuera de la píldora no se toca nada. */
+@supports (animation-timeline:scroll()) and (not (${SABE_DOBLAR})){@media (max-width:640px){
+body:has(.reflejo) nav{-webkit-backdrop-filter:none;backdrop-filter:none}
+.reflejo{display:block;position:fixed;z-index:4;left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom,0px));height:70px;border-radius:30px;overflow:hidden;background:var(--fondo);pointer-events:none}
+.reflejo-agua{position:absolute;inset:-30px;overflow:hidden;background:var(--fondo);filter:url(#liquido-quieto) blur(3px) saturate(220%) brightness(1.08)}
+/* La hoja sube un píxel por cada píxel que se baja (el rango va en píxeles, no hace falta saber el largo de la página).
+   Va con margin y sin capas propias adentro: una capa hija haría que Safari pasara el filtro por la página entera. */
+.reflejo-hoja{width:100vw;margin-left:18px;margin-top:calc(110px + env(safe-area-inset-bottom,0px) - 100dvh);animation:bajar linear both;animation-timeline:scroll(root block);animation-range:0px 40000px}
+.reflejo-hoja .cabecera{visibility:hidden}
+.reflejo-hoja *{position:static!important;transform:none!important;filter:none!important;opacity:1!important;overflow:visible!important;isolation:auto!important;animation:none!important;transition:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;clip-path:none!important;will-change:auto!important}
 }}
-@media (max-width:640px) and (max-height:440px){body:has(.charla) .cabecera::after{display:none}}
-}
-@keyframes doblar{0%{transform:translate(-5px,2px) scale(1.02,1.25) skewX(-10deg);text-shadow:-3px 0 rgba(255,70,55,.7),3px 0 rgba(60,150,255,.75)}
-34%{transform:translate(8px,2px) scale(1.04,1.5) skewX(17deg);text-shadow:-4px 0 rgba(255,70,55,.85),4px 0 rgba(60,150,255,.9)}
-66%{transform:translate(-7px,1px) scale(1.03,1.4) skewX(-15deg);text-shadow:-4px 1px rgba(255,70,55,.8),4px -1px rgba(60,150,255,.85)}
-88%{transform:translate(2px,1px) scale(1.01,1.1) skewX(5deg);text-shadow:-1.5px 0 rgba(255,70,55,.5),1.5px 0 rgba(60,150,255,.55)}100%{transform:none;text-shadow:0 0 transparent}}
+@media (max-width:640px) and (max-height:440px){body:has(.charla) .reflejo{display:none}}
+@keyframes bajar{to{margin-top:calc(110px + env(safe-area-inset-bottom,0px) - 100dvh - 40000px)}}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.tarjeta,.filtros,.desliza,nav,.marca{background:var(--solido)}}
 @media (prefers-reduced-transparency:reduce){.tarjeta,.filtros,.desliza,nav,.marca{background:var(--solido);-webkit-backdrop-filter:none;backdrop-filter:none}nav::before,.marca::after{display:none}}
 `;

@@ -150,3 +150,10 @@ Las trampas ya pisadas en este repositorio, con su causa y su arreglo. Se agrega
   Se copió su receta (`website_dcasa/static/src/scss/dcasa.scss`, `.o_main_nav::before`): 3 px de desenfoque, 220 % de color,
   filos de luz de 1 px y la gota clara del menú. Lo de debajo se tapa con el fondo y el texto se endereza justo al tocar
   el filo de arriba. En iPhone, D'CASA no ondula (su código lo enciende solo en Chromium): aquí sí, torciendo el texto.
+- **Cuarta vuelta: el efecto exacto.** Torcer renglones enteros no era lo de D'CASA. Ahora Chrome lleva su mismo filtro
+  (`layout_filtro_liquido`: ruido 0.009 0.022, escala 38, 3 px, 220 %, 1.08), y Safari también: dentro de la píldora va una copia
+  de la página (`.reflejo`, solo dibujo) que sube con el desplazamiento y a la que sí se le puede poner el filtro.
+- **Tres trampas de Safari al hacerlo:** (1) con un `transform` animado adentro, se salta el filtro sin avisar; (2) una capa hija
+  (posición, transform, opacidad) hace que el filtro procese la página entera: medio segundo por cuadro y vacío en páginas
+  largas, por eso la hoja se mueve con `margin` y sus hijos van sin capas; (3) `animation-range` en píxeles calca el
+  desplazamiento sin saber el largo de la página.

@@ -103,6 +103,16 @@ export function icono(nombre: string): string {
 /** El lugar donde el enrutador pone a la persona que entró (su inicial, con enlace a sus ajustes). */
 export const HUECO_DE_PERSONA = "<!--persona-->";
 
+/**
+ * La copia de la página que se ve ondulada dentro de la barra del celular donde el navegador no ondula el fondo (Safari).
+ * Es solo dibujo: nadie la toca, la lee ni la envía. En el chat no hace falta: allí nada pasa por debajo de la barra.
+ */
+function reflejo(cuerpo: string): string {
+  if (cuerpo.includes('class="charla')) return "";
+  const dibujo = cuerpo.replace(/<[a-z][^>]*>/g, (e) => e.replace(/ (?:id|for|name|form|action|formaction|autofocus|required)(?:="[^"]*")?(?=[\s>])/g, ""));
+  return `<div class="reflejo" aria-hidden="true" inert><div class="reflejo-agua"><div class="reflejo-hoja"><header class="cabecera"><span class="marca">Chatman</span></header><main>${dibujo}</main></div></div></div>`;
+}
+
 export function marco(titulo: string, actual: string, cuerpo: string, conMenu = true): string {
   const entradas: Array<[ruta: string, nombre: string, dibujo: string, clase: string]> = [
     ["/", "Inicio", "inicio", ""],
@@ -142,7 +152,7 @@ ${LENTES}
 <header class="cabecera"><a class="marca" href="/">Chatman</a>${menu}</header>
 <main>
 ${cuerpo}
-</main>
+</main>${conMenu ? reflejo(cuerpo) : ""}
 </body>
 </html>`;
 }
