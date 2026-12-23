@@ -41,7 +41,16 @@ jobs:
       - run: npm ci
       # Solo el Chromium sin ventana y las bibliotecas del sistema que pide. La versión la fija package.json.
       - name: Instalar Chromium
-        run: npx playwright install --with-deps --only-shell chromium
+        run: |
+          for intento in 1 2 3; do
+            if timeout 240 npx playwright install --with-deps --only-shell chromium; then exit 0; fi
+            echo "La instalación se colgó o falló (intento $intento de 3). Se limpia y se repite."
+            sudo pkill -9 apt-get || true
+            sudo pkill -9 dpkg || true
+            sudo dpkg --configure -a || true
+            sleep 5
+          done
+          exit 1
       - run: npm run test:navegador
         env:
           CI: "true"
@@ -58,8 +67,19 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # La descarga de las bibliotecas del sistema a veces se queda colgada en GitHub (pasó dos veces el 2026-12-23 y
+      # la corrida moría a los 15 minutos sin probar nada). Con tope y reintento, un cuelgue cuesta 4 minutos y se repite.
       - name: Instalar WebKit
-        run: npx playwright install --with-deps webkit
+        run: |
+          for intento in 1 2 3; do
+            if timeout 240 npx playwright install --with-deps webkit; then exit 0; fi
+            echo "La instalación se colgó o falló (intento $intento de 3). Se limpia y se repite."
+            sudo pkill -9 apt-get || true
+            sudo pkill -9 dpkg || true
+            sudo dpkg --configure -a || true
+            sleep 5
+          done
+          exit 1
       - run: npm run test:navegador
         env:
           CI: "true"
