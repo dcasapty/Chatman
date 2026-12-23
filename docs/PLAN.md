@@ -585,4 +585,11 @@ lente en las orillas de arriba y de abajo (el texto se ve ahí comprimido y en e
 centro, se queda así y vuelve al subir. En pantalla ancha la barra sigue igual. El detalle y lo aprendido, en
 `docs/CONTEXTO_AGENTICO.md` (décima vuelta); el contrato, en `test/barra.test.ts`.
 
-Falta: verlo en el iPhone del dueño (aquí se probó con el motor de Safari de escritorio y con Chrome).
+Segunda pasada el mismo día (pedido del dueño): aberración cromática muy leve en las orillas del lente; la pestaña marcada vuelve a
+naranja y los iconos a su trazo; la barra cae en el mismo sitio en todas las pantallas de la app instalada (el documento mide
+`100vh` ahí); al cambiar de pestaña la cápsula viaja de un icono al otro y la página se funde (View Transitions), el toque se
+nota al instante y la hoja de estilos ya no se vuelve a pedir.
+
+Falta: verlo en el iPhone del dueño (aquí se probó con el motor de Safari de escritorio y con Chrome). Si cambiar de página
+sigue sintiéndose lento, lo siguiente es mandar primero el marco de la página y después su contenido, y leer la sesión y los
+datos de la pantalla en el mismo viaje.

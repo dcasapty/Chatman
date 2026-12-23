@@ -5,6 +5,7 @@ import { reconocer } from "../src/media";
 import { GALLETA } from "../src/sesion";
 import { GALLETA_GOOGLE } from "../src/usuarios";
 import { AHORA, CLAVE, depsDePrueba } from "./datos";
+import { RUTA_ESTILOS } from "../src/estilos";
 
 const BASE = "https://chatman.example";
 const GOOGLE = { clienteId: "cliente-de-prueba.apps.example", secreto: "secreto-de-prueba" };
@@ -246,6 +247,13 @@ describe("personas y roles", () => {
     const css = await (await atender(new Request(`${BASE}/estilos.css`), depsDePrueba())).text();
     expect(css).toContain(":root[data-tema=claro]{");
     expect(css).toContain("@media (prefers-color-scheme:light){:root[data-tema=auto]{");
+  });
+
+  it("la hoja pedida con su huella no se vuelve a pedir; sin huella, o con una vieja, dura poco", async () => {
+    const pedir = async (ruta: string) => (await atender(new Request(BASE + ruta), depsDePrueba())).headers.get("Cache-Control");
+    expect(await pedir(RUTA_ESTILOS)).toBe("public, max-age=31536000, immutable");
+    expect(await pedir("/estilos.css")).toBe("public, max-age=300");
+    expect(await pedir("/estilos.css?v=vieja")).toBe("public, max-age=300");
   });
 });
 

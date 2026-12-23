@@ -2,7 +2,7 @@
  * Aquí solo se decide a quién le toca; cada tema vive en su archivo (http, entrada, ingesta_http, pantallas, acciones, tareas). */
 import { atenderMcp } from "./mcp";
 import { autorizar, GALLETA_PEDIDO_BORRADA, oauthPublico, pedidoPendiente } from "./puerta_http";
-import { ESTILOS } from "./estilos";
+import { ESTILOS, RUTA_ESTILOS } from "./estilos";
 import { ICONO_SVG, MANIFIESTO, paginaNoEncontrada, paginaSinConfigurar } from "./paginas";
 import { GALLETA_BORRADA } from "./sesion";
 import { MIN_SECRETO_SESION, type Deps, html, json, redirigir } from "./http";
@@ -31,7 +31,8 @@ export async function atender(peticion: Request, base: Deps): Promise<Response> 
   if (ruta === "/__salud") return json({ ok: true, version: deps.version, sistemas: deps.sistemas.length });
   if (ruta === "/estilos.css") {
     return new Response(ESTILOS, {
-      headers: { "Content-Type": "text/css; charset=utf-8", "Cache-Control": "public, max-age=300", "X-Content-Type-Options": "nosniff" },
+      // La dirección lleva la huella del contenido: pedida así, no cambia nunca y el teléfono no vuelve a preguntar por ella.
+      headers: { "Content-Type": "text/css; charset=utf-8", "Cache-Control": `${url.pathname}${url.search}` === RUTA_ESTILOS ? "public, max-age=31536000, immutable" : "public, max-age=300", "X-Content-Type-Options": "nosniff" },
     });
   }
   if (ruta === "/robots.txt") return new Response("User-agent: *\nDisallow: /\n", { headers: { "Content-Type": "text/plain; charset=utf-8" } });

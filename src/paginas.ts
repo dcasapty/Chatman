@@ -136,7 +136,7 @@ export function marco(titulo: string, actual: string, cuerpo: string, conMenu = 
   ];
   const menu = conMenu
     ? `${RITMO}<nav aria-label="Principal"><ul>${entradas
-        .map(([ruta, nombre, dibujo, clase]) => `<li${clase ? ` class="${clase}"` : ""}><a href="${ruta}"${ruta === actual ? ' aria-current="page"' : ""}>${icono(dibujo)}<span>${nombre}</span></a></li>`)
+        .map(([ruta, nombre, dibujo, clase]) => `<li${clase ? ` class="${clase}"` : ""}><a href="${ruta}"${ruta === actual ? ' aria-current="page"><i class="pastilla"></i' : ""}>${icono(dibujo)}<span>${nombre}</span></a></li>`)
         .join("")}</ul>${HUECO_DE_PERSONA}</nav>${FIN_RITMO}`
     : "";
   return `<!doctype html>

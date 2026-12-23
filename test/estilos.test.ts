@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { ALTO_BARRA, ESTILOS, LENTES, RUTA_ESTILOS } from "../src/estilos";
+import { ALTO_BARRA, CROMA, ESTILOS, LENTES, RUTA_ESTILOS } from "../src/estilos";
 import { marco, sinReflejo } from "../src/paginas";
 
 it("a Safari y a Firefox, que dicen saber doblar el fondo y no lo hacen, no se les quita el desenfoque", () => {
@@ -26,6 +26,12 @@ it("en el celular la barra lleva un lente: quieto en el centro, y arriba y abajo
   // Nada de ruido (era lo caro) ni de imágenes aparte (la política de contenido no las dejaría pasar).
   for (const f of [entero, medio]) expect(f).not.toMatch(/feTurbulence|feImage/);
   expect(ALTO_BARRA).toBe(58);
+  // Aberración cromática muy leve: el rojo se dobla un 5 % más y el azul un 5 % menos, así que solo se nota donde el lente dobla.
+  expect(CROMA).toBeGreaterThan(0);
+  expect(CROMA).toBeLessThanOrEqual(0.08);
+  for (const v of ['scale="35.7"', 'scale="32.3"', '<feBlend in="rojo" in2="verde" mode="screen" result="rv"/><feBlend in="rv" in2="azul" mode="screen"/>']) expect(entero).toContain(v);
+  for (const v of ['scale="17.85"', 'scale="16.15"']) expect(medio).toContain(v);
+  expect(entero.match(/<feDisplacementMap/g)).toHaveLength(3);
   expect(ESTILOS).toContain("backdrop-filter:url(#lente) blur(.7px) saturate(150%)");
   expect(ESTILOS).toContain("filter:url(#lente-medio)}");
 });

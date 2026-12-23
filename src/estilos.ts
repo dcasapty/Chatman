@@ -30,9 +30,15 @@ const agua = (id: string, k: number): string => {
  * con rellenos y un desenfoque vertical: sin imagen aparte ni ruido, que es lo que costaba. `alto` es el de quien lo lleva.
  */
 export const ALTO_BARRA = 58;
+/** Cuánto se separan los colores en la orilla del lente: el rojo se dobla este tanto más y el azul este tanto menos. Muy poco. */
+export const CROMA = 0.05;
 const lente = (id: string, k: number): string => {
   const n = (x: number): string => String(Math.round(x * 1000) / 1000);
   const alto = ALTO_BARRA / k, banda = 6 / k;
+  // Un color: la imagen doblada con su propia fuerza, y de ella solo ese canal. Sumados dan la imagen entera donde nada se dobla.
+  const color = (nombre: string, fuerza: number, canal: string): string =>
+    `<feDisplacementMap in="SourceGraphic" in2="mapa" scale="${n(fuerza)}" xChannelSelector="R" yChannelSelector="G" result="d-${nombre}"/>` +
+    `<feColorMatrix in="d-${nombre}" type="matrix" values="${canal}" result="${nombre}"/>`;
   return (
     `<filter id="${id}" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB">` +
     `<feFlood flood-color="rgb(128,128,128)" result="quieto"/>` +
@@ -40,7 +46,10 @@ const lente = (id: string, k: number): string => {
     `<feFlood flood-color="rgb(128,0,128)" y="${n(alto - banda)}" height="${n(banda)}" result="abajo"/>` +
     `<feMerge result="bandas"><feMergeNode in="quieto"/><feMergeNode in="arriba"/><feMergeNode in="abajo"/></feMerge>` +
     `<feGaussianBlur in="bandas" stdDeviation="0 ${n(3 / k)}" edgeMode="duplicate" result="mapa"/>` +
-    `<feDisplacementMap in="SourceGraphic" in2="mapa" scale="${n(34 / k)}" xChannelSelector="R" yChannelSelector="G"/></filter>`
+    color("rojo", (34 * (1 + CROMA)) / k, "1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0") +
+    color("verde", 34 / k, "0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 1 0") +
+    color("azul", (34 * (1 - CROMA)) / k, "0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0 1 0") +
+    `<feBlend in="rojo" in2="verde" mode="screen" result="rv"/><feBlend in="rv" in2="azul" mode="screen"/></filter>`
   );
 };
 
@@ -76,7 +85,7 @@ export const ESTILOS = `
 --gota:inset 0 30px 36px -32px rgba(255,255,255,.20),inset 0 -22px 30px -28px rgba(255,255,255,.07);
 --hueco:rgba(0,0,0,.26);--hueco-fuerte:rgba(0,0,0,.4);--hundido:inset 0 12px 16px -14px rgba(0,0,0,.6),inset 0 -14px 18px -18px rgba(255,255,255,.10);
 --raya:rgba(255,255,255,.06);--toque:rgba(255,255,255,.09);--velo:rgba(255,255,255,.03);--solido:#202123;--sobre-naranja:#1a1209;
---barra:linear-gradient(155deg,rgba(38,39,41,.74),rgba(30,31,32,.60));--barra-agua:rgba(0,0,0,.26);--burbuja:var(--gota),inset 12px 4px 16px -11px rgba(255,92,72,.8),inset -12px -4px 16px -11px rgba(74,160,255,.85),inset 0 7px 10px -8px rgba(255,255,255,.7),inset 0 -8px 12px -10px rgba(95,224,207,.5);--tinte:rgba(34,35,37,.76);--pestana:rgba(255,255,255,.16);--filo:inset 0 .6px 0 rgba(255,255,255,.30),inset 0 0 0 .6px rgba(255,255,255,.085),inset 0 -.6px 0 rgba(255,255,255,.13),0 12px 30px -12px rgba(0,0,0,.6);--radio:28px}
+--barra:linear-gradient(155deg,rgba(38,39,41,.74),rgba(30,31,32,.60));--barra-agua:rgba(0,0,0,.26);--burbuja:var(--gota),inset 12px 4px 16px -11px rgba(255,92,72,.8),inset -12px -4px 16px -11px rgba(74,160,255,.85),inset 0 7px 10px -8px rgba(255,255,255,.7),inset 0 -8px 12px -10px rgba(95,224,207,.5);--tinte:rgba(34,35,37,.82);--pestana:rgba(255,255,255,.16);--filo:inset 0 .6px 0 rgba(255,255,255,.30),inset 0 0 0 .6px rgba(255,255,255,.085),inset 0 -.6px 0 rgba(255,255,255,.13),0 12px 30px -12px rgba(0,0,0,.6);--radio:28px}
 /* Tema: automático sigue al teléfono; claro u oscuro lo fija la persona en Ajustes. */
 :root[data-tema=claro]{${CLARO}}
 @media (prefers-color-scheme:light){:root[data-tema=auto]{${CLARO}}}
@@ -109,7 +118,7 @@ nav,.marca{box-shadow:none}nav::after{content:"";position:absolute;inset:0;borde
 @supports not (${SABE_DOBLAR}){
 nav,.marca{isolation:isolate;background:var(--barra-agua);-webkit-backdrop-filter:blur(16px) saturate(210%) brightness(1.08);backdrop-filter:blur(16px) saturate(210%) brightness(1.08);box-shadow:var(--burbuja)}
 }
-.reflejo{display:none}
+.reflejo,.pastilla{display:none}
 
 /* ---- Marco ---- */
 .cabecera{overflow-x:clip;position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:14px 20px;max-width:1120px;margin:0 auto}
@@ -380,13 +389,17 @@ nav{position:fixed;left:var(--lado);right:var(--lado);height:58px;bottom:var(--p
 nav ul{justify-content:space-between;overflow:visible;gap:0;height:100%}
 nav li{flex:1 1 0;min-width:0;height:100%}nav button{width:100%}
 nav :is(a,button){position:relative;height:100%;justify-content:center;padding:0;border-radius:0;color:var(--tinta);-webkit-tap-highlight-color:transparent}
-nav :is(a,button) .icono{width:26px;height:26px;stroke-width:2.1;transition:transform .14s}
+nav :is(a,button) .icono{width:24px;height:24px;transition:transform .14s}
 nav :is(a,button):active .icono{transform:scale(.86)}
 /* El nombre de cada pestaña sigue ahí para quien usa lector de pantalla; a la vista quedan solo los iconos. */
 nav :is(a,button) span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-nav :is(a,button)[aria-current=page]{color:var(--tinta);background:none;box-shadow:none}
-nav :is(a,button)[aria-current=page]::before{content:"";position:absolute;inset:7px -4px;z-index:-1;border-radius:999px;background:var(--pestana)}
-nav :is(a,button)[aria-current=page] .icono{stroke-width:2.5}
+nav :is(a,button)[aria-current=page]{color:var(--naranja);background:none;box-shadow:none}
+/* La cápsula de la pestaña marcada es una pieza aparte (.pastilla): al cambiar de página, el navegador la lleva de un icono al otro. */
+.pastilla{display:block;position:absolute;inset:7px -4px;z-index:-1;border-radius:999px;background:var(--pestana);view-transition-name:pestana}
+/* Al tocar otra pestaña se enciende ahí una cápsula tenue en el acto, y se queda hasta que llega la página (en el teléfono
+   :hover queda puesto tras el toque). Cambia solo el color de fondo: si apareciera algo nuevo, iOS pediría un segundo toque. */
+nav :is(a,button)::before{content:"";position:absolute;inset:7px -4px;z-index:-1;border-radius:999px;background-color:transparent;transition:background-color .1s}
+nav :is(a,button):not([aria-current]):is(:hover,:active)::before{background-color:var(--toque)}
 .solo-ancho,.persona{display:none}
 main{padding-bottom:calc(120px + env(safe-area-inset-bottom,0px))}
 .cabecera{padding-top:calc(10px + env(safe-area-inset-top,0px))}
@@ -440,13 +453,18 @@ main:has(.charla){padding-top:8px;padding-bottom:14px}
    lo fijo al cerrar el teclado o al esconder sus propios botones: ahí iOS 26 la dejaba a media pantalla. Es la misma forma
    que tiene D'CASA (allá baja #wrapwrap). --pie y --lado son la separación al borde de abajo y a los lados: en un iPhone de 390
    de ancho, 23 y 25, que es lo que mide la barra de Instagram (queda 11 por dentro de la franja del indicador de inicio). */
-:root{--pie:max(12px,calc(env(safe-area-inset-bottom,0px) - 11px));--lado:max(25px,calc(50vw - 200px))}
+:root{--pie:max(12px,calc(env(safe-area-inset-bottom,0px) - 11px));--lado:max(25px,calc(50vw - 200px));--alto:100dvh}
+/* En la app instalada en el iPhone (pantalla de inicio), «100 %» mide menos que la pantalla: le falta la franja de la hora.
+   iOS ancla lo fijo al final del DOCUMENTO cuando el documento es más corto que la pantalla, así que la barra quedaba esa franja
+   más arriba en todas las pantallas menos en el chat (ahí el cuerpo ya medía 100vh, y por eso el dueño la veía en su sitio).
+   Con el documento de 100vh la barra cae igual en todas. En el navegador no cambia nada: ahí manda 100dvh. */
+@media (display-mode:standalone){:root{--alto:100vh}}
 @media (max-width:640px){
-html:has(nav):not(:has(.charla)),html:has(nav):not(:has(.charla)) body{height:100%;min-height:0;overflow:hidden}
+html:has(nav):not(:has(.charla)),html:has(nav):not(:has(.charla)) body{height:100%;min-height:var(--alto);overflow:hidden}
 html:has(nav):not(:has(.charla)) body{timeline-scope:--pagina}
 .cabecera{display:contents}
 main:not(:has(.charla)){padding-top:calc(14px + env(safe-area-inset-top,0px))}
-body:has(nav)>main:not(:has(.charla)){height:100dvh;overflow-y:auto;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;scroll-timeline:--pagina block}}
+body:has(nav)>main:not(:has(.charla)){height:var(--alto);overflow-y:auto;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;scroll-timeline:--pagina block}}
 /* En el celular no va el nombre arriba: la pantalla es para el contenido. */
 @media (max-width:640px){.marca{display:none}}
 /* El vidrio de la barra del celular: un tinte muy leve, un filo fino de luz y el lente en las orillas. Nada de colores. */
@@ -492,7 +510,7 @@ body:has(>main details[open]:not([data-abierto]),>main details[data-abierto]:not
 body:has(>main details[open]:not([data-abierto]),>main details[data-abierto]:not([open])) nav{-webkit-backdrop-filter:blur(14px) saturate(160%);backdrop-filter:blur(14px) saturate(160%)}
 /* La hoja sube un píxel por cada píxel que se baja (el rango va en píxeles, no hace falta saber el largo de la página).
    Va con margin y sin capas propias adentro: una capa hija haría que Safari pasara el filtro por la página entera. */
-.reflejo-hoja{width:100vw;margin-left:calc(-1*var(--lado));margin-top:calc(58px + var(--pie) - 100dvh);animation:bajar linear both;animation-timeline:--pagina;animation-range:0px 40000px}
+.reflejo-hoja{width:100vw;margin-left:calc(-1*var(--lado));margin-top:calc(58px + var(--pie) - var(--alto));animation:bajar linear both;animation-timeline:--pagina;animation-range:0px 40000px}
 .reflejo-hoja .cabecera{display:none}
 .reflejo-hoja main{height:auto!important}
 .reflejo-hoja *{position:static!important;transform:none!important;filter:none!important;opacity:1!important;overflow:visible!important;isolation:auto!important;animation:none!important;transition:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;clip-path:none!important;will-change:auto!important}
@@ -500,7 +518,15 @@ body:has(>main details[open]:not([data-abierto]),>main details[data-abierto]:not
 .reflejo-hoja :is(.opciones,.miniaturas) input{display:none!important}
 }}
 @media (max-width:640px) and (max-height:440px){body:has(.charla) .reflejo{display:none}}
-@keyframes bajar{to{margin-top:calc(58px + var(--pie) - 100dvh - 40000px)}}
+@keyframes bajar{to{margin-top:calc(58px + var(--pie) - var(--alto) - 40000px)}}
+/* De una página a otra: la vieja se queda a la vista hasta que la nueva está lista y se funden en un instante; la barra no
+   parpadea (tiene nombre propio) y la cápsula viaja de un icono al otro. Es del navegador (View Transitions), sin JavaScript. */
+@view-transition{navigation:auto}
+@media (max-width:640px){nav{view-transition-name:barra}.reflejo{view-transition-name:agua}}
+::view-transition-old(root),::view-transition-new(root){animation-duration:.14s}
+::view-transition-group(pestana){animation-duration:.3s;animation-timing-function:cubic-bezier(.3,1.25,.5,1)}
+::view-transition-group(barra),::view-transition-group(agua){animation-duration:.3s}
+@media (prefers-reduced-motion:reduce){@view-transition{navigation:none}}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.tarjeta,.filtros,.desliza,nav,.marca{background:var(--solido)}}
 @media (prefers-reduced-transparency:reduce){.tarjeta,.filtros,.desliza,nav,.marca{background:var(--solido);-webkit-backdrop-filter:none;backdrop-filter:none}nav::before,.marca::after,.reflejo{display:none}}
 `;

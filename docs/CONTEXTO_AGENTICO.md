@@ -213,3 +213,22 @@ Las trampas ya pisadas en este repositorio, con su causa y su arreglo. Se agrega
   lo que mida el árbol que cuelga de ella; (c) antes de copiar un efecto, mirarlo cuadro por cuadro: «agua» era un espejo en
   las orillas, no ruido. Sin comprobar: nada de esto se vio en un iPhone real; la separación al borde depende de que
   `env(safe-area-inset-bottom)` valga 34 ahí (las capturas del dueño de esa mañana lo confirman con la fórmula vieja).
+- **Undécima vuelta: «el icono de chat deja la barra donde debe; los demás la suben».** Esa diferencia era la pista. En la app
+  instalada en el iPhone (pantalla de inicio, barra de la hora translúcida), `height:100%` mide MENOS que la pantalla: le falta
+  la franja de la hora. Y iOS ancla lo `position:fixed` al final del DOCUMENTO cuando el documento es más corto que la pantalla.
+  En el chat el cuerpo medía `100vh` (pantalla entera) y la barra caía bien; en las demás, desde que baja `main`, el documento
+  medía `100%` y la barra quedaba esa franja más arriba (por eso «muy separada» dos veces seguidas, aunque el número era el de
+  Instagram). Arreglo: `--alto` vale `100dvh`, y `100vh` con `@media (display-mode:standalone)`; lo usan el documento
+  (`min-height`), la hoja que baja y la copia del agua. Sin comprobar en el teléfono: aquí no hay forma de reproducirlo.
+  Lección: cuando el dueño dice «en esta pantalla sí y en esta no», la respuesta está en lo que esas dos pantallas tienen distinto.
+- **«Al cambiar de página se siente lento» y «la cápsula debería trasladarse».** Medido en vivo: cada viaje a la base cuesta unos
+  40 ms desde donde corre el Worker y las pestañas hacen 2 o 3; eso no es lo que se siente. Lo que se siente es que entre el
+  toque y la página nueva no pasa NADA. Tres cosas, sin JavaScript: (1) el toque enciende una cápsula tenue en el acto (`:hover`
+  queda puesto en el teléfono tras tocar; solo cambia un color de fondo, porque si apareciera algo nuevo iOS pediría dos toques);
+  (2) `@view-transition{navigation:auto}`: la página vieja se funde con la nueva y la cápsula (`.pastilla`, con
+  `view-transition-name`) viaja de un icono al otro; la barra y su agua llevan nombre propio para no parpadear; (3) la hoja de
+  estilos pedida con su huella se sirve `immutable` (antes el teléfono volvía a preguntar por ella cada 5 minutos, y esa
+  pregunta frena el dibujo). Probado en Chromium y en WebKit 2.52 con la animación alargada (`scratchpad/vt.cjs`, `vtwk.mjs`).
+- **Aberración cromática muy leve** (pedido del dueño): el lente dobla tres veces, una por color (rojo +5 %, azul −5 %,
+  `CROMA`), y los suma. Donde no dobla, los tres coinciden: solo se nota en las orillas. Costo medido a escala 3: 53 ms por
+  cuadro contra 52 sin copia. La pestaña marcada volvió a naranja y los iconos a su trazo de siempre.

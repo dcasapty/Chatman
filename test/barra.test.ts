@@ -13,9 +13,9 @@ const regla = (selector: string, empieza = ""): string => {
 };
 
 it("en el celular baja la hoja, no el documento: así el iPhone no deja la barra a media pantalla", () => {
-  expect(ESTILOS).toContain("html:has(nav):not(:has(.charla)),html:has(nav):not(:has(.charla)) body{height:100%;min-height:0;overflow:hidden}");
+  expect(ESTILOS).toContain("html:has(nav):not(:has(.charla)),html:has(nav):not(:has(.charla)) body{height:100%;min-height:var(--alto);overflow:hidden}");
   const hoja = regla("body:has(nav)>main:not(:has(.charla))");
-  for (const pieza of ["height:100dvh", "overflow-y:auto", "overscroll-behavior-y:contain", "scroll-timeline:--pagina block"]) expect(hoja).toContain(pieza);
+  for (const pieza of ["height:var(--alto)", "overflow-y:auto", "overscroll-behavior-y:contain", "scroll-timeline:--pagina block"]) expect(hoja).toContain(pieza);
   expect(ESTILOS).toContain("html:has(nav):not(:has(.charla)) body{timeline-scope:--pagina}");
   // Nada sigue al documento: quedaría quieto, porque el documento ya no baja.
   expect(ESTILOS).not.toContain("scroll(root");
@@ -29,10 +29,10 @@ it("la barra y su capa de agua están ancladas al mismo sitio y tienen el mismo 
     expect(agua, pieza).toContain(pieza);
   }
   // En un iPhone de 390 de ancho: 23 del borde de abajo (34 de franja − 11) y 25 a cada lado. En pantallas anchas no pasa de 400.
-  expect(ESTILOS).toContain(":root{--pie:max(12px,calc(env(safe-area-inset-bottom,0px) - 11px));--lado:max(25px,calc(50vw - 200px))}");
+  expect(ESTILOS).toContain(":root{--pie:max(12px,calc(env(safe-area-inset-bottom,0px) - 11px));--lado:max(25px,calc(50vw - 200px));--alto:100dvh}");
   // La copia arranca donde arranca la página: 58 de alto + el pie, y corrida a la izquierda lo que la barra deja de lado.
-  expect(regla(".reflejo-hoja")).toContain("margin-left:calc(-1*var(--lado));margin-top:calc(58px + var(--pie) - 100dvh)");
-  expect(ESTILOS).toContain("@keyframes bajar{to{margin-top:calc(58px + var(--pie) - 100dvh - 40000px)}}");
+  expect(regla(".reflejo-hoja")).toContain("margin-left:calc(-1*var(--lado));margin-top:calc(58px + var(--pie) - var(--alto))");
+  expect(ESTILOS).toContain("@keyframes bajar{to{margin-top:calc(58px + var(--pie) - var(--alto) - 40000px)}}");
   expect(regla(".reflejo-ventana")).toContain("width:calc(100vw - 2*var(--lado));height:58px");
 });
 
@@ -67,10 +67,37 @@ it("cada paso del ritmo va en su propia caja, de padre a hijo, alrededor de la b
   expect(ESTILOS).toContain("\n.ritmo{display:block}.reflejo-marco{display:contents}");
 });
 
-it("en el celular la barra es solo iconos, con la pestaña marcada en una cápsula clara y sin color", () => {
+it("en el celular la barra es solo iconos, con el de la pestaña marcada en naranja sobre una cápsula clara", () => {
   expect(ESTILOS).toContain("\nnav :is(a,button) span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}");
-  expect(ESTILOS).toContain('\nnav :is(a,button)[aria-current=page]::before{content:"";position:absolute;inset:7px -4px;z-index:-1;border-radius:999px;background:var(--pestana)}');
-  expect(ESTILOS).toContain("\nnav :is(a,button)[aria-current=page]{color:var(--tinta);background:none;box-shadow:none}");
+  expect(ESTILOS).toContain("\nnav :is(a,button)[aria-current=page]{color:var(--naranja);background:none;box-shadow:none}");
+  // Los iconos, con su trazo de siempre: nada los engruesa.
+  expect(ESTILOS).not.toMatch(/nav [^{}]*\.icono\{[^}]*stroke-width/);
+});
+
+it("en la app instalada del iPhone el documento mide la pantalla entera: así la barra cae igual en todas las pantallas", () => {
+  // Con el documento más corto que la pantalla, iOS ancla lo fijo al final del documento: la barra quedaba más arriba fuera del chat.
+  expect(ESTILOS).toContain("\n@media (display-mode:standalone){:root{--alto:100vh}}");
+  // Todo lo que depende del alto usa la misma medida: el documento, la hoja que baja y la copia del agua.
+  expect(ESTILOS.match(/var\(--alto\)/g)!.length).toBeGreaterThanOrEqual(4);
+  const reglasDeCelular = ESTILOS.slice(ESTILOS.indexOf(":root{--pie:"));
+  expect(reglasDeCelular.match(/[^{}]*(?:main|html|reflejo-hoja)[^{}]*\{[^}]*100dvh[^}]*\}/g)?.filter((x) => !x.includes("charla")) ?? []).toEqual([]);
+});
+
+it("al cambiar de pestaña la cápsula viaja de un icono al otro y el toque se nota al instante, sin JavaScript", () => {
+  expect(ESTILOS).toContain("\n@view-transition{navigation:auto}");
+  // La cápsula es una pieza con nombre: el navegador la mueve entre la página vieja y la nueva. Solo va en la pestaña marcada.
+  expect(ESTILOS).toContain("\n.pastilla{display:block;position:absolute;inset:7px -4px;z-index:-1;border-radius:999px;background:var(--pestana);view-transition-name:pestana}");
+  const pagina = marco("Prueba", "/memoria", "<p>hola</p>");
+  expect(pagina.match(/<i class="pastilla"><\/i>/g)).toHaveLength(1);
+  expect(pagina).toContain('<a href="/memoria" aria-current="page"><i class="pastilla"></i><svg');
+  expect(ESTILOS).toContain("\n.reflejo,.pastilla{display:none}");
+  // La barra y su agua tienen nombre propio: no parpadean con el fundido de la página.
+  expect(ESTILOS).toContain("@media (max-width:640px){nav{view-transition-name:barra}.reflejo{view-transition-name:agua}}");
+  // El fundido es corto: no debe sumar espera. Y quien pide menos movimiento no lo recibe.
+  expect(ESTILOS).toContain("::view-transition-old(root),::view-transition-new(root){animation-duration:.14s}");
+  expect(ESTILOS).toContain("@media (prefers-reduced-motion:reduce){@view-transition{navigation:none}}");
+  // El toque: solo cambia un color de fondo (si apareciera algo nuevo, iOS pediría tocar dos veces).
+  expect(ESTILOS).toContain("\nnav :is(a,button):not([aria-current]):is(:hover,:active)::before{background-color:var(--toque)}");
 });
 
 it("la página deja sitio para la barra al final, y el chat no usa la hoja que baja", () => {
