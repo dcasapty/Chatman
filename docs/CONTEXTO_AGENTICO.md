@@ -157,3 +157,5 @@ Las trampas ya pisadas en este repositorio, con su causa y su arreglo. Se agrega
   (posición, transform, opacidad) hace que el filtro procese la página entera: medio segundo por cuadro y vacío en páginas
   largas, por eso la hoja se mueve con `margin` y sus hijos van sin capas; (3) `animation-range` en píxeles calca el
   desplazamiento sin saber el largo de la página.
+- **Quinta vuelta (la que pidió dejar):** la forma de burbuja de antes (`--burbuja`: volumen y filos rojo y azul) con el agua de
+  D'CASA por dentro. Respiran solo las gotas chicas; la barra no, para no rehacer el filtro en cada cuadro.

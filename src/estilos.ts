@@ -58,7 +58,7 @@ const CLARO = `color-scheme:light;
 --gota:inset 0 30px 36px -32px rgba(255,255,255,1),inset 0 -22px 30px -28px rgba(0,0,0,.07);
 --hueco:rgba(0,0,0,.055);--hueco-fuerte:rgba(0,0,0,.09);--hundido:inset 0 10px 14px -12px rgba(0,0,0,.16),inset 0 -12px 16px -16px rgba(255,255,255,.9);
 --raya:rgba(0,0,0,.09);--toque:rgba(0,0,0,.07);--velo:rgba(255,255,255,.5);--solido:#f6f6f4;--sobre-naranja:#fff;
---barra:linear-gradient(155deg,rgba(255,255,255,.72),rgba(246,246,244,.56));--barra-agua:rgba(255,255,255,.62);--filos:inset 0 1.5px 0 rgba(255,255,255,.95),inset 0 -1px 0 rgba(255,255,255,.35),inset 0 0 0 1px rgba(255,255,255,.7);--gota-menu:rgba(0,0,0,.07);--filos-gota:inset 0 1px 0 rgba(255,255,255,.9),inset 0 0 0 1px rgba(0,0,0,.05);--barra-movil:linear-gradient(155deg,rgba(255,255,255,.90),rgba(246,246,244,.80))`;
+--barra:linear-gradient(155deg,rgba(255,255,255,.72),rgba(246,246,244,.56));--barra-agua:rgba(255,255,255,.62);--barra-movil:linear-gradient(155deg,rgba(255,255,255,.90),rgba(246,246,244,.80))`;
 
 export const ESTILOS = `
 /* Tres colores y nada más: gris (fondo y texto), naranja (lo que pide atención y la acción) y aguamarina (lo que
@@ -71,7 +71,7 @@ export const ESTILOS = `
 --gota:inset 0 30px 36px -32px rgba(255,255,255,.20),inset 0 -22px 30px -28px rgba(255,255,255,.07);
 --hueco:rgba(0,0,0,.26);--hueco-fuerte:rgba(0,0,0,.4);--hundido:inset 0 12px 16px -14px rgba(0,0,0,.6),inset 0 -14px 18px -18px rgba(255,255,255,.10);
 --raya:rgba(255,255,255,.06);--toque:rgba(255,255,255,.09);--velo:rgba(255,255,255,.03);--solido:#202123;--sobre-naranja:#1a1209;
---barra:linear-gradient(155deg,rgba(38,39,41,.74),rgba(30,31,32,.60));--barra-agua:rgba(0,0,0,.26);--filos:inset 0 1.5px 0 rgba(255,255,255,.55),inset 0 -1px 0 rgba(255,255,255,.18),inset 0 0 0 1px rgba(255,255,255,.38);--gota-menu:rgba(255,255,255,.15);--filos-gota:inset 0 1px 0 rgba(255,255,255,.5),inset 0 -1px 0 rgba(255,255,255,.18),inset 0 0 0 1px rgba(255,255,255,.1);--barra-movil:linear-gradient(155deg,rgba(34,35,37,.88),rgba(28,29,30,.78));--radio:28px}
+--barra:linear-gradient(155deg,rgba(38,39,41,.74),rgba(30,31,32,.60));--barra-agua:rgba(0,0,0,.26);--burbuja:var(--gota),inset 12px 4px 16px -11px rgba(255,92,72,.8),inset -12px -4px 16px -11px rgba(74,160,255,.85),inset 0 7px 10px -8px rgba(255,255,255,.7),inset 0 -8px 12px -10px rgba(95,224,207,.5);--gota-menu:radial-gradient(120% 90% at 50% 0,rgba(255,255,255,.24),rgba(255,255,255,.05) 62%,rgba(255,140,66,.16));--burbuja-chica:inset 0 9px 11px -9px rgba(255,255,255,.75),inset 7px 0 10px -8px rgba(255,92,72,.6),inset -7px 0 10px -8px rgba(74,160,255,.65),inset 0 -9px 12px -10px rgba(255,140,66,.8);--barra-movil:linear-gradient(155deg,rgba(34,35,37,.88),rgba(28,29,30,.78));--radio:28px}
 /* Tema: automático sigue al teléfono; claro u oscuro lo fija la persona en Ajustes. */
 :root[data-tema=claro]{${CLARO}}
 @media (prefers-color-scheme:light){:root[data-tema=auto]{${CLARO}}}
@@ -99,11 +99,11 @@ nav,.marca{isolation:isolate;background:none;-webkit-backdrop-filter:none;backdr
 nav::before,.marca::after{content:"";position:absolute;inset:-48px;z-index:-1;pointer-events:none;clip-path:inset(48px round 999px);
 background:var(--barra-agua);
 backdrop-filter:url(#liquido) blur(3px) saturate(220%) brightness(1.08)}
-nav,.marca{box-shadow:none}nav::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;box-shadow:var(--filos)}
+nav,.marca{box-shadow:none}nav::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;box-shadow:var(--burbuja)}
 }
 /* Donde no se puede doblar el fondo, el vidrio que D'CASA enseña ahí: más desenfoque y los mismos filos. */
 @supports not (${SABE_DOBLAR}){
-nav,.marca{isolation:isolate;background:var(--barra-agua);-webkit-backdrop-filter:blur(16px) saturate(210%) brightness(1.08);backdrop-filter:blur(16px) saturate(210%) brightness(1.08);box-shadow:var(--filos)}
+nav,.marca{isolation:isolate;background:var(--barra-agua);-webkit-backdrop-filter:blur(16px) saturate(210%) brightness(1.08);backdrop-filter:blur(16px) saturate(210%) brightness(1.08);box-shadow:var(--burbuja)}
 }
 .reflejo{display:none}
 @media (prefers-reduced-motion:reduce){@supports ${SABE_DOBLAR}{nav::before,.marca::after{backdrop-filter:url(#liquido-quieto) blur(3px) saturate(220%) brightness(1.08)}}}
@@ -428,7 +428,12 @@ main:has(.charla){padding-top:8px;padding-bottom:14px}
 @media (max-width:640px) and (max-height:440px){body:has(.charla) nav,.charla .gente,.charla .llamados:not([open]),.charla .salas{display:none}main:has(.charla){padding-top:4px;padding-bottom:4px}.charla{height:calc(100dvh - 10px)}}
 @media (min-width:641px) and (max-height:520px){.cabecera{padding-top:8px;padding-bottom:6px}main:has(.charla){padding-top:0;padding-bottom:6px}.charla{height:calc(100dvh - 66px);min-height:0;gap:5px}.charla .gente{display:none}.llamados[open]{max-height:60dvh}}
 /* Sin desenfoque disponible, o si la persona pide menos transparencia: superficies sólidas, mismo orden visual. */
-@media (max-width:640px){nav :is(a,button)[aria-current=page]{background:var(--gota-menu);box-shadow:var(--filos-gota)}}
+@media (max-width:640px){nav :is(a,button){color:var(--tinta)}
+nav :is(a,button)[aria-current=page]{color:var(--naranja);background:var(--gota-menu);box-shadow:var(--burbuja-chica);animation:gotita 6s ease-in-out infinite alternate}
+.marca{animation:gotita 8s ease-in-out infinite alternate}}
+/* Solo respiran las gotas chicas: si cambiara de forma la barra entera, Safari rehacía el filtro en cada cuadro. */
+@keyframes gotita{0%{border-radius:28px 20px 26px 18px/26px 20px 28px 20px}50%{border-radius:18px 28px 20px 28px/22px 28px 18px 26px}100%{border-radius:26px 22px 18px 28px/18px 26px 24px 28px}}
+@media (prefers-reduced-motion:reduce){.marca,nav :is(a,button)[aria-current=page]{animation:none}}
 /* Safari no ondula lo de atrás, pero sí una capa propia: dentro de la píldora va una copia de la página que baja al mismo
    ritmo que ella (scroll() la mueve, sin JavaScript) y a esa copia se le pone el filtro. Fuera de la píldora no se toca nada. */
 @supports (animation-timeline:scroll()) and (not (${SABE_DOBLAR})){@media (max-width:640px){

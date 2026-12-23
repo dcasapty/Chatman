@@ -36,3 +36,9 @@ it("la copia es solo dibujo: no se toca, no se lee, no repite nombres ni envía 
   expect(marco("Chat", "/chat", '<section class="charla"></section>')).not.toContain('class="reflejo"');
   expect(marco("Entrar", "", cuerpo, false)).not.toContain('class="reflejo"');
 });
+
+it("la barra tiene forma de burbuja, y a quien pide menos movimiento no le respira nada", () => {
+  expect(ESTILOS).toMatch(/nav,\.marca\{[^}]*box-shadow:var\(--burbuja\)\}/);
+  expect(ESTILOS).not.toContain("var(--filos");
+  expect(ESTILOS).toContain("@media (prefers-reduced-motion:reduce){.marca,nav :is(a,button)[aria-current=page]{animation:none}}");
+});
