@@ -1,11 +1,12 @@
 /**
  * La hoja de estilos del panel: líquido, oscuro y mínimo (decisiones del 2026-12-21). Fondo gris oscuro y solo tres
  * colores: gris, naranja (atención y acción) y aguamarina (lo que está bien y lo que se toca). Superficies sin borde.
- * Líquido, no solo vidrio: lo que pasa detrás de cada superficie se ondula (refracción): en
- * Chromium con `backdrop-filter: url(#…)`, con el mismo filtro de la cabecera de D'CASA. Los filtros viven en el HTML (LENTES); no hace falta JavaScript.
+ * Líquido, no solo vidrio: lo que pasa detrás de la barra se dobla (refracción), en Chromium con `backdrop-filter: url(#…)`.
+ * En pantalla ancha, con el filtro de la cabecera de D'CASA; en el celular, con un lente que solo dobla las orillas de arriba y
+ * de abajo, como la barra de iOS 26. Los filtros viven en el HTML (LENTES); no hace falta JavaScript.
  * Safari (todo iPhone) y Firefox CONTESTAN que sí a `@supports (backdrop-filter:url(#a))` pero no lo dibujan: por eso no
  * basta con preguntar, hay que apartarlos (SABE_DOBLAR). Ahí el líquido se hace sin doblar: una copia
- * de la página dentro de la píldora (`.reflejo`), que sí se puede ondular. Quien
+ * de la página dentro de la píldora (`.reflejo`), a la que sí se le puede poner el lente. Quien
  * pide menos transparencia recibe superficies sólidas, y quien pide menos movimiento, el líquido quieto.
  */
 
@@ -23,11 +24,32 @@ const agua = (id: string, k: number): string => {
   );
 };
 
+/**
+ * El lente de la barra del celular: en el centro no toca nada y en una franja arriba y otra abajo trae lo de más adentro,
+ * así que el texto se ve ahí comprimido y como en un espejo (es lo que hace el vidrio de iOS 26 en su orilla). El mapa se arma
+ * con rellenos y un desenfoque vertical: sin imagen aparte ni ruido, que es lo que costaba. `alto` es el de quien lo lleva.
+ */
+export const ALTO_BARRA = 58;
+const lente = (id: string, k: number): string => {
+  const n = (x: number): string => String(Math.round(x * 1000) / 1000);
+  const alto = ALTO_BARRA / k, banda = 6 / k;
+  return (
+    `<filter id="${id}" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB">` +
+    `<feFlood flood-color="rgb(128,128,128)" result="quieto"/>` +
+    `<feFlood flood-color="rgb(128,255,128)" y="0" height="${n(banda)}" result="arriba"/>` +
+    `<feFlood flood-color="rgb(128,0,128)" y="${n(alto - banda)}" height="${n(banda)}" result="abajo"/>` +
+    `<feMerge result="bandas"><feMergeNode in="quieto"/><feMergeNode in="arriba"/><feMergeNode in="abajo"/></feMerge>` +
+    `<feGaussianBlur in="bandas" stdDeviation="0 ${n(3 / k)}" edgeMode="duplicate" result="mapa"/>` +
+    `<feDisplacementMap in="SourceGraphic" in2="mapa" scale="${n(34 / k)}" xChannelSelector="R" yChannelSelector="G"/></filter>`
+  );
+};
+
 /** Los filtros del líquido. Van una vez en cada página, justo al abrir el cuerpo. */
 export const LENTES =
   `<svg class="lentes" aria-hidden="true" focusable="false" width="0" height="0">` +
   agua("liquido", 1) +
-  agua("liquido-tercio", 3) +
+  lente("lente", 1) +
+  lente("lente-medio", 2) +
   `</svg>`;
 
 /** Solo quien de verdad dobla el fondo (Chromium). `-apple-system-body` lo entiende Safari y nadie más; `-moz-…`, Firefox. */
@@ -41,7 +63,7 @@ const CLARO = `color-scheme:light;
 --gota:inset 0 30px 36px -32px rgba(255,255,255,1),inset 0 -22px 30px -28px rgba(0,0,0,.07);
 --hueco:rgba(0,0,0,.055);--hueco-fuerte:rgba(0,0,0,.09);--hundido:inset 0 10px 14px -12px rgba(0,0,0,.16),inset 0 -12px 16px -16px rgba(255,255,255,.9);
 --raya:rgba(0,0,0,.09);--toque:rgba(0,0,0,.07);--velo:rgba(255,255,255,.5);--solido:#f6f6f4;--sobre-naranja:#fff;
---barra:linear-gradient(155deg,rgba(255,255,255,.72),rgba(246,246,244,.56));--barra-agua:rgba(255,255,255,.62);--barra-movil:linear-gradient(155deg,rgba(255,255,255,.90),rgba(246,246,244,.80))`;
+--barra:linear-gradient(155deg,rgba(255,255,255,.72),rgba(246,246,244,.56));--barra-agua:rgba(255,255,255,.62);--tinte:rgba(250,250,248,.76);--pestana:rgba(0,0,0,.085);--filo:inset 0 .6px 0 rgba(255,255,255,.95),inset 0 0 0 .6px rgba(0,0,0,.07),0 10px 28px -12px rgba(0,0,0,.28)`;
 
 export const ESTILOS = `
 /* Tres colores y nada más: gris (fondo y texto), naranja (lo que pide atención y la acción) y aguamarina (lo que
@@ -54,7 +76,7 @@ export const ESTILOS = `
 --gota:inset 0 30px 36px -32px rgba(255,255,255,.20),inset 0 -22px 30px -28px rgba(255,255,255,.07);
 --hueco:rgba(0,0,0,.26);--hueco-fuerte:rgba(0,0,0,.4);--hundido:inset 0 12px 16px -14px rgba(0,0,0,.6),inset 0 -14px 18px -18px rgba(255,255,255,.10);
 --raya:rgba(255,255,255,.06);--toque:rgba(255,255,255,.09);--velo:rgba(255,255,255,.03);--solido:#202123;--sobre-naranja:#1a1209;
---barra:linear-gradient(155deg,rgba(38,39,41,.74),rgba(30,31,32,.60));--barra-agua:rgba(0,0,0,.26);--burbuja:var(--gota),inset 12px 4px 16px -11px rgba(255,92,72,.8),inset -12px -4px 16px -11px rgba(74,160,255,.85),inset 0 7px 10px -8px rgba(255,255,255,.7),inset 0 -8px 12px -10px rgba(95,224,207,.5);--gota-menu:radial-gradient(120% 90% at 50% 0,rgba(255,255,255,.24),rgba(255,255,255,.05) 62%,rgba(255,140,66,.16));--burbuja-chica:inset 0 9px 11px -9px rgba(255,255,255,.75),inset 7px 0 10px -8px rgba(255,92,72,.6),inset -7px 0 10px -8px rgba(74,160,255,.65),inset 0 -9px 12px -10px rgba(255,140,66,.8);--barra-movil:linear-gradient(155deg,rgba(34,35,37,.88),rgba(28,29,30,.78));--radio:28px}
+--barra:linear-gradient(155deg,rgba(38,39,41,.74),rgba(30,31,32,.60));--barra-agua:rgba(0,0,0,.26);--burbuja:var(--gota),inset 12px 4px 16px -11px rgba(255,92,72,.8),inset -12px -4px 16px -11px rgba(74,160,255,.85),inset 0 7px 10px -8px rgba(255,255,255,.7),inset 0 -8px 12px -10px rgba(95,224,207,.5);--tinte:rgba(34,35,37,.76);--pestana:rgba(255,255,255,.16);--filo:inset 0 .6px 0 rgba(255,255,255,.30),inset 0 0 0 .6px rgba(255,255,255,.085),inset 0 -.6px 0 rgba(255,255,255,.13),0 12px 30px -12px rgba(0,0,0,.6);--radio:28px}
 /* Tema: automático sigue al teléfono; claro u oscuro lo fija la persona en Ajustes. */
 :root[data-tema=claro]{${CLARO}}
 @media (prefers-color-scheme:light){:root[data-tema=auto]{${CLARO}}}
@@ -354,13 +376,17 @@ span.cuenta{display:inline-block;min-width:1.5em;margin-left:4px;padding:0 6px;b
 @media (max-width:640px){main{padding:14px 14px 56px}.cabecera{padding:10px 14px;gap:8px}.marca{padding:8px 14px;font-size:1.05rem}.tarjeta{padding:22px}a.hilo,.responder,.franja{padding:20px 22px}.nuevo{padding:16px 22px}.filtros label{flex:1 1 140px}nav :is(a,button),.enlace{padding:7px 12px}.cifras strong{font-size:1.4rem}.burbuja{max-width:94%}.franja .ir{margin-left:0;flex:1 1 100%}button:where(:not(.ir)){min-height:46px}.botones button{flex:1 1 auto}}
 /* En el celular el menú baja al pie, como en una aplicación: cinco pestañas con icono, al alcance del pulgar. */
 @media (max-width:640px){
-nav{position:fixed;left:12px;right:12px;height:70px;bottom:var(--pie);z-index:6;flex:none;padding:6px;border-radius:30px}
-nav::before{clip-path:inset(48px round 30px)}
-nav ul{justify-content:space-between;overflow:visible;gap:0}
-nav li{flex:1 1 0;min-width:0}nav button{width:100%}
-nav :is(a,button){flex-direction:column;gap:3px;padding:8px 2px 7px;font-size:.66rem;letter-spacing:.01em;border-radius:24px;justify-content:center}
-nav :is(a,button) .icono{width:22px;height:22px}
-nav :is(a,button)[aria-current=page]{color:var(--naranja)}
+nav{position:fixed;left:var(--lado);right:var(--lado);height:58px;bottom:var(--pie);z-index:6;flex:none;padding:0 10px;border-radius:29px;transform-origin:50% 50%;box-shadow:none}
+nav ul{justify-content:space-between;overflow:visible;gap:0;height:100%}
+nav li{flex:1 1 0;min-width:0;height:100%}nav button{width:100%}
+nav :is(a,button){position:relative;height:100%;justify-content:center;padding:0;border-radius:0;color:var(--tinta);-webkit-tap-highlight-color:transparent}
+nav :is(a,button) .icono{width:26px;height:26px;stroke-width:2.1;transition:transform .14s}
+nav :is(a,button):active .icono{transform:scale(.86)}
+/* El nombre de cada pestaña sigue ahí para quien usa lector de pantalla; a la vista quedan solo los iconos. */
+nav :is(a,button) span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+nav :is(a,button)[aria-current=page]{color:var(--tinta);background:none;box-shadow:none}
+nav :is(a,button)[aria-current=page]::before{content:"";position:absolute;inset:7px -4px;z-index:-1;border-radius:999px;background:var(--pestana)}
+nav :is(a,button)[aria-current=page] .icono{stroke-width:2.5}
 .solo-ancho,.persona{display:none}
 main{padding-bottom:calc(120px + env(safe-area-inset-bottom,0px))}
 .cabecera{padding-top:calc(10px + env(safe-area-inset-top,0px))}
@@ -410,12 +436,11 @@ main:has(.charla){padding-top:8px;padding-bottom:14px}
 @media (max-width:640px) and (max-height:440px){body:has(.charla) nav,.charla .gente,.charla .llamados:not([open]),.charla .salas{display:none}main:has(.charla){padding-top:4px;padding-bottom:4px}.charla{height:calc(100dvh - 10px)}}
 @media (min-width:641px) and (max-height:520px){.cabecera{padding-top:8px;padding-bottom:6px}main:has(.charla){padding-top:0;padding-bottom:6px}.charla{height:calc(100dvh - 66px);min-height:0;gap:5px}.charla .gente{display:none}.llamados[open]{max-height:60dvh}}
 /* Sin desenfoque disponible, o si la persona pide menos transparencia: superficies sólidas, mismo orden visual. */
-@media (max-width:640px){nav :is(a,button){color:var(--tinta)}
-nav :is(a,button)[aria-current=page]{color:var(--naranja);background:var(--gota-menu);box-shadow:var(--burbuja-chica)}}
 /* En el celular baja la hoja (main), no el documento. Con el documento quieto, la barra no depende de cómo el iPhone recoloca
    lo fijo al cerrar el teclado o al esconder sus propios botones: ahí iOS 26 la dejaba a media pantalla. Es la misma forma
-   que tiene D'CASA (allá baja #wrapwrap). La barra queda un poco más abajo que antes (--pie). */
-:root{--pie:max(10px,calc(env(safe-area-inset-bottom,0px) - 12px))}
+   que tiene D'CASA (allá baja #wrapwrap). --pie y --lado son la separación al borde de abajo y a los lados: en un iPhone de 390
+   de ancho, 23 y 25, que es lo que mide la barra de Instagram (queda 11 por dentro de la franja del indicador de inicio). */
+:root{--pie:max(12px,calc(env(safe-area-inset-bottom,0px) - 11px));--lado:max(25px,calc(50vw - 200px))}
 @media (max-width:640px){
 html:has(nav):not(:has(.charla)),html:has(nav):not(:has(.charla)) body{height:100%;min-height:0;overflow:hidden}
 html:has(nav):not(:has(.charla)) body{timeline-scope:--pagina}
@@ -423,37 +448,51 @@ html:has(nav):not(:has(.charla)) body{timeline-scope:--pagina}
 main:not(:has(.charla)){padding-top:calc(14px + env(safe-area-inset-top,0px))}
 body:has(nav)>main:not(:has(.charla)){height:100dvh;overflow-y:auto;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;scroll-timeline:--pagina block}}
 /* En el celular no va el nombre arriba: la pantalla es para el contenido. */
-@media (max-width:640px){.marca{display:none}
-nav :is(a,button){transition:transform .12s}nav :is(a,button):active{transform:scale(.9);background:var(--toque)}}
-/* Mientras la página se mueve, la barra se achica a solo iconos; al soltar, vuelve a su tamaño. Sin JavaScript: --p sigue
-   los píxeles bajados, --q lo persigue con un instante de atraso, y la diferencia (--t) dice si hay movimiento. --p se anima
-   en el padre y --q en el hijo: en el mismo elemento la persecución no arranca. La capa del agua se recorta igual. */
+@media (max-width:640px){.marca{display:none}}
+/* El vidrio de la barra del celular: un tinte muy leve, un filo fino de luz y el lente en las orillas. Nada de colores. */
+@media (max-width:640px){
+nav::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;box-shadow:var(--filo)}
+@supports ${SABE_DOBLAR}{nav::before{inset:0;clip-path:none;border-radius:inherit;background:var(--tinte);backdrop-filter:url(#lente) blur(.7px) saturate(150%)}}
+@supports not (${SABE_DOBLAR}){nav{background:var(--tinte);-webkit-backdrop-filter:blur(14px) saturate(160%);backdrop-filter:blur(14px) saturate(160%);box-shadow:none}}
+}
+/* Como la barra de iOS 26: al BAJAR se achica un poco (a 0.85, desde su centro), se queda así aunque la página pare, y al SUBIR
+   vuelve. Sin JavaScript: --p sigue los píxeles bajados; --q lo persigue con un instante de atraso; su diferencia (--v) dice
+   si hay movimiento (--m) y hacia dónde (--baja). --e guarda el estado: cambia al instante mientras hay movimiento y, cuando no
+   lo hay, su cambio queda esperando para siempre (así recuerda el último). Cada paso va en su propia caja (.ritmo), de padre a
+   hijo: en una sola caja la persecución no arranca y Chromium no recuerda. El cambio de tamaño es un transform con su
+   transición: lo mueve la tarjeta gráfica, no la página. Debajo de la barra se corta la herencia: sin eso, cada cuadro
+   recalcularía el estilo de toda la copia. */
 @property --p{syntax:"<number>";inherits:true;initial-value:0}
-@property --q{syntax:"<number>";inherits:false;initial-value:0}
+@property --q{syntax:"<number>";inherits:true;initial-value:0}
+@property --m{syntax:"<number>";inherits:true;initial-value:0}
+@property --e{syntax:"<number>";inherits:true;initial-value:0}
+.ritmo{display:contents}
 @supports (animation-timeline:scroll()) and (timeline-scope:--a){@media (max-width:640px) and (prefers-reduced-motion:no-preference){
-.reflejo-marco{display:contents}
+.ritmo{display:block}.reflejo-marco{display:contents}
 .cabecera,.reflejo-marco{animation:medir linear both;animation-timeline:--pagina;animation-range:0px 40000px}
-nav,.reflejo{--q:var(--p);--t:min(1,max(var(--p) - var(--q),var(--q) - var(--p)))}
-nav{transition:--q .12s linear,left .22s,right .22s,height .22s,padding .22s,border-radius .22s;left:calc(12px + 16vw*var(--t));right:calc(12px + 16vw*var(--t));height:calc(70px - 18px*var(--t));padding:calc(6px - 2px*var(--t));border-radius:calc(30px - 4px*var(--t))}
-nav :is(a,button) span{transition:font-size .22s,opacity .22s;font-size:calc(.66rem*(1 - var(--t)));opacity:calc(1 - var(--t))}
-.reflejo{transition:--q .12s linear,clip-path .22s;clip-path:inset(calc(18px*var(--t)) calc(16vw*var(--t)) 0 calc(16vw*var(--t)) round calc(30px - 4px*var(--t)))}
-body:has(.charla) nav{--t:0}}}
+.ritmo-a{--q:var(--p);transition:--q .1s linear}
+.ritmo-b{--v:calc(var(--p) - var(--q));--m:clamp(0,(max(var(--v),-1*var(--v)) - 2)*1000,1);--baja:clamp(0,var(--v)*1000,1)}
+.ritmo-c{--e:calc(var(--m)*var(--baja) + (1 - var(--m))*.001);transition:--e 0s linear calc((1 - var(--m))*99999s)}
+nav,.reflejo{transform:scale(calc(1 - .15*var(--e)));transition:transform .42s cubic-bezier(.3,1.3,.5,1);will-change:transform}
+nav>*,.reflejo>*{--p:0;--q:0;--v:0;--m:0;--baja:0}
+body:has(.charla) :is(.cabecera,.reflejo-marco){animation:none}body:has(.charla) nav{transform:none}}}
 @keyframes medir{to{--p:40000}}
 /* Safari no ondula lo de atrás, pero sí una capa propia: dentro de la píldora va una copia de la página que baja al mismo
    ritmo que ella (scroll() la mueve, sin JavaScript) y a esa copia se le pone el filtro. Fuera de la píldora no se toca nada. */
 @supports (animation-timeline:scroll()) and (timeline-scope:--a) and (not (${SABE_DOBLAR})){@media (max-width:640px){
 body:has(.reflejo) nav{-webkit-backdrop-filter:none;backdrop-filter:none}
-.reflejo{display:block;position:fixed;z-index:4;left:12px;right:12px;bottom:var(--pie);height:70px;border-radius:30px;overflow:hidden;background:var(--fondo);pointer-events:none}
-/* Se ondula a un tercio del tamaño y se agranda después: nueve veces menos puntos por cuadro, y como va borroso no se nota. */
-.reflejo-lente{position:absolute;left:0;top:0;width:33.3334%;height:23.334px;transform-origin:0 0;transform:scale(3);will-change:transform}
-.reflejo-agua{position:absolute;inset:-4.667px;overflow:hidden;background:var(--fondo);filter:url(#liquido-tercio) blur(1px) saturate(220%) brightness(1.08)}
-.reflejo-ventana{width:calc(100vw + 4px);height:98px;overflow:hidden;transform-origin:0 0;transform:scale(.33333)}
+.reflejo{display:block;position:fixed;z-index:4;left:var(--lado);right:var(--lado);bottom:var(--pie);height:58px;border-radius:29px;overflow:hidden;background:var(--fondo);pointer-events:none;transform-origin:50% 50%}
+/* El lente se calcula a la mitad del tamaño y se agranda después: cuatro veces menos puntos por cuadro. El lente solo trae
+   lo de adentro, así que la capa mide lo mismo que la píldora (antes sobraba un margen para el oleaje). */
+.reflejo-lente{position:absolute;left:0;top:0;width:50%;height:29px;transform-origin:0 0;transform:scale(2);will-change:transform}
+.reflejo-agua{position:absolute;inset:0;overflow:hidden;background:var(--fondo);filter:url(#lente-medio)}
+.reflejo-ventana{width:calc(100vw - 2*var(--lado));height:58px;overflow:hidden;transform-origin:0 0;transform:scale(.5)}
 /* Si alguien abre o cierra un desplegable, la copia ya no calza: ahí queda el vidrio sin agua. */
 body:has(>main details[open]:not([data-abierto]),>main details[data-abierto]:not([open])) .reflejo{display:none}
-body:has(>main details[open]:not([data-abierto]),>main details[data-abierto]:not([open])) nav{-webkit-backdrop-filter:blur(16px) saturate(210%) brightness(1.08);backdrop-filter:blur(16px) saturate(210%) brightness(1.08)}
+body:has(>main details[open]:not([data-abierto]),>main details[data-abierto]:not([open])) nav{-webkit-backdrop-filter:blur(14px) saturate(160%);backdrop-filter:blur(14px) saturate(160%)}
 /* La hoja sube un píxel por cada píxel que se baja (el rango va en píxeles, no hace falta saber el largo de la página).
    Va con margin y sin capas propias adentro: una capa hija haría que Safari pasara el filtro por la página entera. */
-.reflejo-hoja{width:100vw;margin-left:2px;margin-top:calc(84px + var(--pie) - 100dvh);animation:bajar linear both;animation-timeline:--pagina;animation-range:0px 40000px}
+.reflejo-hoja{width:100vw;margin-left:calc(-1*var(--lado));margin-top:calc(58px + var(--pie) - 100dvh);animation:bajar linear both;animation-timeline:--pagina;animation-range:0px 40000px}
 .reflejo-hoja .cabecera{display:none}
 .reflejo-hoja main{height:auto!important}
 .reflejo-hoja *{position:static!important;transform:none!important;filter:none!important;opacity:1!important;overflow:visible!important;isolation:auto!important;animation:none!important;transition:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;clip-path:none!important;will-change:auto!important}
@@ -461,7 +500,7 @@ body:has(>main details[open]:not([data-abierto]),>main details[data-abierto]:not
 .reflejo-hoja :is(.opciones,.miniaturas) input{display:none!important}
 }}
 @media (max-width:640px) and (max-height:440px){body:has(.charla) .reflejo{display:none}}
-@keyframes bajar{to{margin-top:calc(84px + var(--pie) - 100dvh - 40000px)}}
+@keyframes bajar{to{margin-top:calc(58px + var(--pie) - 100dvh - 40000px)}}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.tarjeta,.filtros,.desliza,nav,.marca{background:var(--solido)}}
 @media (prefers-reduced-transparency:reduce){.tarjeta,.filtros,.desliza,nav,.marca{background:var(--solido);-webkit-backdrop-filter:none;backdrop-filter:none}nav::before,.marca::after,.reflejo{display:none}}
 `;

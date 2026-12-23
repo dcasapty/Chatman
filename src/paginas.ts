@@ -107,13 +107,20 @@ export const HUECO_DE_PERSONA = "<!--persona-->";
  * La copia de la página que se ve ondulada dentro de la barra del celular donde el navegador no ondula el fondo (Safari).
  * Es solo dibujo: nadie la toca, la lee ni la envía. En el chat no hace falta: allí nada pasa por debajo de la barra.
  */
+/**
+ * Las tres cajas que llevan el ritmo de la barra (ver «.ritmo» en estilos): cada paso del cálculo necesita heredar del
+ * anterior, así que van una dentro de otra. No dibujan nada.
+ */
+const RITMO = '<div class="ritmo ritmo-a"><div class="ritmo ritmo-b"><div class="ritmo ritmo-c">';
+const FIN_RITMO = "</div></div></div>";
+
 /** La copia solo le sirve al iPhone: a los demás no se les manda. */
 export const sinReflejo = (pagina: string): string => pagina.replace(/<div class="reflejo-marco"[\s\S]*<!--fin-reflejo-->/, "");
 
 function reflejo(cuerpo: string): string {
   if (cuerpo.includes('class="charla')) return "";
   const dibujo = cuerpo.replace(/<[a-z][^>]*>/g, (e) => e.replace(/ (?:id|for|name|form|action|formaction|autofocus|required)(?:="[^"]*")?(?=[\s>])/g, ""));
-  return `<div class="reflejo-marco"><div class="reflejo" aria-hidden="true" inert><div class="reflejo-lente"><div class="reflejo-agua"><div class="reflejo-ventana"><div class="reflejo-hoja"><header class="cabecera"><span class="marca">Chatman</span></header><main>${dibujo}</main></div></div></div></div></div></div><!--fin-reflejo-->`;
+  return `<div class="reflejo-marco">${RITMO}<div class="reflejo" aria-hidden="true" inert><div class="reflejo-lente"><div class="reflejo-agua"><div class="reflejo-ventana"><div class="reflejo-hoja"><header class="cabecera"><span class="marca">Chatman</span></header><main>${dibujo}</main></div></div></div></div></div>${FIN_RITMO}</div><!--fin-reflejo-->`;
 }
 
 export function marco(titulo: string, actual: string, cuerpo: string, conMenu = true): string {
@@ -128,9 +135,9 @@ export function marco(titulo: string, actual: string, cuerpo: string, conMenu = 
     ["/ajustes", "Ajustes", "ajustes", ""],
   ];
   const menu = conMenu
-    ? `<nav aria-label="Principal"><ul>${entradas
+    ? `${RITMO}<nav aria-label="Principal"><ul>${entradas
         .map(([ruta, nombre, dibujo, clase]) => `<li${clase ? ` class="${clase}"` : ""}><a href="${ruta}"${ruta === actual ? ' aria-current="page"' : ""}>${icono(dibujo)}<span>${nombre}</span></a></li>`)
-        .join("")}</ul>${HUECO_DE_PERSONA}</nav>`
+        .join("")}</ul>${HUECO_DE_PERSONA}</nav>${FIN_RITMO}`
     : "";
   return `<!doctype html>
 <html lang="es" data-tema="auto">

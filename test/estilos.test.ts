@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { ESTILOS, LENTES, RUTA_ESTILOS } from "../src/estilos";
+import { ALTO_BARRA, ESTILOS, LENTES, RUTA_ESTILOS } from "../src/estilos";
 import { marco, sinReflejo } from "../src/paginas";
 
 it("a Safari y a Firefox, que dicen saber doblar el fondo y no lo hacen, no se les quita el desenfoque", () => {
@@ -11,22 +11,33 @@ it("a Safari y a Firefox, que dicen saber doblar el fondo y no lo hacen, no se l
   expect(respaldo.slice(0, 700)).toMatch(/nav,\.marca\{[^}]*-webkit-backdrop-filter:blur\(\d+px\)[^}]*;backdrop-filter:blur/);
 });
 
-it("la barra lleva el filtro de la cabecera de D'CASA, número por número, y el del iPhone es el mismo dibujo a un tercio", () => {
-  const [entero, tercio] = LENTES.match(/<filter[\s\S]*?<\/filter>/g)!;
-  for (const v of ['baseFrequency="0.009 0.022"', 'numOctaves="2"', 'seed="7"', 'stdDeviation="1.5"', 'scale="38"']) expect(entero).toContain(v);
-  for (const v of ['baseFrequency="0.027 0.066"', 'numOctaves="2"', 'seed="7"', 'stdDeviation="0.5"', 'scale="12.667"']) expect(tercio).toContain(v);
+it("en pantalla ancha la barra lleva el filtro de la cabecera de D'CASA, número por número", () => {
+  const [entero] = LENTES.match(/<filter[\s\S]*?<\/filter>/g)!;
+  for (const v of ['id="liquido"', 'baseFrequency="0.009 0.022"', 'numOctaves="2"', 'seed="7"', 'stdDeviation="1.5"', 'scale="38"']) expect(entero).toContain(v);
   expect(ESTILOS).toContain("backdrop-filter:url(#liquido) blur(3px) saturate(220%) brightness(1.08)");
-  expect(ESTILOS).toContain("filter:url(#liquido-tercio) blur(1px) saturate(220%) brightness(1.08)");
 });
 
-it("la barra es liviana: nada se mueve solo, las tarjetas no desenfocan un fondo liso y el agua se hace a un tercio", () => {
+it("en el celular la barra lleva un lente: quieto en el centro, y arriba y abajo trae lo de adentro como un espejo", () => {
+  const [, entero, medio] = LENTES.match(/<filter[\s\S]*?<\/filter>/g)!;
+  // Dos franjas (verde lleno arriba: trae lo de más abajo; verde vacío abajo: trae lo de más arriba) sobre gris quieto.
+  for (const v of ['id="lente"', 'flood-color="rgb(128,128,128)"', 'flood-color="rgb(128,255,128)" y="0" height="6"', 'flood-color="rgb(128,0,128)" y="52" height="6"', 'stdDeviation="0 3" edgeMode="duplicate"', 'scale="34"', 'yChannelSelector="G"']) expect(entero).toContain(v);
+  // El del iPhone es el mismo dibujo a la mitad: la copia se calcula a la mitad de tamaño y se agranda.
+  for (const v of ['id="lente-medio"', 'y="0" height="3"', 'y="26" height="3"', 'stdDeviation="0 1.5" edgeMode="duplicate"', 'scale="17"']) expect(medio).toContain(v);
+  // Nada de ruido (era lo caro) ni de imágenes aparte (la política de contenido no las dejaría pasar).
+  for (const f of [entero, medio]) expect(f).not.toMatch(/feTurbulence|feImage/);
+  expect(ALTO_BARRA).toBe(58);
+  expect(ESTILOS).toContain("backdrop-filter:url(#lente) blur(.7px) saturate(150%)");
+  expect(ESTILOS).toContain("filter:url(#lente-medio)}");
+});
+
+it("la barra es liviana: nada se mueve solo, las tarjetas no desenfocan un fondo liso y el lente se hace a la mitad", () => {
   expect(ESTILOS).not.toContain("infinite");
   expect(LENTES).not.toContain("<animate");
   // Vidrio solo en la barra, el nombre y la capa del agua.
   for (const [, quien] of ESTILOS.matchAll(/([^{}]+)\{[^{}]*[^-]backdrop-filter:(?!none)[^{}]*\}/g)) expect(quien).toMatch(/nav|\.marca/);
-  expect(ESTILOS).toMatch(/\.reflejo-lente\{[^}]*transform:scale\(3\);will-change:transform\}/);
+  expect(ESTILOS).toMatch(/\.reflejo-lente\{[^}]*transform:scale\(2\);will-change:transform\}/);
   // Una capa suelta dentro de la copia, o una ventana sin tope, hace que Safari pase el filtro por la página entera.
-  expect(ESTILOS).toMatch(/\.reflejo-ventana\{[^}]*height:98px;overflow:hidden/);
+  expect(ESTILOS).toMatch(/\.reflejo-ventana\{[^}]*height:58px;overflow:hidden/);
   expect(ESTILOS.match(/\.reflejo-hoja\{[^}]*\}/)![0]).not.toMatch(/position|transform/);
   expect(ESTILOS).toMatch(/\.reflejo-hoja \*\{position:static!important;transform:none!important;filter:none!important;opacity:1!important/);
 });
@@ -47,9 +58,11 @@ it("la copia es solo dibujo: no se toca, no se lee, no repite nombres ni envía 
   expect(marco("Entrar", "", cuerpo, false)).not.toContain('class="reflejo"');
 });
 
-it("la barra tiene forma de burbuja", () => {
+it("en pantalla ancha la barra tiene forma de burbuja; en el celular, un filo fino de luz y ningún color", () => {
   expect(ESTILOS).toMatch(/nav,\.marca\{[^}]*box-shadow:var\(--burbuja\)\}/);
   expect(ESTILOS).not.toContain("var(--filos");
+  expect(ESTILOS).toContain("\nnav::after{content:\"\";position:absolute;inset:0;border-radius:inherit;pointer-events:none;box-shadow:var(--filo)}");
+  for (const filo of ESTILOS.match(/--filo:[^;}]*(?:\([^)]*\)[^;}]*)*/g)!) expect(filo).not.toMatch(/255,92,72|74,160,255|255,140,66/);
 });
 
 it("nada corre la copia de su sitio: las fotos tienen alto fijo y los botones ocultos no ocupan lugar en ella", () => {

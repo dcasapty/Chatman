@@ -192,3 +192,24 @@ Las trampas ya pisadas en este repositorio, con su causa y su arreglo. Se agrega
   todo); el dueño esperaba que volviera al SOLTAR. Ahora sigue el movimiento, sin JavaScript: `--p` (píxeles bajados, animado
   en el padre), `--q` (lo persigue con .12 s, en el hijo) y `--t` = hay diferencia. En el mismo elemento la persecución no
   arranca: por eso `.cabecera` y `.reflejo-marco` existen como padres. Lección: preguntar qué dispara un efecto, no solo cómo se ve.
+- **Décima vuelta: «cambia de tamaño de un salto, se achica demasiado y está muy separada»; el dueño mandó dos videos de la
+  barra de Instagram en iOS 26 y pidió ese acabado.** Se rehízo la barra del celular con medidas sacadas de los videos (cuadros
+  a tamaño real, iPhone de 390 de ancho): 25 a cada lado, 58 de alto, 23 del borde de abajo, solo iconos, pestaña marcada en
+  una cápsula clara, y al achicarse queda al 85 % desde su centro. Tres causas, tres arreglos:
+  1. *A saltos.* `--t` valía según la VELOCIDAD (`min(1,|p−q|)`): con el dedo lento daba valores a medias y el tamaño temblaba.
+     Además se animaban `left/right/height`, que obligan a recolocar. Ahora el estado es de dos valores y **recuerda** (`--e`):
+     cambia al instante mientras hay movimiento y, sin movimiento, su transición queda con una espera enorme, así que conserva
+     el último (bajó = chica, subió = entera). Es el comportamiento de iOS 26: se achica al bajar, se queda, vuelve al subir.
+     El tamaño es un `transform` con su transición. Cada paso va en su propia caja (`.ritmo-a/b/c`): en una sola, Chromium no
+     recordaba (medido). Se probó en WebKit y en Chromium con `scratchpad/paso.js` (baja, para, sube, lento y rápido).
+  2. *El agua.* Lo que el dueño veía en Instagram no es oleaje ni desenfoque: es un lente que en la orilla de arriba y de abajo
+     trae lo de más adentro, comprimido y como en un espejo. El filtro `lente` lo hace con dos franjas de color y un desenfoque
+     vertical (sin `feTurbulence`, que era lo caro, y sin `feImage`, que la política de contenido no dejaría cargar). En
+     Chromium va como `backdrop-filter:url(#lente)`; en el iPhone, sobre la copia, a la mitad de tamaño (`lente-medio`).
+  3. *Lento.* `--p` se hereda: animado en `.reflejo-marco`, cada cuadro recalculaba el estilo de TODA la copia de la página.
+     Ahora la herencia se corta justo debajo (`nav>*,.reflejo>*{--p:0;…}`). Historial, a escala 3: 58 ms por cuadro con la barra
+     y 57 sin copia (antes 67 contra 58).
+  Lecciones: (a) un valor continuo donde hace falta un sí/no tiembla en los bordes; (b) una propiedad heredada y animada cuesta
+  lo que mida el árbol que cuelga de ella; (c) antes de copiar un efecto, mirarlo cuadro por cuadro: «agua» era un espejo en
+  las orillas, no ruido. Sin comprobar: nada de esto se vio en un iPhone real; la separación al borde depende de que
+  `env(safe-area-inset-bottom)` valga 34 ahí (las capturas del dueño de esa mañana lo confirman con la fórmula vieja).

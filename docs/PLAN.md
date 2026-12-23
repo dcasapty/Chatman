@@ -575,4 +575,14 @@ dice quién espera, nada se sale de lado (320 a 1440) y contraste de 4,5 o más 
 Segunda tanda (hecha y **desplegada el 2026-12-23** con el «sí» del dueño, versión 9e029c2): la caja de escribir ya no queda bajo el menú con el teclado abierto, se avisa que un
 mensaje lleva archivos, áreas de toque de unos 40 px, las palabras técnicas explicadas, y Versiones no dice «0» de lo que no leyó.
 
-Falta: un teléfono real, un lector de pantalla real. El historial completo de los repositorios está construido y **sin desplegar**: ver `docs/PLAN_HISTORIAL.md`.
+Falta: un teléfono real, un lector de pantalla real. El historial completo de los repositorios está construido y desplegado; se llena cuando exista `LLAVE_GITHUB`: ver `docs/PLAN_HISTORIAL.md`.
+
+## La barra del celular, como la de Instagram en iOS 26 (2026-12-23)
+
+Pedido del dueño con dos videos de pantalla: mismo sitio, mismo tamaño, mismo vidrio. Hecho: 25 a cada lado, 58 de alto, 23 del
+borde de abajo, solo iconos (el nombre de cada pestaña queda para el lector de pantalla), pestaña marcada en una cápsula clara,
+lente en las orillas de arriba y de abajo (el texto se ve ahí comprimido y en espejo), y al bajar se achica al 85 % desde su
+centro, se queda así y vuelve al subir. En pantalla ancha la barra sigue igual. El detalle y lo aprendido, en
+`docs/CONTEXTO_AGENTICO.md` (décima vuelta); el contrato, en `test/barra.test.ts`.
+
+Falta: verlo en el iPhone del dueño (aquí se probó con el motor de Safari de escritorio y con Chrome).
