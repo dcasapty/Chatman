@@ -9,7 +9,7 @@ it("a Safari y a Firefox, que dicen saber doblar el fondo y no lo hacen, no se l
   expect(ESTILOS).toMatch(/@supports [^{]*url\(#a\)[^{]*\{[^{}]*\{background:var\(--barra-movil\)\}\}/);
   // La rama de respaldo desenfoca la barra, con el nombre viejo y el nuevo.
   const respaldo = ESTILOS.slice(ESTILOS.indexOf("@supports not ((backdrop-filter:url"));
-  expect(respaldo.slice(0, 500)).toMatch(/nav,\.marca\{[^}]*-webkit-backdrop-filter:blur\(\d+px\)[^}]*;backdrop-filter:blur/);
+  expect(respaldo.slice(0, 700)).toMatch(/nav,\.marca\{[^}]*-webkit-backdrop-filter:blur\(\d+px\)[^}]*;backdrop-filter:blur/);
 });
 
 it("donde el fondo no se puede doblar, se dobla el texto que pasa por la barra; nunca en el chat ni a quien pide menos movimiento", () => {
@@ -21,6 +21,6 @@ it("donde el fondo no se puede doblar, se dobla el texto que pasa por la barra; 
   // Lo que se estira no ensancha la página, y al salir de la barra el texto vuelve a quedar como estaba.
   expect(ESTILOS).toContain("main{overflow-x:clip}");
   expect(ESTILOS).toContain("100%{transform:none;text-shadow:0 0 transparent}");
-  // El recorte de la barra de Chrome no le corta las corrientes de luz.
-  expect(ESTILOS).toMatch(/nav::before,nav::after\{[^}]*clip-path:none/);
+  // Y nada torcido se ve fuera: lo que queda debajo de la barra se tapa con el fondo.
+  expect(ESTILOS).toMatch(/\.cabecera::after\{[^}]*position:fixed;left:0;right:0;bottom:0[^}]*linear-gradient\(var\(--fondo\),var\(--fondo\)\) 0 100%/);
 });

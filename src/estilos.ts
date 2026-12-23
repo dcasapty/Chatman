@@ -6,8 +6,8 @@
  * de ruido + desplazamiento aplicado con `backdrop-filter: url(#…)`; aquí además se desplaza cada canal de color
  * una distancia distinta. Los filtros viven en el HTML (LENTES); no hace falta JavaScript.
  * Safari (todo iPhone) y Firefox CONTESTAN que sí a `@supports (backdrop-filter:url(#a))` pero no lo dibujan: por eso no
- * basta con preguntar, hay que apartarlos (SABE_DOBLAR). Ahí el líquido se hace sin doblar: desenfoque fuerte, luz de
- * gota, los bordes abiertos en colores y un reflejo que se desliza. Quien
+ * basta con preguntar, hay que apartarlos (SABE_DOBLAR). Ahí el líquido se hace sin doblar: la receta de
+ * la cabecera de D'CASA (poco desenfoque, mucho color, filos de luz) y el texto se tuerce al pasar bajo la barra. Quien
  * pide menos transparencia recibe superficies sólidas, y quien pide menos movimiento, el líquido quieto.
  */
 
@@ -50,7 +50,7 @@ const CLARO = `color-scheme:light;
 --gota:inset 0 30px 36px -32px rgba(255,255,255,1),inset 0 -22px 30px -28px rgba(0,0,0,.07);
 --hueco:rgba(0,0,0,.055);--hueco-fuerte:rgba(0,0,0,.09);--hundido:inset 0 10px 14px -12px rgba(0,0,0,.16),inset 0 -12px 16px -16px rgba(255,255,255,.9);
 --raya:rgba(0,0,0,.09);--toque:rgba(0,0,0,.07);--velo:rgba(255,255,255,.5);--solido:#f6f6f4;--sobre-naranja:#fff;
---barra:linear-gradient(155deg,rgba(255,255,255,.72),rgba(246,246,244,.56));--barra-agua:linear-gradient(155deg,rgba(255,255,255,.74),rgba(240,240,238,.70));--barra-luz:linear-gradient(155deg,rgba(255,255,255,.82),rgba(240,240,238,.78));--barra-movil:linear-gradient(155deg,rgba(255,255,255,.90),rgba(246,246,244,.80))`;
+--barra:linear-gradient(155deg,rgba(255,255,255,.72),rgba(246,246,244,.56));--barra-agua:rgba(255,255,255,.62);--filos:inset 0 1.5px 0 rgba(255,255,255,.95),inset 0 -1px 0 rgba(255,255,255,.5),inset 0 0 0 1px rgba(0,0,0,.09);--gota-menu:rgba(0,0,0,.07);--filos-gota:inset 0 1px 0 rgba(255,255,255,.9),inset 0 0 0 1px rgba(0,0,0,.05);--barra-movil:linear-gradient(155deg,rgba(255,255,255,.90),rgba(246,246,244,.80))`;
 
 export const ESTILOS = `
 /* Tres colores y nada más: gris (fondo y texto), naranja (lo que pide atención y la acción) y aguamarina (lo que
@@ -63,7 +63,7 @@ export const ESTILOS = `
 --gota:inset 0 30px 36px -32px rgba(255,255,255,.20),inset 0 -22px 30px -28px rgba(255,255,255,.07);
 --hueco:rgba(0,0,0,.26);--hueco-fuerte:rgba(0,0,0,.4);--hundido:inset 0 12px 16px -14px rgba(0,0,0,.6),inset 0 -14px 18px -18px rgba(255,255,255,.10);
 --raya:rgba(255,255,255,.06);--toque:rgba(255,255,255,.09);--velo:rgba(255,255,255,.03);--solido:#202123;--sobre-naranja:#1a1209;
---barra:linear-gradient(155deg,rgba(38,39,41,.74),rgba(30,31,32,.60));--barra-agua:linear-gradient(155deg,rgba(52,54,57,.62),rgba(26,27,29,.70));--barra-luz:linear-gradient(155deg,rgba(58,60,63,.72),rgba(30,31,33,.80));--barra-movil:linear-gradient(155deg,rgba(34,35,37,.88),rgba(28,29,30,.78));--radio:28px}
+--barra:linear-gradient(155deg,rgba(38,39,41,.74),rgba(30,31,32,.60));--barra-agua:rgba(40,42,45,.52);--filos:inset 0 1.5px 0 rgba(255,255,255,.42),inset 0 -1px 0 rgba(255,255,255,.18),inset 0 0 0 1px rgba(255,255,255,.12);--gota-menu:rgba(255,255,255,.15);--filos-gota:inset 0 1px 0 rgba(255,255,255,.5),inset 0 -1px 0 rgba(255,255,255,.18),inset 0 0 0 1px rgba(255,255,255,.1);--barra-movil:linear-gradient(155deg,rgba(34,35,37,.88),rgba(28,29,30,.78));--radio:28px}
 /* Tema: automático sigue al teléfono; claro u oscuro lo fija la persona en Ajustes. */
 :root[data-tema=claro]{${CLARO}}
 @media (prefers-color-scheme:light){:root[data-tema=auto]{${CLARO}}}
@@ -92,16 +92,11 @@ nav::before,.marca::after{content:"";position:absolute;inset:-48px;z-index:-1;po
 background:var(--barra);
 backdrop-filter:url(#liquido) blur(1.5px) saturate(170%) brightness(1.1)}
 }
-/* Donde no se puede doblar el fondo: la misma gota, hecha con luz. Rojo de un lado y azul del otro, como un vidrio grueso. */
+/* Donde no se puede doblar el fondo: la receta de la cabecera de D'CASA. Poco desenfoque, mucho color y filos finos de luz. */
 @supports not (${SABE_DOBLAR}){
-nav,.marca{isolation:isolate;background:var(--barra-luz);-webkit-backdrop-filter:blur(16px) saturate(190%) brightness(1.12);backdrop-filter:blur(16px) saturate(190%) brightness(1.12);
-box-shadow:var(--gota),inset 9px 3px 13px -9px rgba(255,92,72,.62),inset -9px -3px 13px -9px rgba(74,160,255,.68),inset 0 5px 9px -7px rgba(255,255,255,.5)}
-nav::before,.marca::after{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none;
-background:linear-gradient(105deg,transparent 38%,rgba(255,120,90,.09) 44%,rgba(255,255,255,.17) 50%,rgba(90,190,255,.11) 56%,transparent 62%) 130% 0/280% 100% no-repeat;animation:reflejo 11s ease-in-out infinite alternate}
-nav ul,nav form{position:relative}
+nav,.marca{isolation:isolate;background:var(--barra-agua);-webkit-backdrop-filter:blur(3px) saturate(220%) brightness(1.08);backdrop-filter:blur(3px) saturate(220%) brightness(1.08);box-shadow:var(--filos)}
+.marca{-webkit-backdrop-filter:blur(16px) saturate(210%) brightness(1.08);backdrop-filter:blur(16px) saturate(210%) brightness(1.08)}
 }
-@keyframes reflejo{from{background-position:130% 0}to{background-position:-30% 0}}
-@media (prefers-reduced-motion:reduce){nav::before,.marca::after{animation:none}}
 @media (prefers-reduced-motion:reduce){@supports ${SABE_DOBLAR}{nav::before,.marca::after{backdrop-filter:url(#liquido-quieto) blur(1.5px) saturate(170%) brightness(1.1)}}}
 
 /* ---- Marco ---- */
@@ -424,33 +419,24 @@ main:has(.charla){padding-top:8px;padding-bottom:14px}
 @media (max-width:640px) and (max-height:440px){body:has(.charla) nav,.charla .gente,.charla .llamados:not([open]),.charla .salas{display:none}main:has(.charla){padding-top:4px;padding-bottom:4px}.charla{height:calc(100dvh - 10px)}}
 @media (min-width:641px) and (max-height:520px){.cabecera{padding-top:8px;padding-bottom:6px}main:has(.charla){padding-top:0;padding-bottom:6px}.charla{height:calc(100dvh - 66px);min-height:0;gap:5px}.charla .gente{display:none}.llamados[open]{max-height:60dvh}}
 /* Sin desenfoque disponible, o si la persona pide menos transparencia: superficies sólidas, mismo orden visual. */
-@supports not (${SABE_DOBLAR}){
-@media (max-width:640px){
-nav{background:var(--barra-agua);-webkit-backdrop-filter:blur(2.5px) saturate(190%);backdrop-filter:blur(2.5px) saturate(190%);overflow:clip;
-box-shadow:var(--gota),inset 12px 4px 16px -11px rgba(255,92,72,.8),inset -12px -4px 16px -11px rgba(74,160,255,.85),inset 0 7px 10px -8px rgba(255,255,255,.7),inset 0 -8px 12px -10px rgba(95,224,207,.5);
-animation:gota 9s ease-in-out infinite alternate}
-/* Corrientes de luz por dentro: solo se mueven, no se repintan. */
-nav::before,nav::after{content:"";position:absolute;z-index:-1;inset:auto;left:0;top:50%;width:190px;height:190px;margin:-95px 0 0 -95px;border-radius:50%;clip-path:none;pointer-events:none;background:radial-gradient(circle closest-side,rgba(140,235,225,.30),rgba(95,224,207,.12) 45%,transparent 96%) center/100% 100% no-repeat;animation:corriente 9s ease-in-out infinite alternate}
-nav::after{background:radial-gradient(circle closest-side,rgba(255,170,120,.26),rgba(120,150,255,.13) 50%,transparent 96%) center/100% 100% no-repeat;animation:corriente 13s ease-in-out infinite alternate-reverse}
-/* La pestaña donde estás: una gota dentro de la gota. */
-nav :is(a,button)[aria-current=page]{background:radial-gradient(120% 90% at 50% 0,rgba(255,255,255,.24),rgba(255,255,255,.05) 62%,rgba(255,140,66,.16));
-box-shadow:inset 0 9px 11px -9px rgba(255,255,255,.75),inset 7px 0 10px -8px rgba(255,92,72,.6),inset -7px 0 10px -8px rgba(74,160,255,.65),inset 0 -9px 12px -10px rgba(255,140,66,.8);animation:gotita 5.5s ease-in-out infinite alternate}
-.marca{animation:gotita 8s ease-in-out infinite alternate}
+@supports not (${SABE_DOBLAR}){@media (max-width:640px){
+/* La pestaña donde estás: la gota del menú de D'CASA. */
+nav :is(a,button)[aria-current=page]{background:var(--gota-menu);box-shadow:var(--filos-gota)}
+/* Lo que queda debajo de la barra y en sus dos esquinas de abajo se tapa con el fondo: la distorsión se ve solo dentro. */
+.cabecera::after{content:"";position:fixed;left:0;right:0;bottom:0;height:calc(40px + env(safe-area-inset-bottom,0px));pointer-events:none;
+background:radial-gradient(circle at 42px 0,transparent 29.5px,var(--fondo) 30px) 0 0/42px 30px no-repeat,radial-gradient(circle at 0 0,transparent 29.5px,var(--fondo) 30px) 100% 0/42px 30px no-repeat,linear-gradient(var(--fondo),var(--fondo)) 0 100%/100% calc(10.5px + env(safe-area-inset-bottom,0px)) no-repeat}
 }
-/* La refracción de verdad: aquí no se puede doblar el fondo, así que se dobla el propio texto al pasar por la barra. */
+/* La refracción: aquí no se puede doblar el fondo, así que se dobla el propio texto. Termina justo cuando toca el filo de arriba. */
 @media (max-width:640px) and (prefers-reduced-motion:no-preference){@supports (animation-timeline:view()){
-main:not(:has(.charla)) :is(h2,h3,p,li,summary):not(:has(p,li,h3,input,textarea,select)){animation:doblar linear both;animation-timeline:view();animation-range:cover 0px cover calc(92px + env(safe-area-inset-bottom,0px))}
+main:not(:has(.charla)) :is(h2,h3,p,li,summary):not(:has(p,li,h3,input,textarea,select)){animation:doblar linear both;animation-timeline:view();animation-range:cover calc(env(safe-area-inset-bottom,0px) - 12px) cover calc(80px + env(safe-area-inset-bottom,0px))}
 main{overflow-x:clip}
 }}
-@media (prefers-reduced-motion:reduce){nav,nav::before,nav::after,.marca,nav :is(a,button)[aria-current=page]{animation:none}}
+@media (max-width:640px) and (max-height:440px){body:has(.charla) .cabecera::after{display:none}}
 }
-@keyframes gota{0%{border-radius:30px 40px 28px 42px/32px 28px 40px 30px}50%{border-radius:42px 28px 40px 30px/28px 40px 30px 38px}100%{border-radius:30px 42px 36px 28px/40px 32px 28px 42px}}
-@keyframes gotita{0%{border-radius:28px 20px 26px 18px/26px 20px 28px 20px}50%{border-radius:18px 28px 20px 28px/22px 28px 18px 26px}100%{border-radius:26px 22px 18px 28px/18px 26px 24px 28px}}
-@keyframes corriente{0%{transform:translate(10px,14px) scale(1.1,.8)}35%{transform:translate(120px,-16px) scale(1.5,.7)}70%{transform:translate(240px,16px) scale(.9,1)}100%{transform:translate(360px,-10px) scale(1.4,.8)}}
-@keyframes doblar{0%{transform:translateY(4px) scaleY(1.1);text-shadow:-1px 0 rgba(255,70,55,.5),1px 0 rgba(60,150,255,.55)}
-24%{transform:translate(10px,3px) scale(1.05,1.55) skewX(18deg);text-shadow:-4px 0 rgba(255,70,55,.85),4px 0 rgba(60,150,255,.9)}
-50%{transform:translate(-9px,0) scale(1.06,1.7) skewX(-19deg);text-shadow:-5px 1px rgba(255,70,55,.85),5px -1px rgba(60,150,255,.9)}
-76%{transform:translate(6px,-2px) scale(1.02,1.3) skewX(11deg);text-shadow:-3px 0 rgba(255,70,55,.7),3px 0 rgba(60,150,255,.75)}100%{transform:none;text-shadow:0 0 transparent}}
+@keyframes doblar{0%{transform:translate(-5px,2px) scale(1.02,1.25) skewX(-10deg);text-shadow:-3px 0 rgba(255,70,55,.7),3px 0 rgba(60,150,255,.75)}
+34%{transform:translate(8px,2px) scale(1.04,1.5) skewX(17deg);text-shadow:-4px 0 rgba(255,70,55,.85),4px 0 rgba(60,150,255,.9)}
+66%{transform:translate(-7px,1px) scale(1.03,1.4) skewX(-15deg);text-shadow:-4px 1px rgba(255,70,55,.8),4px -1px rgba(60,150,255,.85)}
+88%{transform:translate(2px,1px) scale(1.01,1.1) skewX(5deg);text-shadow:-1.5px 0 rgba(255,70,55,.5),1.5px 0 rgba(60,150,255,.55)}100%{transform:none;text-shadow:0 0 transparent}}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.tarjeta,.filtros,.desliza,nav,.marca{background:var(--solido)}}
 @media (prefers-reduced-transparency:reduce){.tarjeta,.filtros,.desliza,nav,.marca{background:var(--solido);-webkit-backdrop-filter:none;backdrop-filter:none}nav::before,.marca::after{display:none}}
 `;

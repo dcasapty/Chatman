@@ -146,3 +146,7 @@ Las trampas ya pisadas en este repositorio, con su causa y su arreglo. Se agrega
   lleva corrientes de luz. Sin JavaScript, y no en el chat (tiene su propio desplazamiento).
 - **Para verlo como Safari sin un iPhone:** `apt-get install webkit2gtk-driver xvfb` trae el motor de verdad y se maneja por
   WebDriver. No guarda cookies `Secure` sin https: hace falta un intermediario local que ponga la sesión.
+- **Tercera vuelta:** la distorsión se veía también debajo de la barra, y los resplandores de color no se parecían a D'CASA.
+  Se copió su receta (`website_dcasa/static/src/scss/dcasa.scss`, `.o_main_nav::before`): 3 px de desenfoque, 220 % de color,
+  filos de luz de 1 px y la gota clara del menú. Lo de debajo se tapa con el fondo y el texto se endereza justo al tocar
+  el filo de arriba. En iPhone, D'CASA no ondula (su código lo enciende solo en Chromium): aquí sí, torciendo el texto.
