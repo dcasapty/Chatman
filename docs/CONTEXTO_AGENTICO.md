@@ -232,3 +232,30 @@ Las trampas ya pisadas en este repositorio, con su causa y su arreglo. Se agrega
 - **Aberración cromática muy leve** (pedido del dueño): el lente dobla tres veces, una por color (rojo +5 %, azul −5 %,
   `CROMA`), y los suma. Donde no dobla, los tres coinciden: solo se nota en las orillas. Costo medido a escala 3: 53 ms por
   cuadro contra 52 sin copia. La pestaña marcada volvió a naranja y los iconos a su trazo de siempre.
+- **Duodécima vuelta: seis agentes revisan la barra, cada uno por un lado** (rendimiento, casos límite, parecido con Instagram
+  medido cuadro a cuadro, y pruebas en un navegador de verdad). Lo que encontraron y quedó arreglado:
+  - **La transición entre páginas se tragaba los toques y atrasaba la página.** Con la página (`root`) y la barra dentro de la
+    transición, el primer dibujo tras tocar una pestaña pasaba de ~80 ms a ~200–260 ms, y durante ~0,3 s la barra era una FOTO:
+    un toque ahí no llegaba (0 de 5 a los 60 ms). Era buena parte del «se siente lento al cambiar». Arreglo: solo la cápsula
+    (`.pastilla`) tiene nombre de transición; `:root{view-transition-name:none}` y `::view-transition{pointer-events:none}`.
+    En WebKit `pointer-events:none` no basta por sí solo (medido): por eso además la transición dura 0,22 s y no lleva nada más.
+    Lección: una animación entre páginas no es gratis aunque «no use JavaScript»: el navegador congela lo que anima.
+  - **Páginas de más de 40000 px**: el tope de las animaciones dejaba la barra chica para siempre y la copia corrida. Ahora 400000.
+  - **Dos curvas, como iOS 26**: achicar es un resorte (0,52 s, se pasa un 3 %) y agrandar no rebota (0,34 s). Sin JavaScript:
+    `@container style(--e:1)` cambia la transición según a dónde va. Subir pide más impulso que bajar.
+  - **Medidas reales** (videos del dueño, 60 c/s): 346 × 60, a 22 de cada lado y del borde; achicada 0,84; tinte del color del
+    fondo; filo solo arriba y abajo; casi sin sombra; lente con franja fina y fuerza 92 (trae 31 pt en el borde, nada a 16).
+  - **La copia cuesta al pintarse, no al moverse**: lo caro eran las sombras de las tarjetas dentro de la copia y el tamaño
+    del filtro. Sin sombras y a un tercio (60/3 = 20, entero): de 10,7 a ~6 ms de trabajo por cuadro en la máquina de pruebas.
+  - **Pantallas que no son pestaña del celular** (Agentes, Versiones, Historial…) no marcaban ninguna: la cápsula no tenía de
+    dónde salir. Ahora marcan a su pestaña madre (`MADRE_EN_CELULAR`).
+  - Además: el foco con teclado ya no cae bajo la barra (`scroll-padding-bottom`), fotos redondas y registros con tope ya no
+    se salen en la copia, «Ajustes» no se corta entre 641 y 700 de ancho, aro de foco con la forma de la píldora.
+  - **Las pruebas ahora MIDEN, no solo leen**: `test/navegador/` levanta el panel sin Cloudflare (un servidor de Node sobre
+    `atender` con la base de prueba), abre Chromium y mide la barra por los dos caminos (el de Chromium y el del iPhone).
+    Corre con `npm run test:navegador` y en un trabajo propio del CI. Se comprobó rompiendo el código a propósito 23 veces:
+    22 las atrapó. Ojo: no intercepten la hoja de estilos con `page.route` (Chromium se salta a ratos la transición); el
+    disfraz va en `test/navegador/servidor.ts`.
+  - Sigue sin poder probarse aquí: un iPhone real, la app instalada (`display-mode:standalone`) y el motor de Safari en CI.
+  - Sin arreglar, a propósito: al volver atrás en el celular la lista vuelve arriba en Chromium (la hoja que baja no es el
+    documento); arreglarlo devolvería la barra a media pantalla del iPhone (octava vuelta).

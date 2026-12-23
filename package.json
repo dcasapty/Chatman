@@ -7,11 +7,13 @@
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:navegador": "vitest run --config vitest.navegador.config.ts"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261106.1",
     "@types/node": "^22.0.0",
+    "playwright": "1.63.0",
     "typescript": "^7.0.2",
     "vitest": "^5.0.5",
     "wrangler": "^4.158.0"

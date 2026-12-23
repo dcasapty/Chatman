@@ -25,3 +25,23 @@ jobs:
       - run: npm test
       - name: Pruebas del script de la ficha
         run: python3 -m unittest discover -s cliente -p 'test_*.py'
+
+  # La barra del celular, en un navegador de verdad: mide dónde cae, cómo se achica y que un toque no se pierda.
+  # Va en un trabajo aparte: corre a la vez que las pruebas rápidas y no las frena.
+  navegador:
+    name: La barra del celular, en un navegador de verdad
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # Solo el Chromium sin ventana y las bibliotecas del sistema que pide. La versión la fija package.json.
+      - name: Instalar Chromium
+        run: npx playwright install --with-deps --only-shell chromium
+      - run: npm run test:navegador
+        env:
+          CI: "true"

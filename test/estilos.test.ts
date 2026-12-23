@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { ALTO_BARRA, CROMA, ESTILOS, LENTES, RUTA_ESTILOS } from "../src/estilos";
+import { ALTO_BARRA, CROMA, FUERZA, ESTILOS, LENTES, RUTA_ESTILOS } from "../src/estilos";
 import { marco, sinReflejo } from "../src/paginas";
 
 it("a Safari y a Firefox, que dicen saber doblar el fondo y no lo hacen, no se les quita el desenfoque", () => {
@@ -18,34 +18,40 @@ it("en pantalla ancha la barra lleva el filtro de la cabecera de D'CASA, número
 });
 
 it("en el celular la barra lleva un lente: quieto en el centro, y arriba y abajo trae lo de adentro como un espejo", () => {
-  const [, entero, medio] = LENTES.match(/<filter[\s\S]*?<\/filter>/g)!;
-  // Dos franjas (verde lleno arriba: trae lo de más abajo; verde vacío abajo: trae lo de más arriba) sobre gris quieto.
-  for (const v of ['id="lente"', 'flood-color="rgb(128,128,128)"', 'flood-color="rgb(128,255,128)" y="0" height="6"', 'flood-color="rgb(128,0,128)" y="52" height="6"', 'stdDeviation="0 3" edgeMode="duplicate"', 'scale="34"', 'yChannelSelector="G"']) expect(entero).toContain(v);
-  // El del iPhone es el mismo dibujo a la mitad: la copia se calcula a la mitad de tamaño y se agranda.
-  for (const v of ['id="lente-medio"', 'y="0" height="3"', 'y="26" height="3"', 'stdDeviation="0 1.5" edgeMode="duplicate"', 'scale="17"']) expect(medio).toContain(v);
+  const [, entero, tercio] = LENTES.match(/<filter[\s\S]*?<\/filter>/g)!;
+  // Dos franjas finas (verde lleno arriba: trae lo de más abajo; verde vacío abajo: trae lo de más arriba) sobre gris quieto,
+  // con un desenfoque ancho: fuerte pegado al filo y nada a unos 16 puntos, que es la curva medida en el vidrio de iOS 26.
+  for (const v of ['id="lente"', 'flood-color="rgb(128,128,128)"', 'flood-color="rgb(128,255,128)" y="0" height="2"', 'flood-color="rgb(128,0,128)" y="58" height="2"', 'stdDeviation="0 6" edgeMode="duplicate"', 'scale="92"', 'yChannelSelector="G"']) expect(entero).toContain(v);
+  // El del iPhone es el mismo dibujo a un tercio: la copia se calcula a un tercio de tamaño y se agranda.
+  for (const v of ['id="lente-tercio"', 'y="0" height="0.667"', 'y="19.333" height="0.667"', 'stdDeviation="0 2" edgeMode="duplicate"', 'scale="30.667"']) expect(tercio).toContain(v);
   // Nada de ruido (era lo caro) ni de imágenes aparte (la política de contenido no las dejaría pasar).
-  for (const f of [entero, medio]) expect(f).not.toMatch(/feTurbulence|feImage/);
-  expect(ALTO_BARRA).toBe(58);
-  // Aberración cromática muy leve: el rojo se dobla un 5 % más y el azul un 5 % menos, así que solo se nota donde el lente dobla.
+  for (const f of [entero, tercio]) expect(f).not.toMatch(/feTurbulence|feImage/);
+  expect([ALTO_BARRA, FUERZA]).toEqual([60, 92]);
+  // Aberración cromática muy leve: el rojo se dobla un 3 % más y el azul un 3 % menos, así que solo se nota donde el lente dobla.
   expect(CROMA).toBeGreaterThan(0);
-  expect(CROMA).toBeLessThanOrEqual(0.08);
-  for (const v of ['scale="35.7"', 'scale="32.3"', '<feBlend in="rojo" in2="verde" mode="screen" result="rv"/><feBlend in="rv" in2="azul" mode="screen"/>']) expect(entero).toContain(v);
-  for (const v of ['scale="17.85"', 'scale="16.15"']) expect(medio).toContain(v);
+  expect(CROMA).toBeLessThanOrEqual(0.05);
+  for (const v of ['scale="94.76"', 'scale="89.24"', '<feBlend in="rojo" in2="verde" mode="screen" result="rv"/><feBlend in="rv" in2="azul" mode="screen"/>']) expect(entero).toContain(v);
   expect(entero.match(/<feDisplacementMap/g)).toHaveLength(3);
   expect(ESTILOS).toContain("backdrop-filter:url(#lente) blur(.7px) saturate(150%)");
-  expect(ESTILOS).toContain("filter:url(#lente-medio)}");
+  expect(ESTILOS).toContain("filter:url(#lente-tercio)}");
 });
 
-it("la barra es liviana: nada se mueve solo, las tarjetas no desenfocan un fondo liso y el lente se hace a la mitad", () => {
+it("la barra es liviana: nada se mueve solo, las tarjetas no desenfocan un fondo liso y el lente se hace a un tercio", () => {
   expect(ESTILOS).not.toContain("infinite");
   expect(LENTES).not.toContain("<animate");
   // Vidrio solo en la barra, el nombre y la capa del agua.
   for (const [, quien] of ESTILOS.matchAll(/([^{}]+)\{[^{}]*[^-]backdrop-filter:(?!none)[^{}]*\}/g)) expect(quien).toMatch(/nav|\.marca/);
-  expect(ESTILOS).toMatch(/\.reflejo-lente\{[^}]*transform:scale\(2\);will-change:transform\}/);
+  // A un tercio se filtra menos de la mitad de puntos que a la mitad (medido: 10,7 → 7,5 ms de trabajo por cuadro).
+  expect(ESTILOS).toMatch(/\.reflejo-lente\{[^}]*width:calc\(100%\/3\);height:20px;[^}]*transform:scale\(3\);will-change:transform\}/);
   // Una capa suelta dentro de la copia, o una ventana sin tope, hace que Safari pase el filtro por la página entera.
-  expect(ESTILOS).toMatch(/\.reflejo-ventana\{[^}]*height:58px;overflow:hidden/);
+  expect(ESTILOS).toMatch(/\.reflejo-ventana\{[^}]*height:60px;overflow:hidden;transform-origin:0 0;transform:scale\(calc\(1\/3\)\)\}/);
   expect(ESTILOS.match(/\.reflejo-hoja\{[^}]*\}/)![0]).not.toMatch(/position|transform/);
   expect(ESTILOS).toMatch(/\.reflejo-hoja \*\{position:static!important;transform:none!important;filter:none!important;opacity:1!important/);
+  // Las sombras de las tarjetas eran lo más caro de pintar en la copia, y bajo el vidrio no se distinguen.
+  expect(ESTILOS).toMatch(/\.reflejo-hoja \*\{[^}]*box-shadow:none!important;text-shadow:none!important\}/);
+  // Lo que la página recorta (una foto redonda, un registro con tope de alto) en la copia se saldría de su caja.
+  expect(ESTILOS).toContain("\n.reflejo-hoja .avatar img{visibility:hidden!important}");
+  expect(ESTILOS).toContain("\n.reflejo-hoja :is(.registro,.adjunto pre){color:transparent!important}");
 });
 
 it("la copia es solo dibujo: no se toca, no se lee, no repite nombres ni envía nada; y en el chat no va", () => {

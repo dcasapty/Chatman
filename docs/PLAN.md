@@ -590,6 +590,11 @@ naranja y los iconos a su trazo; la barra cae en el mismo sitio en todas las pan
 `100vh` ahí); al cambiar de pestaña la cápsula viaja de un icono al otro y la página se funde (View Transitions), el toque se
 nota al instante y la hoja de estilos ya no se vuelve a pedir.
 
+Tercera pasada (2026-12-23, seis agentes revisando por separado): medidas reales de la barra de Instagram (346 × 60, achicada
+0,84, dos curvas), lente más fuerte y más fino, transición en la que solo viaja la cápsula (la anterior se tragaba toques y
+atrasaba la página), copia más barata de pintar, pestaña madre marcada en las pantallas que no son pestaña, y **pruebas en un
+navegador de verdad** (`npm run test:navegador`, también en el CI) para que lo logrado no se rompa.
+
 Falta: verlo en el iPhone del dueño (aquí se probó con el motor de Safari de escritorio y con Chrome). Si cambiar de página
 sigue sintiéndose lento, lo siguiente es mandar primero el marco de la página y después su contenido, y leer la sesión y los
 datos de la pantalla en el mismo viaje.

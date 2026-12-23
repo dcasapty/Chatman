@@ -1,0 +1,276 @@
+/**
+ * Lo que corre DENTRO de la página (Playwright manda el texto de cada función al navegador). Por eso cada función se
+ * basta sola: no puede usar nada de fuera de sí misma, ni importar.
+ *
+ * El `tsconfig` del repositorio no trae los tipos del navegador (chocan con los del Worker), así que lo poco que se usa
+ * de la página se declara aquí, sin tipo.
+ */
+/* eslint-disable @typescript-eslint/no-explicit-any */
+declare const document: any;
+declare const window: any;
+declare const innerWidth: number;
+declare const innerHeight: number;
+declare function getComputedStyle(elemento: unknown, pseudo?: string): any;
+declare function requestAnimationFrame(hacer: (t: number) => void): number;
+
+export interface Caja {
+  x: number;
+  y: number;
+  ancho: number;
+  alto: number;
+}
+
+/** Las medidas de la barra, de su capa de agua y de la página, tal como quedaron dibujadas. */
+export function medir() {
+  const caja = (e: any): Caja | null => {
+    if (!e) return null;
+    const r = e.getBoundingClientRect();
+    return { x: r.x, y: r.y, ancho: r.width, alto: r.height };
+  };
+  const nav = document.querySelector("nav");
+  const agua = document.querySelector(".reflejo");
+  const hoja = document.querySelector("body>main");
+  const marca = document.querySelector("body>.cabecera .marca, body>header .marca");
+  const raiz = document.documentElement;
+  return {
+    ancho: innerWidth as number,
+    alto: innerHeight as number,
+    barra: caja(nav),
+    posicion: nav ? (getComputedStyle(nav).position as string) : "",
+    transform: nav ? (getComputedStyle(nav).transform as string) : "",
+    fondoDeLaBarra: nav ? (getComputedStyle(nav).backdropFilter as string) : "",
+    lenteDeLaBarra: nav ? (getComputedStyle(nav, "::before").backdropFilter as string) : "",
+    hayCopia: !!agua,
+    agua: agua && getComputedStyle(agua).display !== "none" ? caja(agua) : null,
+    sobraDeAncho: (raiz.scrollWidth - innerWidth) as number,
+    sobraDeAnchoEnLaHoja: (hoja.scrollWidth - hoja.clientWidth) as number,
+    documentoBaja: (raiz.scrollHeight - innerHeight) as number,
+    desbordeDelDocumento: [getComputedStyle(raiz).overflowY, getComputedStyle(document.body).overflowY] as string[],
+    hojaBaja: (hoja.scrollHeight - hoja.clientHeight) as number,
+    hojaAlto: hoja.clientHeight as number,
+    desbordeDeLaHoja: getComputedStyle(hoja).overflowY as string,
+    marcaALaVista: !!marca && getComputedStyle(marca).display !== "none",
+    alto_: getComputedStyle(raiz).getPropertyValue("--alto").trim() as string,
+    // Una animación sin fin obliga a redibujar la barra aunque nada se mueva (ya pasó: gota y onda).
+    animacionesSinFin: document.getAnimations().filter((a: any) => a.effect?.getComputedTiming().iterations === Infinity).length as number,
+    // Dos piezas con el mismo nombre de transición la anulan entera.
+    nombresDeTransicion: [...document.querySelectorAll("*")]
+      .filter((e: any) => e.getClientRects().length > 0)
+      .map((e: any) => getComputedStyle(e).viewTransitionName as string)
+      .filter((n: string) => n && n !== "none"),
+  };
+}
+
+/** Espera a que la barra deje de cambiar de tamaño (su transición dura menos de medio segundo) y dice su ancho. */
+export async function asentar(): Promise<number> {
+  const nav = document.querySelector("nav");
+  const cuadro = () => new Promise((listo) => requestAnimationFrame(listo));
+  const t0 = performance.now();
+  let quietos = 0;
+  let antes = -1;
+  while ((quietos < 12 || performance.now() - t0 < 250) && performance.now() - t0 < 5000) {
+    await cuadro();
+    const ancho = nav.getBoundingClientRect().width;
+    quietos = Math.abs(ancho - antes) < 0.01 ? quietos + 1 : 0;
+    antes = ancho;
+  }
+  return antes;
+}
+
+/**
+ * Mueve la página por fases y apunta el ancho de la barra EN CADA CUADRO. Una fase: `px` por paso (negativo = subir, 0 =
+ * quieta), un paso cada `cada` cuadros, durante al menos `ms` milisegundos. `px` puede ser una lista que se repite (para
+ * imitar un dedo que tiembla). Devuelve una serie de anchos por fase.
+ */
+export async function recorrer({ donde, fases }: { donde: string; fases: Array<{ px: number | number[]; ms: number; cada?: number }> }) {
+  const hoja = document.querySelector(donde);
+  const nav = document.querySelector("nav");
+  const agua = document.querySelector(".reflejo");
+  const cuadro = () => new Promise((listo) => requestAnimationFrame(listo));
+  const series: Array<{ anchos: number[]; bajado: number; centro: [number, number]; alto: number; aguaIgual: boolean }> = [];
+  for (const fase of fases) {
+    const anchos: number[] = [];
+    const pasos = Array.isArray(fase.px) ? fase.px : [fase.px];
+    const t0 = performance.now();
+    let aguaIgual = true;
+    for (let i = 0; performance.now() - t0 < fase.ms; i++) {
+      const px = pasos[Math.floor(i / (fase.cada ?? 1)) % pasos.length];
+      if (px && i % (fase.cada ?? 1) === 0) hoja.scrollBy(0, px);
+      await cuadro();
+      const r = nav.getBoundingClientRect();
+      anchos.push(r.width);
+      if (agua && getComputedStyle(agua).display !== "none") {
+        const a = agua.getBoundingClientRect();
+        if (Math.abs(a.width - r.width) > 0.5 || Math.abs(a.x - r.x) > 0.5 || Math.abs(a.y - r.y) > 0.5 || Math.abs(a.height - r.height) > 0.5) aguaIgual = false;
+      }
+    }
+    const r = nav.getBoundingClientRect();
+    series.push({ anchos, bajado: hoja.scrollTop, centro: [r.x + r.width / 2, r.y + r.height / 2], alto: r.height, aguaIgual });
+  }
+  return series;
+}
+
+/**
+ * Compara la copia de la página que va dentro de la píldora (el agua de Safari) con la página de verdad: cada pieza que
+ * pasa por detrás de la barra tiene que caer en el mismo sitio en las dos. Si la barra está achicada, la copia se mide
+ * deshaciendo esa escala (se achica desde el centro).
+ */
+export async function compararCopia(altura: number | "fin") {
+  const agua = document.querySelector(".reflejo");
+  const hoja = document.querySelector("body>main");
+  const copia = agua?.querySelector(".reflejo-hoja main");
+  if (!agua || !copia || getComputedStyle(agua).display === "none") return null;
+  // De un golpe a esa altura, y dos cuadros para que el navegador mueva la copia (la mueve él, con scroll()).
+  hoja.scrollTo(0, altura === "fin" ? hoja.scrollHeight : altura);
+  for (let i = 0; i < 3; i++) await new Promise((listo) => requestAnimationFrame(listo));
+  const enPagina = [...hoja.querySelectorAll("*")];
+  const enCopia = [...copia.querySelectorAll("*")];
+  const marco = agua.getBoundingClientRect();
+  const escala = marco.width / agua.offsetWidth;
+  const cx = marco.x + marco.width / 2;
+  const cy = marco.y + marco.height / 2;
+  const arriba = cy - agua.offsetHeight / 2;
+  const abajo = cy + agua.offsetHeight / 2;
+  let comparadas = 0;
+  let peor = 0;
+  let donde = "";
+  if (enPagina.length === enCopia.length) {
+    enPagina.forEach((pieza: any, i: number) => {
+      const p = pieza.getBoundingClientRect();
+      // Solo lo que se ve y pasa por detrás de la barra (lo de un desplegable cerrado no se ve en ninguna de las dos).
+      if (!p.width || !p.height || p.bottom <= arriba || p.top >= abajo || !pieza.checkVisibility()) return;
+      const c = enCopia[i].getBoundingClientRect();
+      const desvio = Math.max(Math.abs(cx + (c.x - cx) / escala - p.x), Math.abs(cy + (c.y - cy) / escala - p.y), Math.abs(c.width / escala - p.width), Math.abs(c.height / escala - p.height));
+      comparadas++;
+      if (desvio > peor) {
+        peor = desvio;
+        donde = `<${pieza.tagName.toLowerCase()} class="${pieza.className?.baseVal ?? pieza.className}"> «${(pieza.textContent ?? "").trim().slice(0, 40)}»`;
+      }
+    });
+  }
+  // Una capa propia dentro de la copia (posición, transform, opacidad…) hace que Safari pase el filtro por la página entera.
+  const conCapa = [...agua.querySelectorAll(".reflejo-hoja *")].filter((e: any) => {
+    const s = getComputedStyle(e);
+    return s.position !== "static" || s.transform !== "none" || s.filter !== "none" || s.opacity !== "1" || s.animationName !== "none" || (s.backdropFilter ?? "none") !== "none";
+  }).length;
+  return {
+    piezasEnPagina: enPagina.length as number,
+    piezasEnCopia: enCopia.length as number,
+    comparadas,
+    peor,
+    donde,
+    altoDeLaPagina: hoja.scrollHeight as number,
+    altoDeLaCopia: copia.offsetHeight as number,
+    bajado: hoja.scrollTop as number,
+    escala: escala as number,
+    conCapa,
+    filtro: getComputedStyle(agua.querySelector(".reflejo-agua")).filter as string,
+    hayLente: !!document.querySelector("#lente-tercio"),
+    inerte: agua.hasAttribute("inert") && agua.getAttribute("aria-hidden") === "true",
+  };
+}
+
+/** Las pestañas de la barra, como las ve y las toca una persona. */
+export function pestanas() {
+  const nav = document.querySelector("nav");
+  const caja = (e: any): Caja => {
+    const r = e.getBoundingClientRect();
+    return { x: r.x, y: r.y, ancho: r.width, alto: r.height };
+  };
+  // Un color de referencia: lo que el navegador entiende por «naranja» en este tema.
+  const muestra = document.createElement("i");
+  muestra.style.color = "var(--naranja)";
+  nav.append(muestra);
+  const naranja = getComputedStyle(muestra).color as string;
+  muestra.remove();
+  const filas = [...nav.querySelectorAll("li")].filter((li: any) => getComputedStyle(li).display !== "none");
+  return {
+    naranja,
+    capsulas: [...document.querySelectorAll(".pastilla")].filter((e: any) => e.getClientRects().length > 0).map(caja),
+    lista: filas.map((li: any) => {
+      const enlace = li.querySelector("a,button");
+      const nombre = enlace.querySelector("span");
+      const icono = enlace.querySelector("svg");
+      return {
+        nombre: (nombre?.textContent ?? "") as string,
+        marcada: enlace.getAttribute("aria-current") === "page",
+        caja: caja(enlace),
+        nombreALaVista: caja(nombre),
+        icono: caja(icono),
+        trazo: getComputedStyle(icono).strokeWidth as string,
+        color: getComputedStyle(enlace).color as string,
+        toque: getComputedStyle(enlace, "::before").backgroundColor as string,
+      };
+    }),
+  };
+}
+
+/** Se pone antes de cargar cada página: apunta si el navegador hizo la transición entre páginas y qué piezas movió. */
+export function vigilarTransicion() {
+  window.addEventListener("pagereveal", (suceso: any) => {
+    const t = suceso.viewTransition;
+    const nota: any = { hay: !!t, lista: false, fin: false, error: "", piezas: [] };
+    window.__transicion = nota;
+    if (!t) return;
+    t.ready.then(
+      () => {
+        nota.lista = true;
+        nota.piezas = document
+          .getAnimations()
+          .filter((a: any) => String(a.effect?.pseudoElement ?? "").startsWith("::view-transition"))
+          .map((a: any) => ({ pieza: a.effect.pseudoElement, dura: a.effect.getComputedTiming().duration, desde: String(a.effect.getKeyframes()[0]?.transform ?? "") }));
+      },
+      (error: unknown) => (nota.error = String(error)),
+    );
+    t.finished.then(
+      () => (nota.fin = true),
+      (error: unknown) => (nota.error = String(error)),
+    );
+  });
+}
+
+/** Baja la página hasta el final y dice dónde termina lo último que se ve (y si el documento se movió). */
+export function bajarAlFinal() {
+  const hoja = document.querySelector("body>main");
+  hoja.scrollTo(0, hoja.scrollHeight);
+  const ultimo = [...hoja.children].filter((e: any) => e.getBoundingClientRect().height > 0).at(-1) as any;
+  return { finDeLoUltimo: ultimo.getBoundingClientRect().bottom as number, bajado: hoja.scrollTop as number, documento: [window.scrollY, document.documentElement.scrollTop, document.body.scrollTop] as number[] };
+}
+
+/** Pone la página en una altura (o al final) de un golpe, como cuando se suelta un deslizamiento largo. */
+export function ponerEn(altura: number | "fin") {
+  const hoja = document.querySelector("body>main");
+  hoja.scrollTo(0, altura === "fin" ? hoja.scrollHeight : altura);
+  return hoja.scrollTop as number;
+}
+
+/** El chat: dónde termina la caja de escribir y cuánto se puede subir en la ventana de mensajes. */
+export function medirChat() {
+  const ventana = document.querySelector(".charla .ventana");
+  const caja = document.querySelector(".charla .linea-de-escribir") ?? document.querySelector(".charla");
+  return { finDeLaCaja: caja.getBoundingClientRect().bottom as number, sube: (ventana.scrollHeight - ventana.clientHeight) as number };
+}
+
+/** Lo que la barra hereda del ritmo: `--p` sigue los píxeles bajados; debajo de la barra la herencia se corta. */
+export function ritmo() {
+  const nav = document.querySelector("nav");
+  const hoja = document.querySelector("body>main");
+  const copia = document.querySelector(".reflejo-hoja");
+  return {
+    bajado: hoja.scrollTop as number,
+    p: Number(getComputedStyle(nav).getPropertyValue("--p")),
+    pDentro: Number(getComputedStyle(nav.querySelector("ul")).getPropertyValue("--p")),
+    margenDeLaCopia: copia ? parseFloat(getComputedStyle(copia).marginTop) : null,
+  };
+}
+
+/** Para esperar sin dormir: ¿ya bajó la hoja (o el documento, en pantalla ancha) más de `minimo`? */
+export function yaBajo({ quien, minimo }: { quien: "hoja" | "documento"; minimo: number }): boolean {
+  return (quien === "hoja" ? document.querySelector("body>main").scrollTop : window.scrollY) > minimo;
+}
+
+/** Para esperar sin dormir: la página nueva ya se mostró y su transición (si la hubo) terminó. Devuelve la nota. */
+export function transicionTerminada() {
+  const nota = window.__transicion;
+  return nota && (nota.fin || nota.error || !nota.hay) ? (nota as { hay: boolean; lista: boolean; fin: boolean; error: string; piezas: Array<{ pieza: string; dura: number; desde: string }> }) : null;
+}

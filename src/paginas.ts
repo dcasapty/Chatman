@@ -123,6 +123,10 @@ function reflejo(cuerpo: string): string {
   return `<div class="reflejo-marco">${RITMO}<div class="reflejo" aria-hidden="true" inert><div class="reflejo-lente"><div class="reflejo-agua"><div class="reflejo-ventana"><div class="reflejo-hoja"><header class="cabecera"><span class="marca">Chatman</span></header><main>${dibujo}</main></div></div></div></div></div>${FIN_RITMO}</div><!--fin-reflejo-->`;
 }
 
+/** En el celular la barra tiene cinco pestañas. Una pantalla que no es ninguna de ellas marca a la que la contiene. */
+export const MADRE_EN_CELULAR: Record<string, string> = { "/agentes": "/ajustes", "/sistemas": "/ajustes", "/matriz": "/", "/diferencias": "/", "/versiones": "/" };
+const PASTILLA = '<i class="pastilla"></i>';
+
 export function marco(titulo: string, actual: string, cuerpo: string, conMenu = true): string {
   const entradas: Array<[ruta: string, nombre: string, dibujo: string, clase: string]> = [
     ["/", "Inicio", "inicio", ""],
@@ -134,9 +138,15 @@ export function marco(titulo: string, actual: string, cuerpo: string, conMenu = 
     ["/versiones", "Versiones", "versiones", "solo-ancho"],
     ["/ajustes", "Ajustes", "ajustes", ""],
   ];
+  const madre = MADRE_EN_CELULAR[actual] ?? "";
   const menu = conMenu
     ? `${RITMO}<nav aria-label="Principal"><ul>${entradas
-        .map(([ruta, nombre, dibujo, clase]) => `<li${clase ? ` class="${clase}"` : ""}><a href="${ruta}"${ruta === actual ? ' aria-current="page"><i class="pastilla"></i' : ""}>${icono(dibujo)}<span>${nombre}</span></a></li>`)
+        .map(([ruta, nombre, dibujo, clase]) => {
+          // La cápsula va una sola vez: en la pestaña de la página o, si la página no es pestaña del celular, en su madre.
+          const atributos = ruta === actual ? ' aria-current="page"' : ruta === madre ? ' class="rama"' : "";
+          const capsula = ruta === madre || (ruta === actual && !madre) ? PASTILLA : "";
+          return `<li${clase ? ` class="${clase}"` : ""}><a href="${ruta}"${atributos}>${capsula}${icono(dibujo)}<span>${nombre}</span></a></li>`;
+        })
         .join("")}</ul>${HUECO_DE_PERSONA}</nav>${FIN_RITMO}`
     : "";
   return `<!doctype html>

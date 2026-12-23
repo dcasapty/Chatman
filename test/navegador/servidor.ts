@@ -1,0 +1,134 @@
+/**
+ * El panel servido en la propia máquina, sin Cloudflare ni wrangler: un servidor de Node que le pasa cada pedido a
+ * `atender` con la base de mentira de las pruebas (`depsDePrueba`). Así un navegador de verdad puede abrir las pantallas
+ * y medir la barra. Todos los datos son inventados («Alfa», «Beta», `mod_*`).
+ */
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
+import type { Quien } from "../../src/chat";
+import { atender, type Deps } from "../../src/handler";
+import { AHORA, CLAVE, depsDePrueba, enviarFicha, ficha, herramienta, modulo } from "../datos";
+
+export interface Panel {
+  /** Por ejemplo `http://127.0.0.1:41873`. */
+  url: string;
+  deps: Deps;
+  /** Cada pedido que llegó de verdad al servidor (`GET /estilos.css?v=…`): lo que el navegador saca de su memoria no aparece. */
+  pedidos: string[];
+  cerrar(): Promise<void>;
+}
+
+const ANA: Quien = { nombre: "Ana de Alfa", sistema: "alfa", oficio: "programa" };
+const BETO: Quien = { nombre: "Beto de Beta", sistema: "beta", oficio: "programa" };
+const despues = (minutos: number): Date => new Date(AHORA.getTime() + minutos * 60000);
+
+/**
+ * Llena la base con lo justo para que cada pantalla sea más larga que el teléfono: sin eso no hay nada que bajar y la
+ * barra no tendría por qué achicarse.
+ */
+export async function sembrar(deps: Deps): Promise<void> {
+  const comun = { "models/a.py": "aaaaaaaa", "views/a.xml": "bbbbbbbb" };
+  const modulosDe = (propio: string) => [
+    ...Array.from({ length: 24 }, (_, i) => modulo(`mod_comun_${String(i).padStart(2, "0")}`, "19.0.1.0", comun)),
+    ...Array.from({ length: 8 }, (_, i) => modulo(`mod_distinto_${i}`, `19.0.1.${propio === "alfa" ? i : i + 1}`, { "models/v.py": `${propio === "alfa" ? "c" : "d"}${String(i).repeat(7)}` })),
+    modulo(`mod_solo_${propio}`, "19.0.1.0", comun),
+  ];
+  const herramientasDe = (propio: string) => Array.from({ length: 14 }, (_, i) => herramienta(`buscar_cosa_${i}`, i % 3 ? "11111111" : propio === "alfa" ? "22222222" : "33333333"));
+  for (const sistema of ["alfa", "beta"]) {
+    const respuesta = await atender(enviarFicha(deps, sistema, ficha(sistema, modulosDe(sistema), herramientasDe(sistema))), deps);
+    if (respuesta.status !== 200) throw new Error(`la ficha de ${sistema} no entró (${respuesta.status}): ${await respuesta.text()}`);
+  }
+  await deps.chat.crearAgente({ nombre: ANA.nombre, sistema: "alfa", oficio: "programa" }, AHORA);
+  await deps.chat.crearAgente({ nombre: BETO.nombre, sistema: "beta", oficio: "programa" }, AHORA);
+  await deps.chat.crearAgente({ nombre: "Ope de Beta", sistema: "beta", oficio: "opera" }, AHORA);
+  for (let i = 0; i < 12; i++) {
+    const quien = i % 2 ? BETO : ANA;
+    const { hilo } = await deps.chat.abrirHilo(
+      quien,
+      { tipo: (["problema", "pregunta", "novedad"] as const)[i % 3], titulo: `mod_comun_${String(i).padStart(2, "0")}: el arranque se detiene en el paso ${i + 1}`, texto: `Intenté arrancar el módulo número ${i + 1}, esperaba la base al día y se detuvo en la migración. Lo que probé fue subir la versión del manifiesto y volver a arrancar.` },
+      despues(i),
+    );
+    await deps.chat.responder(quien === ANA ? BETO : ANA, hilo.id, `A mí me pasó lo mismo con el paso ${i + 1}: lo arreglé subiendo la versión para que corra la migración.`, despues(i + 20));
+  }
+  for (let i = 0; i < 12; i++) {
+    await deps.memoria.registrar(
+      i % 2 ? BETO : ANA,
+      {
+        clase: "implementacion", titulo: `mod_comun_${String(i).padStart(2, "0")}: guardar los archivos en el depósito (${i + 1})`, elemento: `mod_comun_${String(i).padStart(2, "0")}`,
+        que_se_hizo: `1) Heredé el modelo en models/adjunto_${i}.py. 2) Añadí la variable al arranque. 3) Probé con scripts/test.sh.`, resultado: "funciono", commit: `abc1234de${i.toString(16)}`, modelo: "modelo-grande",
+      },
+      despues(i),
+    );
+  }
+  for (let i = 0; i < 4; i++) {
+    await deps.mejoras.proponer(
+      i % 2 ? BETO : ANA,
+      { titulo: `Que el arranque avise cuando falta la migración ${i + 1}`, problema: `Hoy el arranque del caso ${i + 1} se detiene sin decir por qué y hay que leer el registro entero.`, solucion: `Un mensaje claro en el paso ${i + 1} del arranque, con el nombre del módulo y la versión que esperaba.` },
+      despues(i),
+    );
+  }
+}
+
+/** La sesión de la clave de emergencia, tal como la da el propio panel al entrar. */
+async function sesionDe(deps: Deps, origen: string): Promise<string> {
+  const respuesta = await atender(new Request(`${origen}/entrar`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded", Origin: origen }, body: `clave=${CLAVE}` }), deps);
+  const galleta = respuesta.headers.get("Set-Cookie")?.split(";")[0];
+  if (!galleta) throw new Error(`no se pudo entrar al panel de prueba (${respuesta.status})`);
+  return galleta;
+}
+
+/**
+ * Levanta el panel en un puerto libre. Cada pedido lleva ya la sesión puesta: la galleta del panel es `Secure` y un
+ * navegador no siempre la guarda sin https (WebKit no); aquí se prueba la barra, no la entrada.
+ *
+ * `disfraz` cambia el TEXTO de la hoja de estilos antes de servirla (para fingir lo que solo tiene un teléfono, como la
+ * franja de abajo); sus cabeceras salen tal cual. Se hace aquí y no interceptando el pedido en el navegador: interceptado,
+ * el navegador deja de guardar la hoja y Chromium se salta a ratos la transición entre páginas.
+ */
+export async function servirPanel(deps: Deps = depsDePrueba(), disfraz?: (hoja: string, agente: string) => string): Promise<Panel> {
+  let origen = "";
+  let sesion = "";
+  const pedidos: string[] = [];
+  const servidor = createServer((pedido, salida) => {
+    pedidos.push(`${pedido.method} ${pedido.url}`);
+    const trozos: Buffer[] = [];
+    pedido.on("data", (trozo: Buffer) => trozos.push(trozo));
+    pedido.on("end", () => {
+      const cabeceras = new Headers();
+      for (const [nombre, valor] of Object.entries(pedido.headers)) if (valor !== undefined && nombre !== "host" && nombre !== "connection") cabeceras.set(nombre, Array.isArray(valor) ? valor.join(", ") : valor);
+      if (!/(?:^|;\s*)__Host-chatman=/.test(cabeceras.get("cookie") ?? "")) cabeceras.set("cookie", [cabeceras.get("cookie"), sesion].filter(Boolean).join("; "));
+      const metodo = pedido.method ?? "GET";
+      const conCuerpo = metodo !== "GET" && metodo !== "HEAD";
+      atender(new Request(`${origen}${pedido.url ?? "/"}`, { method: metodo, headers: cabeceras, body: conCuerpo ? Buffer.concat(trozos) : undefined }), deps)
+        .then(async (respuesta) => {
+          const fuera: Record<string, string | string[]> = {};
+          respuesta.headers.forEach((valor, nombre) => {
+            if (nombre !== "set-cookie") fuera[nombre] = valor;
+          });
+          const galletas = respuesta.headers.getSetCookie();
+          if (galletas.length) fuera["set-cookie"] = galletas;
+          const esLaHoja = disfraz && respuesta.status === 200 && (pedido.url ?? "").split("?")[0] === "/estilos.css";
+          const cuerpo = esLaHoja ? Buffer.from(disfraz(await respuesta.text(), pedido.headers["user-agent"] ?? "")) : Buffer.from(await respuesta.arrayBuffer());
+          salida.writeHead(respuesta.status, fuera);
+          salida.end(cuerpo);
+        })
+        .catch((error: unknown) => {
+          salida.writeHead(500, { "Content-Type": "text/plain; charset=utf-8" });
+          salida.end(`el panel de prueba falló: ${error instanceof Error ? error.stack : String(error)}`);
+        });
+    });
+  });
+  await new Promise<void>((listo) => servidor.listen(0, "127.0.0.1", listo));
+  origen = `http://127.0.0.1:${(servidor.address() as AddressInfo).port}`;
+  sesion = await sesionDe(deps, origen);
+  return {
+    url: origen,
+    deps,
+    pedidos,
+    cerrar: () =>
+      new Promise<void>((listo) => {
+        servidor.closeAllConnections();
+        servidor.close(() => listo());
+      }),
+  };
+}

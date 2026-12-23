@@ -1,0 +1,471 @@
+/**
+ * La barra del celular, probada en un navegador de verdad (`npm run test:navegador`).
+ *
+ * `test/barra.test.ts` comprueba que las reglas están ESCRITAS; esto comprueba que la barra se PORTA como quedó: dónde
+ * cae, cuánto mide, cuándo se achica, que su agua calza con la página y que la cápsula viaja al cambiar de pestaña. Cada
+ * prueba viene de una vuelta contada en docs/CONTEXTO_AGENTICO.md («El líquido no salía en el iPhone» en adelante).
+ * Si una falla, no se «arregla la prueba»: se revisa la barra.
+ *
+ * El panel se sirve aquí mismo (`servidor.ts`), sin Cloudflare. Chromium recorre los dos caminos de la hoja de estilos:
+ * el suyo, y el del iPhone (se presenta como iPhone para que le llegue la copia de la página, y a ese se le sirve la hoja
+ * con la pregunta `@supports` que aparta a Safari cambiada). Con `NAVEGADOR=webkit` corre en el WebKit de Playwright, que
+ * toma ese camino solo. La franja de abajo del iPhone (34) se finge en la hoja: ningún navegador de escritorio la tiene.
+ */
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { chromium, webkit, type Browser, type BrowserContext, type Page } from "playwright";
+import { ESTILOS, RUTA_ESTILOS } from "../../src/estilos";
+import { depsDePrueba } from "../datos";
+import { asentar, bajarAlFinal, compararCopia, medir, medirChat, pestanas, ponerEn, recorrer, ritmo, transicionTerminada, vigilarTransicion, yaBajo, type Caja } from "./en_pagina";
+import { sembrar, servirPanel, type Panel } from "./servidor";
+
+type Camino = "chromium" | "iphone";
+const MOTOR = process.env.NAVEGADOR === "webkit" ? "webkit" : "chromium";
+const CAMINOS: Camino[] = MOTOR === "webkit" ? ["iphone"] : ["chromium", "iphone"];
+const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1";
+
+/** Un iPhone de 390 de ancho con su franja de abajo de 34: las medidas salieron de ahí (décima vuelta). */
+const ANCHO = 390;
+const ALTO = 844;
+const FRANJA = 34;
+const BARRA: Caja = { x: 22, y: ALTO - 22 - 60, ancho: 346, alto: 60 };
+const CHICA = 0.84;
+
+const PESTANAS: Array<[ruta: string, nombre: string]> = [["/", "Inicio"], ["/chat", "Chat"], ["/memoria", "Memoria"], ["/mejoras", "Mejoras"], ["/ajustes", "Ajustes"]];
+const OTRAS = ["/agentes", "/matriz", "/versiones", "/sistemas", "/historial", "/temas", "/diferencias", "/incidentes", "/control", "/avisos", "/chat/hilo?id=1", "/memoria/leccion?id=1", "/elemento?tipo=modulo&nombre=mod_comun_00"];
+const TODAS = [...PESTANAS.map(([ruta]) => ruta), ...OTRAS];
+/** En el chat nada pasa por debajo de la barra: no lleva copia, no baja la hoja y la barra no se achica. */
+const CON_CHARLA = ["/chat"];
+/** Pantallas largas con los datos sembrados: aquí sí hay qué bajar. */
+const LARGAS = ["/", "/memoria", "/mejoras", "/ajustes", "/agentes", "/matriz", "/versiones", "/sistemas", "/temas", "/chat/hilo?id=1"];
+
+let panel: Panel;
+let navegador: Browser;
+const abiertos: BrowserContext[] = [];
+
+/** La hoja de estilos como la vería un teléfono: con su franja de abajo y, para quien dice ser iPhone en Chromium, por el camino de Safari. */
+function disfrazar(hoja: string, agente: string): string {
+  const cambiar = (texto: string, de: string | RegExp, a: string): string => {
+    if (typeof de === "string" ? !texto.includes(de) : !de.test(texto)) throw new Error(`La hoja de estilos ya no dice «${de}»: hay que poner al día el disfraz de test/navegador/barra.navegador.ts.`);
+    return texto.replaceAll(de, a);
+  };
+  const conFranja = cambiar(hoja, /env\(safe-area-inset-bottom(?:,0px)?\)/g, `${FRANJA}px`);
+  return agente.includes("iPhone") && MOTOR === "chromium" ? cambiar(conFranja, "(not (font:-apple-system-body))", "(not (color:red))") : conFranja;
+}
+
+interface Perfil {
+  camino: Camino;
+  ancho: number;
+  alto: number;
+  menosMovimiento: boolean;
+}
+
+async function abrir(cambios: Partial<Perfil> = {}): Promise<Page> {
+  const perfil: Perfil = { camino: "chromium", ancho: ANCHO, alto: ALTO, menosMovimiento: false, ...cambios };
+  const contexto = await navegador.newContext({
+    viewport: { width: perfil.ancho, height: perfil.alto },
+    deviceScaleFactor: 1,
+    colorScheme: "dark",
+    reducedMotion: perfil.menosMovimiento ? "reduce" : "no-preference",
+    ...(perfil.camino === "iphone" ? { userAgent: IPHONE } : {}),
+  });
+  abiertos.push(contexto);
+  await contexto.addInitScript(vigilarTransicion);
+  return contexto.newPage();
+}
+
+async function ir(pagina: Page, ruta: string): Promise<void> {
+  const respuesta = await pagina.goto(`${panel.url}${ruta}`, { waitUntil: "load" });
+  expect(respuesta?.status(), `${ruta} no abrió`).toBe(200);
+}
+
+const cerca = (valor: number, esperado: number, margen: number, que: string): void => expect(Math.abs(valor - esperado), `${que}: salió ${valor} y se esperaba ${esperado} (±${margen})`).toBeLessThanOrEqual(margen);
+function cajaCerca(caja: Caja | null, esperada: Caja, que: string, margen = 0.25): void {
+  expect(caja, `${que}: no está`).not.toBeNull();
+  for (const lado of ["x", "y", "ancho", "alto"] as const) cerca(caja![lado], esperada[lado], margen, `${que}, ${lado}`);
+}
+
+/** Cuántas veces una serie cambia de sentido (de crecer a achicarse o al revés), sin contar el ruido menor que `ruido`. */
+function vueltas(serie: readonly number[], ruido = 0.2): number {
+  let sentido = 0;
+  let cuenta = 0;
+  let ancla = serie[0];
+  for (const valor of serie) {
+    if (Math.abs(valor - ancla) < ruido) continue;
+    const ahora = Math.sign(valor - ancla);
+    if (sentido && ahora !== sentido) cuenta++;
+    sentido = ahora;
+    ancla = valor;
+  }
+  return cuenta;
+}
+const todos = (serie: readonly number[], esperado: number, margen: number, que: string): void => {
+  const peor = serie.reduce((a, b) => (Math.abs(b - esperado) > Math.abs(a - esperado) ? b : a), esperado);
+  cerca(peor, esperado, margen, `${que} (${serie.length} cuadros)`);
+};
+
+beforeAll(async () => {
+  const deps = depsDePrueba();
+  await sembrar(deps);
+  // Si la hoja cambió y el disfraz ya no le calza, que se sepa aquí y no como veinte medidas raras.
+  for (const agente of ["", IPHONE]) disfrazar(ESTILOS, agente);
+  panel = await servirPanel(deps, disfrazar);
+  navegador = await (MOTOR === "webkit" ? webkit : chromium).launch();
+});
+afterEach(async () => {
+  await Promise.all(abiertos.splice(0).map((contexto) => contexto.close()));
+});
+afterAll(async () => {
+  await navegador?.close();
+  await panel?.cerrar();
+});
+
+describe.each(CAMINOS)("la barra del celular (camino de %s)", (camino) => {
+  it("mide 346 × 60, a 22 de cada lado y a 22 del borde, y cae igual en todas las pantallas, chat incluido", async () => {
+    const pagina = await abrir({ camino });
+    for (const ruta of TODAS) {
+      await ir(pagina, ruta);
+      const m = await pagina.evaluate(medir);
+      const donde = `${ruta} [${camino}]`;
+      expect([m.ancho, m.alto]).toEqual([ANCHO, ALTO]);
+      // Undécima vuelta: «el icono de chat deja la barra donde debe; los demás la suben».
+      cajaCerca(m.barra, BARRA, `la barra en ${donde}`);
+      expect(m.posicion, donde).toBe("fixed");
+      expect(m.sobraDeAncho, `${donde}: el documento se sale de ancho`).toBeLessThanOrEqual(0);
+      expect(m.sobraDeAnchoEnLaHoja, `${donde}: la página se sale de ancho`).toBeLessThanOrEqual(0);
+      expect(m.marcaALaVista, `${donde}: en el celular no va el nombre arriba`).toBe(false);
+      expect(m.animacionesSinFin, `${donde}: hay una animación sin fin`).toBe(0);
+      expect([...new Set(m.nombresDeTransicion)].sort(), `${donde}: nombres de transición repetidos`).toEqual([...m.nombresDeTransicion].sort());
+      if (camino === "iphone" && !CON_CHARLA.includes(ruta)) {
+        // El agua es una capa aparte con la copia de la página: mismo sitio y mismo tamaño que la barra.
+        cajaCerca(m.agua, m.barra!, `el agua en ${donde}`, 0.05);
+        expect(m.fondoDeLaBarra, `${donde}: con la copia, la barra no desenfoca el fondo`).toBe("none");
+      } else if (camino === "iphone") {
+        expect(m.hayCopia, `${donde}: el chat no lleva copia`).toBe(false);
+        expect(m.fondoDeLaBarra, donde).toContain("blur(");
+      } else {
+        // A quien no es un iPhone no se le manda la copia (sexta vuelta), y Chromium dobla el fondo con el lente.
+        expect(m.hayCopia, `${donde}: la copia solo va al iPhone`).toBe(false);
+        expect(m.lenteDeLaBarra, donde).toContain("#lente");
+      }
+      // Duodécima vuelta: en la transición entre páginas solo entra la cápsula. La barra y el agua, con nombre propio, se
+      // volvían una foto durante el cambio y no recibían toques.
+      expect(m.nombresDeTransicion.filter((n) => n !== "pestana"), `${donde}: solo la cápsula tiene nombre de transición`).toEqual([]);
+    }
+  });
+
+  it("baja la hoja y no el documento, y lo último de cada página queda por encima de la barra", async () => {
+    const pagina = await abrir({ camino });
+    for (const ruta of LARGAS) {
+      await ir(pagina, ruta);
+      const m = await pagina.evaluate(medir);
+      const donde = `${ruta} [${camino}]`;
+      // Octava vuelta: con el documento quieto, el iPhone no deja la barra a media pantalla.
+      expect(m.documentoBaja, `${donde}: el documento no puede bajar`).toBe(0);
+      expect(m.desbordeDelDocumento, donde).toEqual(["hidden", "hidden"]);
+      expect(m.desbordeDeLaHoja, donde).toBe("auto");
+      expect(m.hojaAlto, `${donde}: la hoja mide la pantalla`).toBe(ALTO);
+      expect(m.hojaBaja, `${donde}: con los datos sembrados esta pantalla tiene que ser larga`).toBeGreaterThan(300);
+      // La rueda (o el dedo) mueve la hoja; el documento se queda donde está.
+      await pagina.mouse.move(ANCHO / 2, 300);
+      await pagina.mouse.wheel(0, 400);
+      await pagina.waitForFunction(yaBajo, { quien: "hoja" as const, minimo: 100 });
+      const fin = await pagina.evaluate(bajarAlFinal);
+      expect(fin.documento, `${donde}: el documento se movió`).toEqual([0, 0, 0]);
+      expect(fin.bajado, donde).toBe(m.hojaBaja);
+      expect(fin.finDeLoUltimo, `${donde}: lo último queda tapado por la barra`).toBeLessThanOrEqual(BARRA.y);
+    }
+    // En el chat la caja de escribir nunca queda bajo el menú.
+    await ir(pagina, "/chat");
+    expect((await pagina.evaluate(medirChat)).finDeLaCaja).toBeLessThanOrEqual(BARRA.y);
+  });
+
+  it("al bajar se achica al 84 % desde su centro, se queda así al parar y vuelve al subir, sin esperar a llegar arriba", async () => {
+    const pagina = await abrir({ camino });
+    await ir(pagina, "/memoria");
+    cerca(await pagina.evaluate(asentar), BARRA.ancho, 0.25, "la barra al abrir");
+    const [bajando, frenando, parada, subiendo, deVuelta] = await pagina.evaluate(recorrer, {
+      donde: "body>main",
+      fases: [{ px: 7, ms: 800 }, { px: 0, ms: 400 }, { px: 0, ms: 1200 }, { px: -7, ms: 400 }, { px: 0, ms: 700 }],
+    });
+    const chica = BARRA.ancho * CHICA;
+    // Bajar: de 346 a 291 de una sola pasada (la transición rebota un pelo al llegar: una vuelta, no más).
+    expect(vueltas([...bajando.anchos, ...frenando.anchos]), `al bajar el tamaño va y viene: ${bajando.anchos.map((a) => a.toFixed(1)).join(" ")}`).toBeLessThanOrEqual(1);
+    expect(Math.min(...bajando.anchos, ...frenando.anchos), "se achica de más").toBeGreaterThanOrEqual(chica - 3);
+    cerca(frenando.anchos.at(-1)!, chica, 0.3, "recién parada");
+    // Parada sigue chica (novena y décima vuelta: no vuelve sola al soltar), y se achicó desde el centro.
+    todos(parada.anchos, chica, 0.3, "parada más de un segundo");
+    cerca(parada.centro[0], BARRA.x + BARRA.ancho / 2, 0.3, "el centro, a lo ancho");
+    cerca(parada.centro[1], BARRA.y + BARRA.alto / 2, 0.3, "el centro, a lo alto");
+    cerca(parada.alto, BARRA.alto * CHICA, 0.3, "el alto de la barra chica");
+    // Subir: vuelve entera aunque la página no haya llegado arriba.
+    expect(vueltas([...subiendo.anchos, ...deVuelta.anchos]), `al subir el tamaño va y viene: ${subiendo.anchos.map((a) => a.toFixed(1)).join(" ")}`).toBeLessThanOrEqual(1);
+    expect(Math.max(...subiendo.anchos, ...deVuelta.anchos), "crece de más").toBeLessThanOrEqual(BARRA.ancho + 3);
+    cerca(deVuelta.anchos.at(-1)!, BARRA.ancho, 0.3, "tras subir");
+    expect(deVuelta.bajado, "la página no llegó arriba y aun así la barra volvió").toBeGreaterThan(50);
+    // El agua se recorta a la misma forma que la barra en cada cuadro.
+    for (const fase of [bajando, frenando, parada, subiendo, deVuelta]) expect(fase.aguaIgual, "el agua no sigue a la barra").toBe(true);
+  });
+
+  it("con el dedo lento o tembloroso el tamaño no tiembla: es chica o entera, nunca a medias", async () => {
+    const pagina = await abrir({ camino });
+    await ir(pagina, "/memoria");
+    await pagina.evaluate(asentar);
+    const chica = BARRA.ancho * CHICA;
+    const quieta = { px: 0, ms: 450 };
+    const [lento, q1, masLento, q2, temblando, q3, aRatos, q4] = await pagina.evaluate(recorrer, {
+      donde: "body>main",
+      fases: [{ px: 1, ms: 900 }, quieta, { px: 1, cada: 3, ms: 900 }, quieta, { px: [6, 6, -1], ms: 900 }, quieta, { px: [1, 0, 3, 0, 0, 9, 1], ms: 900 }, quieta],
+    });
+    // Décima vuelta: con el tamaño atado a la velocidad, el dedo lento daba valores a medias.
+    expect(vueltas([...lento.anchos, ...q1.anchos]), `bajando a 1 px por cuadro: ${lento.anchos.map((a) => a.toFixed(1)).join(" ")}`).toBeLessThanOrEqual(1);
+    cerca(q1.anchos.at(-1)!, chica, 0.3, "tras bajar lento");
+    // Ya chica, seguir bajando (más lento, a tirones, con el dedo temblando) no la mueve ni un píxel.
+    for (const [fase, que] of [[masLento, "bajando a 1 px cada 3 cuadros"], [q2, "parada"], [temblando, "bajando con temblor"], [q3, "parada"], [aRatos, "bajando a tirones"], [q4, "parada"]] as const) todos(fase.anchos, chica, 0.3, que);
+    // Subir pide más impulso que bajar (en iOS hacen falta más del doble de puntos): muy despacio se queda chica…
+    const [subeMuyLento, s0] = await pagina.evaluate(recorrer, { donde: "body>main", fases: [{ px: -1, cada: 4, ms: 900 }, quieta] });
+    todos(subeMuyLento.anchos, chica, 0.3, "subiendo muy despacio");
+    todos(s0.anchos, chica, 0.3, "parada tras subir muy despacio");
+    // …y con el dedo decidido vuelve entera, de una sola pasada y sin temblar después.
+    const [subeLento, s1, subeTemblando, s2] = await pagina.evaluate(recorrer, { donde: "body>main", fases: [{ px: -3, ms: 700 }, quieta, { px: [-6, -6, 1], ms: 700 }, quieta] });
+    expect(vueltas([...subeLento.anchos, ...s1.anchos]), `subiendo a 3 px por cuadro: ${subeLento.anchos.map((a) => a.toFixed(1)).join(" ")}`).toBeLessThanOrEqual(1);
+    cerca(s1.anchos.at(-1)!, BARRA.ancho, 0.3, "tras subir");
+    todos(subeTemblando.anchos, BARRA.ancho, 0.3, "subiendo con temblor");
+    todos(s2.anchos, BARRA.ancho, 0.3, "parada tras subir");
+    expect(s2.bajado, "la prueba se quedó sin página").toBeGreaterThan(50);
+  });
+
+  it("el ritmo sigue a la hoja que baja, y debajo de la barra se corta la herencia", async () => {
+    const pagina = await abrir({ camino });
+    await ir(pagina, "/memoria");
+    for (const altura of [0, 250, 900]) {
+      await pagina.evaluate(ponerEn, altura);
+      await pagina.evaluate(asentar);
+      const r = await pagina.evaluate(ritmo);
+      expect(r.bajado).toBe(altura);
+      // Octava vuelta: las animaciones siguen a `main` (--pagina), no al documento, que ya no baja.
+      cerca(r.p, altura, 1, "--p (píxeles bajados)");
+      // Décima vuelta: sin el corte, cada cuadro recalcula el estilo de toda la copia.
+      expect(r.pDentro, "--p dentro de la barra").toBe(0);
+      if (camino === "iphone") cerca(r.margenDeLaCopia!, BARRA.alto + (FRANJA - 12) - ALTO - altura, 1, "la copia sube un píxel por cada píxel bajado");
+    }
+  });
+
+  it("en el chat la barra no se achica nunca", async () => {
+    const pagina = await abrir({ camino });
+    await ir(pagina, "/chat");
+    expect((await pagina.evaluate(medirChat)).sube, "con los datos sembrados el chat tiene que poder subir").toBeGreaterThan(200);
+    const fases = await pagina.evaluate(recorrer, { donde: ".charla .ventana", fases: [{ px: -7, ms: 500 }, { px: 0, ms: 300 }, { px: 7, ms: 400 }, { px: 0, ms: 300 }] });
+    expect(Math.abs(fases[0].bajado), "la ventana del chat no se movió").toBeGreaterThan(100);
+    for (const fase of fases) todos(fase.anchos, BARRA.ancho, 0.01, "la barra en el chat");
+    expect((await pagina.evaluate(medir)).transform).toBe("none");
+  });
+
+  it("a quien pide menos movimiento no se le achica la barra ni se le anima el cambio de página", async () => {
+    const pagina = await abrir({ camino, menosMovimiento: true });
+    await ir(pagina, "/memoria");
+    const fases = await pagina.evaluate(recorrer, { donde: "body>main", fases: [{ px: 7, ms: 600 }, { px: 0, ms: 400 }, { px: -7, ms: 300 }, { px: 0, ms: 300 }] });
+    expect(fases[0].bajado).toBeGreaterThan(100);
+    for (const fase of fases) todos(fase.anchos, BARRA.ancho, 0.01, "la barra con menos movimiento");
+    cajaCerca((await pagina.evaluate(medir)).barra, BARRA, "la barra con menos movimiento", 0.01);
+    await pagina.getByRole("navigation", { name: "Principal" }).getByRole("link", { name: "Mejoras", exact: true }).click();
+    await pagina.waitForURL("**/mejoras");
+    const t = await (await pagina.waitForFunction(transicionTerminada)).jsonValue();
+    expect(t!.hay).toBe(false);
+  });
+
+  it("tiene cinco pestañas de solo icono, una sola marcada en naranja sobre su cápsula, y todas con nombre para quien no ve", async () => {
+    const pagina = await abrir({ camino });
+    for (const [ruta, nombre] of PESTANAS) {
+      await ir(pagina, ruta);
+      const p = await pagina.evaluate(pestanas);
+      expect(p.lista.map((x) => x.nombre), ruta).toEqual(PESTANAS.map(([, n]) => n));
+      expect(p.lista.filter((x) => x.marcada).map((x) => x.nombre), ruta).toEqual([nombre]);
+      for (const x of p.lista) {
+        // A la vista queda solo el icono, con su trazo de siempre; el nombre sigue ahí para el lector de pantalla.
+        expect(Math.max(x.nombreALaVista.ancho, x.nombreALaVista.alto), `${ruta}: el nombre «${x.nombre}» se ve`).toBeLessThanOrEqual(1);
+        cerca(x.icono.ancho, 28, 0.05, `${ruta}: el ancho del icono de «${x.nombre}»`);
+        cerca(x.icono.alto, 28, 0.05, `${ruta}: el alto del icono de «${x.nombre}»`);
+        expect(x.trazo).toBe("1.7px");
+        // Al alcance del pulgar: ningún botón de menos de 44.
+        expect(Math.min(x.caja.ancho, x.caja.alto), `${ruta}: «${x.nombre}» es muy chico para el dedo`).toBeGreaterThanOrEqual(44);
+        expect(x.caja.x, ruta).toBeGreaterThanOrEqual(BARRA.x);
+        expect(x.caja.x + x.caja.ancho, ruta).toBeLessThanOrEqual(BARRA.x + BARRA.ancho);
+        expect(x.color === p.naranja, `${ruta}: «${x.nombre}» ${x.marcada ? "va" : "no va"} en naranja`).toBe(x.marcada);
+        expect(x.toque, `${ruta}: «${x.nombre}» sin tocar`).toBe("rgba(0, 0, 0, 0)");
+        expect(await pagina.getByRole("navigation", { name: "Principal" }).getByRole("link", { name: x.nombre, exact: true }).count(), `${ruta}: «${x.nombre}» sin nombre accesible`).toBe(1);
+      }
+      // La cápsula es una sola pieza, centrada en la pestaña marcada.
+      expect(p.capsulas, ruta).toHaveLength(1);
+      const marcada = p.lista.find((x) => x.marcada)!.caja;
+      cajaCerca(p.capsulas[0], { x: marcada.x - 5, y: marcada.y + 6, ancho: marcada.ancho + 10, alto: marcada.alto - 12 }, `la cápsula en ${ruta}`, 0.3);
+      // La copia del agua es solo dibujo: nadie llega a ella con el teclado ni con el lector.
+      expect(await pagina.locator(".reflejo").getByRole("link").count(), ruta).toBe(0);
+    }
+    // Una pantalla que no es pestaña del celular marca a su madre: la cápsula nunca queda sin origen ni destino.
+    for (const [ruta, madre] of [["/agentes", "Ajustes"], ["/sistemas", "Ajustes"], ["/matriz", "Inicio"], ["/versiones", "Inicio"], ["/historial", "Inicio"]] as const) {
+      await ir(pagina, ruta);
+      const fuera = await pagina.evaluate(pestanas);
+      expect(fuera.lista.map((x) => x.nombre), ruta).toEqual(PESTANAS.map(([, n]) => n));
+      expect(fuera.lista.filter((x) => x.color === fuera.naranja).map((x) => x.nombre), `${ruta}: la pestaña madre va en naranja`).toEqual([madre]);
+      expect(fuera.capsulas, ruta).toHaveLength(1);
+      const caja = fuera.lista.find((x) => x.nombre === madre)!.caja;
+      cajaCerca(fuera.capsulas[0], { x: caja.x - 5, y: caja.y + 6, ancho: caja.ancho + 10, alto: caja.alto - 12 }, `la cápsula en ${ruta}`, 0.3);
+    }
+  });
+
+  it("al tocar otra pestaña se enciende ahí una cápsula tenue, y solo cambia ese color", async () => {
+    const pagina = await abrir({ camino });
+    await ir(pagina, "/");
+    const antes = await pagina.evaluate(pestanas);
+    const barra = pagina.getByRole("navigation", { name: "Principal" });
+    await barra.getByRole("link", { name: "Memoria", exact: true }).hover();
+    await expect.poll(async () => (await pagina.evaluate(pestanas)).lista[2].toque, { timeout: 5000 }).not.toBe("rgba(0, 0, 0, 0)");
+    const durante = await pagina.evaluate(pestanas);
+    // Si al tocar apareciera o se moviera algo, iOS pediría un segundo toque.
+    expect(durante.lista.map((x) => [x.caja, x.icono, x.marcada, x.color])).toEqual(antes.lista.map((x) => [x.caja, x.icono, x.marcada, x.color]));
+    expect(durante.capsulas).toEqual(antes.capsulas);
+    expect(durante.lista.filter((x) => x.toque !== "rgba(0, 0, 0, 0)").map((x) => x.nombre)).toEqual(["Memoria"]);
+    // La pestaña marcada ya tiene su cápsula: no se enciende otra encima.
+    await barra.getByRole("link", { name: "Inicio", exact: true }).hover();
+    await expect.poll(async () => (await pagina.evaluate(pestanas)).lista[2].toque, { timeout: 5000 }).toBe("rgba(0, 0, 0, 0)");
+    expect((await pagina.evaluate(pestanas)).lista[0].toque).toBe("rgba(0, 0, 0, 0)");
+  });
+
+  it("de una pestaña a otra solo viaja la cápsula: ni la página ni la barra entran en la transición", async () => {
+    const pagina = await abrir({ camino });
+    await ir(pagina, "/");
+    let desde = "/";
+    for (const [ruta, nombre] of [...PESTANAS.slice(1), PESTANAS[0]]) {
+      const capsulaAntes = (await pagina.evaluate(pestanas)).capsulas[0];
+      await pagina.getByRole("navigation", { name: "Principal" }).getByRole("link", { name: nombre, exact: true }).click();
+      await pagina.waitForURL(`${panel.url}${ruta}`);
+      const t = (await (await pagina.waitForFunction(transicionTerminada)).jsonValue())!;
+      const paso = `${desde} → ${ruta} [${camino}]`;
+      expect(t.error, paso).toBe("");
+      expect([t.hay, t.lista, t.fin], `${paso}: no hubo transición`).toEqual([true, true, true]);
+      const pieza = (cual: string) => t.piezas.find((x) => x.pieza === cual);
+      // La cápsula sale de donde estaba en la página anterior y tarda 0,22 s. Nada más se anima.
+      const capsula = pieza("::view-transition-group(pestana)");
+      expect(capsula, `${paso}: la cápsula no viaja`).toBeDefined();
+      expect(capsula!.dura, paso).toBe(220);
+      const [x, y] = /matrix\([^)]*?, ([-\d.]+), ([-\d.]+)\)$/.exec(capsula!.desde)?.slice(1).map(Number) ?? [NaN, NaN];
+      cerca(x, capsulaAntes.x, 1, `${paso}: de dónde sale la cápsula, a lo ancho`);
+      cerca(y, capsulaAntes.y, 1, `${paso}: de dónde sale la cápsula, a lo alto`);
+      expect(t.piezas.map((z) => z.pieza).filter((z) => !z.includes("(pestana)")), `${paso}: algo más que la cápsula entra en la transición`).toEqual([]);
+      // Ya en la página nueva: la barra donde siempre, entera, y la cápsula en la pestaña nueva.
+      const m = await pagina.evaluate(medir);
+      cajaCerca(m.barra, BARRA, `la barra tras ${paso}`);
+      const p = await pagina.evaluate(pestanas);
+      expect(p.lista.filter((z) => z.marcada).map((z) => z.nombre), paso).toEqual([nombre]);
+      expect(p.capsulas, paso).toHaveLength(1);
+      expect(Math.abs(p.capsulas[0].x - capsulaAntes.x), `${paso}: la cápsula no cambió de pestaña`).toBeGreaterThan(40);
+      desde = ruta;
+    }
+  });
+
+  it("un toque en otra pestaña justo al llegar la página no se pierde", async () => {
+    // Duodécima vuelta: con la página y la barra dentro de la transición, durante un tercio de segundo la barra era una
+    // foto y el toque no llegaba. Aquí se toca sin esperar a que nada termine.
+    const pagina = await abrir({ camino });
+    await ir(pagina, "/");
+    const barra = pagina.getByRole("navigation", { name: "Principal" });
+    for (const [ruta, nombre] of [PESTANAS[2], PESTANAS[3], PESTANAS[4], PESTANAS[0]]) {
+      await barra.getByRole("link", { name: nombre, exact: true }).click({ noWaitAfter: true, force: true });
+      await pagina.waitForURL(`${panel.url}${ruta}`, { waitUntil: "commit", timeout: 5000 });
+    }
+  });
+
+  it("con el teclado abierto en el chat, la barra se quita y el alto es para escribir", async () => {
+    const pagina = await abrir({ camino, alto: 400 });
+    await ir(pagina, "/chat");
+    expect(await pagina.locator("nav").isVisible()).toBe(false);
+    await ir(pagina, "/memoria");
+    expect(await pagina.locator("nav").isVisible()).toBe(true);
+  });
+});
+
+describe.runIf(CAMINOS.includes("iphone"))("el agua del iPhone: la copia de la página dentro de la píldora", () => {
+  it("calza con la página en todas las pantallas, a varias alturas, con la barra entera y achicada", async () => {
+    const pagina = await abrir({ camino: "iphone" });
+    for (const ruta of [...LARGAS, "/historial", "/diferencias", "/control", "/avisos"]) {
+      await ir(pagina, ruta);
+      let comparadas = 0;
+      // Arriba, a media página (la barra se va achicando), al final, y de vuelta hacia arriba (la barra va creciendo).
+      for (const altura of [0, 137, 480, "fin", 61] as const) {
+        const c = await pagina.evaluate(compararCopia, altura);
+        expect(c, `${ruta}: no hay agua`).not.toBeNull();
+        const donde = `${ruta} bajado ${c!.bajado} (barra al ${Math.round(c!.escala * 100)} %)`;
+        // Todo lo que cambie de alto descuadra la copia: fotos sin alto fijo, botones ocultos, desplegables.
+        expect(c!.piezasEnCopia, `${donde}: la copia no tiene las mismas piezas`).toBe(c!.piezasEnPagina);
+        cerca(c!.altoDeLaCopia, c!.altoDeLaPagina, 1, `${donde}: el alto de la copia`);
+        expect(c!.peor, `${donde}: la copia no calza en ${c!.donde}`).toBeLessThanOrEqual(1);
+        // Las tres trampas de Safari: el filtro va sobre la capa del agua, a medio tamaño, y adentro no hay capas.
+        expect(c!.conCapa, `${donde}: hay capas propias dentro de la copia`).toBe(0);
+        expect(c!.filtro, donde).toContain("#lente-tercio");
+        expect(c!.hayLente, `${donde}: falta el filtro #lente-tercio en la página`).toBe(true);
+        expect(c!.inerte, `${donde}: la copia tiene que ser solo dibujo`).toBe(true);
+        comparadas += c!.comparadas;
+      }
+      expect(comparadas, `${ruta}: nada pasó por detrás de la barra, la prueba no midió nada`).toBeGreaterThan(5);
+    }
+  });
+
+  it("si alguien abre o cierra un desplegable, se quita el agua y queda el vidrio", async () => {
+    const pagina = await abrir({ camino: "iphone" });
+    await ir(pagina, "/sistemas");
+    expect((await pagina.evaluate(medir)).agua).not.toBeNull();
+    const titulo = pagina.locator("body>main details>summary").first();
+    await titulo.click();
+    const abierto = await pagina.evaluate(medir);
+    expect(abierto.agua, "con un desplegable cambiado la copia ya no calza").toBeNull();
+    expect(abierto.fondoDeLaBarra).toContain("blur(");
+    cajaCerca(abierto.barra, BARRA, "la barra con el desplegable abierto", 9);
+    await titulo.click();
+    expect((await pagina.evaluate(medir)).agua, "al dejarlo como estaba vuelve el agua").not.toBeNull();
+  });
+});
+
+describe("en pantalla ancha", () => {
+  it("la barra va arriba, dentro de la cabecera, con los nombres a la vista y sin achicarse", async () => {
+    const pagina = await abrir({ ancho: 1280, alto: 800 });
+    await ir(pagina, "/memoria");
+    const m = await pagina.evaluate(medir);
+    expect(m.posicion).not.toBe("fixed");
+    expect(m.transform).toBe("none");
+    expect(m.barra!.y).toBeLessThan(40);
+    expect(m.barra!.y + m.barra!.alto).toBeLessThan(110);
+    expect(m.marcaALaVista).toBe(true);
+    expect(m.hayCopia).toBe(false);
+    expect(m.sobraDeAncho).toBeLessThanOrEqual(0);
+    expect(m.documentoBaja, "en pantalla ancha baja el documento, como siempre").toBeGreaterThan(300);
+    const p = await pagina.evaluate(pestanas);
+    expect(p.lista.map((x) => x.nombre)).toEqual(["Inicio", "Chat", "Memoria", "Agentes", "Mejoras", "Matriz", "Versiones", "Ajustes"]);
+    expect(p.lista.filter((x) => x.marcada).map((x) => x.nombre)).toEqual(["Memoria"]);
+    expect(p.capsulas).toHaveLength(0);
+    for (const x of p.lista) {
+      expect(x.nombreALaVista.ancho, `«${x.nombre}» no se lee`).toBeGreaterThan(20);
+      expect(x.caja.y + x.caja.alto, `«${x.nombre}» se salió de la fila`).toBeLessThan(110);
+    }
+    // Al bajar, la barra no cambia de tamaño.
+    const ancho = m.barra!.ancho;
+    await pagina.mouse.wheel(0, 600);
+    await pagina.waitForFunction(yaBajo, { quien: "documento" as const, minimo: 300 });
+    const abajo = await pagina.evaluate(medir);
+    expect(abajo.barra!.ancho).toBe(ancho);
+    expect(abajo.transform).toBe("none");
+  });
+});
+
+describe("la hoja de estilos", () => {
+  it("se sirve con su huella y «immutable»: el teléfono la pide una vez y no vuelve a preguntar", async () => {
+    const pagina = await abrir();
+    const respuestas: Array<[string, string]> = [];
+    pagina.on("response", (r) => void (r.url().includes("/estilos.css") && respuestas.push([new URL(r.url()).search, r.headers()["cache-control"] ?? ""])));
+    const antes = panel.pedidos.filter((p) => p.startsWith("GET /estilos.css")).length;
+    for (const ruta of ["/", "/memoria", "/mejoras", "/"]) await ir(pagina, ruta);
+    expect(respuestas[0]).toEqual([RUTA_ESTILOS.slice(RUTA_ESTILOS.indexOf("?")), "public, max-age=31536000, immutable"]);
+    expect(panel.pedidos.filter((p) => p.startsWith("GET /estilos.css")).length - antes, "la hoja se pidió más de una vez en cuatro páginas").toBe(1);
+    // Sin la huella (o con una vieja) no se guarda para siempre: tras un despliegue nadie se queda con el diseño viejo.
+    for (const vieja of ["/estilos.css", "/estilos.css?v=vieja"]) expect((await fetch(`${panel.url}${vieja}`)).headers.get("Cache-Control")).toBe("public, max-age=300");
+  });
+});
