@@ -354,7 +354,7 @@ span.cuenta{display:inline-block;min-width:1.5em;margin-left:4px;padding:0 6px;b
 @media (max-width:640px){main{padding:14px 14px 56px}.cabecera{padding:10px 14px;gap:8px}.marca{padding:8px 14px;font-size:1.05rem}.tarjeta{padding:22px}a.hilo,.responder,.franja{padding:20px 22px}.nuevo{padding:16px 22px}.filtros label{flex:1 1 140px}nav :is(a,button),.enlace{padding:7px 12px}.cifras strong{font-size:1.4rem}.burbuja{max-width:94%}.franja .ir{margin-left:0;flex:1 1 100%}button:where(:not(.ir)){min-height:46px}.botones button{flex:1 1 auto}}
 /* En el celular el menú baja al pie, como en una aplicación: cinco pestañas con icono, al alcance del pulgar. */
 @media (max-width:640px){
-nav{position:fixed;left:12px;right:12px;height:70px;bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:6;flex:none;padding:6px;border-radius:30px}
+nav{position:fixed;left:12px;right:12px;height:70px;bottom:var(--pie);z-index:6;flex:none;padding:6px;border-radius:30px}
 nav::before{clip-path:inset(48px round 30px)}
 nav ul{justify-content:space-between;overflow:visible;gap:0}
 nav li{flex:1 1 0;min-width:0}nav button{width:100%}
@@ -412,23 +412,34 @@ main:has(.charla){padding-top:8px;padding-bottom:14px}
 /* Sin desenfoque disponible, o si la persona pide menos transparencia: superficies sólidas, mismo orden visual. */
 @media (max-width:640px){nav :is(a,button){color:var(--tinta)}
 nav :is(a,button)[aria-current=page]{color:var(--naranja);background:var(--gota-menu);box-shadow:var(--burbuja-chica)}}
+/* En el celular baja la hoja (main), no el documento. Con el documento quieto, la barra no depende de cómo el iPhone recoloca
+   lo fijo al cerrar el teclado o al esconder sus propios botones: ahí iOS 26 la dejaba a media pantalla. Es la misma forma
+   que tiene D'CASA (allá baja #wrapwrap). La barra queda un poco más abajo que antes (--pie). */
+:root{--pie:max(10px,calc(env(safe-area-inset-bottom,0px) - 12px))}
+@media (max-width:640px){
+html:has(nav):not(:has(.charla)),html:has(nav):not(:has(.charla)) body{height:100%;min-height:0;overflow:hidden}
+html:has(nav):not(:has(.charla)) body{timeline-scope:--pagina}
+.cabecera{display:contents}
+main:not(:has(.charla)){padding-top:calc(14px + env(safe-area-inset-top,0px))}
+body:has(nav)>main:not(:has(.charla)){height:100dvh;overflow-y:auto;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;scroll-timeline:--pagina block}}
 /* En el celular no va el nombre arriba: la pantalla es para el contenido. */
-@media (max-width:640px){.marca{display:none}.cabecera{padding:env(safe-area-inset-top,0px) 0 0;gap:0;min-height:0}
+@media (max-width:640px){.marca{display:none}
 nav :is(a,button){transition:transform .12s}nav :is(a,button):active{transform:scale(.9);background:var(--toque)}}
 /* Al bajar, la barra se achica a solo iconos (como las barras del propio teléfono) y vuelve a crecer arriba del todo.
    La mueve scroll(), sin JavaScript; la capa del agua se recorta a la misma forma. */
-@supports (animation-timeline:scroll()){@media (max-width:640px) and (prefers-reduced-motion:no-preference){
-nav{animation:encoger linear both;animation-timeline:scroll(root block);animation-range:0px 160px}
-nav :is(a,button) span{animation:callar linear both;animation-timeline:scroll(root block);animation-range:0px 110px}
-.reflejo{animation:recortar linear both;animation-timeline:scroll(root block);animation-range:0px 160px}}}
+@supports (animation-timeline:scroll()) and (timeline-scope:--a){@media (max-width:640px) and (prefers-reduced-motion:no-preference){
+nav{animation:encoger linear both;animation-timeline:--pagina;animation-range:0px 160px}
+nav :is(a,button) span{animation:callar linear both;animation-timeline:--pagina;animation-range:0px 110px}
+.reflejo{animation:recortar linear both;animation-timeline:--pagina;animation-range:0px 160px}
+body:has(.charla) nav,body:has(.charla) nav span{animation:none}}}
 @keyframes encoger{to{left:calc(12px + 16vw);right:calc(12px + 16vw);height:52px;padding:4px;border-radius:26px}}
 @keyframes callar{to{font-size:0;opacity:0}}
 @keyframes recortar{from{clip-path:inset(0 0 0 0 round 30px)}to{clip-path:inset(18px 16vw 0 16vw round 26px)}}
 /* Safari no ondula lo de atrás, pero sí una capa propia: dentro de la píldora va una copia de la página que baja al mismo
    ritmo que ella (scroll() la mueve, sin JavaScript) y a esa copia se le pone el filtro. Fuera de la píldora no se toca nada. */
-@supports (animation-timeline:scroll()) and (not (${SABE_DOBLAR})){@media (max-width:640px){
+@supports (animation-timeline:scroll()) and (timeline-scope:--a) and (not (${SABE_DOBLAR})){@media (max-width:640px){
 body:has(.reflejo) nav{-webkit-backdrop-filter:none;backdrop-filter:none}
-.reflejo{display:block;position:fixed;z-index:4;left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom,0px));height:70px;border-radius:30px;overflow:hidden;background:var(--fondo);pointer-events:none}
+.reflejo{display:block;position:fixed;z-index:4;left:12px;right:12px;bottom:var(--pie);height:70px;border-radius:30px;overflow:hidden;background:var(--fondo);pointer-events:none}
 /* Se ondula a un tercio del tamaño y se agranda después: nueve veces menos puntos por cuadro, y como va borroso no se nota. */
 .reflejo-lente{position:absolute;left:0;top:0;width:33.3334%;height:23.334px;transform-origin:0 0;transform:scale(3);will-change:transform}
 .reflejo-agua{position:absolute;inset:-4.667px;overflow:hidden;background:var(--fondo);filter:url(#liquido-tercio) blur(1px) saturate(220%) brightness(1.08)}
@@ -438,14 +449,15 @@ body:has(>main details[open]:not([data-abierto]),>main details[data-abierto]:not
 body:has(>main details[open]:not([data-abierto]),>main details[data-abierto]:not([open])) nav{-webkit-backdrop-filter:blur(16px) saturate(210%) brightness(1.08);backdrop-filter:blur(16px) saturate(210%) brightness(1.08)}
 /* La hoja sube un píxel por cada píxel que se baja (el rango va en píxeles, no hace falta saber el largo de la página).
    Va con margin y sin capas propias adentro: una capa hija haría que Safari pasara el filtro por la página entera. */
-.reflejo-hoja{width:100vw;margin-left:2px;margin-top:calc(94px + env(safe-area-inset-bottom,0px) - 100dvh);animation:bajar linear both;animation-timeline:scroll(root block);animation-range:0px 40000px}
-.reflejo-hoja .cabecera{visibility:hidden}
+.reflejo-hoja{width:100vw;margin-left:2px;margin-top:calc(84px + var(--pie) - 100dvh);animation:bajar linear both;animation-timeline:--pagina;animation-range:0px 40000px}
+.reflejo-hoja .cabecera{display:none}
+.reflejo-hoja main{height:auto!important}
 .reflejo-hoja *{position:static!important;transform:none!important;filter:none!important;opacity:1!important;overflow:visible!important;isolation:auto!important;animation:none!important;transition:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;clip-path:none!important;will-change:auto!important}
 /* Los botones ocultos de una opción van sueltos en la página; quietos aquí ocuparían lugar. */
 .reflejo-hoja :is(.opciones,.miniaturas) input{display:none!important}
 }}
 @media (max-width:640px) and (max-height:440px){body:has(.charla) .reflejo{display:none}}
-@keyframes bajar{to{margin-top:calc(94px + env(safe-area-inset-bottom,0px) - 100dvh - 40000px)}}
+@keyframes bajar{to{margin-top:calc(84px + var(--pie) - 100dvh - 40000px)}}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.tarjeta,.filtros,.desliza,nav,.marca{background:var(--solido)}}
 @media (prefers-reduced-transparency:reduce){.tarjeta,.filtros,.desliza,nav,.marca{background:var(--solido);-webkit-backdrop-filter:none;backdrop-filter:none}nav::before,.marca::after,.reflejo{display:none}}
 `;

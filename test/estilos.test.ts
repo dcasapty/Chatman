@@ -62,11 +62,6 @@ it("la página pide la hoja por su versión: un despliegue no deja a nadie con e
   expect(marco("Prueba", "/", "")).toContain(`href="${RUTA_ESTILOS}"`);
 });
 
-it("en el celular no va el nombre arriba, y la barra se achica al bajar junto con su capa de agua", () => {
+it("en el celular no va el nombre arriba", () => {
   expect(ESTILOS).toContain("@media (max-width:640px){.marca{display:none}");
-  expect(ESTILOS).toMatch(/nav\{animation:encoger linear both;animation-timeline:scroll\(root block\);animation-range:0px 160px\}/);
-  expect(ESTILOS).toMatch(/\.reflejo\{animation:recortar linear both;animation-timeline:scroll\(root block\);animation-range:0px 160px\}/);
-  // La barra y el recorte del agua llegan a la misma forma.
-  expect(ESTILOS).toContain("@keyframes encoger{to{left:calc(12px + 16vw);right:calc(12px + 16vw);height:52px;");
-  expect(ESTILOS).toContain("to{clip-path:inset(18px 16vw 0 16vw round 26px)}");
 });

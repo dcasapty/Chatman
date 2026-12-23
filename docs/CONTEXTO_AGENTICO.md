@@ -181,3 +181,10 @@ Las trampas ya pisadas en este repositorio, con su causa y su arreglo. Se agrega
 - En el celular ya no va el nombre arriba (lo pidió el dueño) y la barra se achica a solo iconos al bajar (`encoger`, con
   `scroll()`); la capa del agua se recorta a la misma forma (`recortar`). Depende de la posición, no de la dirección: vuelve a
   crecer al llegar arriba. Saber la dirección pediría JavaScript.
+- **Octava vuelta: la barra quedó a media pantalla en el iPhone del dueño.** iOS 26 tiene una falla conocida: tras cerrar el
+  teclado (o esconder sus botones) recoloca mal lo que va con `position:fixed` mientras el DOCUMENTO baja. Salida: en celular
+  baja `main` y el documento queda quieto (así es D'CASA: baja `#wrapwrap`). Por eso las animaciones siguen a `--pagina`
+  (`scroll-timeline` en `main` + `timeline-scope` en `body`) y ya no a `scroll(root)`. La barra bajó un poco (`--pie`).
+  No se pudo reproducir aquí (WebKit de escritorio no tiene esa falla): se comprueba en el teléfono real.
+- **El contrato de la barra vive en `test/barra.test.ts`**: anclaje, tamaño igual al de su capa de agua, quién baja, y la forma
+  chica. Si una prueba de ahí falla, no se «arregla la prueba»: se revisa la barra en Safari y en Chrome.
