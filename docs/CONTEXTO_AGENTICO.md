@@ -114,3 +114,18 @@ Las trampas ya pisadas en este repositorio, con su causa y su arreglo. Se agrega
   se cumple con algo elegido y `:has()` muestra el aviso. En un formulario que sí valida, ese `required` bloquearía el envío.
 - **Un cero que no se midió es una mentira:** Versiones decía «0 pull requests» de repositorios que nunca había leído.
 - **Dos pestañas:** una página que se abrió vacía no borra el borrador de otra (`traia`). Si las dos escribieron, gana la última.
+
+## El historial completo (2026-12-23)
+
+- **Leer por páginas algo que crece pierde o repite.** Los commits se leen desde un commit fijo (`ancla`), y propuestas e issues
+  del más viejo al más nuevo: así lo que entra a mitad de la carga no corre las páginas.
+- **«Los últimos 60» no son «los nuevos».** Una unión mete cambios con fecha vieja que quedan más abajo de los 60 y no se
+  verían nunca. Lo nuevo se pide como diferencia (`compare/último...punta`), que además avisa si reescribieron la rama.
+- **«En vivo desde» no se saca de las fechas**: se camina la cadena de «viene de» desde cada despliegue bueno.
+- **Un dato vacío no debe borrar uno sabido:** la lista de despliegues de GitHub no trae cómo acabaron; al volver a leerla, el
+  resultado que ya se tenía se conserva.
+- **Un sistema que nació de una copia comparte commits con su origen** (mismo identificador). Sin mirarlo, «quién fue primero»
+  da un ganador falso.
+- **Cloudflare deja 1000 consultas a la base por tarea.** Una escritura por cambio leído se las comía con tres sistemas; ahora lo de
+  varios va en un solo lote, que cuenta como una. Se vio al cargar los repositorios de verdad, no en las pruebas.
+- **La carga va de última en la tarea de cada hora:** si se queda sin tiempo, el respaldo y los avisos ya salieron.

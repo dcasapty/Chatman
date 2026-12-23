@@ -11,6 +11,10 @@ import { MAX_SIN_PREGUNTAR, paginaControl } from "./paginas_control";
 import { paginaConversacion } from "./paginas_conversacion";
 import { paginaMejoras } from "./paginas_mejoras";
 import { CLASES_DE_CAMBIO, type ClaseDeCambio } from "./repos";
+import { limitesDelDia, type Candidato, type DiaEnVivo } from "./historial";
+import { explicacion } from "./mcp/historial";
+import { paginaCambio, paginaHistorial, POR_PAGINA } from "./paginas_historial";
+import { Rechazo } from "./rechazo";
 import { paginaVersiones } from "./paginas_versiones";
 import { armarVersiones, lineaDeTiempo } from "./versiones";
 import type { SistemaGuardado } from "./sistemas";
@@ -128,6 +132,55 @@ export async function verVersiones(url: URL, deps: Deps, yo: Persona, extra: { e
   const vigente = (x: { sistema: string }): boolean => deps.sistemas.some((s) => s.id === x.sistema);
   const tiempo = lineaDeTiempo(historial.filter(vigente), despliegues.filter(vigente));
   return html(paginaVersiones({ repos: porRepo, bitacora: bitacora.slice(0, MAX_BITACORA), hayMasBitacora: bitacora.length > MAX_BITACORA, sistema, clase, esDueno: yo.rol === "dueno", error: extra.error, versiones: armarVersiones({ sistemas: deps.sistemas, fichas, historial, salud, despliegues, filas }), sucesos: tiempo.sucesos, hayMas: tiempo.hay_mas, sistemas: deps.sistemas, ahora: deps.ahora() }), extra.error ? 400 : 200);
+}
+
+export async function verHistorial(url: URL, deps: Deps): Promise<Response> {
+  const dato = (n: string, largo = 80): string => (url.searchParams.get(n) ?? "").trim().slice(0, largo);
+  const id = (n: string): string => (deps.sistemas.some((s) => s.id === dato(n)) ? dato(n) : "");
+  const f = { q: dato("q"), pieza: dato("pieza").toLowerCase(), sistema: id("sistema"), desde: dato("desde", 10), hasta: dato("hasta", 10), pagina: Math.min(1000, Math.max(1, Math.floor(Number(dato("pagina"))) || 1)) };
+  const pregunta = { de: id("de") || deps.sistemas[0]?.id || "", dia: dato("dia", 10) };
+  const ahora = deps.ahora();
+  const ids = deps.sistemas.map((s) => s.id);
+  let error = "";
+  const oError = async <T>(hacer: () => Promise<T>, si: T): Promise<T> => {
+    try {
+      return await hacer();
+    } catch (e) {
+      if (!(e instanceof Rechazo)) throw e;
+      error ||= e.message;
+      return si;
+    }
+  };
+  const alias = new Map([...(await deps.almacen.alias("componente")), ...(await deps.almacen.alias("modulo"))]);
+  const piezas = f.pieza ? await deps.historial.nombresDePieza(f.pieza, alias) : [];
+  const [lista, primeros, dia, cobertura, conocidas] = await Promise.all([
+    oError(async () => deps.repos.cambios({ sistema: f.sistema, clase: "commit", q: f.q, piezas, desde: f.desde ? limitesDelDia(f.desde).desde : undefined, hasta: f.hasta ? limitesDelDia(f.hasta).hasta : undefined, limite: POR_PAGINA + 1, salto: (f.pagina - 1) * POR_PAGINA }), []),
+    // Con palabras muy cortas no se puede decir quién fue primero: la lista sale igual y esa parte se calla.
+    f.q || f.pieza ? deps.historial.primero(deps.registro.activos.filter((s) => s.repo).map((s) => s.id), { que: f.q, piezas }).catch((e: unknown): Candidato[] => { if (e instanceof Rechazo) return []; throw e; }) : Promise.resolve([] as Candidato[]),
+    pregunta.dia && pregunta.de ? oError<DiaEnVivo | undefined>(() => deps.historial.enVivoElDia(pregunta.de, pregunta.dia, ahora), undefined) : Promise.resolve(undefined),
+    deps.historial.cobertura(ids), deps.historial.piezasConocidas(),
+  ]);
+  const cambios = lista.slice(0, POR_PAGINA).filter((c) => ids.includes(c.sistema));
+  const comunes = await deps.historial.compartidos([...cambios, ...primeros.flatMap((p) => p.cambios.slice(0, 1))].map((c) => c.ref));
+  return html(paginaHistorial({ sistemas: deps.registro.activos, f, piezas, pregunta, cambios, hayMas: lista.length > POR_PAGINA, primeros, dia, cobertura, conocidas, comunes, error, ahora }), error ? 400 : 200);
+}
+
+export async function verCambio(url: URL, deps: Deps): Promise<Response> {
+  const sistema = deps.registro.activos.find((s) => s.id === url.searchParams.get("sistema"));
+  if (!sistema) return html(paginaNoEncontrada(), 404);
+  let c;
+  try {
+    c = await deps.historial.unCambio(sistema.id, url.searchParams.get("commit") ?? "");
+  } catch (e) {
+    if (e instanceof Rechazo) return html(paginaNoEncontrada(), 404);
+    throw e;
+  }
+  const parte = Math.min(100, Math.max(1, Math.floor(Number(url.searchParams.get("parte"))) || 1));
+  const [archivos, comunes, porque] = await Promise.all([
+    deps.historial.archivos(sistema.id, c.ref, 401), deps.historial.compartidos([c.ref]),
+    explicacion(sistema.id, c.ref, parte, deps, "explicaciones-panel").catch((e: unknown) => { if (e instanceof Rechazo) return { no_se_pudo: e.message }; throw e; }),
+  ]);
+  return html(paginaCambio({ sistema, sistemas: deps.sistemas, c, archivos: archivos.slice(0, 400), hayMas: archivos.length > 400, comunes, porque, parte, ahora: deps.ahora() }));
 }
 
 export async function diferencias(url: URL, deps: Deps, yo: Persona): Promise<Response> {
@@ -359,6 +412,8 @@ export async function pantalla(ruta: string, url: URL, deps: Deps, yo: Persona):
   if (ruta === "/") return inicio(deps, yo);
   if (ruta === "/matriz") return matriz(url, deps);
   if (ruta === "/diferencias") return diferencias(url, deps, yo);
+  if (ruta === "/historial") return verHistorial(url, deps);
+  if (ruta === "/cambio") return verCambio(url, deps);
   if (ruta === "/versiones") return verVersiones(url, deps, yo);
   if (ruta === "/elemento") return elemento(url, deps, yo);
   if (ruta === "/chat") return verChat(url, deps, yo);

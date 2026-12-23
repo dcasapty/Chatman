@@ -1,6 +1,6 @@
 # Plan: el historial completo de los repositorios
 
-Estado: **propuesto el 2026-12-23. Nada construido.** Espera el «sí» del dueño.
+Estado: **construido el 2026-12-23** con el «sí» del dueño, las cuatro etapas. **Sin desplegar.** Para llenarse necesita `LLAVE_GITHUB`.
 
 ## Para qué
 
@@ -70,6 +70,14 @@ Que cualquier agente (y el dueño desde su celular) pueda preguntar y recibir un
   de escrituras al mes y 5 GB.
 - **Lecturas de GitHub:** la primera carga pide unas 1900 lecturas, una por cambio. Con llave se permiten 5000 por hora; se harán por tandas.
 - **De parte del dueño:** crear `LLAVE_GITHUB`, sin permisos, y dar el «sí» a cada despliegue.
+
+## Lo que cambió al construirlo
+
+- **Baby Caleb nació como copia de D'CASA y comparten 463 cambios.** Salen una sola vez («es el mismo en los dos»), no se le
+  atribuyen a uno solo, y sus archivos no se leen dos veces.
+- **«En vivo desde» sigue la cadena de cambios**, no las fechas: un cambio viejo puede entrar después de un despliegue.
+- **Las uniones de ramas no cuentan como quien tocó una pieza**: repetirían lo que ya dicen los cambios que juntaron.
+- Se sumó una página por cambio (`/cambio`), para leer el porqué sin salir a GitHub.
 
 ## Cómo se sabrá que quedó
 

@@ -345,7 +345,7 @@ ${quitados}
 ${teEsperan(d)}
 ${d.chat ? `<a class="tarjeta franja" href="/chat"><span><strong>${d.chat.vivos}</strong> temas vivos en el chat</span><span class="${d.chat.urgentes ? "alerta" : ""}"><strong>${d.chat.urgentes}</strong> ${d.chat.urgentes === 1 ? "urgente" : "urgentes"}</span><span><strong>${d.chat.por_comprobar}</strong> por comprobar</span><span class="ir">Abrir el chat →</span></a>` : ""}
 <div class="rejilla">${tarjetas}</div>
-<p><a href="/versiones">Qué se hizo, qué hay en vivo y qué espera →</a> · <a href="/matriz">Matriz</a> · <a href="/diferencias">Diferencias</a></p>
+<p><a href="/historial">Historial: quién tocó qué, y cuándo →</a> · <a href="/versiones">Qué hay en vivo y qué espera</a> · <a href="/matriz">Matriz</a> · <a href="/diferencias">Diferencias</a></p>
 <p><a href="/sistemas">Sumar o administrar sistemas →</a></p>
 ${leyenda()}
 ${palabras()}`,

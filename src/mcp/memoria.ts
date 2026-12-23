@@ -3,6 +3,7 @@
  * Pensadas para un modelo pequeño: una sola llamada (`antes_de_empezar`) le dice qué hacer y qué no, sin que tenga
  * que armar el rompecabezas.
  */
+import { ultimosDePieza } from "./historial";
 import { Rechazo } from "../chat";
 import { CLASES, confianzaDe, LUGARES, RESULTADOS, VEREDICTOS } from "../memoria";
 import { leerRegistro, MAX_REGISTRO_ENTRADA } from "../registro";
@@ -25,7 +26,7 @@ export const HERRAMIENTAS_DE_MEMORIA: Herramienta[] = [
       if (pieza.length < 2) throw new Rechazo("«pieza» es el nombre técnico de lo que vas a tocar. Si no lo sabes, búscalo con buscar_elemento.");
       const tarea = texto(a, "tarea", 160);
       const ahora = d.ahora();
-      const [de, generales, actual, hilos, parecidas, vividos, conocida] = await Promise.all([
+      const [de, generales, actual, hilos, parecidas, vividos, conocida, recientes] = await Promise.all([
         d.memoria.deElemento(pieza),
         d.memoria.reglasGenerales(5),
         commits(d),
@@ -33,6 +34,7 @@ export const HERRAMIENTAS_DE_MEMORIA: Herramienta[] = [
         tarea ? d.memoria.buscar({ q: `${pieza.replace(/[_.:/-]+/g, " ")} ${tarea}`, limite: 5 }) : Promise.resolve([]),
         d.incidentes.dePieza(pieza),
         d.almacen.existePieza(pieza),
+        ultimosDePieza(pieza, d, 5),
       ]);
       const vistas = new Set([...de.reglas, ...de.fallas, ...de.implementaciones].map((l) => l.id));
       const corta = (l: (typeof de.reglas)[number]) => leccionCorta(l, ahora, actual);
@@ -65,6 +67,7 @@ export const HERRAMIENTAS_DE_MEMORIA: Herramienta[] = [
         ...(vividos.hayMas ? { hay_mas_incidentes: "Hay más de los que se muestran: buscar_incidentes con el nombre de la pieza." } : {}),
         como_lo_hicieron_otros: de.implementaciones.map(corta),
         ...(parecidas.filter((l) => !vistas.has(l.id)).length ? { lecciones_parecidas: parecidas.filter((l) => !vistas.has(l.id)).map(corta) } : {}),
+        ...(recientes.length ? { ultimos_cambios_en_los_repositorios: recientes, para_ver_mas: "historial_de_pieza con este nombre; el porqué de cada uno, en ver_cambio." } : {}),
         temas_abiertos_del_chat: hilos.map((h) => resumenDeHilo(h, ahora)),
         reglas_generales: generales.map(corta),
       };

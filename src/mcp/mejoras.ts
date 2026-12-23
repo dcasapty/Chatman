@@ -1,8 +1,7 @@
-/** El tablero de mejoras comunes y la bitácora de los repositorios. */
+/** El tablero de mejoras comunes. */
 import { Rechazo } from "../chat";
 import { POSTURAS, type Columna, type Mejora } from "../mejoras";
-import { CLASES_DE_CAMBIO, enlaceDe, type ClaseDeCambio } from "../repos";
-import { entero, hace, NOTA, numero, P, quienEs, sistemaValido, texto, type DepsMcp, type Herramienta } from "./base";
+import { hace, texto, NOTA, numero, P, quienEs, type DepsMcp, type Herramienta } from "./base";
 
 const EN_QUE_VA: Record<Columna, string> = {
   por_decidir: "común: falta que la persona dueña decida", en_marcha: "aprobada: falta en algún sistema", por_confirmar: "por confirmar: todavía la vive un solo sistema",
@@ -65,36 +64,6 @@ export const HERRAMIENTAS_DE_MEJORAS: Herramienta[] = [
       await escritura(d);
       const m = await d.mejoras.opinar(quienEs(q), numero(a, "mejora", "el número de la mejora"), { postura: a.postura, nota: a.nota, commit: a.commit }, d.ahora());
       return { guardado: true, ...paraAgente(m, d, q.sistema) };
-    },
-  },
-  {
-    nombre: "ver_bitacora", para: "todos", requeridos: [],
-    propiedades: {
-      sistema: { type: "string", description: "Uno solo. Sin él, todos.", sistemas: true },
-      clase: { type: "string", description: "Solo esto: commit (cambio en la rama principal), propuesta (pull request), issue o despliegue.", enum: CLASES_DE_CAMBIO },
-      q: { type: "string", description: "Palabras del título. Deben estar todas." },
-      limite: { type: "integer", description: "Cuántos (1 a 100). Por defecto 30." },
-    },
-    descripcion: "Qué se ha hecho en el repositorio de cada sistema: cambios unidos, pull requests, issues y despliegues, lo último primero y con su enlace. Úsala para ver si una hermana ya arregló lo tuyo y para no repetir trabajo. Solo trae títulos: lo que hace un cambio se comprueba en el enlace.",
-    hacer: async (a, _q, d) => {
-      const limite = entero(a, "limite", 30, 1, 100);
-      const sistema = texto(a, "sistema") ? sistemaValido(a, "sistema", d) : "";
-      const clase = texto(a, "clase");
-      if (clase && !(CLASES_DE_CAMBIO as readonly string[]).includes(clase)) throw new Rechazo(`«clase» es una de: ${CLASES_DE_CAMBIO.join(", ")}.`);
-      const lista = await d.repos.cambios({ sistema, clase: (clase || undefined) as ClaseDeCambio | undefined, q: texto(a, "q"), limite: limite + 1 });
-      const repo = new Map(d.sistemas.map((s) => [s.id, s.repo ?? ""]));
-      const ahora = d.ahora();
-      const visibles = lista.filter((c) => repo.get(c.sistema));
-      return {
-        nota: NOTA,
-        repositorios: d.sistemas.filter((s) => !sistema || s.id === sistema).map((s) => ({ sistema: s.id, repositorio: s.repo ? `https://github.com/${s.repo}` : "sin repositorio", leido: s.repo_leido ? hace(s.repo_leido, ahora) : "todavía no", ...(s.repo_fallo ? { no_se_pudo_leer: s.repo_fallo } : {}) })),
-        hay_mas: visibles.length > limite,
-        bitacora: visibles.slice(0, limite).map((c) => ({
-          sistema: c.sistema, que: c.clase, ref: c.clase === "commit" ? c.ref.slice(0, 12) : c.clase === "despliegue" ? c.commit_ref.slice(0, 12) : `#${c.ref} de GitHub`, ...(c.estado ? { estado: c.estado } : {}),
-          texto_del_repositorio: c.clase === "despliegue" ? `despliegue en ${c.titulo}` : c.titulo, hace: hace(c.cuando, ahora), enlace: enlaceDe(repo.get(c.sistema)!, c),
-        })),
-        ojo: "Un cambio en la rama principal no está necesariamente en producción: mira los despliegues o ver_versiones.",
-      };
     },
   },
 ];

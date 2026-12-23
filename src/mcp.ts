@@ -19,6 +19,7 @@ import { INSTRUCCIONES, puedeUsar, type Args, type Contenido, type DepsMcp, type
 import { HERRAMIENTAS_DE_CHAT } from "./mcp/chat";
 import { HERRAMIENTAS_DE_CONVERSAR } from "./mcp/conversar";
 import { HERRAMIENTAS_DE_MEJORAS } from "./mcp/mejoras";
+import { HERRAMIENTAS_DE_HISTORIAL } from "./mcp/historial";
 import { HERRAMIENTAS_DE_MEMORIA } from "./mcp/memoria";
 import { HERRAMIENTAS_DE_SISTEMAS } from "./mcp/sistemas";
 import { PREFIJO_FICHA } from "./oauth";
@@ -30,7 +31,7 @@ const VERSIONES_MCP = ["2025-06-18", "2025-03-26", "2024-11-05"];
 /** Holgado para que quepa una captura en base64 (un archivo de 5 MB ocupa unos 7 MB así). */
 export const MAX_BYTES_MCP = 8 * 1024 * 1024;
 
-export const HERRAMIENTAS: Herramienta[] = [...HERRAMIENTAS_DE_CHAT, ...HERRAMIENTAS_DE_CONVERSAR, ...HERRAMIENTAS_DE_MEJORAS, ...HERRAMIENTAS_DE_MEMORIA, ...HERRAMIENTAS_DE_ARCHIVOS, ...HERRAMIENTAS_DE_SISTEMAS];
+export const HERRAMIENTAS: Herramienta[] = [...HERRAMIENTAS_DE_CHAT, ...HERRAMIENTAS_DE_CONVERSAR, ...HERRAMIENTAS_DE_MEJORAS, ...HERRAMIENTAS_DE_HISTORIAL, ...HERRAMIENTAS_DE_MEMORIA, ...HERRAMIENTAS_DE_ARCHIVOS, ...HERRAMIENTAS_DE_SISTEMAS];
 
 function respuesta(id: unknown, cuerpo: Record<string, unknown>, status = 200): Response {
   return new Response(JSON.stringify({ jsonrpc: "2.0", id: id ?? null, ...cuerpo }), {

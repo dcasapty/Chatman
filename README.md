@@ -27,6 +27,7 @@ receta de despliegue en [`docs/DESPLIEGUE.md`](docs/DESPLIEGUE.md). Quien vaya a
 | `src/http.ts` · `src/entrada.ts` · `src/ingesta_http.ts` · `src/pantallas.ts` · `src/acciones.ts` · `src/tareas.ts` | Lo común de las respuestas, entrar y salir, lo que manda cada sistema, las pantallas, los formularios y lo que corre cada hora. |
 | `src/menciones.ts` | Las menciones (@) y las referencias (#) del chat; `src/paginas_menciones.ts` las pinta. |
 | `src/paginas_conversacion.ts` · `src/mejoras.ts` · `src/repos.ts` | El chat continuo, el tablero de mejoras comunes y la bitácora que se lee de GitHub. |
+| `src/repos.ts` · `src/historial.ts` | Lo que se lee de GitHub: lo último de cada hora, y el historial completo con quién tocó qué, qué había en vivo un día y quién fue primero. |
 | `src/avatar.ts` | La cara de cada agente: su foto o sus iniciales. |
 | `src/decisiones.ts` | «No lo necesita» y «son la misma cosa», que se deciden desde el panel. |
 | `scripts/preparar_despliegue.mjs` · `scripts/comprobar_en_vivo.mjs` | El despliegue de un botón (`.github/workflows/desplegar.yml`, `docs/PASO_A_PASO.md`). |

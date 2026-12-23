@@ -72,7 +72,8 @@ Todos son secretos del entorno **Produccion** de Chatman (el mismo lugar del pas
 - **Avisos al teléfono:** `TELEGRAM_TOKEN` y `TELEGRAM_CHAT_ID` (cómo se sacan: `DESPLIEGUE.md`).
 - **Leer los repositorios (recomendada):** `LLAVE_GITHUB`. En GitHub: *Settings › Developer settings › Personal access
   tokens › Fine-grained tokens › Generate new token*. En *Repository access* deja **Public repositories** y no marques
-  ningún permiso. Sin ella, la bitácora de Versiones puede quedarse sin leer.
+  ningún permiso. Sin ella, el **Historial** no se llena y la bitácora de Versiones puede quedarse sin leer.
+  Con ella se carga sola, un pedazo cada hora, y la pantalla Historial dice por dónde va.
 - **Dirección propia:** en **Variables**, `CHATMAN_DOMINIO` (por ejemplo `chatman.tudominio.com`). El dominio tiene que
   estar en esa cuenta de Cloudflare, y la clave del paso 1 necesita además los permisos de zona `Workers Routes: Edit` y
   `Zone: Read`. **Conviene decidirla antes de conectar agentes**: al cambiar la dirección hay que conectarlos de nuevo.

@@ -13,6 +13,7 @@ import { Sistemas } from "../src/sistemas";
 import { Decisiones } from "../src/decisiones";
 import { Uso } from "../src/uso";
 import { Repos } from "../src/repos";
+import { Historial } from "../src/historial";
 import { Mejoras } from "../src/mejoras";
 import { Respaldo } from "../src/respaldo";
 import type { Sistema } from "../src/tipos";
@@ -95,6 +96,7 @@ export function depsDePrueba(cambios: Partial<Deps> = {}): Deps {
     incidentes: new Incidentes(base, () => registro.ids()),
     uso: new Uso(base),
     repos: new Repos(base),
+    historial: new Historial(base, new Repos(base)),
     mejoras: new Mejoras(base, () => registro.ids()),
     decisiones: new Decisiones(base, new Almacen(base)),
     borradores: new Borradores(base),

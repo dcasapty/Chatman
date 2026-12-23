@@ -97,7 +97,7 @@ function seccionBitacora(d: DatosDeVersiones, nombreDe: (id: string) => string):
   return `<section class="tarjeta" id="bitacora"><h2>Bitácora</h2>
 <form class="filtros-de-bitacora" method="get" action="/versiones#bitacora"><label>Sistema <select name="sistema">${opcion("", "Todos", d.sistema)}${d.sistemas.map((s) => opcion(s.id, s.nombre, d.sistema)).join("")}</select></label>
 <label>Qué <select name="clase">${opcion("", "Todo", d.clase)}${CLASES_DE_CAMBIO.map((c) => opcion(c, NOMBRE_DE_CLASE[c][1], d.clase)).join("")}</select></label><button class="suave">Ver</button></form>
-${visibles.length ? `<ul class="linea bitacora">${visibles.map(linea).join("")}</ul>${d.hayMasBitacora ? `<p class="tenue">Hay más: aquí salen los ${visibles.length} más recientes. Filtra por sistema o por clase para ver más atrás.</p>` : ""}` : `<p class="tenue">Nada todavía con ese filtro.</p>`}
+${visibles.length ? `<ul class="linea bitacora">${visibles.map(linea).join("")}</ul>${d.hayMasBitacora ? `<p class="tenue">Hay más: aquí salen los ${visibles.length} más recientes. Lo más viejo está en el <a href="/historial">Historial</a>.</p>` : ""}` : `<p class="tenue">Nada todavía con ese filtro.</p>`}
 </section>`;
 }
 
@@ -123,6 +123,7 @@ ${d.sucesos.length ? `<ul class="linea">${d.sucesos.map((s) => suceso(s, nombreD
     "/versiones",
     `<h1>Qué se hizo y qué hay en vivo</h1>
 <p class="entrada">Qué cambió en cada negocio, qué propuestas esperan (pull requests), qué pendientes hay (issues) y qué ya está funcionando. Se lee solo, una vez por hora.</p>
+<p><a class="boton suave" href="/historial">Ver el historial completo</a></p>
 ${d.error ? `<p class="aviso" role="alert">${h(d.error)}</p>` : ""}
 <div class="rejilla">${d.repos.map((r) => tarjetaDeRepo(r, d.ahora)).join("")}</div>
 ${d.esDueno && d.repos.some((r) => r.sistema.repo) ? `<form class="botones" method="post" action="/versiones/leer"><button class="suave">Leer los repositorios ahora</button></form>` : ""}

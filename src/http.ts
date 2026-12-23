@@ -11,6 +11,7 @@ import type { Sistemas } from "./sistemas";
 import type { Decisiones } from "./decisiones";
 import type { Uso } from "./uso";
 import type { Repos } from "./repos";
+import type { Historial } from "./historial";
 import type { Mejoras } from "./mejoras";
 import type { Respaldo } from "./respaldo";
 import type { Borradores } from "./borradores";
@@ -68,6 +69,7 @@ export interface Deps {
   /** «No lo necesita» y «son la misma cosa». */
   decisiones: Decisiones;
   repos: Repos;
+  historial: Historial;
   mejoras: Mejoras;
   /** Opcional (secreto LLAVE_GITHUB): solo para que GitHub deje preguntar más seguido. */
   llaveGithub?: string;

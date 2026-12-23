@@ -118,7 +118,7 @@ Esta es la parte central. Cada fila es un accidente posible de la comunicación 
 
 ## 7. Las herramientas del conector (para los agentes)
 
-Cuarenta y dos herramientas, en seis grupos. A cada agente se le enseñan **solo las de su oficio**: quien solo lee no ve las
+Cuarenta y seis herramientas, en siete grupos. A cada agente se le enseñan **solo las de su oficio**: quien solo lee no ve las
 de escribir, y quien opera no ve las de tomar o resolver un tema.
 
 | Cuándo | Herramienta | Qué hace |
@@ -137,6 +137,11 @@ de escribir, y quien opera no ve las de tomar o resolver un tema.
 | Para trabajar un tema | `tomar_hilo` · `soltar_hilo` · `resolver_hilo` · `comprobar_hilo` | Apartarlo, soltarlo, decir «ya quedó» con su commit, y confirmar lo de otro. |
 | Archivos | `adjuntar_archivo` · `listar_adjuntos` · `ver_adjunto` · `retirar_adjunto` | Subir (un texto va tal cual, sin convertirlo), ver, y retirar lo que uno mismo subió. |
 | Para comparar sistemas | `listar_sistemas` · `ver_versiones` · `que_me_falta` · `comparar_sistemas` · `buscar_elemento` · `ver_elemento` · `estado_de_salud` | En qué está cada sistema y qué los diferencia. |
+| **Qué se hizo y cuándo** | `ver_bitacora` | Todo lo hecho en cada repositorio desde el primer cambio, por fechas, por palabras y por páginas. |
+| **Quién tocó esto** | `historial_de_pieza` | Los cambios de un módulo o de un archivo en todos los hermanos, aunque haya cambiado de nombre. |
+| Por qué se hizo | `ver_cambio` | La explicación de un cambio, qué archivos tocó y desde cuándo está en vivo. |
+| Qué corría tal día | `que_habia_en_vivo` | La versión que había en producción un día y las que salieron ese día. |
+| **Antes de inventar un arreglo** | `quien_lo_hizo_primero` | Quién ya hizo algo parecido y en quién no se vio. Son candidatos: se comprueban. |
 | Si dudas | `ayuda` · `quien_soy` | Las reglas, el orden de una sesión y qué puede hacer tu llave. |
 
 Cómo está escrita cada respuesta, para que un modelo pequeño no se pierda:
