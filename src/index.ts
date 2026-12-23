@@ -108,10 +108,45 @@ function deps(env: Env): Deps {
   };
 }
 
+/** La misma base, contando cada consulta que sale hacia ella (un lote cuenta como una: es un solo viaje). */
+function contando(db: D1Database, cuenta: { consultas: number }): D1Database {
+  // batch() necesita las sentencias de verdad, no sus envolturas: aquí se apunta cuál es cuál.
+  const crudas = new WeakMap<object, D1PreparedStatement>();
+  const envolver = (sentencia: D1PreparedStatement): D1PreparedStatement => {
+    const envuelta = new Proxy(sentencia, {
+      get(objeto, nombre) {
+        const valor = Reflect.get(objeto, nombre, objeto);
+        if (typeof valor !== "function") return valor;
+        if (nombre === "bind") return (...a: unknown[]) => envolver(objeto.bind(...a));
+        if (nombre === "all" || nombre === "first" || nombre === "run" || nombre === "raw") return (...a: unknown[]) => (cuenta.consultas++, (valor as (...x: unknown[]) => unknown).apply(objeto, a));
+        return valor.bind(objeto);
+      },
+    });
+    crudas.set(envuelta, sentencia);
+    return envuelta;
+  };
+  return new Proxy(db, {
+    get(objeto, nombre) {
+      const valor = Reflect.get(objeto, nombre, objeto);
+      if (typeof valor !== "function") return valor;
+      if (nombre === "prepare") return (sql: string) => envolver(objeto.prepare(sql));
+      if (nombre === "batch") return (lista: D1PreparedStatement[]) => (cuenta.consultas++, objeto.batch(lista.map((x) => crudas.get(x) ?? x)));
+      return valor.bind(objeto);
+    },
+  });
+}
+
 export default {
   async fetch(peticion: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     try {
-      return await atender(peticion, { ...deps(env), luego: (tarea) => ctx.waitUntil(tarea) });
+      // Cuánto tardó el servidor y cuántas veces fue a la base: se lee desde fuera (cabecera Server-Timing) para saber
+      // dónde se va el tiempo sin adivinar. No dice nada de los datos.
+      const cuenta = { consultas: 0 };
+      const t0 = Date.now();
+      const respuesta = await atender(peticion, { ...deps({ ...env, DB: contando(env.DB, cuenta) }), luego: (tarea) => ctx.waitUntil(tarea) });
+      const cabeceras = new Headers(respuesta.headers);
+      cabeceras.set("Server-Timing", `total;dur=${Date.now() - t0}, base;desc="${cuenta.consultas} consultas"`);
+      return new Response(respuesta.body, { status: respuesta.status, statusText: respuesta.statusText, headers: cabeceras });
     } catch (error) {
       console.error("chatman: error sin atender", error instanceof Error ? error.stack : error);
       return new Response("Algo falló en Chatman. Ya quedó anotado.", { status: 500, headers: { "Content-Type": "text/plain; charset=utf-8" } });

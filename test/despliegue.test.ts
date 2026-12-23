@@ -22,6 +22,7 @@ function nube(inicial: { bases?: string[]; cubetas?: string[]; secretos?: string
     }
     if (ruta.includes("/secrets")) return e.secretos?.map((name) => ({ name })) ?? null;
     if (ruta === "/workers/subdomain") return e.sub ? { subdomain: e.sub } : null;
+    if (ruta.startsWith("/d1/database/uuid-de-")) return { running_in_region: "ENAM", read_replication: { mode: "disabled" } };
     if (ruta.startsWith("/d1/")) return e.bases.map((name) => ({ name, uuid: `uuid-de-${name}` }));
     return e.cubetas.includes(ruta.split("/").pop()!) ? {} : null;
   };
@@ -55,6 +56,13 @@ describe("el despliegue", () => {
     expect(n.cambios).toEqual([]);
     expect(r.secretos).toEqual({});
     expect(r.config.d1_databases[0].database_id).toBe("uuid-de-chatman");
+  });
+
+  it("dice en qué región vive la base: el programa tiene que correr cerca de ella", async () => {
+    const n = nube({ bases: ["chatman"], cubetas: ["chatman-media"], secretos: ["CLAVE_PANEL", "SECRETO_SESION"] });
+    const r = await pedir("revisar", {}, n);
+    expect(r.hecho.join(" ")).toContain("vive en la región ENAM");
+    expect(n.cambios).toEqual([]);
   });
 
   it("si ya está en vivo y la base no aparece, no crea una vacía encima", async () => {

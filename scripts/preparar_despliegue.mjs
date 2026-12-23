@@ -119,6 +119,12 @@ export async function preparar({ modo, env, config, api, azar = () => randomByte
     faltan.push(`Chatman ya está desplegado pero la base «${baseNombre}» no aparece. No se crea una vacía encima: mira en Cloudflare si se borró o cambió de nombre.`);
 
   if (faltan.length) return { listo: false, faltan, avisos, hecho, origen };
+  // Dónde vive la base: el programa tiene que correr cerca de ella, o cada consulta es un viaje largo (wrangler.jsonc, «placement»).
+  if (base?.uuid) {
+    const detalle = await api("GET", `/d1/database/${base.uuid}`, "D1: Edit").catch(() => null);
+    const region = detalle?.running_in_region ?? detalle?.created_in_region ?? base.running_in_region ?? base.created_in_region;
+    if (region) hecho.push(`La base de datos vive en la región ${region}${detalle?.read_replication?.mode ? ` (réplicas de lectura: ${detalle.read_replication.mode})` : ""}.`);
+  }
   if (modo === "revisar") {
     hecho.push(base ? "La base de datos ya existe." : "Se creará la base de datos.", hayCubeta ? "El depósito de archivos ya existe." : "Se creará el depósito de archivos.");
     return { listo: true, faltan, avisos, hecho, origen };
