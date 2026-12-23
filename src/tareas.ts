@@ -29,7 +29,9 @@ export async function revisarAvisos(deps: Deps, origen: string, rapido = false):
     if (deps.respaldo.disponible) respaldos = await deps.respaldo.ultimos();
     versiones = armarVersiones({ sistemas: deps.sistemas, fichas, historial, salud, despliegues, filas: [] });
   }
-  const lista = candidatos({ sistemas: deps.sistemas, hilos, salud, versiones, conexiones, agentes: rapido ? agentes.map((a) => ({ ...a, vence: "" })) : agentes, respaldos, menciones, ahora });
+  const [propuestas, asistencia] = await Promise.all([deps.propuestas.enEspera(ahora), rapido ? Promise.resolve([]) : deps.turnos.asistencia(agentes, ahora)]);
+  const ausentes = asistencia.filter((a) => a.falta).map((a) => ({ id: a.agente.id, nombre: a.agente.nombre, dias: a.falta }));
+  const lista = candidatos({ sistemas: deps.sistemas, hilos, salud, versiones, conexiones, agentes: rapido ? agentes.map((a) => ({ ...a, vence: "" })) : agentes, respaldos, menciones, propuestas, ausentes, ahora });
   const nuevos = await deps.avisos.anotar(lista, ahora);
   const envio = await deps.avisos.mandar(deps.avisador, origen || deps.origenPublico || "", ahora);
   return { nuevos, enviados: envio.enviados, fallidos: envio.fallidos };
@@ -38,7 +40,7 @@ export async function revisarAvisos(deps: Deps, origen: string, rapido = false):
 /** El cron de cada hora: la limpieza del chat (lo vencido deja de estorbar) y la salud de cada sistema. */
 export async function tareasDeCadaHora(base: Deps): Promise<void> {
   const deps = await alDia(base);
-  const [limpieza] = await Promise.allSettled([deps.chat.limpieza(deps.ahora()), revisarSalud(deps), revisarRepos(deps), deps.puerta.limpieza(deps.ahora()), deps.uso.limpieza(deps.ahora()), deps.borradores.limpieza(deps.ahora())]);
+  const [limpieza] = await Promise.allSettled([deps.chat.limpieza(deps.ahora()), revisarSalud(deps), revisarRepos(deps), deps.puerta.limpieza(deps.ahora()), deps.uso.limpieza(deps.ahora()), deps.borradores.limpieza(deps.ahora()), deps.turnos.limpieza(deps.ahora()), deps.propuestas.despertar(deps.ahora())]);
   if (limpieza.status === "rejected") console.error("chatman: la limpieza falló", limpieza.reason);
   // El respaldo del día: la primera pasada que lo encuentre sin hacer.
   try {

@@ -30,6 +30,7 @@ receta de despliegue en [`docs/DESPLIEGUE.md`](docs/DESPLIEGUE.md). Quien vaya a
 | `src/repos.ts` · `src/historial.ts` | Lo que se lee de GitHub: lo último de cada hora, y el historial completo con quién tocó qué, qué había en vivo un día y quién fue primero. |
 | `src/avatar.ts` | La cara de cada agente: su foto o sus iniciales. |
 | `src/decisiones.ts` | «No lo necesita» y «son la misma cosa», que se deciden desde el panel. |
+| `src/turno.ts` · `src/propuestas.ts` | Las visitas de cada agente (quién vino y quién falta) y lo que un agente le pide decidir a la persona dueña: sí, no o después (`docs/PLAN_SINERGIA.md`). |
 | `scripts/preparar_despliegue.mjs` · `scripts/comprobar_en_vivo.mjs` | El despliegue de un botón (`.github/workflows/desplegar.yml`, `docs/PASO_A_PASO.md`). |
 | `src/uso.ts` · `src/respaldo.ts` | Quién pregunta antes de tocar una pieza, y el respaldo de cada día. `scripts/bajar_respaldo.mjs` y `scripts/restaurar.mjs` hacen la vuelta. |
 | `src/avisos.ts` · `src/incidentes.ts` · `src/commits.ts` | Los avisos al teléfono, los incidentes de cada sistema y el juicio de un commit citado. |

@@ -15,6 +15,8 @@ import { Uso } from "../src/uso";
 import { Repos } from "../src/repos";
 import { Historial } from "../src/historial";
 import { Mejoras } from "../src/mejoras";
+import { Turnos } from "../src/turno";
+import { Propuestas } from "../src/propuestas";
 import { Respaldo } from "../src/respaldo";
 import type { Sistema } from "../src/tipos";
 import { baseDePrueba } from "./d1";
@@ -98,6 +100,8 @@ export function depsDePrueba(cambios: Partial<Deps> = {}): Deps {
     repos: new Repos(base),
     historial: new Historial(base, new Repos(base)),
     mejoras: new Mejoras(base, () => registro.ids()),
+    turnos: new Turnos(base),
+    propuestas: new Propuestas(base),
     decisiones: new Decisiones(base, new Almacen(base)),
     borradores: new Borradores(base),
     respaldo: new Respaldo(base, depositoDePrueba()),

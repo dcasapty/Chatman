@@ -440,6 +440,10 @@ main:has(.charla){padding-top:8px;padding-bottom:14px}
 .palabras dl{margin:14px 0 0;display:grid;gap:12px}.palabras dt{font-weight:600}.palabras dd{margin:0;color:var(--tenue)}
 .sin-enviar{margin:0 6px;color:var(--naranja);font-size:.85rem;font-weight:600}
 .rescatado textarea{min-height:140px}
+.propuesta h3{margin:10px 0 4px;font-size:1.12rem;line-height:1.3;text-transform:none;letter-spacing:0;color:var(--tinta)}.propuesta .pregunta{font-weight:600;line-height:1.4;margin:6px 0}.propuesta .ficha{display:flex;gap:10px;align-items:center}.propuesta .ficha p{margin:0}.propuesta .etiquetas{margin:10px 0 0}
+main form.tres{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0 12px}main form.tres button{width:100%;min-width:0;min-height:52px;padding:10px 6px;font-size:1.05rem;font-weight:650;justify-content:center;text-align:center}
+.vinieron ul{list-style:none;margin:0 0 12px;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px 18px}.vinieron li{display:flex;gap:10px;align-items:center;min-width:0}.vinieron li p{margin:0;line-height:1.35;min-width:0;overflow-wrap:anywhere}
+.ritmo-de-agente{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:10px 0}.tarjeta>form.ritmo-de-agente label{display:flex;flex-direction:row;flex-wrap:wrap;gap:8px 10px;align-items:center;font-size:.95rem}.ritmo-de-agente select{width:auto;min-height:44px}.ritmo-de-agente button{min-height:44px}
 .esperan h2{color:var(--naranja)}.esperan ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:20px}.esperan li{display:flex;gap:12px;align-items:flex-start}.esperan li>div{flex:1;min-width:0}.esperan p{margin:0}.esperan .dice{margin:2px 0 10px;line-height:1.45}.esperan .botones .boton{min-height:44px;padding:9px 20px}.esperan ul+p{margin-top:16px}
 .nadie-espera{margin:0 0 16px;color:var(--tenue)}
 /* Mejoras y bitácora */

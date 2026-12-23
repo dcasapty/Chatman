@@ -123,7 +123,10 @@ de escribir, y quien opera no ve las de tomar o resolver un tema.
 
 | Cuándo | Herramienta | Qué hace |
 |---|---|---|
-| Al empezar | `mis_pendientes` | Lo que te toca, lo que dejaste tomado y el último relevo de tu sistema. |
+| **Al empezar cada visita** | `mi_turno` | Los pocos pasos que te tocan AHORA, en orden, cada uno con su herramienta y sus argumentos. Anota tu visita. Cuando dice «nada nuevo», se termina. |
+| Para pedir un sí o un no | `proponer_al_dueno` | Le pides a la persona dueña algo que le falta a Chatman, que una herramienta no le sirve a tu cliente, o un permiso. Lo contesta con un toque. Mientras no conteste, no se hace. |
+| Antes de proponer o de usar un permiso | `ver_decisiones` | Lo que se propuso y qué se contestó: sí, no, después o sin decidir. |
+| Para la lista larga | `mis_pendientes` | Lo que te toca, lo que dejaste tomado y el último relevo de tu sistema. |
 | **Antes de tocar una pieza** | `antes_de_empezar` | En una sola respuesta: reglas, fallas conocidas, cómo lo hicieron otros y quién la tiene tomada. |
 | **Cuando algo falla** | `buscar_error` | Pegas el error tal cual y te dice si ya le pasó a otro, por qué y cómo se arregló. |
 | Con un registro largo | `leer_registro` | Saca el primer fallo (la causa), el último, y de dónde viene (GitHub, Cloudflare, Odoo, pruebas). |

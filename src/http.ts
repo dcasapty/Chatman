@@ -13,6 +13,8 @@ import type { Uso } from "./uso";
 import type { Repos } from "./repos";
 import type { Historial } from "./historial";
 import type { Mejoras } from "./mejoras";
+import type { Turnos } from "./turno";
+import type { Propuestas } from "./propuestas";
 import type { Respaldo } from "./respaldo";
 import type { Borradores } from "./borradores";
 import { TIPOS, type Tipo } from "./paginas";
@@ -71,6 +73,8 @@ export interface Deps {
   repos: Repos;
   historial: Historial;
   mejoras: Mejoras;
+  turnos: Turnos;
+  propuestas: Propuestas;
   /** Opcional (secreto LLAVE_GITHUB): solo para que GitHub deje preguntar más seguido. */
   llaveGithub?: string;
   /** Quien manda los avisos al teléfono (hoy, un bot de Telegram). Sin él, los avisos solo quedan anotados. */

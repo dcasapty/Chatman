@@ -10,6 +10,8 @@ import { paginaAvisos } from "./paginas_avisos";
 import { MAX_SIN_PREGUNTAR, paginaControl } from "./paginas_control";
 import { paginaConversacion } from "./paginas_conversacion";
 import { paginaMejoras } from "./paginas_mejoras";
+import { paginaPropuestas } from "./paginas_propuestas";
+import { armarAsistencia } from "./turno";
 import { CLASES_DE_CAMBIO, type ClaseDeCambio } from "./repos";
 import { limitesDelDia, type Candidato, type DiaEnVivo } from "./historial";
 import { explicacion } from "./mcp/historial";
@@ -40,14 +42,16 @@ export async function conFicha(deps: Deps): Promise<Sistema[]> {
 }
 
 export async function inicio(deps: Deps, yo: Persona): Promise<Response> {
-  const [fichas, chat, esperan, agentes, salud] = await Promise.all([deps.almacen.ultimasFichas(), deps.chat.cuentas(), deps.chat.menciones.paraPersona(yo), deps.chat.agentes(), deps.almacen.salud()]);
+  const ahora = deps.ahora();
+  const [fichas, chat, esperan, agentes, salud, propuestas, visitas] = await Promise.all([deps.almacen.ultimasFichas(), deps.chat.cuentas(), deps.chat.menciones.paraPersona(yo), deps.chat.agentes(), deps.almacen.salud(), deps.propuestas.enEspera(ahora), deps.turnos.leer(ahora)]);
+  const asistencia = armarAsistencia(agentes, visitas);
   const ids = deps.sistemas.filter((s) => fichas.some((f) => f.sistema === s.id)).map((s) => s.id);
   const matrices = await Promise.all(TIPOS.map(([tipo]) => matrizDe(tipo, deps, ids)));
   const resumenes = {} as Record<Tipo, Record<string, Resumen>>;
   TIPOS.forEach(([tipo], i) => {
     resumenes[tipo] = Object.fromEntries(ids.map((id) => [id, resumir(matrices[i], id)]));
   });
-  return html(paginaInicio({ sistemas: deps.sistemas, fichas, salud, resumenes, ahora: deps.ahora(), chat, esperan, agentes, escribe: puedeEscribir(yo) }));
+  return html(paginaInicio({ sistemas: deps.sistemas, fichas, salud, resumenes, ahora, chat, esperan, agentes, escribe: puedeEscribir(yo), propuestas, asistencia, esDueno: yo.rol === "dueno" }));
 }
 
 export async function matriz(url: URL, deps: Deps): Promise<Response> {
@@ -268,6 +272,12 @@ export async function verChat(url: URL, deps: Deps, yo: Persona, extra: { error?
   );
 }
 
+export async function verPropuestas(deps: Deps, yo: Persona, error = ""): Promise<Response> {
+  const ahora = deps.ahora();
+  const [propuestas, agentes] = await Promise.all([deps.propuestas.ultimas(ahora, 60), deps.chat.agentes()]);
+  return html(paginaPropuestas({ propuestas, sistemas: deps.sistemas, agentes, esDueno: yo.rol === "dueno", ahora, error }), error ? 400 : 200);
+}
+
 export async function verMejoras(url: URL, deps: Deps, yo: Persona, extra: { error?: string; borrador?: Record<string, string> } = {}): Promise<Response> {
   const descartadas = url.searchParams.get("descartadas") === "1";
   return html(paginaMejoras({ mejoras: await deps.mejoras.lista({ descartadas }), sistemas: deps.sistemas, esDueno: yo.rol === "dueno", escribe: puedeEscribir(yo), descartadas, ahora: deps.ahora(), ...extra }), extra.error ? 400 : 200);
@@ -415,6 +425,7 @@ export async function pantalla(ruta: string, url: URL, deps: Deps, yo: Persona):
   if (ruta === "/chat") return verChat(url, deps, yo);
   if (ruta === "/temas") return verTemas(url, deps, yo);
   if (ruta === "/mejoras") return verMejoras(url, deps, yo);
+  if (ruta === "/propuestas") return verPropuestas(deps, yo);
   if (ruta === "/chat/hilo") return verHilo(Number(url.searchParams.get("id")), deps, yo, { traer: url.searchParams.get("traer") ?? "" });
   if (ruta === "/agentes") return verAgentes(url, deps, {}, yo);
   if (ruta === "/agentes/editar") return verEditarAgente(Number(url.searchParams.get("id")), deps, yo);

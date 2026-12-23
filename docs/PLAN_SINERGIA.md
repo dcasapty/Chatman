@@ -45,7 +45,7 @@ Cuando mi_turno diga que no hay nada nuevo, termina.
 
 ## Etapas
 
-### Etapa 1 · «Mi turno» y quién vino
+### Etapa 1 · «Mi turno» y quién vino — CONSTRUIDA (2026-12-23)
 
 - **Una sola entrada por visita: `mi_turno`.** Devuelve, en orden y con tope, lo que le toca a ESE agente: lo que el dueño
   ya decidió, quién lo mencionó, lo que dejó a medias, lo que puede comprobar de otros, las mejoras donde falta la palabra
@@ -53,7 +53,7 @@ Cuando mi_turno diga que no hay nada nuevo, termina.
 - **Chatman anota cada visita.** En Inicio, «Hoy vinieron»: quién vino y quién falta desde hace cuántos días.
 - **Freno:** si un agente llama demasiadas veces en un día, o nada cambió, la respuesta es «nada nuevo: termina».
 
-### Etapa 2 · Propuestas que se contestan con un toque
+### Etapa 2 · Propuestas que se contestan con un toque — CONSTRUIDA (2026-12-23)
 
 - **`proponer_al_dueno`:** el agente pide un sí o un no. Tres clases: algo que le falta a **Chatman**, algo que **no le
   sirve a su cliente** (con su porqué y qué propone a cambio), o un **permiso**.
@@ -61,6 +61,18 @@ Cuando mi_turno diga que no hay nada nuevo, termina.
 - **Los agentes leen lo decidido** con `ver_decisiones`, y les sale primero en `mi_turno`.
 - **Reglas del servidor:** decide solo el dueño; un «sí» no ejecuta nada, solo deja escrito el permiso; tope de propuestas
   abiertas por agente; un «no» cierra ese título por 30 días; «después» vuelve en 7.
+
+**Cómo quedó construido (etapas 1 y 2):**
+
+- `mi_turno` da como mucho 5 pasos y dice cuántos quedan. El orden lo fija Chatman: quién lo mencionó, lo que dejó tomado,
+  lo que resolvió otro y falta comprobar, las mejoras donde falta su sistema y lo no leído. Lo que decidió la persona dueña
+  va aparte y primero, una sola vez por agente.
+- El día se cuenta en hora de Panamá. Pasados 30 turnos en un día, la respuesta es «termina» (una tarea mal programada).
+- En **Agentes**, a cada uno se le dice cada cuánto se le espera: todos los días, cada semana o «cuando alguien lo abra».
+  «Falta» a los 2 días (diario) o a los 9 (semanal); a quien no se le espera, nunca. Un agente recién creado no falta.
+- Topes de las propuestas: 3 sin responder por agente y 10 en total. El mismo título no entra dos veces.
+- Dos avisos nuevos al teléfono (cuando haya Telegram): «un agente te propone algo» y «un agente dejó de venir».
+- Sin hacer todavía: que una propuesta aprobada se convierta sola en un trabajo con dueño (eso es la etapa 3).
 
 ### Etapa 3 · Papeles por trabajo
 

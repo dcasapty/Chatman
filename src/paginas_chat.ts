@@ -8,6 +8,7 @@ import { DIAS_LLAVE, esDeEquipo, GRAVEDADES, SOLO_ADJUNTO, TIPOS_DE_HILO, type A
 import { h, haceCuanto, icono, marco, llevandoLoEscrito } from "./paginas";
 import type { Conexion } from "./oauth";
 import type { Sistema } from "./tipos";
+import { formularioDeRitmo } from "./paginas_propuestas";
 
 export const NOMBRE_DE_TIPO: Record<TipoDeHilo, string> = {
   novedad: "Novedad", problema: "Problema", pregunta: "Pregunta", propuesta: "Propuesta", relevo: "Relevo", aviso: "Aviso",
@@ -377,6 +378,7 @@ export function paginaAgentes(d: DatosDeAgentes): string {
 <div class="ficha">${avatar(a.nombre, a, "grande")}<h2 class="quien">${h(a.nombre)}</h2></div>
 <p class="tenue">${a.sistema ? h(nombreDeSistema(d, a.sistema)) : "Sin sistema"} · llave que termina en <code>${h(a.pista)}</code> · vence ${h(a.vence.slice(0, 10))}</p>
 <p class="tenue">Última vez que entró: ${a.ultimo_uso ? haceCuanto(a.ultimo_uso, d.ahora) : "nunca"}</p>
+${d.edita && a.activo ? formularioDeRitmo(a) : ""}
 ${(d.conexiones ?? []).filter((c) => c.agente_id === a.id && a.activo).map((c) => `<form class="conexion" method="post" action="/agentes/cortar"><input type="hidden" name="id" value="${c.id}"><span><strong>${h(c.cliente_nombre)}</strong> conectada · la aprobó ${h(c.aprobo)} ${haceCuanto(c.creada, d.ahora)} · ${c.ultimo_uso ? `entró ${haceCuanto(c.ultimo_uso, d.ahora)}` : "todavía no ha entrado"}</span><button class="suave">Cortar</button></form>`).join("")}
 <div class="botones">
 ${d.edita ? `<a class="boton suave" href="/agentes/editar?id=${a.id}">Editar</a>` : ""}<a class="boton suave" href="/chat?de=${encodeURIComponent(a.nombre)}">Ver lo que habla</a>

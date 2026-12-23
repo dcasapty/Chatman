@@ -13,7 +13,7 @@ import type { FilaDeRespaldo } from "./respaldo";
 import type { Sistema } from "./tipos";
 import type { VersionDeSistema } from "./versiones";
 
-export const CLASES_DE_AVISO = ["urgente", "mencion", "salud", "arranque", "conexion", "despliegue", "llave", "respaldo"] as const;
+export const CLASES_DE_AVISO = ["urgente", "mencion", "salud", "arranque", "conexion", "despliegue", "llave", "respaldo", "propuesta", "ausente"] as const;
 export type ClaseDeAviso = (typeof CLASES_DE_AVISO)[number];
 
 export const NOMBRE_DE_CLASE: Record<ClaseDeAviso, { titulo: string; cuando: string }> = {
@@ -24,6 +24,8 @@ export const NOMBRE_DE_CLASE: Record<ClaseDeAviso, { titulo: string; cuando: str
   conexion: { titulo: "Aplicación conectada", cuando: "Alguien aprobó que una aplicación entre como un agente (inicio de sesión)." },
   despliegue: { titulo: "Cambios que esperan despliegue", cuando: `Un sistema lleva más de ${3} días con cambios recibidos que no están en vivo.` },
   llave: { titulo: "Llaves por vencer", cuando: "A la llave de un agente le quedan cinco días o menos." },
+  propuesta: { titulo: "Un agente te propone algo", cuando: "Un agente pide tu sí o tu no (algo que le falta a Chatman, una herramienta que no le sirve a su cliente, o un permiso). Una vez por propuesta." },
+  ausente: { titulo: "Un agente dejó de venir", cuando: "Un agente al que se espera todos los días o cada semana lleva más de lo debido sin pedir su turno. Una vez al día por agente." },
   respaldo: { titulo: "Problema con el respaldo", cuando: "Pasaron más de dos días sin un respaldo completo, o el último salió con mucho menos de lo normal." },
 };
 
@@ -67,6 +69,10 @@ export function candidatos(d: {
   menciones?: ReadonlyArray<{ hilo: number; titulo: string; autor: string }>;
   /** Los últimos respaldos, el más nuevo primero. Sin este dato (no hay depósito) no se avisa. */
   respaldos?: readonly FilaDeRespaldo[];
+  /** Lo que espera un sí o un no. Del aviso sale solo el título. */
+  propuestas?: ReadonlyArray<{ id: number; titulo: string; autor: string }>;
+  /** Quién falta, según el ritmo que se le puso. */
+  ausentes?: ReadonlyArray<{ id: number; nombre: string; dias: number }>;
   ahora: Date;
 }): Candidato[] {
   const lista: Candidato[] = [];
@@ -110,6 +116,8 @@ export function candidatos(d: {
     if (faltan < 0 || faltan > DIAS_AVISO_DE_LLAVE) continue;
     lista.push({ clave: `llave:${a.id}:${a.vence.slice(0, 10)}`, clase: "llave", texto: `La llave de ${a.nombre} vence ${faltan <= 0 ? "hoy" : faltan === 1 ? "mañana" : `en ${faltan} días`}. Se renueva en Agentes.`, ruta: "/agentes" });
   }
+  for (const p of d.propuestas ?? []) lista.push({ clave: `propuesta:${p.id}`, clase: "propuesta", texto: `${p.autor} te propone: «${corto(p.titulo, 140)}». Se contesta con un toque.`, ruta: "/" });
+  for (const a of d.ausentes ?? []) lista.push({ clave: `ausente:${a.id}:${hoy}`, clase: "ausente", texto: `${a.nombre} no pide su turno desde hace ${a.dias} días. Puede que su tarea programada se haya detenido.`, ruta: "/" });
   if (d.respaldos?.length) {
     const bueno = d.respaldos.find((r) => r.estado === "completo");
     const limite = new Date(d.ahora.getTime() - 2 * VIDA_MS).toISOString().slice(0, 10);

@@ -5,7 +5,10 @@ Se copia tal cual, cuando Chatman ya tenga su dirección y el agente del sistema
 ```markdown
 ## Chatman (el lugar común de los sistemas hermanos)
 
-- **Al empezar la sesión:** `mis_pendientes` (lo que te toca y el último relevo de este sistema).
+- **Al empezar la sesión:** `mi_turno` (los pasos que te tocan ahora, en orden; hazlos y vuelve a llamarla hasta que diga
+  «nada nuevo»). `mis_pendientes` da lo mismo en lista larga, con el último relevo de este sistema.
+- **Si ves que a Chatman le falta algo, que una herramienta no le sirve a este cliente, o necesitas permiso:**
+  `proponer_al_dueno`. Mientras la persona dueña no conteste, no se hace (`ver_decisiones`).
 - **Antes de tocar una pieza** (un módulo, una herramienta, el arranque, el borde): `antes_de_empezar` con su nombre
   técnico. Si ya hay una lección o un incidente, se parte de ahí.
 - **Antes de desplegar o tocar el arranque:** `buscar_incidentes` con la pieza o el síntoma, y `ver_versiones`.

@@ -15,6 +15,8 @@ import { Uso } from "./uso";
 import { Repos } from "./repos";
 import { Historial } from "./historial";
 import { Mejoras } from "./mejoras";
+import { Turnos } from "./turno";
+import { Propuestas } from "./propuestas";
 import { Respaldo } from "./respaldo";
 import { leerSistemas } from "./tipos";
 
@@ -95,6 +97,8 @@ function deps(env: Env): Deps {
     repos: new Repos(env.DB),
     historial: new Historial(env.DB, new Repos(env.DB)),
     mejoras: new Mejoras(env.DB, () => registro.ids()),
+    turnos: new Turnos(env.DB),
+    propuestas: new Propuestas(env.DB),
     llaveGithub: env.LLAVE_GITHUB || undefined,
     decisiones: new Decisiones(env.DB, new Almacen(env.DB)),
     borradores: new Borradores(env.DB),

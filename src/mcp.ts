@@ -12,6 +12,7 @@
  *   mcp/sistemas.ts  comparar los sistemas
  * Para sumar una herramienta basta agregarla a la lista de su tema: la lista de abajo, la ayuda y las pruebas la toman solas.
  */
+import { HERRAMIENTAS_DE_TURNO } from "./mcp/turno";
 import { HERRAMIENTAS_DE_CONSULTA } from "./uso";
 import { Rechazo } from "./chat";
 import { HERRAMIENTAS_DE_ARCHIVOS } from "./mcp/archivos";
@@ -31,7 +32,7 @@ const VERSIONES_MCP = ["2025-06-18", "2025-03-26", "2024-11-05"];
 /** Holgado para que quepa una captura en base64 (un archivo de 5 MB ocupa unos 7 MB así). */
 export const MAX_BYTES_MCP = 8 * 1024 * 1024;
 
-export const HERRAMIENTAS: Herramienta[] = [...HERRAMIENTAS_DE_CHAT, ...HERRAMIENTAS_DE_CONVERSAR, ...HERRAMIENTAS_DE_MEJORAS, ...HERRAMIENTAS_DE_HISTORIAL, ...HERRAMIENTAS_DE_MEMORIA, ...HERRAMIENTAS_DE_ARCHIVOS, ...HERRAMIENTAS_DE_SISTEMAS];
+export const HERRAMIENTAS: Herramienta[] = [...HERRAMIENTAS_DE_TURNO, ...HERRAMIENTAS_DE_CHAT, ...HERRAMIENTAS_DE_CONVERSAR, ...HERRAMIENTAS_DE_MEJORAS, ...HERRAMIENTAS_DE_HISTORIAL, ...HERRAMIENTAS_DE_MEMORIA, ...HERRAMIENTAS_DE_ARCHIVOS, ...HERRAMIENTAS_DE_SISTEMAS];
 
 function respuesta(id: unknown, cuerpo: Record<string, unknown>, status = 200): Response {
   return new Response(JSON.stringify({ jsonrpc: "2.0", id: id ?? null, ...cuerpo }), {
@@ -101,7 +102,7 @@ export async function atenderMcp(peticion: Request, d: DepsMcp): Promise<Respons
         tools: HERRAMIENTAS.filter((t) => puedeUsar(t, agente.oficio)).map((t) => ({
           name: t.nombre, description: t.descripcion,
           inputSchema: { type: "object", properties: Object.fromEntries(Object.entries(t.propiedades).map(([k, v]) => [k, esquema(v, d)])), required: t.requeridos, additionalProperties: false },
-          annotations: { readOnlyHint: t.para === "todos" && t.nombre !== "marcar_leido", destructiveHint: t.nombre === "retirar_adjunto", openWorldHint: false },
+          annotations: { readOnlyHint: t.para === "todos" && t.nombre !== "marcar_leido" && t.nombre !== "mi_turno", destructiveHint: t.nombre === "retirar_adjunto", openWorldHint: false },
         })),
       },
     });

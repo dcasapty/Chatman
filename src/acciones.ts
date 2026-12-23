@@ -7,7 +7,7 @@ import { type Persona } from "./paginas_ajustes";
 import { paginaNoEncontrada } from "./paginas";
 import { lugarDe, rutaPropia } from "./borradores";
 import { MAX_BYTES_ENVIO, type Deps, esTipo, html, redirigir } from "./http";
-import { elemento, verAvisos, verEditarAgente, puedeEscribir, verChat, verMejoras, verTemas, verVersiones, verHilo, verAjustes, verAgentes, verSistemas, verLeccion } from "./pantallas";
+import { elemento, verAvisos, verEditarAgente, puedeEscribir, verChat, verMejoras, verTemas, verVersiones, verHilo, verAjustes, verAgentes, verSistemas, verLeccion, verPropuestas } from "./pantallas";
 
 export interface Subido {
   nombre: string;
@@ -124,6 +124,15 @@ export async function escribir(ruta: string, url: URL, peticion: Request, deps: 
       // Lo viejo sigue cargando por detrás, un pedazo pequeño: la página no se queda esperando.
       if (deps.luego) deps.luego(cargarHistorial(deps, deps.llaveGithub ? { paginas: 10, estados: 20, detalles: 30 } : SIN_LLAVE));
       return redirigir("/versiones");
+    }
+    if (ruta === "/propuestas/decidir") {
+      if (yo.rol !== "dueno") throw new Rechazo("Contestar una propuesta lo hace solo quien tiene rol de dueño.");
+      await deps.propuestas.decidir(yo.nombre, Number(c.id), c.que ?? "", ahora);
+      return redirigir(c.volver === "propuestas" ? `/propuestas#propuesta-${Number(c.id)}` : "/");
+    }
+    if (ruta === "/agentes/ritmo") {
+      await deps.turnos.ponerRitmo(Number(c.id), c.ritmo ?? "", yo.nombre, ahora);
+      return redirigir(`/agentes#agente-${Number(c.id)}`);
     }
     if (ruta === "/mejoras/nueva") {
       await deps.mejoras.proponer(quien, { titulo: c.titulo, problema: c.problema, solucion: c.solucion, quiza: (c.mencion ?? "").split("\n").filter(Boolean) }, ahora);
@@ -267,6 +276,7 @@ export async function escribir(ruta: string, url: URL, peticion: Request, deps: 
     if (ruta.startsWith("/sistemas")) return verSistemas(url, deps, yo, { error: error.message });
     if (ruta === "/chat/nuevo") return verTemas(url, deps, yo, error.message);
     if (ruta === "/chat/decir" || (ruta === "/chat/ir" && !c.hilo)) return verChat(new URL(`/chat?${new URLSearchParams({ sala: c.sala ?? "", ...(c.responde ? { traer: `mensaje:${c.responde}` } : {}) })}`, url), deps, yo, { error: error.message, borrador: c.texto });
+    if (ruta.startsWith("/propuestas/")) return verPropuestas(deps, yo, error.message);
     if (ruta.startsWith("/mejoras/")) return verMejoras(url, deps, yo, { error: error.message, ...(ruta === "/mejoras/nueva" ? { borrador: c } : {}) });
     if (ruta === "/versiones/leer") return verVersiones(url, deps, yo, { error: error.message });
     return verHilo(idHilo, deps, yo, { error: error.message, borrador: ruta === "/chat/responder" || ruta === "/chat/ir" ? c.texto : "" });

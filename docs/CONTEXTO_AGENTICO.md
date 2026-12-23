@@ -259,3 +259,21 @@ Las trampas ya pisadas en este repositorio, con su causa y su arreglo. Se agrega
   - Sigue sin poder probarse aquí: un iPhone real, la app instalada (`display-mode:standalone`) y el motor de Safari en CI.
   - Sin arreglar, a propósito: al volver atrás en el celular la lista vuelve arriba en Chromium (la hoja que baja no es el
     documento); arreglarlo devolvería la barra a media pantalla del iPhone (octava vuelta).
+
+## Sinergia, etapas 1 y 2 (2026-12-23)
+
+- **Inicio pasó de 3 a 5 viajes seguidos a la base** al sumarle las propuestas y las visitas, y `test/viajes.test.ts` lo
+  frenó. Causa: `enEspera` despertaba los «después» (un `UPDATE`) antes de leer, y la asistencia se leía después de los
+  agentes. Arreglo: la lectura trata un «después» ya cumplido como en espera sin escribir (lo despierta la revisión de cada
+  hora y todo lo que escribe), y las visitas se leen a la vez que lo demás (`Turnos.leer` + `armarAsistencia`, que no toca
+  la base). Regla: lo que Inicio lee en cada visita no escribe ni se encadena.
+- **`db.batch` en las pruebas no devuelve filas** (la base falsa de `test/d1.ts` corre cada sentencia con `run`). Para leer
+  dos cosas a la vez se usa `Promise.all` de dos `.all()`, que el medidor cuenta como un solo viaje.
+- **Una regla general de formularios pisaba la fila de tres botones** en el celular (`.tarjeta>form{grid-template-columns:1fr}`
+  bajo 560 px): salían apilados y angostos. Arreglo: `main form.tres`, con más peso. Se vio en la captura, no en las pruebas.
+- **`mi_turno` no puede filtrar los temas resueltos por «para mi sistema»:** quien pidió el arreglo suele ser de OTRO
+  sistema que el destinatario, y es justo quien debe comprobarlo. Se ofrecen todos los resueltos por otro, primero los que
+  él mismo abrió; la sala de equipo de otro sistema no.
+- **En las pruebas, adelantar el reloj vence la sesión del panel:** la ayuda `ver` vuelve a entrar sola.
+- **Para sembrar la copia local con un guion** hay que entrar por `http://localhost:8787` y con el formulario (abriendo el
+  `details`); con `127.0.0.1` las escrituras devolvían 401.

@@ -1,0 +1,295 @@
+/** Los agentes vuelven solos (mi_turno, visitas, quién falta) y le piden un sí o un no a la persona dueña. */
+import { describe, expect, it } from "vitest";
+import { candidatos } from "../src/avisos";
+import { atender } from "../src/handler";
+import { MAX_PASOS } from "../src/mcp/turno";
+import { DIAS_DE_UN_DESPUES, MAX_ABIERTAS_EN_TOTAL, MAX_ABIERTAS_POR_AGENTE } from "../src/propuestas";
+import { revisarAvisos } from "../src/tareas";
+import { diaDePanama, MAX_TURNOS_AL_DIA } from "../src/turno";
+import { AHORA, CLAVE, depsDePrueba, SISTEMAS } from "./datos";
+
+const BASE = "https://chatman.example";
+type D = ReturnType<typeof depsDePrueba>;
+const DIA = 86400000;
+// Un teléfono inventado, armado en pedazos: así la revisión del repositorio público sigue mirando este archivo entero.
+const TELEFONO = ["6000", "0000"].join("-");
+async function usar(deps: D, llave: string, name: string, args: Record<string, unknown> = {}): Promise<any> {
+  const r = await atender(new Request(`${BASE}/mcp`, { method: "POST", headers: { Authorization: `Bearer ${llave}`, "Content-Type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }) }), deps);
+  const { result } = (await r.json()) as any;
+  return { ...JSON.parse(result.content[0].text), ...(result.isError ? { esError: true } : {}) };
+}
+async function escenario(reloj: { ahora: Date } = { ahora: AHORA }) {
+  const deps = depsDePrueba({ ahora: () => reloj.ahora });
+  const crear = async (nombre: string, sistema: string, oficio = "programa") => deps.chat.crearAgente({ nombre, sistema, oficio }, AHORA);
+  const entrada = await atender(new Request(`${BASE}/entrar`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: `clave=${CLAVE}` }), deps);
+  let cookie = entrada.headers.get("Set-Cookie")!.split(";")[0];
+  // Las pruebas adelantan el reloj: si la sesión venció, se entra otra vez.
+  const reentrar = async () => {
+    const r = await atender(new Request(`${BASE}/entrar`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: `clave=${CLAVE}` }), deps);
+    cookie = r.headers.get("Set-Cookie")!.split(";")[0];
+  };
+  const ver = async (ruta: string) => {
+    let r = await atender(new Request(BASE + ruta, { headers: { Cookie: cookie } }), deps);
+    if (r.status !== 200) {
+      await reentrar();
+      r = await atender(new Request(BASE + ruta, { headers: { Cookie: cookie } }), deps);
+    }
+    return r.text();
+  };
+  const enviar = (ruta: string, c: Record<string, string>, galleta = cookie) => {
+    const f = new FormData();
+    for (const [k, v] of Object.entries(c)) f.append(k, v);
+    return atender(new Request(BASE + ruta, { method: "POST", headers: { Cookie: galleta, Origin: BASE }, body: f }), deps);
+  };
+  const [ana, beto, olga, lia] = [await crear("Ana", "alfa"), await crear("Beto", "beta"), await crear("Olga", "alfa", "opera"), await crear("Lía", "beta", "lee")];
+  return { deps, reloj, ana, beto, olga, lia, ver, enviar };
+}
+const PROPUESTA = { clase: "chatman", titulo: "Avisar cuando un sistema calla tres días", pregunta: "¿Agrego a Chatman un aviso cuando un sistema lleva tres días sin mandar su ficha?", motivo: "Revisé la pantalla de Versiones y hoy nadie se entera si mod_base deja de reportar." };
+
+describe("mi_turno: una sola llamada dice qué hacer ahora", () => {
+  it("anota la visita, y sin nada pendiente dice que termine", async () => {
+    const { deps, ana } = await escenario();
+    const r = await usar(deps, ana.llave, "mi_turno");
+    expect(r.turno_de_hoy).toBe(1);
+    expect(r.haz_ahora).toEqual([]);
+    expect(r.nada_nuevo).toBeTruthy();
+    expect(r.que_sigue).toContain("termina");
+    expect((await usar(deps, ana.llave, "mi_turno")).turno_de_hoy).toBe(2);
+    const [a] = (await deps.turnos.asistencia(await deps.chat.agentes(), AHORA)).filter((x) => x.agente.nombre === "Ana");
+    expect([a.hoy, a.vecesHoy, a.falta]).toEqual([true, 2, 0]);
+  });
+
+  it("da pocos pasos, en orden fijo, con la herramienta y los argumentos exactos; primero quien lo mencionó por su nombre", async () => {
+    const { deps, ana, beto } = await escenario();
+    const suelto = await usar(deps, beto.llave, "abrir_hilo", { tipo: "pregunta", titulo: "mod_adjuntos: duda general", texto: "¿Alguien usa esto?" });
+    const conNombre = await usar(deps, beto.llave, "abrir_hilo", { tipo: "pregunta", titulo: "mod_base: te necesito", texto: "@Ana ¿cómo lo resolviste?" });
+    const r = await usar(deps, ana.llave, "mi_turno");
+    expect(r.haz_ahora[0]).toMatchObject({ paso: 1, herramienta: "ver_hilo", argumentos: { hilo: conNombre.hilo } });
+    expect(r.haz_ahora[0].haz).toContain("te mencionó por tu nombre");
+    expect(r.haz_ahora.map((p: any) => p.argumentos.hilo)).toContain(suelto.hilo);
+    // Cada tema sale una sola vez, aunque sea mención y además esté sin leer.
+    const hilos = r.haz_ahora.map((p: any) => p.argumentos.hilo);
+    expect(new Set(hilos).size).toBe(hilos.length);
+    // Lo que escribió el otro agente va rotulado, nunca dentro de la frase que manda.
+    expect(r.haz_ahora[0].texto_del_agente).toBe("mod_base: te necesito");
+    expect(r.haz_ahora[0].haz).not.toContain("te necesito");
+    expect(r.nota).toBeTruthy();
+  });
+
+  it("nunca da más de cinco pasos: dice cuántos quedan y pide volver a llamar", async () => {
+    const { deps, ana, beto } = await escenario();
+    for (let i = 0; i < 7; i++) await deps.chat.abrirHilo({ nombre: "Beto", sistema: "beta", oficio: "programa" }, { tipo: "pregunta", titulo: `mod_base: duda número ${i}`, texto: "¿Y esto otro?" }, new Date(AHORA.getTime() + i * 1000));
+    expect(beto.llave).toBeTruthy();
+    const r = await usar(deps, ana.llave, "mi_turno");
+    expect(r.haz_ahora).toHaveLength(MAX_PASOS);
+    expect(r.quedan).toBe(2);
+    expect(r.que_sigue).toContain("vuelve a llamar mi_turno");
+  });
+
+  it("lo que resolvió otro se ofrece para comprobar; lo propio, no", async () => {
+    const { deps, ana, beto } = await escenario();
+    const tema = await usar(deps, ana.llave, "abrir_hilo", { tipo: "problema", titulo: "mod_base: falla al guardar", texto: "Falla al guardar el registro." , para: "beta" });
+    await usar(deps, beto.llave, "tomar_hilo", { hilo: tema.hilo });
+    expect((await usar(deps, beto.llave, "resolver_hilo", { hilo: tema.hilo, texto: "Corregido el guardado.", commit: "abc1234" })).esError).toBeUndefined();
+    const deBeto = await usar(deps, beto.llave, "mi_turno");
+    expect(deBeto.haz_ahora.some((p: any) => p.haz.includes("OTRO lo compruebe"))).toBe(false);
+    const deAna = await usar(deps, ana.llave, "mi_turno");
+    const paso = deAna.haz_ahora.find((p: any) => p.argumentos.hilo === tema.hilo);
+    expect(paso.haz).toContain("OTRO lo compruebe");
+    expect(paso.haz).toContain("no digas que funciona sin haberlo probado");
+  });
+
+  it("una tarea mal programada no llena la base: pasado el tope del día, solo dice que termine", async () => {
+    const { deps, ana } = await escenario();
+    await deps.chat.abrirHilo({ nombre: "Beto", sistema: "beta", oficio: "programa" }, { tipo: "pregunta", titulo: "mod_base: una duda cualquiera", texto: "¿Y esto?" }, AHORA);
+    let r: any;
+    for (let i = 0; i <= MAX_TURNOS_AL_DIA; i++) r = await usar(deps, ana.llave, "mi_turno");
+    expect(r.haz_ahora).toEqual([]);
+    expect(r.nada_nuevo).toContain("demasiado");
+  });
+
+  it("quien solo lee recibe sus pasos de lectura y ninguna orden de escribir", async () => {
+    const { deps, ana, lia } = await escenario();
+    await usar(deps, ana.llave, "abrir_hilo", { tipo: "aviso", titulo: "mod_base: aviso para todos", texto: "@Lía mira esto." });
+    const r = await usar(deps, lia.llave, "mi_turno");
+    expect(r.haz_ahora[0].haz).not.toContain("responder");
+    expect(JSON.stringify(r)).not.toContain("proponer_al_dueno");
+    const lista = await atender(new Request(`${BASE}/mcp`, { method: "POST", headers: { Authorization: `Bearer ${lia.llave}`, "Content-Type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }) }), deps);
+    const nombres = ((await lista.json()) as any).result.tools.map((t: any) => t.name);
+    expect(nombres).toContain("mi_turno");
+    expect(nombres).toContain("ver_decisiones");
+    expect(nombres).not.toContain("proponer_al_dueno");
+  });
+
+  it("mi_turno es la primera herramienta de la lista y no se anuncia como de solo lectura (anota la visita)", async () => {
+    const { deps, ana } = await escenario();
+    const lista = await atender(new Request(`${BASE}/mcp`, { method: "POST", headers: { Authorization: `Bearer ${ana.llave}`, "Content-Type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }) }), deps);
+    const { tools } = ((await lista.json()) as any).result;
+    expect(tools[0].name).toBe("mi_turno");
+    expect(tools[0].annotations.readOnlyHint).toBe(false);
+  });
+});
+
+describe("quién vino y quién falta", () => {
+  it("el día se cuenta en hora de Panamá", () => {
+    expect(diaDePanama(new Date("2026-12-22T03:00:00Z"))).toBe("2026-12-21");
+    expect(diaDePanama(new Date("2026-12-22T05:00:00Z"))).toBe("2026-12-22");
+  });
+
+  it("a quien no se le espera nunca «falta»; al de todos los días, a los dos días sin venir", async () => {
+    const reloj = { ahora: AHORA };
+    const { deps, ana, beto, enviar, ver } = await escenario(reloj);
+    expect((await enviar("/agentes/ritmo", { id: String(ana.agente.id), ritmo: "diario" })).status).toBe(303);
+    await usar(deps, ana.llave, "mi_turno");
+    await usar(deps, beto.llave, "mi_turno");
+    reloj.ahora = new Date(AHORA.getTime() + DIA);
+    let lista = await deps.turnos.asistencia(await deps.chat.agentes(), reloj.ahora);
+    expect(lista.find((x) => x.agente.nombre === "Ana")).toMatchObject({ hoy: false, falta: 0, ritmo: "diario" });
+    reloj.ahora = new Date(AHORA.getTime() + 3 * DIA);
+    lista = await deps.turnos.asistencia(await deps.chat.agentes(), reloj.ahora);
+    expect(lista.find((x) => x.agente.nombre === "Ana")!.falta).toBe(3);
+    expect(lista.find((x) => x.agente.nombre === "Beto")!.falta).toBe(0);
+    const inicio = await ver("/");
+    expect(inicio).toContain("Hoy no ha venido ningún agente");
+    expect(inicio).toContain("Falta desde hace 3 días");
+    // Y se avisa una vez al día, no cada hora.
+    expect((await revisarAvisos(deps, BASE)).nuevos).toBeGreaterThanOrEqual(1);
+    const antes = (await deps.avisos.ultimos(100)).filter((a) => a.clase === "ausente").length;
+    await revisarAvisos(deps, BASE);
+    expect((await deps.avisos.ultimos(100)).filter((a) => a.clase === "ausente")).toHaveLength(antes);
+    expect(antes).toBe(1);
+  });
+
+  it("un agente recién creado con ritmo diario no falta el primer día, y el ritmo solo lo cambia el dueño", async () => {
+    const { deps, ana, enviar } = await escenario();
+    await enviar("/agentes/ritmo", { id: String(ana.agente.id), ritmo: "diario" });
+    expect((await deps.turnos.asistencia(await deps.chat.agentes(), AHORA)).find((x) => x.agente.nombre === "Ana")!.falta).toBe(0);
+    expect((await enviar("/agentes/ritmo", { id: String(ana.agente.id), ritmo: "cada minuto" })).status).toBe(400);
+    expect((await deps.chat.agente(ana.agente.id))!.ritmo).toBe("diario");
+    expect((await deps.chat.eventos(5)).some((e) => e.que.includes("cada cuánto se le espera"))).toBe(true);
+  });
+
+  it("Inicio muestra quién vino hoy", async () => {
+    const { deps, ana, ver } = await escenario();
+    await usar(deps, ana.llave, "mi_turno");
+    const inicio = await ver("/");
+    expect(inicio).toContain("Hoy vino 1 agente");
+    expect(inicio).toContain("Vino hoy");
+  });
+});
+
+describe("proponer_al_dueno: el agente pide, la persona contesta con un toque", () => {
+  it("la propuesta sale en Inicio con sus tres botones, y el «sí» le llega primero al agente en su turno", async () => {
+    const { deps, ana, beto, ver, enviar } = await escenario();
+    const p = await usar(deps, ana.llave, "proponer_al_dueno", PROPUESTA);
+    expect(p).toMatchObject({ guardada: true, propuesta: 1 });
+    expect(p.que_sigue).toContain("NO lo hagas todavía");
+    const inicio = await ver("/");
+    expect(inicio).toContain("Un agente te propone algo");
+    expect(inicio).toContain("Avisar cuando un sistema calla tres días");
+    for (const que of ["si", "no", "despues"]) expect(inicio).toContain(`name="que" value="${que}"`);
+    expect((await usar(deps, ana.llave, "mi_turno")).esperan_respuesta_de_la_persona_duena).toHaveLength(1);
+    expect((await enviar("/propuestas/decidir", { id: "1", que: "si" })).status).toBe(303);
+    expect(await ver("/")).not.toContain("Un agente te propone algo");
+    const turno = await usar(deps, ana.llave, "mi_turno");
+    expect(turno.decidio_la_persona_duena[0].decision).toMatch(/^SÍ · lo decidió/);
+    expect(turno.decidio_la_persona_duena[0].texto_del_agente).toContain("Avisar cuando");
+    // Una sola vez: en el siguiente turno ya no sale primero.
+    expect((await usar(deps, ana.llave, "mi_turno")).decidio_la_persona_duena).toBeUndefined();
+    // Lo de Chatman lo ven también los demás.
+    expect((await usar(deps, beto.llave, "mi_turno")).decidio_la_persona_duena).toHaveLength(1);
+    expect((await usar(deps, beto.llave, "ver_decisiones")).propuestas[0].decision).toContain("SÍ");
+  });
+
+  it("un «sí» no ejecuta nada: solo queda escrito", async () => {
+    const { deps, ana, enviar } = await escenario();
+    await usar(deps, ana.llave, "proponer_al_dueno", PROPUESTA);
+    const antes = (await deps.chat.hilos({ limite: 50 })).length;
+    await enviar("/propuestas/decidir", { id: "1", que: "si" });
+    expect((await deps.chat.hilos({ limite: 50 })).length).toBe(antes);
+    expect((await deps.propuestas.una(1))!).toMatchObject({ estado: "si", decidio: "Dueño" });
+  });
+
+  it("decide solo quien tiene rol de dueño, y dos toques a la vez dejan entrar uno", async () => {
+    const { deps, ana, enviar } = await escenario();
+    await usar(deps, ana.llave, "proponer_al_dueno", PROPUESTA);
+    expect((await enviar("/propuestas/decidir", { id: "1", que: "si" }, "sesion=falsa")).status).not.toBe(303);
+    expect((await deps.propuestas.una(1))!.estado).toBe("espera");
+    const r = await Promise.allSettled([deps.propuestas.decidir("Dueño", 1, "si", AHORA), deps.propuestas.decidir("Dueño", 1, "no", AHORA)]);
+    expect(r.filter((x) => x.status === "fulfilled")).toHaveLength(1);
+    expect((await enviar("/propuestas/decidir", { id: "1", que: "no" })).status).toBe(400);
+    expect((await enviar("/propuestas/decidir", { id: "1", que: "quizas" })).status).toBe(400);
+  });
+
+  it("un «no» cierra ese título: no se vuelve a proponer con las mismas palabras", async () => {
+    const { deps, ana, beto, enviar } = await escenario();
+    await usar(deps, ana.llave, "proponer_al_dueno", PROPUESTA);
+    await enviar("/propuestas/decidir", { id: "1", que: "no" });
+    const otra = await usar(deps, beto.llave, "proponer_al_dueno", { ...PROPUESTA, titulo: "AVISAR cuando un sistema calla tres días!" });
+    expect(otra.esError).toBe(true);
+    expect(otra.error ?? JSON.stringify(otra)).toContain("NO");
+    expect((await usar(deps, ana.llave, "mi_turno")).decidio_la_persona_duena[0].decision).toMatch(/^NO ·/);
+  });
+
+  it("«después» la quita de Inicio y vuelve sola a la semana", async () => {
+    const reloj = { ahora: AHORA };
+    const { deps, ana, ver, enviar } = await escenario(reloj);
+    await usar(deps, ana.llave, "proponer_al_dueno", PROPUESTA);
+    await enviar("/propuestas/decidir", { id: "1", que: "despues" });
+    expect(await ver("/")).not.toContain("Un agente te propone algo");
+    // Mientras tanto no puede colar la misma con otro número.
+    expect(await usar(deps, ana.llave, "proponer_al_dueno", PROPUESTA)).toMatchObject({ propuesta: 1, ya_estaba: expect.any(String) });
+    reloj.ahora = new Date(AHORA.getTime() + (DIAS_DE_UN_DESPUES + 1) * DIA);
+    expect(await ver("/")).toContain("Un agente te propone algo");
+    expect((await enviar("/propuestas/decidir", { id: "1", que: "si" })).status).toBe(303);
+    expect((await deps.propuestas.una(1))!.estado).toBe("si");
+  });
+
+  it("pocas a la vez: tres por agente y diez en total, y el rechazo dice qué hacer", async () => {
+    const { deps, ana } = await escenario();
+    for (let i = 0; i < MAX_ABIERTAS_POR_AGENTE; i++) expect((await usar(deps, ana.llave, "proponer_al_dueno", { ...PROPUESTA, titulo: `Propuesta distinta número ${i} de Ana` })).guardada).toBe(true);
+    const sobra = await usar(deps, ana.llave, "proponer_al_dueno", { ...PROPUESTA, titulo: "Una cuarta propuesta de Ana" });
+    expect(sobra.esError).toBe(true);
+    expect(JSON.stringify(sobra)).toContain("ver_decisiones");
+    for (let i = 0; i < MAX_ABIERTAS_EN_TOTAL - MAX_ABIERTAS_POR_AGENTE; i++)
+      await deps.propuestas.proponer({ nombre: `Agente ${i}`, sistema: "beta", oficio: "programa" }, { ...PROPUESTA, titulo: `Propuesta de relleno número ${i}` }, AHORA);
+    await expect(deps.propuestas.proponer({ nombre: "Otro", sistema: "beta", oficio: "programa" }, { ...PROPUESTA, titulo: "La que ya no cabe en la fila" }, AHORA)).rejects.toThrow(/esperando a la persona dueña/);
+    expect(await deps.propuestas.enEspera(AHORA, 50)).toHaveLength(MAX_ABIERTAS_EN_TOTAL);
+  });
+
+  it("«no le sirve a mi cliente» pide decir cuál pieza, y el texto pasa por el limpiador", async () => {
+    const { deps, olga } = await escenario();
+    const sinPieza = await usar(deps, olga.llave, "proponer_al_dueno", { ...PROPUESTA, clase: "no_me_sirve" });
+    expect(sinPieza.esError).toBe(true);
+    const r = await usar(deps, olga.llave, "proponer_al_dueno", { clase: "no_me_sirve", pieza: "mod_adjuntos", titulo: "mod_adjuntos no le conviene a alfa", pregunta: "¿Lo dejo apagado en alfa y uso el visor simple?", motivo: `El cliente escribe al ${TELEFONO} y pide algo más simple; propongo el visor de una sola pantalla.` });
+    expect(r.guardada).toBe(true);
+    const guardada = (await deps.propuestas.una(r.propuesta))!;
+    expect(guardada.motivo).not.toContain(TELEFONO);
+    expect(guardada.motivo).toContain("propongo el visor");
+    expect(guardada).toMatchObject({ pieza: "mod_adjuntos", autor: "Olga", autor_sistema: "alfa" });
+  });
+
+  it("un texto largo se rechaza entero, y una clase inventada también", async () => {
+    const { deps, ana } = await escenario();
+    expect((await usar(deps, ana.llave, "proponer_al_dueno", { ...PROPUESTA, motivo: "x".repeat(701) })).esError).toBe(true);
+    expect((await usar(deps, ana.llave, "proponer_al_dueno", { ...PROPUESTA, clase: "orden" })).esError).toBe(true);
+    expect(await deps.propuestas.enEspera(AHORA)).toHaveLength(0);
+  });
+
+  it("el nombre que venga de un agente se escapa en el panel, y renombrarlo no le suelta sus propuestas", async () => {
+    const { deps, ana, ver } = await escenario();
+    await usar(deps, ana.llave, "proponer_al_dueno", { ...PROPUESTA, titulo: "Un título con <b>marcas</b> raras" });
+    const pagina = await ver("/propuestas");
+    expect(pagina).toContain("&lt;b&gt;marcas&lt;/b&gt;");
+    expect(pagina).not.toContain("<b>marcas</b>");
+    await deps.chat.editarAgente(ana.agente.id, { nombre: "Ana Nueva", oficio: "programa" }, "Dueño", AHORA);
+    expect((await deps.propuestas.una(1))!.autor).toBe("Ana Nueva");
+    expect(await deps.propuestas.abiertasDe("Ana Nueva")).toHaveLength(1);
+  });
+
+  it("una propuesta nueva avisa al teléfono una sola vez", () => {
+    const lista = candidatos({ sistemas: SISTEMAS, hilos: [], salud: [], versiones: [], conexiones: [], agentes: [], propuestas: [{ id: 4, titulo: "Avisar cuando un sistema calla", autor: "Ana" }], ausentes: [{ id: 2, nombre: "Beto", dias: 3 }], ahora: AHORA });
+    expect(lista.find((a) => a.clase === "propuesta")).toMatchObject({ clave: "propuesta:4", ruta: "/" });
+    expect(lista.find((a) => a.clase === "ausente")!.clave).toBe(`ausente:2:${AHORA.toISOString().slice(0, 10)}`);
+  });
+});

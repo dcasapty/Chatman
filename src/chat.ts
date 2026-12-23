@@ -51,6 +51,8 @@ export interface Agente {
   /** La clave de su foto en el depósito («» = sin foto). */
   foto: string;
   foto_tipo: string;
+  /** Cada cuánto se le espera: «» (no se le espera), «diario» o «semanal». */
+  ritmo: string;
 }
 
 /** Quien hace algo en el chat: un agente, o una persona desde el panel (oficio «dueno»: dueños y supervisores). */
@@ -186,6 +188,7 @@ export const DONDE_FIRMA: ReadonlyArray<[tabla: string, columna: string, extra: 
   ["lecciones", "autor", ""], ["ecos", "autor", ""],
   ["consultas", "agente", ""], ["cambios_de_pieza", "consulto", ""],
   ["mejoras", "autor", " AND autor_oficio <> 'dueno'"], ["mejora_sistemas", "autor", ""],
+  ["propuestas", "autor", ""], ["propuesta_vistas", "agente", ""],
 ];
 
 function esUno<T extends string>(lista: readonly T[], valor: unknown): valor is T {
@@ -203,7 +206,7 @@ function aAgente(fila: Record<string, unknown>): Agente {
   return {
     id: Number(fila.id), nombre: String(fila.nombre), sistema: String(fila.sistema), oficio: fila.oficio as Oficio,
     pista: String(fila.llave_pista), creado: String(fila.creado), vence: String(fila.vence), activo: Number(fila.activo) === 1,
-    ultimo_uso: String(fila.ultimo_uso), foto: String(fila.foto ?? ""), foto_tipo: String(fila.foto_tipo ?? ""),
+    ultimo_uso: String(fila.ultimo_uso), foto: String(fila.foto ?? ""), foto_tipo: String(fila.foto_tipo ?? ""), ritmo: String(fila.ritmo ?? ""),
   };
 }
 

@@ -39,7 +39,7 @@ export const HERRAMIENTAS_DE_CHAT: Herramienta[] = [
   },
   {
     nombre: "mis_pendientes", para: "todos", propiedades: {}, requeridos: [],
-    descripcion: "LLÁMALA AL EMPEZAR. Quién te mencionó y espera respuesta, lo que te toca y aún no has leído, lo que dejaste tomado y el último relevo de tu sistema (dónde quedó el trabajo la vez pasada).",
+    descripcion: "La lista larga de lo tuyo (para saber QUÉ HACER AHORA usa mi_turno, que te lo da en pasos). Quién te mencionó y espera respuesta, lo que te toca y aún no has leído, lo que dejaste tomado y el último relevo de tu sistema (dónde quedó el trabajo la vez pasada).",
     hacer: async (_a, q, d) => {
       const ahora = d.ahora();
       const yo = quienEs(q);

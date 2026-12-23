@@ -6,6 +6,9 @@ import type { Agente } from "./chat";
 import type { MencionPendiente } from "./menciones";
 import { compararArchivos, type Estado, type Fila, type Resumen } from "./comparar";
 import type { Sistema } from "./tipos";
+import type { Propuesta } from "./propuestas";
+import type { Asistencia } from "./turno";
+import { quienVino, tarjetaDePropuesta } from "./paginas_propuestas";
 
 export type Tipo = "modulo" | "componente" | "herramienta";
 
@@ -295,6 +298,11 @@ export interface DatosDeInicio {
   esperan?: readonly MencionPendiente[];
   agentes?: readonly Agente[];
   escribe?: boolean;
+  /** Lo que los agentes le piden decidir a la persona dueña. */
+  propuestas?: readonly Propuesta[];
+  /** Quién vino hoy y quién falta. */
+  asistencia?: readonly Asistencia[];
+  esDueno?: boolean;
 }
 
 const ESPERAN_A_LA_VISTA = 4;
@@ -372,7 +380,9 @@ ${quitados}
     "/",
     `<h1>¿Están todos bien y a la par?</h1>
 <p class="entrada">Primero, lo que te toca a ti. Después, una tarjeta por negocio: si está en línea y cuánto se parece a los demás.</p>
+${d.propuestas?.length ? tarjetaDePropuesta({ propuestas: d.propuestas, sistemas: d.sistemas, agentes: d.agentes ?? [], esDueno: !!d.esDueno, ahora: d.ahora }) : ""}
 ${teEsperan(d)}
+${d.asistencia ? quienVino(d.asistencia, d.ahora) : ""}
 ${d.chat ? `<a class="tarjeta franja" href="/chat"><span><strong>${d.chat.vivos}</strong> temas vivos en el chat</span><span class="${d.chat.urgentes ? "alerta" : ""}"><strong>${d.chat.urgentes}</strong> ${d.chat.urgentes === 1 ? "urgente" : "urgentes"}</span><span><strong>${d.chat.por_comprobar}</strong> por comprobar</span><span class="ir">Abrir el chat →</span></a>` : ""}
 <div class="rejilla">${tarjetas}</div>
 <p><a href="/historial">Historial: quién tocó qué, y cuándo →</a> · <a href="/versiones">Qué hay en vivo y qué espera</a> · <a href="/matriz">Matriz</a> · <a href="/diferencias">Diferencias</a></p>

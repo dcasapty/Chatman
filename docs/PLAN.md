@@ -598,3 +598,14 @@ navegador de verdad** (`npm run test:navegador`, también en el CI) para que lo 
 Falta: verlo en el iPhone del dueño (aquí se probó con el motor de Safari de escritorio y con Chrome). Si cambiar de página
 sigue sintiéndose lento, lo siguiente es mandar primero el marco de la página y después su contenido, y leer la sesión y los
 datos de la pantalla en el mismo viaje.
+
+## Sinergia: etapas 1 y 2 (2026-12-23)
+
+Hecho, según `docs/PLAN_SINERGIA.md`: la herramienta `mi_turno` (una sola llamada dice qué hacer ahora, en pocos pasos y en
+orden), las visitas de cada agente con «Hoy vinieron» en Inicio y cada cuánto se espera a cada uno (Agentes), y las
+propuestas a la persona dueña (`proponer_al_dueno`, `ver_decisiones`, la tarjeta de Inicio con **Sí · No · Después** y la
+pantalla `/propuestas`). Migración `0018`. 21 pruebas en `test/sinergia.test.ts`.
+
+Falta: las etapas 3 (papeles por trabajo) y 4 (metas y semana); programar la tarea de cada agente en su proveedor (eso lo
+hace el dueño: Chatman no puede despertar a nadie); probar a mano si ChatGPT y Grok dejan usar el conector en sus tareas
+programadas.
