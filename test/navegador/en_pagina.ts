@@ -123,6 +123,10 @@ export async function compararCopia(altura: number | "fin") {
   // De un golpe a esa altura, y dos cuadros para que el navegador mueva la copia (la mueve él, con scroll()).
   hoja.scrollTo(0, altura === "fin" ? hoja.scrollHeight : altura);
   for (let i = 0; i < 3; i++) await new Promise((listo) => requestAnimationFrame(listo));
+  // La barra puede ir a medio achicarse. Medir cientos de piezas tarda, y WebKit da el valor del instante de cada medida:
+  // sin congelar ese movimiento, la escala del marco y la de la última pieza no serían la misma foto.
+  const enMarcha = document.getAnimations().filter((a: any) => a instanceof CSSTransition && a.playState === "running");
+  enMarcha.forEach((a: any) => a.pause());
   const enPagina = [...hoja.querySelectorAll("*")];
   const enCopia = [...copia.querySelectorAll("*")];
   const marco = agua.getBoundingClientRect();
@@ -153,6 +157,7 @@ export async function compararCopia(altura: number | "fin") {
     const s = getComputedStyle(e);
     return s.position !== "static" || s.transform !== "none" || s.filter !== "none" || s.opacity !== "1" || s.animationName !== "none" || (s.backdropFilter ?? "none") !== "none";
   }).length;
+  enMarcha.forEach((a: any) => a.play());
   return {
     piezasEnPagina: enPagina.length as number,
     piezasEnCopia: enCopia.length as number,

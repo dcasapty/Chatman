@@ -327,8 +327,10 @@ describe.each(CAMINOS)("la barra del celular (camino de %s)", (camino) => {
     await expect.poll(async () => (await pagina.evaluate(pestanas)).lista[2].toque, { timeout: 5000 }).not.toBe("rgba(0, 0, 0, 0)");
     const durante = await pagina.evaluate(pestanas);
     // Si al tocar apareciera o se moviera algo, iOS pediría un segundo toque.
-    expect(durante.lista.map((x) => [x.caja, x.icono, x.marcada, x.color])).toEqual(antes.lista.map((x) => [x.caja, x.icono, x.marcada, x.color]));
-    expect(durante.capsulas).toEqual(antes.capsulas);
+    // A la centésima de píxel: WebKit deja colas de diezmilésimas al terminar un movimiento, que nadie ve.
+    const fina = (c: Caja) => [c.x, c.y, c.ancho, c.alto].map((n) => Math.round(n * 100) / 100);
+    expect(durante.lista.map((x) => [fina(x.caja), fina(x.icono), x.marcada, x.color])).toEqual(antes.lista.map((x) => [fina(x.caja), fina(x.icono), x.marcada, x.color]));
+    expect(durante.capsulas.map(fina)).toEqual(antes.capsulas.map(fina));
     expect(durante.lista.filter((x) => x.toque !== "rgba(0, 0, 0, 0)").map((x) => x.nombre)).toEqual(["Memoria"]);
     // La pestaña marcada ya tiene su cápsula: no se enciende otra encima.
     await barra.getByRole("link", { name: "Inicio", exact: true }).hover();
