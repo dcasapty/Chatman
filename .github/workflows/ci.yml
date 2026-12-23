@@ -45,3 +45,22 @@ jobs:
       - run: npm run test:navegador
         env:
           CI: "true"
+
+  # Lo mismo, con el motor de Safari (WebKit): es el que dibuja la barra en el iPhone.
+  navegador-safari:
+    name: La barra del celular, con el motor de Safari
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Instalar WebKit
+        run: npx playwright install --with-deps webkit
+      - run: npm run test:navegador
+        env:
+          CI: "true"
+          NAVEGADOR: webkit
