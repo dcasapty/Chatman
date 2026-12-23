@@ -21,6 +21,7 @@ export const TABLAS_SIN_COPIA: Record<string, string> = {
   cambios_de_repo: "se vuelve a leer de GitHub", archivos_de_cambio: "se vuelve a leer de GitHub", carga_de_repo: "se vuelve a leer de GitHub", incidentes: "vuelve con la próxima ficha", salud: "se lee cada hora", intentos: "caduca en minutos",
   borradores: "es lo que alguien está escribiendo", envios: "caduca en un día",
   avisos: "ya salieron", respaldos: "es la lista de esto mismo",
+  marcas: "son sellos de un rato: se rehacen solos con la primera escritura",
   oauth_clientes: "se vuelve a conectar", oauth_conexiones: "se vuelve a aprobar", oauth_codigos: "caduca en minutos", oauth_fichas: "caduca en una hora",
 };
 export const RESPALDO_VERSION = 1;

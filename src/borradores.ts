@@ -42,10 +42,14 @@ export class Borradores {
   }
 
   async leer(persona: number, lugar: string, ahora: Date): Promise<Borrador | null> {
-    return this.db.prepare("SELECT texto, archivos FROM borradores WHERE persona = ? AND lugar = ? AND cuando > ?").bind(persona, lugar, this.antes(ahora, DIAS_DE_BORRADOR * 24)).first<Borrador>();
+    // La caducidad se mira aquí: con la hora dentro de la consulta, nunca servía lo ya leído (src/base_rapida.ts).
+    const fila = await this.db.prepare("SELECT texto, archivos, cuando FROM borradores WHERE persona = ? AND lugar = ?").bind(persona, lugar).first<Borrador & { cuando: string }>();
+    return fila && fila.cuando > this.antes(ahora, DIAS_DE_BORRADOR * 24) ? { texto: fila.texto, archivos: fila.archivos } : null;
   }
 
   async borrar(persona: number, lugar: string): Promise<void> {
+    // Casi nunca hay borrador (solo si alguien salió a medio escribir): no se escribe en vano (src/base_rapida.ts).
+    if (!(await this.db.prepare("SELECT 1 AS hay FROM borradores WHERE persona = ? AND lugar = ?").bind(persona, lugar).first())) return;
     await this.db.prepare("DELETE FROM borradores WHERE persona = ? AND lugar = ?").bind(persona, lugar).run();
   }
 

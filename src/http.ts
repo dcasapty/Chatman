@@ -59,6 +59,10 @@ export interface Deps {
   /** Llave de fichas guardada como secreto (LLAVE_INGESTA_<ID>). Es opcional: la normal se crea en el panel. */
   llaveIngesta: (sistema: string) => string | undefined;
   ahora: () => Date;
+  /** Avisa a la base rápida de que empieza otra visita: lo recordado se vuelve a comprobar (src/base_rapida.ts). */
+  visita?: () => void;
+  /** Le dice a la base rápida qué pantalla es, para que adelante lo que esa pantalla leyó la última vez. */
+  repetir?: (clave: string) => void;
   version: string;
   traer: typeof fetch;
   avisos: Avisos;

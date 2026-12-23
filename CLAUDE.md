@@ -22,7 +22,7 @@ Antes de programar: `README.md` (dónde está cada cosa), `docs/COMUNICACION.md`
 4. **Nada se corta en silencio.** Un texto largo se rechaza entero; una lista larga dice `hay_mas`.
 5. **Un rechazo (`Rechazo`) es una respuesta**, y dice qué hacer en su lugar. Nunca pide inventar un dato.
 6. **Nadie comprueba lo suyo**: ni su arreglo en el chat ni la lección de su propio sistema.
-7. **La lógica no depende de Cloudflare.** `chat.ts`, `memoria.ts`, `media.ts`, `usuarios.ts`, `sistemas.ts`, `oauth.ts`, `avisos.ts`, `incidentes.ts`, `uso.ts`, `respaldo.ts`, `decisiones.ts`, `menciones.ts`, `mejoras.ts`, `repos.ts`, `historial.ts`, `borradores.ts`, `turno.ts`, `propuestas.ts` y `almacen.ts` reciben la
+7. **La lógica no depende de Cloudflare.** `chat.ts`, `memoria.ts`, `media.ts`, `usuarios.ts`, `sistemas.ts`, `oauth.ts`, `avisos.ts`, `incidentes.ts`, `uso.ts`, `respaldo.ts`, `decisiones.ts`, `menciones.ts`, `mejoras.ts`, `repos.ts`, `historial.ts`, `borradores.ts`, `turno.ts`, `propuestas.ts`, `base_rapida.ts` y `almacen.ts` reciben la
    base y se prueban con `node:sqlite` (`test/d1.ts`). `index.ts` es lo único que conoce el entorno.
 8. **Un cambio de estado se escribe con condición** (`UPDATE … WHERE` lo que se leyó, y se mira si entró): dos agentes
    pueden llegar a la vez.
@@ -32,6 +32,12 @@ Antes de programar: `README.md` (dónde está cada cosa), `docs/COMUNICACION.md`
     por `llevandoLoEscrito` (así no se pierde el texto).
 11. **Todo cambio lleva prueba.** Las migraciones no se editan después de subidas: se agrega otra. Una tabla nueva se
     apunta en `src/respaldo.ts` (se copia, o por qué no): una prueba lo exige.
+12. **Cada viaje a la base cuesta** (unos 80 ms en vivo). Todo pasa por `src/base_rapida.ts`, que junta, recuerda y se
+    adelanta; para que pueda hacerlo: **una consulta no lleva la hora dentro** (se trae sin la hora y se compara en el
+    código, o el plazo se cuenta desde `horaEnPunto`), **no se escribe en vano** (antes de un `UPDATE` o `DELETE` que
+    casi nunca cambia nada, se mira si hay algo que cambiar) y **nadie escribe en la base por fuera de la capa** (un
+    disparador nuevo o un guion que escriba a mano tiene que cambiar el sello en `marcas`). `test/viajes.test.ts` pone
+    tope a los viajes de cada pantalla y de cada herramienta.
 
 ## Cómo sumar una herramienta al conector
 

@@ -174,6 +174,12 @@ export class Media {
   }
 
   /** Los archivos de estos mensajes, sean del tema que sean. */
+  /** Los de un mensaje en adelante (ver `Menciones.desdeMensaje`). null si no cupieron todos. */
+  async desdeMensaje(mensaje: number): Promise<Adjunto[] | null> {
+    const { results } = await this.db.prepare("SELECT * FROM adjuntos WHERE mensaje >= ? ORDER BY id LIMIT 1000").bind(mensaje).all<Adjunto>();
+    return results.length < 1000 ? results : null;
+  }
+
   async deMensajes(ids: readonly number[]): Promise<Adjunto[]> {
     const todos: Adjunto[] = [];
     for (const tanda of enTandas(ids)) todos.push(...(await this.db.prepare(`SELECT * FROM adjuntos WHERE mensaje IN (${tanda.map(() => "?").join(",")}) ORDER BY id LIMIT 1000`).bind(...tanda).all<Adjunto>()).results);

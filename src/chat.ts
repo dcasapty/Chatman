@@ -167,7 +167,7 @@ export interface NuevoHilo {
 
 const codificador = new TextEncoder();
 
-async function huellaDeLlave(llave: string): Promise<string> {
+export async function huellaDeLlave(llave: string): Promise<string> {
   const bytes = new Uint8Array(await crypto.subtle.digest("SHA-256", codificador.encode(llave)));
   return [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
@@ -344,16 +344,23 @@ export class Chat {
   }
 
   /** El agente dueño de esta llave, si la llave existe, está activa y no ha vencido. */
-  async agenteDeLlave(llave: string, ahora: Date): Promise<Agente | null> {
+  /** `huella`: la de esa llave, si quien llama ya la calculó (así la consulta sale sin esperar y viaja con las demás). */
+  async agenteDeLlave(llave: string, ahora: Date, huella?: string): Promise<Agente | null> {
     if (!llave.startsWith(PREFIJO_LLAVE) || llave.length > 200) return null;
-    const fila = await this.db.prepare("SELECT * FROM agentes WHERE llave_hash = ?").bind(await huellaDeLlave(llave)).first<Record<string, unknown>>();
+    const fila = await this.db.prepare("SELECT * FROM agentes WHERE llave_hash = ?").bind(huella ?? (await huellaDeLlave(llave))).first<Record<string, unknown>>();
     if (!fila) return null;
     const agente = aAgente(fila);
     if (!agente.activo || agente.vence <= ahora.toISOString()) return null;
-    // Se anota como mucho cada cinco minutos: no hace falta una escritura por cada consulta.
+    return agente;
+  }
+
+  /**
+   * Anota que el agente entró. Como mucho cada cinco minutos: no hace falta una escritura por cada consulta. Va aparte
+   * de comprobar su llave, para que quien lo llama pueda hacerlo después de responder (nadie espera este dato).
+   */
+  async anotarUso(agente: Agente, ahora: Date): Promise<void> {
     if (agente.ultimo_uso < new Date(ahora.getTime() - 300000).toISOString())
       await this.db.prepare("UPDATE agentes SET ultimo_uso = ? WHERE id = ?").bind(ahora.toISOString(), agente.id).run();
-    return agente;
   }
 
   /** El agente por su número, si sigue con acceso. Lo usa la puerta de inicio de sesión: la conexión entra COMO él. */
@@ -361,10 +368,7 @@ export class Chat {
     const fila = await this.db.prepare("SELECT * FROM agentes WHERE id = ? LIMIT 1").bind(id).first<Record<string, unknown>>();
     if (!fila) return null;
     const agente = aAgente(fila);
-    if (!agente.activo) return null;
-    if (agente.ultimo_uso < new Date(ahora.getTime() - 300000).toISOString())
-      await this.db.prepare("UPDATE agentes SET ultimo_uso = ? WHERE id = ?").bind(ahora.toISOString(), agente.id).run();
-    return agente;
+    return agente.activo ? agente : null;
   }
 
   /** Deja una línea en el libro de los agentes (que no se edita ni se borra). */
@@ -604,10 +608,18 @@ export class Chat {
   private async puedeEscribir(quien: Quien, ahora: Date): Promise<void> {
     if (quien.oficio === "dueno") return;
     if (quien.oficio === "lee") throw new Rechazo("Tu llave es de solo lectura: puedes consultar, no escribir.");
-    if (await this.enPausa()) throw new Rechazo("La escritura de los agentes está en pausa. Sigue con tu trabajo y vuelve a intentarlo más tarde; leer sí puedes.");
+    // Las dos lecturas salen a la vez. Y la hora se cuenta aquí, no en la consulta: se traen sus últimos movimientos
+    // (los que harían falta para llegar al tope) y se mira cuántos son de la última hora. Con la hora dentro, la consulta
+    // era distinta en cada llamada y nunca servía lo ya leído (src/base_rapida.ts).
+    const [pausa, { results: ultimos }] = await Promise.all([
+      this.enPausa(),
+      this.db.prepare("SELECT clase, cuando FROM mensajes WHERE autor = ? ORDER BY id DESC LIMIT ?").bind(quien.nombre, MAX_POR_HORA * 3).all<{ clase: string; cuando: string }>(),
+    ]);
+    if (pausa) throw new Rechazo("La escritura de los agentes está en pausa. Sigue con tu trabajo y vuelve a intentarlo más tarde; leer sí puedes.");
     const desde = new Date(ahora.getTime() - 3600000).toISOString();
     // Cuentan los mensajes y también las anotaciones (tomar, soltar…): si no, un bucle de tomar y soltar no tendría freno.
-    const fila = await this.db.prepare("SELECT COALESCE(SUM(clase = 'mensaje'), 0) AS n, COUNT(*) AS todo FROM mensajes WHERE autor = ? AND cuando > ?").bind(quien.nombre, desde).first<{ n: number; todo: number }>();
+    const recientes = ultimos.filter((m) => m.cuando > desde);
+    const fila = { n: recientes.filter((m) => m.clase === "mensaje").length, todo: recientes.length };
     if ((fila?.todo ?? 0) >= MAX_POR_HORA * 3) throw new Rechazo("Hiciste demasiados movimientos en la última hora. Para, revisa si estás repitiendo lo mismo y vuelve más tarde.");
     if ((fila?.n ?? 0) >= MAX_POR_HORA) throw new Rechazo(`Llegaste al tope de ${MAX_POR_HORA} mensajes por hora. Junta lo que falta en un solo mensaje y mándalo después.`);
   }

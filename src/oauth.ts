@@ -243,9 +243,9 @@ export class Puerta {
   }
 
   /** ¿De qué agente es esta ficha de acceso? null si no existe, venció o su conexión se cortó. */
-  async agenteDeFicha(ficha: string, ahora: Date): Promise<{ agenteId: number; conexion: Conexion } | null> {
+  async agenteDeFicha(ficha: string, ahora: Date, yaCalculada?: string): Promise<{ agenteId: number; conexion: Conexion } | null> {
     if (!ficha.startsWith(PREFIJO_FICHA) || ficha.length > 200) return null;
-    const f = await this.db.prepare("SELECT conexion, vence FROM oauth_fichas WHERE hash = ? AND clase = 'acceso' LIMIT 1").bind(await huella(ficha)).first<{ conexion: number; vence: string }>();
+    const f = await this.db.prepare("SELECT conexion, vence FROM oauth_fichas WHERE hash = ? AND clase = 'acceso' LIMIT 1").bind(yaCalculada ?? (await huella(ficha))).first<{ conexion: number; vence: string }>();
     if (!f || f.vence <= ahora.toISOString()) return null;
     const conexion = await this.viva(f.conexion, ahora);
     if (!conexion) return null;
@@ -255,8 +255,10 @@ export class Puerta {
 
   /** Las conexiones vivas, para mostrarlas junto a cada agente. */
   async conexiones(ahora: Date): Promise<Conexion[]> {
-    const { results } = await this.db.prepare("SELECT * FROM oauth_conexiones WHERE cortada = '' AND vence > ? ORDER BY id DESC LIMIT 200").bind(ahora.toISOString()).all<Record<string, unknown>>();
-    return results.map(aConexion);
+    // El vencimiento se mira aquí: con la hora dentro de la consulta, nunca servía lo ya leído (src/base_rapida.ts).
+    const { results } = await this.db.prepare("SELECT * FROM oauth_conexiones WHERE cortada = '' ORDER BY id DESC LIMIT 600").all<Record<string, unknown>>();
+    const hasta = ahora.toISOString();
+    return results.filter((f) => String(f.vence) > hasta).slice(0, 200).map(aConexion);
   }
 
   /** Corta una conexión: sus fichas dejan de servir en ese instante. Devuelve la conexión si de verdad se cortó ahora. */

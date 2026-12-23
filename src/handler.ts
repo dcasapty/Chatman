@@ -7,7 +7,7 @@ import { ICONO_SVG, MANIFIESTO, paginaNoEncontrada, paginaSinConfigurar } from "
 import { GALLETA_BORRADA } from "./sesion";
 import { MIN_SECRETO_SESION, type Deps, html, json, redirigir } from "./http";
 import { ingestaDeContexto, ingesta } from "./ingesta_http";
-import { entrar, entrarConGoogle, vieneDelPanel, personaDe, vestir } from "./entrada";
+import { entrar, entrarConGoogle, vieneDelPanel, personaDe, personaDeSesion, sesionDe, vestir } from "./entrada";
 import { verMedia, pantalla } from "./pantallas";
 import { escribir } from "./acciones";
 import { dondeEstaba, GALLETA_VOLVER_BORRADA, sinSesion } from "./sin_sesion";
@@ -16,16 +16,36 @@ import { alDia, revisarAvisos } from "./tareas";
 export * from "./http";
 export { revisarAvisos, revisarSalud, tareasDeCadaHora } from "./tareas";
 
+/** Los agentes entran por aquí, cada uno con su llave o con su inicio de sesión. No usa la sesión del panel. */
+async function mcp(peticion: Request, url: URL, base: Deps): Promise<Response> {
+  let deps = base;
+  const respuesta = await atenderMcp(peticion, base, async () => (deps = await alDia(base)));
+  // Lo urgente no espera a la revisión de cada hora: se mira al momento, sin frenar la respuesta al agente.
+  if (peticion.method === "POST" && respuesta.status === 200) {
+    const tarea = revisarAvisos(deps, url.origin, true).catch((error) => console.error("chatman: el aviso falló", error instanceof Error ? error.message : error));
+    if (deps.luego) deps.luego(tarea);
+    else await tarea;
+  }
+  return respuesta;
+}
+
 export async function atender(peticion: Request, base: Deps): Promise<Response> {
   const url = new URL(peticion.url);
   const ruta = url.pathname;
+  base.visita?.();
   // Los estilos y el icono no necesitan la base.
   const sinBase = ruta === "/estilos.css" || ruta === "/icono.svg" || ruta === "/robots.txt" || ruta === "/manifiesto.webmanifest";
   // En el panel, la persona y los sistemas se leen a la vez: cada viaje seguido a la base es una espera más al cambiar de página.
   const secreto = base.secretoSesion;
   const delPanel = !sinBase && ruta !== "/mcp" && !ruta.startsWith("/ingesta") && !ruta.startsWith("/__") && !!secreto && secreto.length >= MIN_SECRETO_SESION;
-  const quien = delPanel ? personaDe(peticion, base, secreto) : null;
+  // Primero la firma de la sesión, que no va a la base. Con ella buena, salen a la vez (en un solo viaje) la persona,
+  // los sistemas y todo lo que esta misma pantalla leyó la última vez.
+  const sesion = delPanel ? await sesionDe(peticion, base, secreto) : null;
+  if (sesion) base.repetir?.(`${peticion.method} ${ruta}${url.search} ${sesion.uid}`);
+  const quien = delPanel ? personaDeSesion(sesion, base) : null;
   quien?.catch(() => undefined);
+  // Los agentes: los sistemas se leen dentro, en el mismo viaje que su llave.
+  if (ruta === "/mcp") return mcp(peticion, url, base);
   const deps = sinBase ? base : await alDia(base);
 
   if (ruta === "/__salud") return json({ ok: true, version: deps.version, sistemas: deps.sistemas.length });
@@ -40,17 +60,6 @@ export async function atender(peticion: Request, base: Deps): Promise<Response> 
   if (coincide) return ingesta(peticion, coincide[1], deps);
   const deContexto = /^\/ingesta\/([a-z][a-z0-9_]{0,29})\/contexto$/.exec(ruta);
   if (deContexto) return ingestaDeContexto(peticion, deContexto[1], deps);
-  // Los agentes entran por aquí, cada uno con su llave o con su inicio de sesión. No usa la sesión del panel.
-  if (ruta === "/mcp") {
-    const respuesta = await atenderMcp(peticion, deps);
-    // Lo urgente no espera a la revisión de cada hora: se mira al momento, sin frenar la respuesta al agente.
-    if (peticion.method === "POST" && respuesta.status === 200) {
-      const tarea = revisarAvisos(deps, url.origin, true).catch((error) => console.error("chatman: el aviso falló", error instanceof Error ? error.message : error));
-      if (deps.luego) deps.luego(tarea);
-      else await tarea;
-    }
-    return respuesta;
-  }
   const dePuerta = await oauthPublico(ruta, peticion, url, deps);
   if (dePuerta) return dePuerta;
 

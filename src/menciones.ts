@@ -5,9 +5,13 @@
  *   - Lo que no se reconoce se dice («no se avisó a nadie»), con lo más parecido. Nunca se adivina a quién iba.
  *   - Lo que va entre `comillas de código` no menciona a nadie.
  */
+import { horaEnPunto } from "./base_rapida";
 import { enTandas } from "./almacen";
 import type { Agente, Quien } from "./chat";
 import { Rechazo } from "./rechazo";
+
+/** Cuántas menciones se traen de una vez. */
+const MAX_FILAS = 1000;
 
 export const MAX_MENCIONES = 10;
 export const DIAS_DE_MENCION = 14;
@@ -219,6 +223,16 @@ export class Menciones {
     return await this.filas("me.hilo = ?", [hilo]);
   }
 
+  /**
+   * Las de un mensaje en adelante. Pide de más a propósito: «desde el mensaje tal» es la misma consulta aunque llegue
+   * un mensaje nuevo, y así sirve lo ya leído o viaja en el primer viaje (src/base_rapida.ts); la lista exacta de
+   * mensajes cambiaba con cada uno. Devuelve null si no cupieron todas: entonces se pide la lista exacta.
+   */
+  async desdeMensaje(mensaje: number): Promise<FilaDeMencion[] | null> {
+    const filas = await this.filas("me.mensaje >= ?", [mensaje]);
+    return filas.length < MAX_FILAS ? filas : null;
+  }
+
   /** Las de estos mensajes, sean del tema que sean. */
   async deMensajes(ids: readonly number[]): Promise<FilaDeMencion[]> {
     const todas: FilaDeMencion[] = [];
@@ -228,7 +242,7 @@ export class Menciones {
 
   private async filas(donde: string, valores: readonly number[]): Promise<FilaDeMencion[]> {
     const { results } = await this.db
-      .prepare(`SELECT me.*, a.nombre AS n_agente, a.activo AS a_activo, u.nombre AS n_persona, ${SQL_ESTADO} ${SQL_DESDE} WHERE ${donde} ORDER BY me.id DESC LIMIT 1000`)
+      .prepare(`SELECT me.*, a.nombre AS n_agente, a.activo AS a_activo, u.nombre AS n_persona, ${SQL_ESTADO} ${SQL_DESDE} WHERE ${donde} ORDER BY me.id DESC LIMIT ${MAX_FILAS}`)
       .bind(...valores)
       .all<Record<string, string | number | null>>();
     return results.map((f) => ({
@@ -243,7 +257,8 @@ export class Menciones {
    * (mientras el tema siga vivo). Leer y callar no la quita de la lista.
    */
   async paraAgente(q: Agente, ahora: Date): Promise<MencionPendiente[]> {
-    const desde = new Date(ahora.getTime() - DIAS_DE_MENCION * 86400000).toISOString();
+    // Desde la hora en punto: así la consulta no cambia en cada llamada y sirve lo ya leído (src/base_rapida.ts).
+    const desde = new Date(horaEnPunto(ahora) - DIAS_DE_MENCION * 86400000).toISOString();
     const { results } = await this.db
       .prepare(
         `SELECT * FROM (
@@ -275,6 +290,13 @@ export class Menciones {
   }
 
   async marcarVistas(p: { id: number; rol: string }, hilo: number, ahora: Date): Promise<void> {
+    // Solo se escribe si hay algo sin ver: escribir en vano costaba un viaje en cada visita al tema y hacía olvidar
+    // todo lo leído de las menciones (src/base_rapida.ts).
+    const hay = await this.db
+      .prepare("SELECT 1 AS hay FROM menciones WHERE hilo = ? AND clase = 'persona' AND visto = '' AND (quien = ? OR (? = 'dueno' AND quien = '0')) LIMIT 1")
+      .bind(hilo, String(p.id), p.rol)
+      .first();
+    if (!hay) return;
     await this.db
       .prepare("UPDATE menciones SET visto = ? WHERE hilo = ? AND clase = 'persona' AND visto = '' AND (quien = ? OR (? = 'dueno' AND quien = '0'))")
       .bind(ahora.toISOString(), hilo, String(p.id), p.rol)

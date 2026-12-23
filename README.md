@@ -24,6 +24,7 @@ receta de despliegue en [`docs/DESPLIEGUE.md`](docs/DESPLIEGUE.md). Quien vaya a
 | Carpeta | Qué hay |
 |---|---|
 | `src/handler.ts` | El enrutador: solo decide a quién le toca. |
+| `src/base_rapida.ts` | La base, con memoria: junta las lecturas en un viaje, recuerda lo ya leído (con un sello por tabla que cada visita comprueba), se adelanta a lo que cada pantalla va a pedir y acompaña las escrituras. Todo el programa habla con la base a través de ella. |
 | `src/http.ts` · `src/entrada.ts` · `src/ingesta_http.ts` · `src/pantallas.ts` · `src/acciones.ts` · `src/tareas.ts` | Lo común de las respuestas, entrar y salir, lo que manda cada sistema, las pantallas, los formularios y lo que corre cada hora. |
 | `src/menciones.ts` | Las menciones (@) y las referencias (#) del chat; `src/paginas_menciones.ts` las pinta. |
 | `src/paginas_conversacion.ts` · `src/mejoras.ts` · `src/repos.ts` | El chat continuo, el tablero de mejoras comunes y la bitácora que se lee de GitHub. |

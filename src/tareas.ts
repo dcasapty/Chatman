@@ -1,4 +1,5 @@
 /** Lo que corre solo: la revisión de cada hora (limpieza, salud, avisos) y la lista de sistemas al día. */
+import { horaEnPunto } from "./base_rapida";
 import type { Almacen } from "./almacen";
 import { candidatos } from "./avisos";
 import { armarVersiones } from "./versiones";
@@ -19,7 +20,7 @@ export async function alDia(deps: Deps): Promise<Deps> {
  */
 export async function revisarAvisos(deps: Deps, origen: string, rapido = false): Promise<{ nuevos: number; enviados: number; fallidos: number }> {
   const ahora = deps.ahora();
-  const [hilos, conexiones, agentes, menciones] = await Promise.all([deps.chat.hilos({ vivos: true, limite: 200 }), deps.puerta.conexiones(ahora), deps.chat.agentes(), deps.chat.menciones.alDueno(new Date(ahora.getTime() - 86400000).toISOString())]);
+  const [hilos, conexiones, agentes, menciones] = await Promise.all([deps.chat.hilos({ vivos: true, limite: 200 }), deps.puerta.conexiones(ahora), deps.chat.agentes(), deps.chat.menciones.alDueno(new Date(horaEnPunto(ahora) - 86400000).toISOString())]);
   let salud: Awaited<ReturnType<Almacen["salud"]>> = [];
   let versiones: ReturnType<typeof armarVersiones> = [];
   let respaldos: Awaited<ReturnType<Deps["respaldo"]["ultimos"]>> = [];

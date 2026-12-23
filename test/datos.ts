@@ -1,4 +1,5 @@
 /** Datos inventados para las pruebas: sistemas «Alfa», «Beta» y «Zeta». Nada viene de un negocio real. */
+import { baseRapida, nuevaDespensa, type Espia } from "../src/base_rapida";
 import { Borradores } from "../src/borradores";
 import { Almacen } from "../src/almacen";
 import { Memoria } from "../src/memoria";
@@ -76,10 +77,16 @@ export function depositoDePrueba(): Deposito & { objetos: Map<string, Uint8Array
   };
 }
 
+/** Para las pruebas que cuentan viajes: `espia.ver` recibe cada viaje a la base. */
+export const espia: { ver?: Espia } = {};
+
 export function depsDePrueba(cambios: Partial<Deps> = {}): Deps {
-  const base = baseDePrueba();
+  // Como en vivo: la base va detrás de la capa que junta, recuerda y sella (src/base_rapida.ts).
+  const base = baseRapida(baseDePrueba(), nuevaDespensa(), Date.now, (viaje) => espia.ver?.(viaje));
   const registro = new Sistemas(base, SISTEMAS);
   return {
+    visita: () => base.visita(),
+    repetir: (clave) => base.repetir(clave),
     almacen: new Almacen(base),
     registro,
     puerta: new Puerta(base),

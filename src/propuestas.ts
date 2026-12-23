@@ -63,6 +63,10 @@ export class Propuestas {
 
   /** «Después» vuelve sola cuando se cumple su plazo. Lo corre la revisión de cada hora y todo lo que escribe. */
   async despertar(ahora: Date): Promise<void> {
+    // Primero se mira si hay alguna cumplida (una lectura que casi siempre ya está recordada): escribir sin nada que
+    // cambiar costaba un viaje a la base en cada visita y hacía olvidar todo lo leído de esta tabla.
+    const proxima = await this.db.prepare("SELECT vuelve FROM propuestas WHERE estado = 'despues' AND vuelve <> '' ORDER BY vuelve LIMIT 1").first<{ vuelve: string }>();
+    if (!proxima || proxima.vuelve > ahora.toISOString()) return;
     await this.db.prepare("UPDATE propuestas SET estado = 'espera', decidio = '', decidido = '', vuelve = '' WHERE estado = 'despues' AND vuelve <> '' AND vuelve <= ?").bind(ahora.toISOString()).run();
   }
 
@@ -74,7 +78,11 @@ export class Propuestas {
   async enEspera(ahora: Date, limite = MAX_ABIERTAS_EN_TOTAL): Promise<Propuesta[]> {
     // Una sola consulta (Inicio la hace en cada visita): un «después» ya cumplido cuenta como en espera aunque la
     // revisión de cada hora todavía no lo haya despertado.
-    const { results } = await this.db.prepare("SELECT * FROM propuestas WHERE estado = 'espera' OR (estado = 'despues' AND vuelve <> '' AND vuelve <= ?) ORDER BY id LIMIT ?").bind(ahora.toISOString(), limite).all<Propuesta>();
+    // La hora se compara aquí y no en la consulta: con la hora dentro, la consulta era distinta en cada visita y nunca
+    // servía lo ya leído (src/base_rapida.ts).
+    const { results: todas } = await this.db.prepare("SELECT * FROM propuestas WHERE estado = 'espera' OR (estado = 'despues' AND vuelve <> '') ORDER BY id LIMIT 500").all<Propuesta>();
+    const hasta = ahora.toISOString();
+    const results = todas.filter((p) => p.estado === "espera" || p.vuelve <= hasta).slice(0, limite);
     return results.map((p) => (p.estado === "espera" ? p : { ...p, estado: "espera", decidio: "", decidido: "", vuelve: "" }));
   }
 

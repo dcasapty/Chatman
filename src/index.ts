@@ -1,4 +1,5 @@
 /** Entrada de Cloudflare: arma las dependencias con lo que da el entorno y llama al enrutador. */
+import { baseRapida, nuevaDespensa } from "./base_rapida";
 import { Borradores } from "./borradores";
 import { Almacen } from "./almacen";
 import { Memoria } from "./memoria";
@@ -67,6 +68,9 @@ function porTelegram(token: unknown, chat: unknown): Avisador | undefined {
     if (!respuesta.ok) throw new Error(`Telegram contestó ${respuesta.status}`);
   };
 }
+
+/** Lo ya leído de la base, mientras viva este proceso. Cada visita lo comprueba contra los sellos (src/base_rapida.ts). */
+const DESPENSA = nuevaDespensa();
 
 function deps(env: Env): Deps {
   const registro = new Sistemas(env.DB, leerSistemas(env.SISTEMAS));
@@ -142,10 +146,14 @@ export default {
       // Cuánto tardó el servidor y cuántas veces fue a la base: se lee desde fuera (cabecera Server-Timing) para saber
       // dónde se va el tiempo sin adivinar. No dice nada de los datos.
       const cuenta = { consultas: 0 };
+      const recordadas = DESPENSA.entradas.size;
       const t0 = Date.now();
-      const respuesta = await atender(peticion, { ...deps({ ...env, DB: contando(env.DB, cuenta) }), luego: (tarea) => ctx.waitUntil(tarea) });
+      // De abajo arriba: la base de verdad, el contador de viajes y la capa que junta, recuerda y sella.
+      const rapida = baseRapida(contando(env.DB, cuenta), DESPENSA);
+      const respuesta = await atender(peticion, { ...deps({ ...env, DB: rapida }), visita: () => rapida.visita(), repetir: (clave) => rapida.repetir(clave), luego: (tarea) => ctx.waitUntil(tarea) });
       const cabeceras = new Headers(respuesta.headers);
-      cabeceras.set("Server-Timing", `total;dur=${Date.now() - t0}, base;desc="${cuenta.consultas} consultas"`);
+      // Cuánto tardó, cuántos viajes hizo a la base y cuánto tenía recordado al llegar (0 = el programa recién despertó).
+      cabeceras.set("Server-Timing", `total;dur=${Date.now() - t0}, base;desc="${cuenta.consultas} viajes", memoria;desc="${recordadas} recordadas"`);
       return new Response(respuesta.body, { status: respuesta.status, statusText: respuesta.statusText, headers: cabeceras });
     } catch (error) {
       console.error("chatman: error sin atender", error instanceof Error ? error.stack : error);
@@ -153,6 +161,6 @@ export default {
     }
   },
   async scheduled(_evento: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
-    ctx.waitUntil(tareasDeCadaHora(deps(env)));
+    ctx.waitUntil(tareasDeCadaHora(deps({ ...env, DB: baseRapida(env.DB, DESPENSA) })));
   },
 } satisfies ExportedHandler<Env>;

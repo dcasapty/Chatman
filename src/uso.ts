@@ -4,6 +4,7 @@
  *
  * Lo que esto NO prueba: que quien preguntó haya leído la respuesta, ni que un cambio sin pregunta esté mal.
  */
+import { horaEnPunto } from "./base_rapida";
 import type { Ficha } from "./tipos";
 
 /** Las consultas que cuentan. Solo `antes_de_empezar` lleva el nombre de una pieza. */
@@ -39,6 +40,8 @@ export interface UsoDeAgente {
 }
 
 const hace = (ahora: Date, dias: number): string => new Date(ahora.getTime() - dias * 86400000).toISOString();
+/** Lo mismo, contado desde la hora en punto: así la consulta es igual durante una hora y sirve lo ya leído (src/base_rapida.ts). */
+const haceEnPunto = (ahora: Date, dias: number): string => new Date(horaEnPunto(ahora) - dias * 86400000).toISOString();
 
 /** El nombre de una pieza tal como se guarda: solo letras de nombre técnico, nunca texto libre de un agente. */
 export function nombreDePieza(valor: string): string {
@@ -108,13 +111,13 @@ export class Uso {
   async sinPreguntar(f: { sistema?: string; dias: number; limite: number }, ahora: Date): Promise<CambioDePieza[]> {
     const { results } = await this.db
       .prepare(`SELECT * FROM cambios_de_pieza WHERE consulto = '' AND cuando >= ?${f.sistema ? " AND sistema = ?" : ""} ORDER BY id DESC LIMIT ?`)
-      .bind(hace(ahora, f.dias), ...(f.sistema ? [f.sistema] : []), f.limite)
+      .bind(haceEnPunto(ahora, f.dias), ...(f.sistema ? [f.sistema] : []), f.limite)
       .all<CambioDePieza>();
     return results;
   }
 
   async porSistema(dias: number, ahora: Date): Promise<UsoDeSistema[]> {
-    const desde = hace(ahora, dias);
+    const desde = haceEnPunto(ahora, dias);
     const [cambios, consultas] = await Promise.all([
       this.db.prepare("SELECT sistema, COUNT(*) AS cambios, SUM(consulto <> '') AS preguntados FROM cambios_de_pieza WHERE cuando >= ? GROUP BY sistema LIMIT 300").bind(desde).all<{ sistema: string; cambios: number; preguntados: number }>(),
       this.db.prepare("SELECT sistema, SUM(veces) AS consultas FROM consultas WHERE cuando >= ? GROUP BY sistema LIMIT 300").bind(desde).all<{ sistema: string; consultas: number }>(),
@@ -129,7 +132,7 @@ export class Uso {
   async porAgente(dias: number, ahora: Date): Promise<UsoDeAgente[]> {
     const { results } = await this.db
       .prepare("SELECT agente, sistema, SUM(veces) AS consultas, MAX(cuando) AS ultima FROM consultas WHERE cuando >= ? GROUP BY agente, sistema LIMIT 300")
-      .bind(hace(ahora, dias))
+      .bind(haceEnPunto(ahora, dias))
       .all<UsoDeAgente>();
     return results;
   }

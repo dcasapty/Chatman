@@ -609,3 +609,17 @@ pantalla `/propuestas`). Migración `0018`. 21 pruebas en `test/sinergia.test.ts
 Falta: las etapas 3 (papeles por trabajo) y 4 (metas y semana); programar la tarea de cada agente en su proveedor (eso lo
 hace el dueño: Chatman no puede despertar a nadie); probar a mano si ChatGPT y Grok dejan usar el conector en sus tareas
 programadas.
+
+## Velocidad: la base con memoria (2026-12-23)
+
+Hecho, antes de mudar la base: `src/base_rapida.ts` (junta, recuerda con sellos, se adelanta y acompaña) deja cada
+pantalla ya vista en **un viaje** a la base y cada llamada repetida de un agente en uno o dos. El detalle, las medidas y
+las reglas que lo sostienen están en `docs/CONTEXTO_AGENTICO.md` y en la regla 12 de `CLAUDE.md`.
+
+Queda, por orden:
+
+1. **Mudar la base cerca de quien la usa** (hoy vive en el oeste de Norteamérica): acorta cada viaje. Mueve los datos
+   guardados: lo decide el dueño.
+2. **La primera visita tras un rato sin uso** sigue costando tres viajes o más (Inicio 3, un tema 7, Versiones 6): se
+   puede bajar ordenando esas pantallas para que pidan todo a la vez.
+3. **Mandar primero el marco de la página** (la barra) y después el contenido, si aún se siente la espera.

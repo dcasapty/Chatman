@@ -2,7 +2,7 @@
 import { type Persona } from "./paginas_ajustes";
 import { EntradaFallida, GALLETA_GOOGLE, GALLETA_GOOGLE_BORRADA, idaAGoogle, NOMBRE_DE_CLAVE, vueltaDeGoogle } from "./usuarios";
 import { HUECO_DE_PERSONA, paginaEntrando, paginaEntrar, paginaNoEncontrada, h, llevandoLoEscrito, sinReflejo } from "./paginas";
-import { crearSesion, GALLETA, galletaDeSesion, iguales, leerGalleta, leerSesion } from "./sesion";
+import { crearSesion, GALLETA, galletaDeSesion, iguales, leerGalleta, leerSesion, type Sesion } from "./sesion";
 import { MAX_INTENTOS, VENTANA_INTENTOS_MS, type Deps, html, redirigir, SEGURIDAD } from "./http";
 
 export function origenDe(peticion: Request): string {
@@ -90,7 +90,16 @@ export function vieneDelPanel(peticion: Request, url: URL): boolean {
 
 /** Quién mira el panel, leído de su sesión y confirmado en la base (así quitar el acceso vale al instante). */
 export async function personaDe(peticion: Request, deps: Deps, clave: string, aunqueVencida = false): Promise<Persona | null> {
-  const sesion = await leerSesion(clave, leerGalleta(peticion.headers.get("Cookie"), GALLETA), deps.ahora().getTime(), aunqueVencida);
+  return personaDeSesion(await sesionDe(peticion, deps, clave, aunqueVencida), deps);
+}
+
+/** La sesión que trae la petición, comprobada solo por su firma: no va a la base. */
+export function sesionDe(peticion: Request, deps: Deps, clave: string, aunqueVencida = false): Promise<Sesion | null> {
+  return leerSesion(clave, leerGalleta(peticion.headers.get("Cookie"), GALLETA), deps.ahora().getTime(), aunqueVencida);
+}
+
+/** Con la firma buena, se pregunta a la base si esa sesión sigue valiendo (alguien pudo cerrarla). */
+export async function personaDeSesion(sesion: Sesion | null, deps: Deps): Promise<Persona | null> {
   if (!sesion) return null;
   // La entrada de emergencia también se puede cerrar: basta subir su vuelta en Ajustes.
   if (sesion.uid === 0) {

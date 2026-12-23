@@ -43,6 +43,8 @@ export function armarSql(leer) {
     `INSERT INTO lecciones_buscar (rowid, titulo, elemento, que_se_hizo, sintoma, registro, causa, arreglo)
 SELECT id, titulo, replace(replace(replace(replace(replace(elemento, '_', ' '), '.', ' '), ':', ' '), '/', ' '), '-', ' '), que_se_hizo, sintoma, registro, causa, arreglo FROM lecciones;`,
   );
+  // La restauración escribe por fuera del programa: se cambia el sello general para que nada recordado se dé por bueno.
+  salida.push("INSERT INTO marcas (tabla, n) VALUES ('*', hex(randomblob(16))) ON CONFLICT (tabla) DO UPDATE SET n = excluded.n;");
   return { sql: `${salida.join("\n")}\n`, filas, dia: indice.dia };
 }
 

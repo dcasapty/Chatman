@@ -14,7 +14,7 @@
  */
 import { HERRAMIENTAS_DE_TURNO } from "./mcp/turno";
 import { HERRAMIENTAS_DE_CONSULTA } from "./uso";
-import { Rechazo } from "./chat";
+import { huellaDeLlave, Rechazo } from "./chat";
 import { HERRAMIENTAS_DE_ARCHIVOS } from "./mcp/archivos";
 import { INSTRUCCIONES, puedeUsar, type Args, type Contenido, type DepsMcp, type Herramienta, type Propiedad } from "./mcp/base";
 import { HERRAMIENTAS_DE_CHAT } from "./mcp/chat";
@@ -51,18 +51,105 @@ function esquema(p: Propiedad, d: DepsMcp): Record<string, unknown> {
 }
 
 /** Atiende POST /mcp. */
-export async function atenderMcp(peticion: Request, d: DepsMcp): Promise<Response> {
+/**
+ * Un apunte que no cambia la respuesta: con `luego` se hace después de responder; sin él (las pruebas), antes.
+ * Si falla, el agente recibe su respuesta igual.
+ */
+async function aparte(d: DepsMcp, tarea: Promise<unknown>, queFallo: string): Promise<void> {
+  const segura = tarea.catch((error) => console.error(`chatman: ${queFallo}`, error instanceof Error ? error.message : error));
+  if (d.luego) d.luego(segura);
+  else await segura;
+}
+
+/** Una huella corta para nombrar algo en memoria (no es de seguridad: dos textos pueden coincidir sin daño). */
+function huellaCorta(texto: string): string {
+  let h = 2166136261;
+  for (let i = 0; i < texto.length; i++) h = Math.imul(h ^ texto.charCodeAt(i), 16777619);
+  return (h >>> 0).toString(36);
+}
+
+/**
+ * Qué llamada es, para reconocer la siguiente igual: la herramienta y sus datos cortos (un número de hilo, el nombre de
+ * una pieza). Los textos no cuentan: dos mensajes distintos al mismo hilo leen lo mismo de la base.
+ */
+function queEs(crudo: string): string {
+  try {
+    const p = JSON.parse(crudo) as { method?: unknown; params?: { name?: unknown; arguments?: unknown } };
+    const args = typeof p.params?.arguments === "object" && p.params.arguments !== null ? (p.params.arguments as Record<string, unknown>) : {};
+    const cortos = Object.keys(args).sort().filter((k) => typeof args[k] === "number" || typeof args[k] === "boolean" || (typeof args[k] === "string" && /^[\w.:/-]{1,40}$/.test(args[k] as string))).map((k) => `${k}=${String(args[k])}`);
+    return `${String(p.method)} ${String(p.params?.name ?? "")} ${cortos.join(" ")}`;
+  } catch {
+    return "";
+  }
+}
+
+/** Hasta este peso, la petición se lee antes de comprobar la llave (para saber qué herramienta es y adelantar sus lecturas). */
+const MAX_BYTES_ANTES_DE_LA_LLAVE = 64 * 1024;
+
+/** El cuerpo de la petición, leído por partes: nunca se lee más de lo que se pidió, diga lo que diga su cabecera. */
+class Cuerpo {
+  private readonly trozos: Uint8Array[] = [];
+  private bytes = 0;
+  private fin: boolean;
+  private readonly lector: ReadableStreamDefaultReader<Uint8Array> | null;
+
+  constructor(peticion: Request) {
+    this.lector = (peticion.body as ReadableStream<Uint8Array> | null)?.getReader() ?? null;
+    this.fin = this.lector === null;
+  }
+
+  /** Lee hasta pasar de `tope` bytes o hasta el final. Devuelve true si está entero y cabe en el tope. */
+  async hasta(tope: number): Promise<boolean> {
+    while (!this.fin && this.bytes <= tope) {
+      const { done, value } = await this.lector!.read();
+      if (done) this.fin = true;
+      else {
+        this.trozos.push(value);
+        this.bytes += value.length;
+      }
+    }
+    return this.fin && this.bytes <= tope;
+  }
+
+  texto(): string {
+    const todo = new Uint8Array(this.bytes);
+    let n = 0;
+    for (const t of this.trozos) {
+      todo.set(t, n);
+      n += t.length;
+    }
+    return new TextDecoder().decode(todo);
+  }
+}
+
+/**
+ * `alDia` lee los sistemas. Se le pasa sin llamar para que salga en el MISMO viaje a la base que la llave del agente
+ * y que lo que esta herramienta leyó la última vez; quien ya los leyó, no lo pasa.
+ */
+export async function atenderMcp(peticion: Request, base: DepsMcp, alDia?: (d: DepsMcp) => Promise<DepsMcp>): Promise<Response> {
   if (peticion.method !== "POST") return new Response(null, { status: 405, headers: { Allow: "POST" } });
   // El peso se mira antes de leer y antes de buscar la llave: una petición enorme no cuesta nada.
   if (Number(peticion.headers.get("Content-Length") ?? "0") > MAX_BYTES_MCP) return fallo(null, -32600, "La petición es demasiado grande (máximo 8 MB).", 413);
   const cabecera = peticion.headers.get("Authorization") ?? "";
   const llave = cabecera.startsWith("Bearer ") ? cabecera.slice(7).trim() : "";
+  // Con llave, se lee ya el principio de la petición (hasta 64 KB, diga lo que diga su cabecera) y se calcula la huella
+  // de la llave. Así, de un solo golpe y en un solo viaje a la base, salen: la comprobación de la llave, los sistemas y
+  // lo que esta misma herramienta leyó la última vez. Una petición más grande espera a que la llave se compruebe.
+  const cuerpo = new Cuerpo(peticion);
+  const entera = llave ? await cuerpo.hasta(MAX_BYTES_ANTES_DE_LA_LLAVE) : false;
+  const huella = llave && llave.length <= 200 ? await huellaDeLlave(llave) : "";
+  if (entera && huella && base.repetir) {
+    base.repetir(`mcp ${huella.slice(0, 16)} ${huellaCorta(queEs(cuerpo.texto()))}`);
+  }
+  const listo = alDia ? alDia(base) : Promise.resolve(base);
+  listo.catch(() => undefined);
   // Dos puertas, un mismo agente: la llave pegada en la cabecera, o la ficha de un inicio de sesión aprobado en el panel.
   let agente = null;
   if (llave.startsWith(PREFIJO_FICHA)) {
-    const ficha = await d.puerta.agenteDeFicha(llave, d.ahora());
-    agente = ficha ? await d.chat.agenteActivo(ficha.agenteId, d.ahora()) : null;
-  } else if (llave) agente = await d.chat.agenteDeLlave(llave, d.ahora());
+    const ficha = await base.puerta.agenteDeFicha(llave, base.ahora(), huella || undefined);
+    agente = ficha ? await base.chat.agenteActivo(ficha.agenteId, base.ahora()) : null;
+  } else if (llave) agente = await base.chat.agenteDeLlave(llave, base.ahora(), huella || undefined);
+  const d = await listo;
   if (!agente) {
     // La cabecera le dice al cliente dónde está el inicio de sesión (así lo descubre claude.ai).
     const metadatos = `${new URL(peticion.url).origin}/.well-known/oauth-protected-resource`;
@@ -71,8 +158,10 @@ export async function atenderMcp(peticion: Request, d: DepsMcp): Promise<Respons
       headers: { "Content-Type": "application/json; charset=utf-8", "WWW-Authenticate": `Bearer resource_metadata="${metadatos}"`, "Cache-Control": "no-store", "Access-Control-Allow-Origin": "*", "Access-Control-Expose-Headers": "WWW-Authenticate" },
     });
   }
-  const crudo = await peticion.text();
-  if (crudo.length > MAX_BYTES_MCP) return fallo(null, -32600, "La petición es demasiado grande (máximo 8 MB).", 413);
+  // Nadie espera este apunte: se hace después de responder.
+  await aparte(d, d.chat.anotarUso(agente, d.ahora()), "no se anotó la entrada del agente");
+  if (!(await cuerpo.hasta(MAX_BYTES_MCP))) return fallo(null, -32600, "La petición es demasiado grande (máximo 8 MB).", 413);
+  const crudo = cuerpo.texto();
   let p: { id?: unknown; method?: unknown; params?: Record<string, unknown> };
   try {
     p = JSON.parse(crudo) as typeof p;
@@ -122,11 +211,7 @@ export async function atenderMcp(peticion: Request, d: DepsMcp): Promise<Respons
       const hecho = await herramienta.hacer(args, agente, d);
       // Se anota quién preguntó. Si anotar falla, el agente recibe su respuesta igual.
       if ((HERRAMIENTAS_DE_CONSULTA as readonly string[]).includes(nombre)) {
-        try {
-          await d.uso.anotar(agente, nombre, nombre === "antes_de_empezar" && typeof args.pieza === "string" ? args.pieza : "", d.ahora());
-        } catch (error) {
-          console.error("chatman: no se anotó la consulta", error instanceof Error ? error.message : error);
-        }
+        await aparte(d, d.uso.anotar(agente, nombre, nombre === "antes_de_empezar" && typeof args.pieza === "string" ? args.pieza : "", d.ahora()), "no se anotó la consulta");
       }
       return contenido(hecho);
     } catch (error) {

@@ -260,8 +260,12 @@ export async function verChat(url: URL, deps: Deps, yo: Persona, extra: { error?
   const ids = mensajes.map((m) => m.id);
   const refs = mensajes.flatMap((m) => referencias(m.texto));
   const { menciones: m } = deps.chat;
+  // En la página más nueva, lo que cuelga de los mensajes se pide «desde el más viejo de la página» (redondeado), no
+  // con la lista exacta: así la consulta no cambia con cada mensaje nuevo y viaja con todo lo demás, en un solo viaje.
+  const desde = !antes && ids.length ? Math.floor(Math.min(...ids) / 25) * 25 : null;
   const [menciones, pendientes, traidos, directorio, recientes, agentes, adjuntos, pausa, cierres] = await Promise.all([
-    m.deMensajes(ids), m.paraPersona(yo), m.traer(cita ? [...refs, cita] : refs), m.directorio(), m.recientes(), deps.chat.agentes(), deps.media.deMensajes(ids), deps.chat.enPausa(), deps.chat.cierresDeHoy(ahora),
+    Promise.resolve(desde === null ? null : m.desdeMensaje(desde)).then((x) => x ?? m.deMensajes(ids)), m.paraPersona(yo), m.traer(cita ? [...refs, cita] : refs), m.directorio(), m.recientes(), deps.chat.agentes(),
+    Promise.resolve(desde === null ? null : deps.media.desdeMensaje(desde)).then((x) => x ?? deps.media.deMensajes(ids)), deps.chat.enPausa(), deps.chat.cierresDeHoy(ahora),
   ]);
   return html(
     paginaConversacion({

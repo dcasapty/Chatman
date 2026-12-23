@@ -66,6 +66,10 @@ export interface DepsMcp {
   sistemas: readonly Sistema[];
   ahora: () => Date;
   version: string;
+  /** Lo que nadie espera (anotar una visita): se hace después de responder. Sin esto, se hace antes. */
+  luego?: (tarea: Promise<unknown>) => void;
+  /** Le dice a la base rápida qué herramienta es, para que adelante lo que leyó la última vez. */
+  repetir?: (clave: string) => void;
 }
 
 /** Una herramienta que devuelve algo que no es texto (una imagen) lo entrega así. */

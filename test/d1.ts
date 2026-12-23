@@ -12,8 +12,9 @@ interface Resultado {
  * Para medir viajes a la base: con `demora` > 0 cada consulta tarda eso, y `viajes` cuenta las que salieron sin otra en
  * camino (las que van juntas cuentan como un viaje). En producción cada viaje seguido es una espera más.
  */
-export const medidor = { demora: 0, viajes: 0, enCamino: 0 };
-async function viaje<T>(hacer: () => T): Promise<T> {
+export const medidor = { demora: 0, viajes: 0, enCamino: 0, consultas: 0 };
+async function viaje<T>(hacer: () => T, cuantas = 1): Promise<T> {
+  medidor.consultas += cuantas;
   if (!medidor.demora) return hacer();
   if (medidor.enCamino === 0) medidor.viajes++;
   medidor.enCamino++;
@@ -39,8 +40,15 @@ class Sentencia {
   async run(): Promise<Resultado> {
     return viaje(() => this.correr());
   }
-  correr(): Resultado {
-    return { success: true, meta: { changes: Number(this.db.prepare(this.sql).run(...this.valores).changes) } };
+  /** Como D1 dentro de un lote: una lectura (o un RETURNING) devuelve sus filas; una escritura, cuántas cambió. */
+  correr(): Resultado & { results?: unknown[] } {
+    const preparada = this.db.prepare(this.sql);
+    if (/^\s*(select|with)\b/i.test(this.sql) && !/\b(insert|update|delete|replace)\b/i.test(this.sql)) return { success: true, results: preparada.all(...this.valores), meta: { changes: 0 } };
+    if (/\breturning\b/i.test(this.sql)) {
+      const results = preparada.all(...this.valores);
+      return { success: true, results, meta: { changes: Number((this.db.prepare("SELECT changes() AS c").get() as { c: number }).c) } };
+    }
+    return { success: true, meta: { changes: Number(preparada.run(...this.valores).changes) } };
   }
 }
 
@@ -50,17 +58,18 @@ export function baseDePrueba(): D1Database {
   const falsa = {
     prepare: (sql: string) => new Sentencia(db, sql),
     // Como D1: todo el lote o nada.
-    batch: async (sentencias: Sentencia[]) => {
-      db.exec("BEGIN");
-      try {
-        const resultados = sentencias.map((s) => s.correr());
-        db.exec("COMMIT");
-        return resultados;
-      } catch (error) {
-        db.exec("ROLLBACK");
-        throw error;
-      }
-    },
+    batch: (sentencias: Sentencia[]) =>
+      viaje(() => {
+        db.exec("BEGIN");
+        try {
+          const resultados = sentencias.map((s) => s.correr());
+          db.exec("COMMIT");
+          return resultados;
+        } catch (error) {
+          db.exec("ROLLBACK");
+          throw error;
+        }
+      }, sentencias.length),
     exec: async (sql: string) => db.exec(sql),
   };
   return falsa as unknown as D1Database;

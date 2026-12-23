@@ -316,3 +316,51 @@ Las trampas ya pisadas en este repositorio, con su causa y su arreglo. Se agrega
   de D1 con su API de sesiones. Lo segundo cambia dónde viven los datos: lo decide el dueño.
 - **Lección:** mover el cómputo hacia los datos no es gratis: cambia N viajes cortos por un viaje largo en CADA visita.
   Se mide con una ruta sin consultas antes de darlo por bueno.
+
+## La base con memoria: de tres a un viaje por pantalla (2026-12-23)
+
+Pedido del dueño: «refactoriza todo lo que tengas que hacer para que el código sea lo más rápido posible», antes de
+mudar la base. Lo que se encontró al contar de verdad (cada lote es un viaje; `test/viajes.test.ts`):
+
+| Qué | Viajes seguidos antes | Ahora (ya vista) |
+|---|---|---|
+| Inicio, Chat | 3 | 1 |
+| Un tema del chat | 7 | 1 |
+| Versiones | 6 | 1 |
+| Escribir en el chat y volver a verlo | más de 10 | 3 + 1 |
+| `mi_turno` · `ver_hilo` · `responder` (agentes) | 8 · 12 · 13 | 2 · 2 · 2 |
+
+- **La medida vieja engañaba.** Contaba «viajes» como ratos sin ninguna consulta en camino: dos cadenas de consultas
+  que se pisaban parecían un viaje. Lo que la persona espera es la cadena más larga. Ahora se cuenta cada lote.
+- **`src/base_rapida.ts`** se pone delante de la base (en `src/index.ts` y en las pruebas, `test/datos.ts`):
+  1. *Junta* las lecturas que salen a la vez en un lote.
+  2. *Recuerda* lo leído. Cada tabla tiene un sello en `marcas` (migración 0019) que cambia, en el mismo lote, con cada
+     escritura. El primer viaje de cada visita trae los sellos; algo recordado vale solo si los sellos de todas las
+     palabras de su consulta siguen iguales. Caduca solo a los cinco minutos, por si alguien escribe por fuera.
+  3. *Se adelanta*: apunta qué leyó cada pantalla (o herramienta) y la vez siguiente lo manda todo en el primer viaje.
+  4. *Acompaña*: al escribir, relee en el mismo lote lo que esa pantalla leyó de esa tabla. Si ese lote falla, la
+     escritura se repite sola.
+- **Lo que impedía recordar, y su arreglo** (ahora regla 12 de `CLAUDE.md`):
+  - *La hora dentro de la consulta* (`vence > ?`, `cuando > ?`): cada visita era una consulta distinta. Se trae sin la
+    hora y se compara en el código (`propuestas.enEspera`, `borradores.leer`, `oauth.conexiones`, el freno de mensajes
+    por hora), o el plazo largo se cuenta desde `horaEnPunto` (menciones de 14 días, Control, avisos).
+  - *Escribir en vano*: abrir un tema hacía `UPDATE menciones … visto` aunque no hubiera nada sin ver; Propuestas
+    «despertaba» cada vez; al enviar se borraba un borrador que casi nunca existe. Un viaje cada uno, y además cambiaban
+    el sello y hacían olvidar todo lo de esa tabla. Ahora se mira primero (lectura recordada).
+  - *La lista exacta de mensajes* (`mensaje IN (…)`) cambiaba con cada mensaje nuevo: en la página más nueva del chat se
+    pide «desde el mensaje tal» (redondeado a 25), y si no cabe se vuelve a la lista exacta.
+  - *Apuntes que nadie espera* (`ultimo_uso` del agente, quién consultó): ahora van después de responder (`aparte`).
+  - *La llave del agente*: su huella se calcula antes, para que la consulta salga en el mismo viaje que los sistemas y
+    que lo adelantado. Y el cuerpo de la petición se lee por partes (64 KB antes de comprobar la llave, 8 MB después),
+    diga lo que diga su cabecera.
+- **Cómo se supo que no sirve nada viejo:** quitando la comprobación de sellos fallan 187 pruebas del resto del
+  programa; quitando el sello al escribir, 5 de `test/base_rapida.test.ts` (las primeras versiones de esas pruebas no lo
+  notaban: la primera lectura de cada visita siempre viaja, así que hay que probar con la segunda).
+- **Probado en el motor de Cloudflare** (`wrangler dev`, base local): todas las pantallas en un viaje desde la segunda
+  visita; enviar un mensaje, tres y uno; lo dicho por un agente se lee enseguida por él y por el panel.
+- **Lo que no arregla:** la primera visita después de un rato sin uso (el programa recién despierto no recuerda nada)
+  cuesta lo de antes. La cabecera `Server-Timing` dice cuánto tenía recordado (`memoria`): 0 es recién despierto.
+- **Si se toca la base a mano** (consola de Cloudflare, `wrangler d1 execute`): lo recordado puede tardar hasta cinco
+  minutos en ponerse al día. Para que sea al instante:
+  `INSERT INTO marcas (tabla, n) VALUES ('*', hex(randomblob(16))) ON CONFLICT (tabla) DO UPDATE SET n = excluded.n;`
+  (`scripts/restaurar.mjs` ya lo hace).
