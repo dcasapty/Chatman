@@ -5,7 +5,9 @@
  * los bordes de cada forma (aberración cromática). La técnica es la de la cabecera de los sistemas: un filtro SVG
  * de ruido + desplazamiento aplicado con `backdrop-filter: url(#…)`; aquí además se desplaza cada canal de color
  * una distancia distinta. Los filtros viven en el HTML (LENTES); no hace falta JavaScript.
- * Donde el navegador no aplica filtros SVG al fondo (hoy, fuera de Chromium) queda el vidrio con desenfoque; quien
+ * Safari (todo iPhone) y Firefox CONTESTAN que sí a `@supports (backdrop-filter:url(#a))` pero no lo dibujan: por eso no
+ * basta con preguntar, hay que apartarlos (SABE_DOBLAR). Ahí el líquido se hace sin doblar: desenfoque fuerte, luz de
+ * gota, los bordes abiertos en colores y un reflejo que se desliza. Quien
  * pide menos transparencia recibe superficies sólidas, y quien pide menos movimiento, el líquido quieto.
  */
 
@@ -37,6 +39,9 @@ export const LENTES =
   lente("liquido-suave", "0.005 0.012", [56, 40, 24], false) +
   `</svg>`;
 
+/** Solo quien de verdad dobla el fondo (Chromium). `-apple-system-body` lo entiende Safari y nadie más; `-moz-…`, Firefox. */
+export const SABE_DOBLAR = "(backdrop-filter:url(#a)) and (not (font:-apple-system-body)) and (not (-webkit-touch-callout:none)) and (not (-moz-appearance:none))";
+
 /** El tema claro: los mismos tres colores, con el naranja y el aguamarina más hondos para que se lean sobre claro. */
 const CLARO = `color-scheme:light;
 --fondo:#e9e9e6;--tinta:#191a1b;--tenue:#47494c;--apagado:#4f5154;
@@ -45,7 +50,7 @@ const CLARO = `color-scheme:light;
 --gota:inset 0 30px 36px -32px rgba(255,255,255,1),inset 0 -22px 30px -28px rgba(0,0,0,.07);
 --hueco:rgba(0,0,0,.055);--hueco-fuerte:rgba(0,0,0,.09);--hundido:inset 0 10px 14px -12px rgba(0,0,0,.16),inset 0 -12px 16px -16px rgba(255,255,255,.9);
 --raya:rgba(0,0,0,.09);--toque:rgba(0,0,0,.07);--velo:rgba(255,255,255,.5);--solido:#f6f6f4;--sobre-naranja:#fff;
---barra:linear-gradient(155deg,rgba(255,255,255,.72),rgba(246,246,244,.56));--barra-movil:linear-gradient(155deg,rgba(255,255,255,.90),rgba(246,246,244,.80))`;
+--barra:linear-gradient(155deg,rgba(255,255,255,.72),rgba(246,246,244,.56));--barra-luz:linear-gradient(155deg,rgba(255,255,255,.82),rgba(240,240,238,.78));--barra-movil:linear-gradient(155deg,rgba(255,255,255,.90),rgba(246,246,244,.80))`;
 
 export const ESTILOS = `
 /* Tres colores y nada más: gris (fondo y texto), naranja (lo que pide atención y la acción) y aguamarina (lo que
@@ -58,7 +63,7 @@ export const ESTILOS = `
 --gota:inset 0 30px 36px -32px rgba(255,255,255,.20),inset 0 -22px 30px -28px rgba(255,255,255,.07);
 --hueco:rgba(0,0,0,.26);--hueco-fuerte:rgba(0,0,0,.4);--hundido:inset 0 12px 16px -14px rgba(0,0,0,.6),inset 0 -14px 18px -18px rgba(255,255,255,.10);
 --raya:rgba(255,255,255,.06);--toque:rgba(255,255,255,.09);--velo:rgba(255,255,255,.03);--solido:#202123;--sobre-naranja:#1a1209;
---barra:linear-gradient(155deg,rgba(38,39,41,.74),rgba(30,31,32,.60));--barra-movil:linear-gradient(155deg,rgba(34,35,37,.88),rgba(28,29,30,.78));--radio:28px}
+--barra:linear-gradient(155deg,rgba(38,39,41,.74),rgba(30,31,32,.60));--barra-luz:linear-gradient(155deg,rgba(58,60,63,.72),rgba(30,31,33,.80));--barra-movil:linear-gradient(155deg,rgba(34,35,37,.88),rgba(28,29,30,.78));--radio:28px}
 /* Tema: automático sigue al teléfono; claro u oscuro lo fija la persona en Ajustes. */
 :root[data-tema=claro]{${CLARO}}
 @media (prefers-color-scheme:light){:root[data-tema=auto]{${CLARO}}}
@@ -78,7 +83,7 @@ strong{font-weight:600}
 /* ---- Líquido: sin borde ni sombra. Un relleno muy leve que dobla lo que pasa detrás. ---- */
 .tarjeta,.filtros,.desliza,nav,.marca{position:relative;border:0;background:var(--liquido);box-shadow:var(--gota);
 -webkit-backdrop-filter:blur(22px) saturate(140%);backdrop-filter:blur(22px) saturate(140%)}
-@supports (backdrop-filter:url(#a)){
+@supports ${SABE_DOBLAR}{
 .tarjeta,.filtros,.desliza{backdrop-filter:url(#liquido-suave) blur(6px) saturate(160%) brightness(1.06)}
 /* En la barra el líquido va en una capa más grande que la pastilla y recortada a su forma: así el filtro tiene de
    dónde traer lo que dobla y no deja un hueco en la orilla. */
@@ -87,7 +92,17 @@ nav::before,.marca::after{content:"";position:absolute;inset:-48px;z-index:-1;po
 background:var(--barra);
 backdrop-filter:url(#liquido) blur(1.5px) saturate(170%) brightness(1.1)}
 }
-@media (prefers-reduced-motion:reduce){@supports (backdrop-filter:url(#a)){nav::before,.marca::after{backdrop-filter:url(#liquido-quieto) blur(1.5px) saturate(170%) brightness(1.1)}}}
+/* Donde no se puede doblar el fondo: la misma gota, hecha con luz. Rojo de un lado y azul del otro, como un vidrio grueso. */
+@supports not (${SABE_DOBLAR}){
+nav,.marca{isolation:isolate;background:var(--barra-luz);-webkit-backdrop-filter:blur(16px) saturate(190%) brightness(1.12);backdrop-filter:blur(16px) saturate(190%) brightness(1.12);
+box-shadow:var(--gota),inset 9px 3px 13px -9px rgba(255,92,72,.62),inset -9px -3px 13px -9px rgba(74,160,255,.68),inset 0 5px 9px -7px rgba(255,255,255,.5)}
+nav::before,.marca::after{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none;
+background:linear-gradient(105deg,transparent 38%,rgba(255,120,90,.09) 44%,rgba(255,255,255,.17) 50%,rgba(90,190,255,.11) 56%,transparent 62%) 130% 0/280% 100% no-repeat;animation:reflejo 11s ease-in-out infinite alternate}
+nav ul,nav form{position:relative}
+}
+@keyframes reflejo{from{background-position:130% 0}to{background-position:-30% 0}}
+@media (prefers-reduced-motion:reduce){nav::before,.marca::after{animation:none}}
+@media (prefers-reduced-motion:reduce){@supports ${SABE_DOBLAR}{nav::before,.marca::after{backdrop-filter:url(#liquido-quieto) blur(1.5px) saturate(170%) brightness(1.1)}}}
 
 /* ---- Marco ---- */
 .cabecera{overflow-x:clip;position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:14px 20px;max-width:1120px;margin:0 auto}
@@ -350,7 +365,7 @@ span.cuenta{display:inline-block;min-width:1.5em;margin-left:4px;padding:0 6px;b
 .clases{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:14px}.clases li{display:flex;align-items:center;justify-content:space-between;gap:14px;line-height:1.4}.clases form{margin:0;flex:none}.clases button{min-height:38px;padding:6px 16px}.clases .tenue{font-size:.85rem}
 .aviso.bien{color:var(--agua);background:var(--velo)}
 .botones select{min-height:44px}
-@media (max-width:640px){main{padding:14px 14px 56px}.cabecera{padding:10px 14px;gap:8px}.marca{padding:8px 14px;font-size:1.05rem}.tarjeta{padding:22px}a.hilo,.responder,.franja{padding:20px 22px}.nuevo{padding:16px 22px}.filtros label{flex:1 1 140px}nav :is(a,button),.enlace{padding:7px 12px}.cifras strong{font-size:1.4rem}.burbuja{max-width:94%}.franja .ir{margin-left:0;flex:1 1 100%}button:where(:not(.ir)){min-height:46px}.botones button{flex:1 1 auto}nav::before,.marca::after{background:var(--barra-movil)}}
+@media (max-width:640px){main{padding:14px 14px 56px}.cabecera{padding:10px 14px;gap:8px}.marca{padding:8px 14px;font-size:1.05rem}.tarjeta{padding:22px}a.hilo,.responder,.franja{padding:20px 22px}.nuevo{padding:16px 22px}.filtros label{flex:1 1 140px}nav :is(a,button),.enlace{padding:7px 12px}.cifras strong{font-size:1.4rem}.burbuja{max-width:94%}.franja .ir{margin-left:0;flex:1 1 100%}button:where(:not(.ir)){min-height:46px}.botones button{flex:1 1 auto}@supports ${SABE_DOBLAR}{nav::before,.marca::after{background:var(--barra-movil)}}}
 /* En el celular el menú baja al pie, como en una aplicación: cinco pestañas con icono, al alcance del pulgar. */
 @media (max-width:640px){
 nav{position:fixed;left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:6;flex:none;padding:6px;border-radius:30px}
@@ -409,6 +424,15 @@ main:has(.charla){padding-top:8px;padding-bottom:14px}
 @media (max-width:640px) and (max-height:440px){body:has(.charla) nav,.charla .gente,.charla .llamados:not([open]),.charla .salas{display:none}main:has(.charla){padding-top:4px;padding-bottom:4px}.charla{height:calc(100dvh - 10px)}}
 @media (min-width:641px) and (max-height:520px){.cabecera{padding-top:8px;padding-bottom:6px}main:has(.charla){padding-top:0;padding-bottom:6px}.charla{height:calc(100dvh - 66px);min-height:0;gap:5px}.charla .gente{display:none}.llamados[open]{max-height:60dvh}}
 /* Sin desenfoque disponible, o si la persona pide menos transparencia: superficies sólidas, mismo orden visual. */
+@supports not (${SABE_DOBLAR}){@media (max-width:640px){
+/* Lo que baja se disuelve antes de llegar al menú: se lee bien aunque el teléfono no lo doble. */
+.cabecera::after{content:"";position:fixed;left:0;right:0;bottom:0;height:calc(96px + env(safe-area-inset-bottom,0px));pointer-events:none;background:linear-gradient(to top,var(--fondo) 34%,transparent)}
+nav{box-shadow:var(--gota),inset 12px 4px 16px -11px rgba(255,92,72,.8),inset -12px -4px 16px -11px rgba(74,160,255,.85),inset 0 7px 10px -8px rgba(255,255,255,.7),inset 0 -8px 12px -10px rgba(95,224,207,.5)}
+/* La pestaña donde estás: una gota dentro de la gota. */
+nav :is(a,button)[aria-current=page]{border-radius:24px;background:radial-gradient(120% 90% at 50% 0,rgba(255,255,255,.24),rgba(255,255,255,.05) 62%,rgba(255,140,66,.16));
+box-shadow:inset 0 9px 11px -9px rgba(255,255,255,.75),inset 7px 0 10px -8px rgba(255,92,72,.6),inset -7px 0 10px -8px rgba(74,160,255,.65),inset 0 -9px 12px -10px rgba(255,140,66,.8)}
+}
+@media (max-width:640px) and (max-height:440px){body:has(.charla) .cabecera::after{display:none}}}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.tarjeta,.filtros,.desliza,nav,.marca{background:var(--solido)}}
 @media (prefers-reduced-transparency:reduce){.tarjeta,.filtros,.desliza,nav,.marca{background:var(--solido);-webkit-backdrop-filter:none;backdrop-filter:none}nav::before,.marca::after{display:none}}
 `;

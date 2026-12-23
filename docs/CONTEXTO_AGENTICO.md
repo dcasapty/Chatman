@@ -129,3 +129,14 @@ Las trampas ya pisadas en este repositorio, con su causa y su arreglo. Se agrega
 - **Cloudflare deja 1000 consultas a la base por tarea.** Una escritura por cambio leído se las comía con tres sistemas; ahora lo de
   varios va en un solo lote, que cuenta como una. Se vio al cargar los repositorios de verdad, no en las pruebas.
 - **La carga va de última en la tarea de cada hora:** si se queda sin tiempo, el respaldo y los avisos ya salieron.
+
+## El líquido no salía en el iPhone (2026-12-23)
+
+- **Falla:** en el iPhone del dueño la barra salía sin efecto y el texto de atrás se veía nítido bajo el menú. En las
+  capturas (Chrome) se veía bien.
+- **Causa:** Safari contesta que sí a `@supports (backdrop-filter:url(#a))` pero no dibuja filtros SVG sobre el fondo. Entraba
+  a la rama de Chrome, que además quita el desenfoque: se quedaba sin nada.
+- **Arreglo:** `SABE_DOBLAR` (`src/estilos.ts`) aparta a Safari y a Firefox por reglas que solo ellos entienden, y ahí la gota se
+  hace con luz: desenfoque, filo rojo y azul y un reflejo que se desliza.
+- **Lección:** `@supports` dice que el navegador entiende la frase, no que la dibuje. Y una captura de Chrome en tamaño de
+  teléfono no es un iPhone: aquí solo se imitó la rama; lo confirma un teléfono de verdad.
