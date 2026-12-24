@@ -5,7 +5,7 @@
 import { avatar } from "./avatar";
 import { COMIENZO_DE_CIERRE, diaDePanama, esDeEquipo, HORAS_DE_PANAMA, SOLO_ADJUNTO, type Agente, type Destino, type MensajeEnChat } from "./chat";
 import type { Adjunto } from "./media";
-import type { FilaDeMencion, MencionPendiente, Traido } from "./menciones";
+import { soloDaLasGracias, type FilaDeMencion, type MencionPendiente, type Traido } from "./menciones";
 import { h, icono, llevandoLoEscrito, marco } from "./paginas";
 import { campoDeArchivos, estaCerca, nombreDeSistema, vistaDeAdjunto } from "./paginas_chat";
 import { cuerpo, dudas, estados, selector, tarjetas, teMencionan, type Elegibles } from "./paginas_menciones";
@@ -128,7 +128,7 @@ export function paginaConversacion(d: DatosDeConversacion): string {
         ? `<details class="largo"><summary><span class="cuerpo corto">${poner(comienzo(visible))}</span><span class="leer">Leer todo</span></summary><p class="cuerpo">${poner(visible)}</p></details>`
         : `<p class="cuerpo">${poner(visible)}</p>`;
     // Si no nombró a nadie, se dice si alguien le contestó: callar parecía que no lo escuchaban.
-    const nadie = persona && !d.antes && !d.de && !suyas.some((x) => x.clase !== "persona") && d.ahora.getTime() - Date.parse(m.cuando) < 7 * 86400000 && !d.mensajes.some((x) => x.id > m.id && x.clase === "mensaje" && !esPersona(x) && (new RegExp(`#mensaje${m.id}(?!\\d)`).test(x.texto) || (x.hilo === m.hilo && d.menciones.some((y) => y.mensaje === x.id && y.clase === "persona"))));
+    const nadie = persona && !soloDaLasGracias(m.texto) && !d.antes && !d.de && !suyas.some((x) => x.clase !== "persona") && d.ahora.getTime() - Date.parse(m.cuando) < 7 * 86400000 && !d.mensajes.some((x) => x.id > m.id && x.clase === "mensaje" && !esPersona(x) && (new RegExp(`#mensaje${m.id}(?!\\d)`).test(x.texto) || (x.hilo === m.hilo && d.menciones.some((y) => y.mensaje === x.id && y.clase === "persona"))));
     const agente = porNombre.get(m.autor);
     partes.push(`<li class="turno${mio ? " mio" : ""}${sigue ? " sigue" : ""}" id="m${m.id}">${sigue ? '<span class="sin-cara" aria-hidden="true"></span>' : avatar(m.autor, persona ? undefined : agente, persona ? "humano" : "")}<div class="burbuja${mio ? " mia" : ""}${cierre ? " cierre" : ""}">
 ${sigue ? "" : `<p class="firma"><strong${persona ? ' class="humano"' : ""}>${h(m.autor)}</strong>${m.autor_sistema ? `<span>${h(nombreDeSistema(d, m.autor_sistema))}</span>` : ""}</p>`}

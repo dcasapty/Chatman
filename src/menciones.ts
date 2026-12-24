@@ -180,6 +180,13 @@ const SQL_DESDE = `FROM menciones me JOIN mensajes m ON m.id = me.mensaje
   LEFT JOIN agentes a ON me.clase = 'agente' AND a.id = CAST(me.quien AS INTEGER)
   LEFT JOIN usuarios u ON me.clase = 'persona' AND u.id = CAST(me.quien AS INTEGER)`;
 
+const DE_CORTESIA = new Set("gracias muchas mil muchísimas ok vale listo perfecto excelente genial bien muy todos equipo a".split(" "));
+/** «Gracias», «Ok, muchas gracias»: no pide respuesta. Un «Sí» o un «Ok» solos sí cuentan: pueden ser la contestación a una pregunta. */
+export function soloDaLasGracias(texto: string): boolean {
+  const palabras: string[] = texto.toLowerCase().replace(/#[a-z]+ ?\d+/g, " ").match(/[\p{L}\d?]+/gu) ?? [];
+  return palabras.includes("gracias") && palabras.every((p) => DE_CORTESIA.has(p));
+}
+
 export class Menciones {
   constructor(private readonly db: D1Database, private readonly sistemas: () => ReadonlyArray<{ id: string; nombre: string }>, private readonly dueno: string) {}
 
@@ -298,11 +305,11 @@ export class Menciones {
            AND NOT EXISTS (SELECT 1 FROM mensajes x WHERE x.id > m.id AND x.clase = 'mensaje' AND x.autor_oficio <> 'dueno'
              AND (x.texto GLOB '*#mensaje' || m.id || '[^0-9]*' OR x.texto GLOB '*#mensaje' || m.id
                OR (x.hilo = m.hilo AND EXISTS (SELECT 1 FROM menciones p WHERE p.mensaje = x.id AND p.clase = 'persona'))))
-         ORDER BY m.id LIMIT 5`,
+         ORDER BY m.id LIMIT 20`,
       )
       .bind(desde, q.sistema || "-", q.creado)
       .all<{ id: number; hilo: number; autor: string; texto: string }>();
-    return results.map((r) => ({ ...r, texto: corto(r.texto, 600) }));
+    return results.filter((r) => !soloDaLasGracias(r.texto)).slice(0, 5).map((r) => ({ ...r, texto: corto(r.texto, 600) }));
   }
 
   /** Lo que una persona no ha abierto. Quien es dueño recibe también lo que va a «@Dueño». */

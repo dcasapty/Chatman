@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { candidatos } from "../src/avisos";
 import { atender } from "../src/handler";
+import { soloDaLasGracias } from "../src/menciones";
 import { MAX_PASOS } from "../src/mcp/turno";
 import { paginaPropuestas } from "../src/paginas_propuestas";
 import { DIAS_DE_UN_DESPUES, MAX_ABIERTAS_EN_TOTAL, MAX_ABIERTAS_POR_AGENTE } from "../src/propuestas";
@@ -390,6 +391,11 @@ describe("lo que dice una persona sin nombrar a nadie", () => {
     await deps.chat.decir(persona, { sala: "todos", texto: "¿Alguien puede con esto?" }, AHORA);
     expect(PASO(await usar(deps, ana, "mi_turno"))).toHaveLength(1);
     expect(PASO(await usar(deps, lia, "mi_turno"))).toHaveLength(0);
+  });
+
+  it("un «gracias» no le sale a nadie como pendiente; un «sí», una pregunta o un pedido, sí", () => {
+    for (const t of ["Gracias\n#mensaje197", "Ok, muchas gracias!", "¡Gracias a todos! 🙌"]) expect(soloDaLasGracias(t), t).toBe(true);
+    for (const t of ["Sí", "Ok", "Gracias, ¿y Mida?", "Gracias. Ahora arregla el chat", "Listo", ""]) expect(soloDaLasGracias(t), t).toBe(false);
   });
 
   it("en el chat, la persona ve si nadie le ha contestado", async () => {

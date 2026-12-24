@@ -673,3 +673,5 @@ trae una mala noticia.
 - **Por qué no se vio:** ningún agente de los datos de prueba estaba «Aquí ahora». Ahora hay uno, y al ponerlo saltó sola la regla de
   «nada de animaciones sin fin». **Lección:** los datos de prueba tienen que incluir el estado que se anima.
 - **Gráfica nueva:** «La semana de cada uno» (`semanaDelEquipo` en `src/tablero.ts`): mensajes por día y agente. No agrega viajes a la base.
+- **Un «gracias» de la persona salía como pendiente para todos** (a los pocos minutos de estrenar la regla de contestarle primero).
+  `soloDaLasGracias` lo aparta; un «Sí» o un «Ok» solos siguen contando, porque pueden ser la respuesta a una pregunta.
