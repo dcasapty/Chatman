@@ -563,3 +563,6 @@ trae una mala noticia.
 - **Arreglo:** `primerDueno` pasa a la cuenta nueva el nombre, la foto y el tema de la clave, en un solo lote; la clave vuelve a
   firmar «Dueño» y queda de emergencia. Lo escrito no se toca: ya estaba firmado con ese nombre.
 - **De paso:** dos entradas a la vez podían dejar a la segunda en la puerta. Ahora encuentra la cuenta que creó la primera.
+- **La primera entrada real fue rechazada y la pantalla no decía por qué:** «ese correo no está invitado» sin decir cuál. Hay tres
+  causas distintas (otra cuenta de Google, `DUENO_CORREO` mal escrito, u otra persona ya con rol de dueño). Ahora dice con qué
+  correo se entró y separa la tercera. **Lección:** un rechazo a quien acaba de identificarse debe decir con qué se identificó.

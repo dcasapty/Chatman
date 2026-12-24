@@ -439,6 +439,17 @@ describe("la persona dueña pasa de la clave a Google", () => {
     expect(await d.usuarios.nombreDeClave()).toBe("Dueño");
   });
 
+  it("si no lo deja entrar, dice con qué cuenta entró y por qué", async () => {
+    const d = depsDePrueba({ google: GOOGLE, duenoCorreo: CORREO });
+    expect(await (await entrarConGoogle(d, "otra-cuenta@negocio.example")).text()).toContain("Entraste a Google como otra-cuenta@negocio.example.");
+    // Ya hay otra persona con rol de dueño: se lo dice solo a quien tiene el correo declarado.
+    await d.usuarios.invitar({ correo: "socia@negocio.example", nombre: "Socia", rol: "dueno" }, AHORA);
+    const suya = await entrarConGoogle(d, CORREO);
+    expect(suya.status).toBe(403);
+    expect(await suya.text()).toContain("ya hay otra persona con ese rol");
+    expect(await (await entrarConGoogle(d, "extrano@otro.example")).text()).not.toContain("ya hay otra persona");
+  });
+
   it("otro correo no se lleva el perfil", async () => {
     const d = depsDePrueba({ google: GOOGLE, duenoCorreo: CORREO });
     await enviar(d, await conClave(d), "/ajustes/perfil", { nombre: "Caro Ejemplo", tema: "auto" }, [["yo.png", PNG]]);
