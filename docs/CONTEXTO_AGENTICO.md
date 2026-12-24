@@ -409,3 +409,14 @@ El envío que solo tocaba documentos salió en rojo: con el motor de Safari, «l
 barra al 87 %, o sea a mitad de su cambio de tamaño. Con la barra quieta la copia calza al píxel; mientras cambia (dos
 décimas de segundo), en una máquina lenta la barra y la copia se miden en instantes que no coinciden, aunque se congele
 el movimiento. La prueba ahora exige 1 px con la barra quieta y admite 2,5 px solo mientras cambia de tamaño.
+
+## El tema repetido se comía el chat del celular (2026-12-24)
+
+- **Falla:** en 390 de ancho cabían dos mensajes y medio. Cada mensaje de un tema repetía el título entero, y en tres
+  renglones: «en» quedaba solo arriba, porque el título es un botón que no se partía junto al texto.
+- **Arreglo:** el tema se dice cuando CAMBIA, en un renglón que termina en «…» (`.en-tema` es una fila; el título encoge con
+  `min-width:0`). Con los datos de prueba la misma conversación mide 18 % menos.
+- **Lo que casi se escapa:** al decirlo solo cuando cambia, un mensaje del chat general que sigue a uno de un tema parecía de
+  ese tema. Volver al chat también se dice («en el chat general»).
+- **Al revisar una captura:** poner títulos largos y mensajes de varios agentes seguidos en el mismo tema; con títulos cortos
+  esto no se veía.

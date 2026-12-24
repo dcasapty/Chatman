@@ -15,7 +15,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { chromium, webkit, type Browser, type BrowserContext, type Page } from "playwright";
 import { ESTILOS, RUTA_ESTILOS } from "../../src/estilos";
 import { depsDePrueba } from "../datos";
-import { asentar, bajarAlFinal, compararCopia, medir, medirChat, pestanas, ponerEn, recorrer, ritmo, transicionTerminada, vigilarAnchoAlCargar,
+import { asentar, bajarAlFinal, compararCopia, medir, medirChat, pestanas, ponerEn, recorrer, renglonesDeTema, ritmo, transicionTerminada, vigilarAnchoAlCargar,
   vigilarTransicion, yaBajo, type Caja } from "./en_pagina";
 import { sembrar, servirPanel, type Panel } from "./servidor";
 
@@ -392,6 +392,18 @@ describe.each(CAMINOS)("la barra del celular (camino de %s)", (camino) => {
     for (const [ruta, nombre] of [PESTANAS[2], PESTANAS[3], PESTANAS[4], PESTANAS[0]]) {
       await barra.getByRole("link", { name: nombre, exact: true }).click({ noWaitAfter: true, force: true });
       await pagina.waitForURL(`${panel.url}${ruta}`, { waitUntil: "commit", timeout: 5000 });
+    }
+  });
+
+  it("en el chat, el título del tema cabe en un renglón y no ensancha nada", async () => {
+    const pagina = await abrir({ camino });
+    await ir(pagina, "/chat");
+    const renglones = await pagina.evaluate(renglonesDeTema);
+    expect(renglones.length, "con los datos sembrados tiene que haber temas").toBeGreaterThan(3);
+    expect(renglones.some((r) => r.cortado), "algún título tiene que ser más largo que el renglón").toBe(true);
+    for (const r of renglones) {
+      expect(r.alto, `«${r.texto}» ocupa más de un renglón`).toBeLessThanOrEqual(r.renglon * 1.5);
+      expect(r.sobra, `«${r.texto}» se sale de la burbuja`).toBeLessThanOrEqual(0.5);
     }
   });
 

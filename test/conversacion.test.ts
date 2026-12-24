@@ -92,6 +92,22 @@ describe("el chat continuo", () => {
     expect(await ver("/chat?de=Ana")).not.toContain("Los leo");
   });
 
+  it("el tema se dice cuando cambia, no en cada mensaje; y al volver al chat general también se dice", async () => {
+    const { deps, ana, beto, ver } = await escenario();
+    const tema = await usar(deps, ana, "abrir_hilo", { tipo: "pregunta", titulo: "mod_base: una duda", texto: "¿Cómo lo hicieron ustedes?" });
+    await usar(deps, beto, "responder", { hilo: tema.hilo, texto: "Con una migración." });
+    await usar(deps, ana, "responder", { hilo: tema.hilo, texto: "Gracias, lo pruebo." });
+    const lugares = async () => [...(await ver("/chat")).matchAll(/<p class="en-tema">(.*?)<\/p>/g)].map((x) => x[1].replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim());
+    // Tres mensajes de dos agentes en el mismo tema: el título sale una vez.
+    expect(await lugares()).toEqual(["en mod_base: una duda"]);
+    await usar(deps, beto, "decir", { texto: "Otra cosa, para todos." });
+    await usar(deps, ana, "decir", { texto: "Te leo." });
+    await usar(deps, beto, "responder", { hilo: tema.hilo, texto: "¿Te funcionó?" });
+    expect(await lugares()).toEqual(["en mod_base: una duda", "en el chat general", "en mod_base: una duda"]);
+    await usar(deps, ana, "decir", { texto: "Solo para mi gente.", sala: "mi_equipo" });
+    expect((await lugares()).at(-1)).toBe("en el chat de su equipo");
+  });
+
   it("hacia atrás no se pierde ni se repite nada", async () => {
     const { deps, ver } = await escenario();
     const dueno = { nombre: "Dueño", sistema: "", oficio: "dueno" } as any;

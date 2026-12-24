@@ -638,3 +638,9 @@ sala fija por sistema y otra de la plataforma. La fase 1 es Chatman en el celula
 
 Lo que eso pide al código, por orden: salas de verdad en el panel, una pantalla «Cómo vamos» con gráficas sencillas, y
 una vista por agente de lo que le toca en la semana (etapas 3 y 4 de `docs/PLAN_SINERGIA.md`).
+
+### El chat en el celular
+
+Hecho (falta el «sí» del dueño para subirlo): el tema se dice en un renglón y solo cuando cambia. Siguen, por orden: que al
+responder se vea en qué tema cae la respuesta (hoy la caja dice «Escribe para todos»), y juntar en una sola fila las salas y
+las caras de arriba.

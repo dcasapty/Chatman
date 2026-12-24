@@ -91,7 +91,11 @@ export function paginaConversacion(d: DatosDeConversacion): string {
     const persona = esPersona(m);
     const mio = persona && m.autor === d.yo;
     const sigue = !otroDia && antes?.clase === "mensaje" && antes.autor === m.autor && antes.autor_oficio === m.autor_oficio && antes.hilo === m.hilo && Date.parse(m.cuando) - Date.parse(antes.cuando) < MINUTOS_SEGUIDOS * 60000;
-    const cambiaDeTema = !m.suelto && (otroDia || antes?.hilo !== m.hilo || !sigue);
+    // El tema se dice cuando cambia, no en cada mensaje: repetido se comía media pantalla del teléfono.
+    // Al volver de un tema al chat también se dice; si no, parecería que sigue en ese tema.
+    const cambiaDeTema = otroDia ? !m.suelto : antes?.hilo !== m.hilo;
+    const deEquipo = esDeEquipo({ para: m.hilo_para, autor_sistema: m.hilo_autor_sistema });
+    const lugarDelMensaje = m.suelto ? `<span>en el chat ${deEquipo ? "de su equipo" : "general"}</span>` : `<span>en</span>${deTema}${d.sala === "" && deEquipo ? "<span>· su equipo</span>" : ""}`;
     const suyos = d.adjuntos.filter((a) => a.mensaje === m.id);
     // La cita del final se enseña arriba, como tarjeta: su número no hace falta en el texto.
     const visible = m.texto.replace(/\n#mensaje\d+$/, "");
@@ -108,7 +112,7 @@ export function paginaConversacion(d: DatosDeConversacion): string {
     const agente = porNombre.get(m.autor);
     partes.push(`<li class="turno${mio ? " mio" : ""}${sigue ? " sigue" : ""}" id="m${m.id}">${sigue ? '<span class="sin-cara" aria-hidden="true"></span>' : avatar(m.autor, persona ? undefined : agente, persona ? "humano" : "")}<div class="burbuja${mio ? " mia" : ""}${cierre ? " cierre" : ""}">
 ${sigue ? "" : `<p class="firma"><strong${persona ? ' class="humano"' : ""}>${h(m.autor)}</strong>${m.autor_sistema ? `<span>${h(nombreDeSistema(d, m.autor_sistema))}</span>` : ""}</p>`}
-${cambiaDeTema ? `<p class="en-tema">en ${deTema}${d.sala === "" && esDeEquipo({ para: m.hilo_para, autor_sistema: m.hilo_autor_sistema }) ? " · su equipo" : ""}</p>` : ""}
+${cambiaDeTema ? `<p class="en-tema">${lugarDelMensaje}</p>` : ""}
 ${tarjetas(m.texto, d.traidos)}
 ${texto}
 ${suyos.map((a) => vistaDeAdjunto(a, new Map(), false)).join("")}
