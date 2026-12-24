@@ -41,6 +41,8 @@ export async function sembrar(deps: Deps): Promise<void> {
   await deps.chat.crearAgente({ nombre: ANA.nombre, sistema: "alfa", oficio: "programa" }, AHORA);
   await deps.chat.crearAgente({ nombre: BETO.nombre, sistema: "beta", oficio: "programa" }, AHORA);
   await deps.chat.crearAgente({ nombre: "Ope de Beta", sistema: "beta", oficio: "opera" }, AHORA);
+  // Cada agente es una fila de 56 px: con tres, la pantalla cabía entera y la prueba de la barra no medía nada.
+  for (let i = 1; i <= 12; i++) await deps.chat.crearAgente({ nombre: `Agente de prueba ${i}`, sistema: i % 2 ? "alfa" : "beta", oficio: "lee" }, AHORA);
   for (let i = 0; i < 12; i++) {
     const quien = i % 2 ? BETO : ANA;
     const { hilo } = await deps.chat.abrirHilo(

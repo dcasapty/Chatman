@@ -1,7 +1,7 @@
 /** La pantalla «Sistemas»: sumar un cliente nuevo, darle su llave de fichas, archivarlo. */
 import type { UltimaFicha } from "./almacen";
 import type { Agente } from "./chat";
-import { h, haceCuanto, marco } from "./paginas";
+import { filaQueSeAbre, h, haceCuanto, marco } from "./paginas";
 import { MAX_SISTEMAS, type EventoDeSistema, type SistemaGuardado } from "./sistemas";
 
 export interface DatosDeSistemas {
@@ -54,15 +54,16 @@ function tarjeta(d: DatosDeSistemas, s: SistemaGuardado): string {
 <label>Para confirmar, escribe <code>${h(s.id)}</code> <input name="confirma" autocomplete="off" required></label>
 <button class="suave">Archivar ${h(s.nombre)}</button></form></details>`
     : "";
-  return `<section class="tarjeta">
-<p class="etiquetas">${estado}</p>
-<h2>${h(s.nombre)}</h2>
-<p class="tenue">Identificador <code>${h(s.id)}</code> · ${llave}</p>
-<p class="tenue">${ficha ? `Última ficha ${haceCuanto(ficha.recibida, d.ahora)} · ${ficha.n_modulos} módulos · ${ficha.n_herramientas} herramientas` : "Todavía no ha mandado ninguna ficha."}</p>
-<p class="tenue">${s.repo ? `Repositorio <a href="https://github.com/${h(s.repo)}" target="_blank" rel="noopener">${h(s.repo)}</a>` : `<span class="alerta">Falta su repositorio</span>`}</p>
-<p class="tenue">${agentes === 0 ? "Sin agentes todavía" : agentes === 1 ? "1 agente con acceso" : `${agentes} agentes con acceso`} · ${s.salud_url ? "salud en vivo cada hora" : "sin salud en vivo"}</p>
-${acciones}
-</section>`;
+  return filaQueSeAbre({
+    id: `sistema-${h(s.id)}`,
+    nombre: h(s.nombre),
+    apoyo: `${ficha ? `Mandó su ficha ${haceCuanto(ficha.recibida, d.ahora)}` : "Todavía no ha mandado ninguna ficha"} · ${agentes === 0 ? "sin agentes" : agentes === 1 ? "1 agente" : `${agentes} agentes`}`,
+    estado: s.repo ? estado : `${estado}<br><span class="alerta">Falta su repositorio</span>`,
+    dentro: `<p class="tenue">Identificador <code>${h(s.id)}</code> · ${llave}</p>
+${ficha ? `<p class="tenue">${ficha.n_modulos} módulos · ${ficha.n_herramientas} herramientas</p>` : ""}
+<p class="tenue">${s.repo ? `Repositorio <a href="https://github.com/${h(s.repo)}" target="_blank" rel="noopener">${h(s.repo)}</a>` : `<span class="alerta">Falta su repositorio</span>`} · ${s.salud_url ? "salud en vivo cada hora" : "sin salud en vivo"}</p>
+${acciones}`,
+  });
 }
 
 export function paginaSistemas(d: DatosDeSistemas): string {
@@ -80,7 +81,7 @@ ${pasos(d, d.llave.sistema)}
     : "";
   const crear = d.esDueno
     ? `<details class="tarjeta nuevo"${activos.length || d.llave ? "" : " open"}${d.error ? " open" : ""}>
-<summary>Sumar un sistema</summary>
+<summary>Sumar un negocio</summary>
 <form method="post" action="/sistemas/nuevo">
 <label class="ancho">Nombre del negocio <input name="nombre" maxlength="60" required placeholder="Como se va a ver en el panel"></label>
 <label class="ancho">Repositorio en GitHub <input name="repo" type="url" maxlength="200" required placeholder="https://github.com/cuenta/nombre"></label>
@@ -95,12 +96,12 @@ ${pasos(d, d.llave.sistema)}
   return marco(
     "Sistemas",
     "/sistemas",
-    `<h1>Los sistemas hermanos</h1>
-<p class="entrada">Cada negocio que comparte el mismo molde es un sistema. Al sumar uno recibe su llave, manda su ficha y aparece solo en la comparación. No hay que tocar código ni desplegar.</p>
+    `<h1>Negocios</h1>
+<p class="entrada">Toca uno para ver su llave o cambiar sus datos.</p>
 ${d.error ? `<p class="aviso" role="alert">${h(d.error)}</p>` : ""}
 ${recien}
+${activos.map((s) => tarjeta(d, s)).join("\n") || `<section class="tarjeta"><p>Todavía no hay negocios. Suma el primero aquí abajo.</p></section>`}
 ${crear}
-<div class="rejilla">${activos.map((s) => tarjeta(d, s)).join("\n") || `<section class="tarjeta"><p>Todavía no hay sistemas. Suma el primero arriba.</p></section>`}</div>
 ${
   archivados.length
     ? `<section class="tarjeta"><h2>Archivados</h2><ul class="libro">${archivados

@@ -39,7 +39,9 @@ const TODAS = [...PESTANAS.map(([ruta]) => ruta), ...OTRAS];
 /** En el chat nada pasa por debajo de la barra: no lleva copia, no baja la hoja y la barra no se achica. */
 const CON_CHARLA = ["/chat"];
 /** Pantallas largas con los datos sembrados: aquí sí hay qué bajar. */
-const LARGAS = ["/", "/memoria", "/mejoras", "/ajustes", "/agentes", "/matriz", "/versiones", "/sistemas", "/temas", "/chat/hilo?id=1"];
+const LARGAS = ["/", "/memoria", "/mejoras", "/ajustes", "/agentes", "/matriz", "/versiones", "/temas", "/chat/hilo?id=1"];
+// Las que caben enteras: no hay nada que bajar, y la copia es más baja que la pantalla.
+const CORTAS = ["/sistemas", "/propuestas"];
 
 let panel: Panel;
 let navegador: Browser;
@@ -426,7 +428,7 @@ describe.each(CAMINOS)("la barra del celular (camino de %s)", (camino) => {
 describe.runIf(CAMINOS.includes("iphone"))("el agua del iPhone: la copia de la página dentro de la píldora", () => {
   it("calza con la página en todas las pantallas, a varias alturas, con la barra entera y achicada", async () => {
     const pagina = await abrir({ camino: "iphone" });
-    for (const ruta of [...LARGAS, "/historial", "/diferencias", "/control", "/avisos"]) {
+    for (const ruta of [...LARGAS, "/historial", "/diferencias", "/control", "/avisos", ...CORTAS]) {
       await ir(pagina, ruta);
       let comparadas = 0;
       // Arriba, a media página (la barra se va achicando), al final, y de vuelta hacia arriba (la barra va creciendo).
@@ -436,7 +438,8 @@ describe.runIf(CAMINOS.includes("iphone"))("el agua del iPhone: la copia de la p
         const donde = `${ruta} bajado ${c!.bajado} (barra al ${Math.round(c!.escala * 100)} %)`;
         // Todo lo que cambie de alto descuadra la copia: fotos sin alto fijo, botones ocultos, desplegables.
         expect(c!.piezasEnCopia, `${donde}: la copia no tiene las mismas piezas`).toBe(c!.piezasEnPagina);
-        cerca(c!.altoDeLaCopia, c!.altoDeLaPagina, 1, `${donde}: el alto de la copia`);
+        if (CORTAS.includes(ruta)) expect(c!.altoDeLaCopia, `${donde}: el alto de la copia`).toBeLessThanOrEqual(c!.altoDeLaPagina + 1);
+        else cerca(c!.altoDeLaCopia, c!.altoDeLaPagina, 1, `${donde}: el alto de la copia`);
         // Con la barra quieta, al píxel. Mientras cambia de tamaño (dos décimas de segundo) el motor de Safari mide la
         // barra y la copia en instantes que no siempre coinciden, aun congelando el movimiento: en una máquina lenta se
         // vio hasta 1,6 px de diferencia sin que nada estuviera mal. Ahí se admite un poco más.
@@ -448,7 +451,7 @@ describe.runIf(CAMINOS.includes("iphone"))("el agua del iPhone: la copia de la p
         expect(c!.inerte, `${donde}: la copia tiene que ser solo dibujo`).toBe(true);
         comparadas += c!.comparadas;
       }
-      expect(comparadas, `${ruta}: nada pasó por detrás de la barra, la prueba no midió nada`).toBeGreaterThan(5);
+      if (!CORTAS.includes(ruta)) expect(comparadas, `${ruta}: nada pasó por detrás de la barra, la prueba no midió nada`).toBeGreaterThan(5);
     }
   });
 

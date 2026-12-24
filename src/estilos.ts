@@ -105,8 +105,8 @@ strong{font-weight:600}
 :where(button.ir):hover{text-decoration:underline;text-underline-offset:3px}
 
 /* ---- Líquido: sin borde ni sombra. Un relleno muy leve que dobla lo que pasa detrás. ---- */
-/* Detrás de una tarjeta solo hay fondo liso: desenfocarlo no se ve y cuesta en cada una. El vidrio va solo en la barra. */
-.tarjeta,.filtros,.desliza,nav,.marca{position:relative;border:0;background:var(--liquido);box-shadow:var(--gota)}
+/* El vidrio va solo en la barra. Las secciones son hoja lisa (ver «HOJA LISA», al final). */
+nav,.marca{position:relative;border:0;background:var(--liquido);box-shadow:var(--gota)}
 @supports ${SABE_DOBLAR}{
 /* En la barra el líquido va en una capa más grande que la pastilla y recortada a su forma: así el filtro tiene de
    dónde traer lo que dobla y no deja un hueco en la orilla. */
@@ -234,8 +234,8 @@ dt{color:var(--tenue)}dd{margin:0}
 .franja .alerta strong{color:var(--naranja)}
 .franja .ir{margin-left:auto;color:var(--agua);font-weight:600}
 .hilos{display:flex;flex-direction:column;gap:12px;margin:0 0 16px}
-a.hilo{display:block;color:var(--tinta);margin:0;padding:22px 26px;transition:transform .25s}
-a.hilo:hover{text-decoration:none;transform:translateY(-2px)}
+a.hilo{display:block;color:var(--tinta);margin:0}
+a.hilo:hover{text-decoration:none}
 a.hilo h2{font-size:1.15rem;margin:8px 0;line-height:1.3}
 .etiquetas{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;margin:0}
 .num{margin-left:auto;color:var(--apagado);font-size:.85rem}
@@ -272,28 +272,19 @@ a.hilo h2{font-size:1.15rem;margin:8px 0;line-height:1.3}
 .libro{list-style:none;margin:0;padding:0}.libro li{padding:9px 0;border-bottom:1px solid var(--raya);color:var(--tenue)}.libro li:last-child{border:0}.libro strong{color:var(--tinta)}
 
 /* ---- Más líquido: todo lo que se toca tiene volumen de gota y cambia de forma al pasar por encima ---- */
-.burbuja,.cifras span,nav :is(a,button)[aria-current=page],button.suave,select,input,textarea{box-shadow:var(--gota)}
+nav :is(a,button)[aria-current=page]{box-shadow:var(--gota)}
 select,input,textarea{box-shadow:var(--hundido)}
-button:where(:not(.ir)){box-shadow:inset 0 14px 16px -12px rgba(255,255,255,.55),inset 0 -12px 14px -12px rgba(120,50,0,.45)}
-button.suave{box-shadow:var(--gota)}
-.enlace{box-shadow:none}
-.cifras span{padding:14px 11px;font-size:.76rem;border-radius:22px;background:var(--velo)}
-.tarjeta,.burbuja,button,nav :is(a,button){transition:border-radius .6s cubic-bezier(.34,1.56,.64,1),transform .35s cubic-bezier(.34,1.56,.64,1),opacity .2s,color .2s,background .2s}
-a.hilo:hover,a.franja:hover{border-radius:36px 24px 34px 26px;transform:translateY(-2px) scale(1.006)}
-button:where(:not(.ir)):hover{border-radius:26px 999px 999px 26px}
-button:where(:not(.ir)):active{transform:scale(.96)}
-.burbuja:hover{border-radius:30px 22px 28px 10px}
-.burbuja.mia{box-shadow:inset 0 30px 36px -32px rgba(255,190,140,.30),inset 0 -22px 30px -28px rgba(255,140,66,.12)}
+button:where(:not(.ir)):active,.boton:active{transform:scale(.97)}
 progress{height:6px;box-shadow:inset 0 2px 3px rgba(0,0,0,.5)}
 progress::-webkit-progress-value{box-shadow:inset 0 2px 2px rgba(255,255,255,.5)}
 /* ---- Iconos, persona y botones con forma de enlace ---- */
 .icono{flex:none;width:18px;height:18px}
 .persona{flex:none;display:grid;place-items:center;width:34px;height:34px;margin:0 3px 0 6px;border-radius:50%;background:var(--toque);box-shadow:var(--gota);color:var(--tinta);font-weight:650;font-size:.9rem}
 .persona:hover{text-decoration:none;color:var(--naranja)}
-:is(a,button).boton{display:flex;align-items:center;justify-content:center;gap:10px;font-weight:600;color:var(--sobre-naranja);background:var(--boton);border-radius:999px;padding:12px 22px;min-height:48px;margin-top:10px;box-shadow:inset 0 14px 16px -12px rgba(255,255,255,.55),inset 0 -12px 14px -12px rgba(120,50,0,.45);transition:border-radius .6s cubic-bezier(.34,1.56,.64,1),opacity .2s}
-:is(a,button).boton.suave{background:var(--toque);color:var(--tinta);box-shadow:var(--gota)}
+:is(a,button).boton{display:flex;align-items:center;justify-content:center;gap:10px;font-weight:600;color:var(--sobre-naranja);background:var(--boton);border-radius:999px;padding:12px 22px;min-height:48px;margin-top:10px;transition:transform .15s,opacity .2s}
+:is(a,button).boton.suave{background:var(--toque);color:var(--tinta)}
 .botones :is(a,button).boton{margin-top:0}
-:is(a,button).boton:hover{text-decoration:none;opacity:.9;border-radius:26px 999px 999px 26px}
+:is(a,button).boton:hover{text-decoration:none;opacity:.9}
 .angosta details{margin-top:22px}
 .angosta summary{color:var(--tenue);font-size:.85rem}
 
@@ -327,7 +318,7 @@ input[type=file]::file-selector-button{font:inherit;font-weight:600;color:var(--
 .lista{list-style:none;margin:0;padding:0}.lista li{padding:8px 0;color:var(--tenue)}.lista .chip{display:inline-block;min-width:52px}
 .salir{margin:30px 0 0}
 .pasos{margin:10px 0 0;padding-left:22px;color:var(--tenue)}.pasos li{padding:7px 0}.pasos strong{color:var(--tinta)}
-details.mas{margin-top:12px}details.mas summary{color:var(--agua);font-weight:600;cursor:pointer;padding:6px 0}
+
 .apilado{display:flex;flex-direction:column;gap:12px;margin:10px 0 4px}.apilado label{display:flex;flex-direction:column;gap:6px;font-size:.8rem;color:var(--tenue)}.apilado input{width:100%}
 .enlinea{display:inline-block;margin-left:10px}.enlinea button{min-height:36px;padding:6px 14px}
 .conexion{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:10px 0 0;padding:12px 14px;border-radius:16px;background:var(--velo);color:var(--tenue);font-size:.85rem}.conexion strong{color:var(--agua)}.conexion button{min-height:38px;padding:6px 16px;flex:none}
@@ -385,7 +376,7 @@ span.cuenta{display:inline-block;min-width:1.5em;margin-left:4px;padding:0 6px;b
 .clases{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:14px}.clases li{display:flex;align-items:center;justify-content:space-between;gap:14px;line-height:1.4}.clases form{margin:0;flex:none}.clases button{min-height:38px;padding:6px 16px}.clases .tenue{font-size:.85rem}
 .aviso.bien{color:var(--agua);background:var(--velo)}
 .botones select{min-height:44px}
-@media (max-width:640px){main{padding:14px 14px 56px}.cabecera{padding:10px 14px;gap:8px}.marca{padding:8px 14px;font-size:1.05rem}.tarjeta{padding:22px}a.hilo,.responder,.franja{padding:20px 22px}.nuevo{padding:16px 22px}.filtros label{flex:1 1 140px}nav :is(a,button),.enlace{padding:7px 12px}.cifras strong{font-size:1.4rem}.burbuja{max-width:94%}.franja .ir{margin-left:0;flex:1 1 100%}button:where(:not(.ir)){min-height:46px}.botones button{flex:1 1 auto}}
+@media (max-width:640px){main{padding:14px 14px 56px}.cabecera{padding:10px 14px;gap:8px}.marca{padding:8px 14px;font-size:1.05rem}.filtros label{flex:1 1 140px}nav :is(a,button),.enlace{padding:7px 12px}.cifras strong{font-size:1.4rem}.burbuja{max-width:94%}.franja .ir{margin-left:0;flex:1 1 100%}button:where(:not(.ir)){min-height:46px}.botones button{flex:1 1 auto}}
 /* En el celular el menú baja al pie, como en una aplicación: cinco pestañas con icono, al alcance del pulgar. */
 @media (max-width:640px){
 nav{position:fixed;left:var(--lado);right:var(--lado);height:60px;bottom:var(--pie);z-index:6;flex:none;padding:0 10px;border-radius:30px;transform-origin:50% 50%;box-shadow:none}
@@ -559,39 +550,103 @@ h1{font-size:1.4rem;line-height:1.2;letter-spacing:-.02em;font-weight:700;margin
 .entrada{font-size:.87rem;line-height:1.4;margin:0 0 14px}
 h2{font-size:1.02rem;line-height:1.3;margin:0 0 8px}
 h3{font-size:.74rem;margin:0 0 6px}
-.tarjeta{padding:16px;border-radius:20px;margin:0 0 10px}
-a.hilo,.responder,.franja{padding:14px 16px;border-radius:20px}
-.nuevo{padding:12px 16px}
-.rejilla{gap:10px}.rejilla+.tarjeta{margin-top:10px}
 .dato{margin:3px 0;font-size:.93rem}
 .chip{font-size:.76rem}
-.cifras{gap:8px;margin-top:12px}.cifras.cuatro{margin-bottom:14px}
-.cifras span{padding:10px 10px;border-radius:16px;font-size:.72rem}
-.cifras strong{font-size:1.25rem}
+.cifras strong{font-size:1.2rem}
 button:where(:not(.ir)){min-height:44px;padding:8px 18px}
-:is(a,button).boton{min-height:42px;padding:8px 16px;margin-top:8px;font-size:.95rem}
-.salas .boton,.filtros .boton{min-height:36px;padding:6px 14px;font-size:.87rem}
+:is(a,button).boton{min-height:44px;padding:8px 16px;margin-top:8px;font-size:.95rem}
+.salas .boton,.filtros .boton{min-height:40px;padding:6px 14px;font-size:.87rem}
 main form.tres{gap:8px;margin:12px 0 8px}main form.tres button{min-height:44px;font-size:.98rem}
 .propuesta h3{font-size:1.02rem;margin:8px 0 2px}.propuesta .pregunta{margin:4px 0}
 .esperan ul{gap:14px}
 .lista li{padding:6px 0}
-.burbuja{padding:10px 14px;border-radius:20px 20px 20px 6px}
+.burbuja{padding:10px 14px}
 .charla{gap:6px}
-.charla .salas .boton{min-height:34px;padding:5px 13px;font-size:.87rem}
-.charla .ventana{border-radius:20px}
+.charla .salas .boton{min-height:40px;padding:5px 13px;font-size:.87rem}
+.charla .ventana{border-radius:0;background:none;margin:0;padding:0}
 .charla .conversacion{gap:8px}
-.charla .turno .burbuja{padding:7px 12px 5px;border-radius:6px 18px 18px 18px}
-.charla .turno.mio .burbuja{border-radius:18px 6px 18px 18px}
-.charla .turno.sigue .burbuja{border-radius:18px}
+.charla .turno .burbuja{padding:7px 12px 5px}
 .charla .turno .avatar,.sin-cara{width:28px;height:28px}.sin-cara{height:auto}
 .charla .cuerpo{font-size:1rem;line-height:1.38}
 .charla .pie{margin-top:2px;font-size:.72rem}
 .gente.chica{padding:2px 4px}.gente.chica :is(a,button){width:44px;padding:2px}.gente.chica .avatar{width:36px;height:36px}
-.linea-de-escribir textarea{min-height:42px;border-radius:21px;padding:9px 16px}
-.linea-de-escribir button{width:42px;height:42px}
+.linea-de-escribir textarea{min-height:44px;border-radius:21px;padding:9px 16px}
+.linea-de-escribir button{width:44px;height:44px}
 }
-@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.tarjeta,.filtros,.desliza,nav,.marca{background:var(--solido)}}
-@media (prefers-reduced-transparency:reduce){.tarjeta,.filtros,.desliza,nav,.marca{background:var(--solido);-webkit-backdrop-filter:none;backdrop-filter:none}nav::before,.marca::after,.reflejo{display:none}}
+/* HOJA LISA (2026-12-24). El dueño: «no hay una coherencia, no hay una geometría… no me gusta ver tarjetas, a no ser que sean
+   botones». La regla, una sola para todo el panel:
+   1. La página es una hoja. Una sección no tiene caja: la separa de la anterior una línea fina.
+   2. Solo tiene forma lo que se toca (botón, casilla, burbuja del chat). Tres redondeos y ninguno más: 999 (botón y
+      etiqueta), 12 (casilla, foto, código) y 18 (burbuja).
+   3. Los espacios salen de una escala: 4, 8, 12, 16, 24. Entre una línea y su texto hay 16; entre un título y lo suyo, 8.
+   4. Una lista es de filas (.fila): cara, nombre, una línea de apoyo y a la derecha su estado. Lo que se hace con ella
+      queda dentro y se abre al tocarla.
+   5. Naranja: lo que espera por ti, y un solo botón por asunto. Aguamarina: está bien, o es un enlace. */
+:root{--r-campo:12px;--r-burbuja:18px;--linea:color-mix(in srgb,var(--tinta) 13%,transparent)}
+.tarjeta,.filtros,.desliza{background:none;box-shadow:none;border:0;border-top:1px solid var(--linea);border-radius:0;padding:16px 0;margin:0}
+.tarjeta.angosta{border-top:0;margin:9vh auto 0}
+.filtros{border-top:0;padding:0 0 16px}
+.desliza{padding:0}.tarjeta .desliza{border-top:0}.matriz :is(th,td){padding:12px 16px 12px 0}
+.tarjeta:last-child{border-bottom:0}
+.rejilla{gap:0 40px}.rejilla.dos,.rejilla+.tarjeta,.rejilla+.filtros{margin:0}
+.hilos{gap:0;margin:0}
+h2.aparte,.seccion{margin:24px 0 8px;font-size:1.15rem;letter-spacing:-.01em}
+h3,.rotulo{text-transform:none;letter-spacing:0;font-size:.85rem;font-weight:600;color:var(--tenue)}
+.chip.g-urgente{text-transform:none;letter-spacing:0;font-size:.8rem}
+.matriz thead th{text-transform:none;letter-spacing:0;font-size:.8rem}
+input,select,textarea,.secreto,.registro,.adjunto pre,.adjunto img,.adjunto video,.adjunto.archivo figcaption,.traido,.traido img,.miniaturas img,.hoja,.elegir .miniaturas label,.aviso,.conexion,.opciones span,.opciones input:checked+span,.apilado label.eleccion,.eleccion:has(input:checked){border-radius:var(--r-campo)}
+input,select,textarea,.registro,.adjunto pre,.opciones span,.opciones input:checked+span,.avatar,.apilado label.eleccion{box-shadow:none}
+input,select,textarea,.opciones span{background:var(--toque)}
+/* Lo elegido (una sala, un filtro, una opción) va en claro sobre oscuro: el naranja es para lo que se hace. */
+.opciones input:checked+span,:is(a,button).boton[aria-current=true]{background:var(--tinta);color:var(--fondo)}
+.burbuja,.turno .burbuja{border-radius:var(--r-burbuja);background:var(--toque)}
+.burbuja.mia,.turno.mio .burbuja{background:color-mix(in srgb,var(--naranja) 18%,var(--fondo))}
+/* Cifras: números en una línea, sin caja. */
+.cifras,.cifras.cuatro{display:flex;flex-wrap:wrap;gap:8px 24px;margin:8px 0 16px}
+.cifras.cuatro{display:grid;grid-template-columns:repeat(4,auto);justify-content:space-between;gap:8px;max-width:420px}
+.cifras span{flex:none;padding:0;background:none;border-radius:0;font-size:.82rem}
+.franja{padding:16px 0;gap:4px 16px}.franja strong{font-size:1rem;margin-right:2px}
+/* La fila: sirve para un enlace (.fila) y para lo que se abre (details.fila). */
+.filas{list-style:none;margin:0;padding:0}
+.fila{display:block;border-top:1px solid var(--linea);margin:0}.fila+.fila,details.fila+details.fila{margin:0}
+a.fila,.fila>summary{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;margin:0;padding:10px 0;color:var(--tinta);cursor:pointer;list-style:none;-webkit-tap-highlight-color:transparent}
+a.fila:hover{text-decoration:none}.fila>summary::-webkit-details-marker{display:none}
+.fila-texto{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px;line-height:1.35}
+.fila-texto strong{font-weight:600;overflow-wrap:anywhere}.fila-texto small{font-size:.84rem;color:var(--tenue);overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
+.fila-estado{flex:none;max-width:42%;text-align:right;font-size:.8rem;line-height:1.3;color:var(--tenue)}
+/* La punta de flecha dice «esto lleva a otro lado» (→) o «esto se abre» (↓). Va en todo lo que se abre, igual. */
+a.fila::after,.fila>summary::after,.nuevo>summary::after,.mas>summary::after,.leyenda>summary::after{content:"";flex:none;width:7px;height:7px;margin:0 3px 0 0;border:solid var(--apagado);border-width:1.6px 1.6px 0 0;transform:rotate(45deg)}
+.fila>summary::after,.nuevo>summary::after,.mas>summary::after,.leyenda>summary::after{transform:rotate(135deg);margin-top:-4px}
+.fila[open]>summary::after,.nuevo[open]>summary::after,.mas[open]>summary::after,.leyenda[open]>summary::after{transform:rotate(-45deg);margin-top:4px}
+.fila-dentro{padding:0 0 16px}.fila-dentro>:first-child{margin-top:0}.fila-dentro .botones{margin-top:12px}
+.nuevo{padding:0}.nuevo>summary,.mas>summary,.leyenda>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:48px;margin:0;padding:8px 0;list-style:none;color:var(--tinta);font-weight:600}
+.nuevo>summary::-webkit-details-marker,.mas>summary::-webkit-details-marker,.leyenda>summary::-webkit-details-marker{display:none}
+.mas>summary{font-weight:600}.tarjeta details.mas>summary,.filtros details.mas>summary{color:var(--tinta)}.nuevo[open]{padding-bottom:16px}.nuevo form{margin:8px 0 0}
+details.mas,.leyenda,details+details{margin:0;border-top:1px solid var(--linea)}
+.pausa{padding:12px 0}
+/* Un tema, como en una lista de chats: cara, título, lo último que se dijo y su estado. */
+a.hilo{padding:12px 0}a.hilo:has(>.hilo-texto){display:flex;gap:12px}a.hilo>.avatar{margin-top:2px}a.hilo h2{margin:4px 0;font-size:1rem}a.hilo .tenue{margin:2px 0}
+.hilo-texto{flex:1;min-width:0}.hilo-texto h2{margin:0;font-size:1rem;line-height:1.35;overflow-wrap:anywhere}.hilo-texto p{margin:2px 0 0}
+.hilo-texto .dijo{color:var(--tenue);font-size:.92rem;line-height:1.4;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
+.hilo-texto .etiquetas{gap:2px 10px;font-size:.8rem;color:var(--apagado)}
+/* Cuántas cosas esperan por ti, en la pestaña de Inicio. */
+.por-ti{position:absolute;top:9px;left:calc(50% + 5px);min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:var(--boton);color:var(--sobre-naranja);font-size:11px;font-weight:700;line-height:18px;text-align:center;font-style:normal}
+@media (min-width:641px){.por-ti{position:static}}
+.volver{margin:0 0 4px}
+/* Nada se sale de su formulario: lo que es más ancho (fotos, fichas) se desliza o baja de renglón adentro. */
+.nuevo form>*,.elegir,.fichas,.miniaturas{min-width:0;max-width:100%}.nuevo form :is(select,input,textarea){min-width:0;max-width:100%}
+@media (max-width:640px){
+main{padding-left:16px;padding-right:16px}
+/* Letra: nada por debajo de 11,5. Dedo: lo que se toca mide 44; las salas y las caras del chat, 40, que van en fila. */
+.chip,.etiquetas .chip.g-urgente{font-size:12px}
+.burbuja .pie,.burbuja .pie button,.miniaturas span{font-size:11.5px}.pie code,.chip code,label code,span>code{font-size:11.5px}
+.lista form button:where(:not(.ir)),button.suave:where(:not(.ir,.boton)),a.cuenta{min-height:44px}
+.gente.chica :is(a,button){min-height:44px}
+.casilla input[type=checkbox]{width:24px;height:24px}
+.entrada{margin-bottom:16px}
+}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){nav,.marca{background:var(--solido)}}
+@media (prefers-reduced-transparency:reduce){nav,.marca{background:var(--solido);-webkit-backdrop-filter:none;backdrop-filter:none}nav::before,.marca::after,.reflejo{display:none}}
 `;
 
 /**

@@ -99,10 +99,10 @@ export function paginaHistorial(d: DatosDeHistorial): string {
     "Historial",
     "/versiones",
     `<h1>${f.pieza ? "¿Quién tocó esta pieza?" : "Historial"}</h1>
-<p class="entrada">${f.pieza ? `<strong>${h(f.pieza)}</strong>${d.piezas.length > 1 ? ` (también se llama o se llamó ${h(d.piezas.slice(1).join(", "))})` : ""}` : "Todo lo que se ha hecho en cada negocio, lo último primero. Toca un cambio para leer por qué se hizo."}</p>
+<p class="entrada">${f.pieza ? `<strong>${h(f.pieza)}</strong>${d.piezas.length > 1 ? ` (también se llama o se llamó ${h(d.piezas.slice(1).join(", "))})` : ""}` : "Todo lo que cambió en cada negocio. Toca uno para leer por qué."}</p>
 ${d.error ? `<p class="aviso" role="alert">${h(d.error)}</p>` : ""}
 <form class="filtros buscar-historial" method="get" action="/historial"><label>Buscar <input type="search" name="q" value="${h(f.q)}" maxlength="80" placeholder="chofer entregas"></label><button>Buscar</button>
-<details${f.pieza || f.sistema || f.desde || f.hasta ? " open" : ""}><summary>Filtrar por negocio, pieza o fecha</summary><div class="mas-filtros"><label>Negocio <select name="sistema"><option value="">Todos</option>${d.sistemas.map((s) => `<option value="${h(s.id)}"${s.id === f.sistema ? " selected" : ""}>${h(s.nombre)}</option>`).join("")}</select></label>
+<details class="mas"${f.pieza || f.sistema || f.desde || f.hasta ? " open" : ""}><summary>Filtrar por negocio, pieza o fecha</summary><div class="mas-filtros"><label>Negocio <select name="sistema"><option value="">Todos</option>${d.sistemas.map((s) => `<option value="${h(s.id)}"${s.id === f.sistema ? " selected" : ""}>${h(s.nombre)}</option>`).join("")}</select></label>
 <label>Pieza <input name="pieza" value="${h(f.pieza)}" maxlength="80" list="piezas" autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="Todas"></label><datalist id="piezas">${d.conocidas.map((p) => `<option value="${h(p)}">`).join("")}</datalist>
 <label>Desde <input type="date" name="desde" value="${h(f.desde)}"></label><label>Hasta <input type="date" name="hasta" value="${h(f.hasta)}"></label></div></details>${buscando ? `<a href="/historial">Quitar filtros</a>` : ""}</form>
 ${incompletos.length ? `<p class="aviso">Falta historial por leer de ${h(incompletos.map((c) => nombre(d.sistemas, c.sistema)).join(", "))}: puede haber más de lo que sale aquí. <a href="#cobertura">Ver cuánto</a></p>` : ""}

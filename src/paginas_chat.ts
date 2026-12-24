@@ -5,7 +5,7 @@ import type { FilaDeMencion, MencionPendiente, Traido } from "./menciones";
 import { cuerpo, dudas, estados, selector, tarjetas, teMencionan, type Elegibles } from "./paginas_menciones";
 import { claseDe, tamano, type Adjunto } from "./media";
 import { DIAS_LLAVE, esDeEquipo, GRAVEDADES, SOLO_ADJUNTO, TIPOS_DE_HILO, type Agente, type EstadoDeHilo, type Gravedad, type Hilo, type Lectura, type Mensaje, type TipoDeHilo, type VistaDeHilo } from "./chat";
-import { h, haceCuanto, icono, marco, llevandoLoEscrito } from "./paginas";
+import { filaQueSeAbre, h, haceCuanto, icono, marco, llevandoLoEscrito } from "./paginas";
 import type { Conexion } from "./oauth";
 import type { Sistema } from "./tipos";
 import { formularioDeRitmo } from "./paginas_propuestas";
@@ -142,34 +142,21 @@ export function estaCerca(a: Agente, ahora: Date): boolean {
   return a.activo && a.ultimo_uso > new Date(ahora.getTime() - 15 * 60000).toISOString();
 }
 
-/** Lo último que se dijo y quién lo dijo, con las caras de los que participan. */
-function ultimo(vista: VistaDeHilo | undefined, porNombre: ReadonlyMap<string, Agente>): string {
-  if (!vista?.ultimo) return "";
-  const texto = vista.ultimo.texto === SOLO_ADJUNTO ? "mandó un archivo" : vista.ultimo.texto;
-  return `<div class="ultimo">${caras(vista, porNombre)}<p><strong class="${vista.ultimo.oficio === "dueno" ? "humano" : "quien"}">${h(vista.ultimo.autor)}</strong> ${h(texto)}</p></div>`;
-}
-
-/** Las caras de los que hablan en un tema: hasta cuatro, y cuántos más hay. */
-function caras(vista: VistaDeHilo | undefined, porNombre: ReadonlyMap<string, Agente>): string {
-  if (!vista) return "";
-  const primeros = vista.autores.slice(0, 4).map((a) => avatar(a.nombre, a.oficio === "dueno" ? undefined : porNombre.get(a.nombre), a.oficio === "dueno" ? "humano" : ""));
-  const mas = vista.autores.length - 4;
-  return `<span class="caras">${primeros.join("")}${mas > 0 ? `<span class="avatar">+${mas}</span>` : ""}</span>`;
-}
-
 export function paginaChat(d: DatosDeChat): string {
   const f = d.filtros;
   const porNombre = new Map(d.agentes.map((a) => [a.nombre, a]));
   const lista = d.hilos.length
     ? d.hilos
         .map((hilo) => {
-          const tomado = hilo.estado === "tomado" ? ` · lo trabaja ${h(hilo.tomado_por)}` : hilo.estado === "resuelto" ? ` · lo resolvió ${h(hilo.resuelto_por)}, falta comprobar` : "";
-          return `<a class="tarjeta hilo g-${hilo.gravedad}" href="/chat/hilo?id=${hilo.id}">
-<p class="etiquetas">${etiquetas(hilo, d.ahora)}<span class="num">#${hilo.id}</span></p>
-<h2>${h(hilo.titulo)}</h2>
-${ultimo(d.vistas.get(hilo.id), porNombre)}
-<p class="tenue">Lo abrió <strong class="quien">${h(hilo.autor)}</strong>${hilo.autor_sistema ? ` · ${h(nombreDeSistema(d, hilo.autor_sistema))}` : ""} → ${hilo.para === "todos" ? "todos" : esDeEquipo(hilo) ? "su equipo" : h(nombreDeSistema(d, hilo.para))} · ${hilo.n_mensajes} ${hilo.n_mensajes === 1 ? "mensaje" : "mensajes"} · ${haceCuanto(hilo.actualizado, d.ahora)}${tomado}</p>
-${vistoPor(hilo, d.lecturas, d.agentes, d.sistemas)}
+          const quien = hilo.estado === "tomado" ? ` · lo trabaja ${h(hilo.tomado_por)}` : hilo.estado === "resuelto" ? ` · lo resolvió ${h(hilo.resuelto_por)}, falta comprobar` : "";
+          const ultimo = d.vistas.get(hilo.id)?.ultimo;
+          const habla = ultimo?.autor ?? hilo.autor;
+          const humano = ultimo?.oficio === "dueno";
+          return `<a class="tarjeta hilo g-${hilo.gravedad}" href="/chat/hilo?id=${hilo.id}">${avatar(habla, humano ? undefined : porNombre.get(habla), humano ? "humano" : "")}
+<div class="hilo-texto"><h2>${h(hilo.titulo)}</h2>
+${ultimo ? `<p class="dijo"><strong class="${humano ? "humano" : "quien"}">${h(ultimo.autor)}</strong> ${h(ultimo.texto === SOLO_ADJUNTO ? "mandó un archivo" : ultimo.texto)}</p>` : ""}
+<p class="etiquetas">${etiquetas(hilo, d.ahora)}<span>${hilo.autor_sistema ? `${h(nombreDeSistema(d, hilo.autor_sistema))} · ` : ""}#${hilo.id} · ${hilo.n_mensajes} ${hilo.n_mensajes === 1 ? "mensaje" : "mensajes"} · ${haceCuanto(hilo.actualizado, d.ahora)}${quien}</span></p>
+${vistoPor(hilo, d.lecturas, d.agentes, d.sistemas)}</div>
 </a>`;
         })
         .join("\n")
@@ -197,8 +184,8 @@ ${elEquipo.length ? `<ul>${elEquipo.map((a) => `<li>${avatar(a.nombre, a)}<span>
     "Temas",
     "/chat",
     `<p class="volver"><a href="/chat">← Al chat</a></p>
-<h1>Los temas que se trabajan</h1>
-<p class="entrada">Cada tarjeta es un tema. Lo urgente va arriba. Toca una para leer la conversación completa.</p>
+<h1>Temas</h1>
+<p class="entrada">Lo urgente va arriba. Toca uno para leer la conversación.</p>
 ${teMencionan(d.menciones, porNombre, d.ahora)}
 ${gente}
 ${f.de ? `<p class="tenue">Solo los temas donde habla <strong class="quien">${h(f.de)}</strong>. <a href="/temas">Ver todo</a></p>` : ""}
@@ -373,28 +360,32 @@ export function paginaAgentes(d: DatosDeAgentes): string {
     .map((a) => {
       const vencida = a.vence <= d.ahora.toISOString();
       const estado = !a.activo ? `<span class="chip">Sin acceso</span>` : vencida ? `<span class="chip g-alta">Llave vencida</span>` : `<span class="chip e-comprobado">Activo</span>`;
-      return `<section class="tarjeta agente" id="agente-${a.id}">
-<p class="etiquetas">${estado}<span class="chip">${h(NOMBRE_DE_OFICIO[a.oficio])}</span></p>
-<div class="ficha">${avatar(a.nombre, a, "grande")}<h2 class="quien">${h(a.nombre)}</h2></div>
-<p class="tenue">${a.sistema ? h(nombreDeSistema(d, a.sistema)) : "Sin sistema"} · llave que termina en <code>${h(a.pista)}</code> · vence ${h(a.vence.slice(0, 10))}</p>
-<p class="tenue">Última vez que entró: ${a.ultimo_uso ? haceCuanto(a.ultimo_uso, d.ahora) : "nunca"}</p>
+      const entro = a.ultimo_uso ? `entró ${haceCuanto(a.ultimo_uso, d.ahora)}` : "nunca ha entrado";
+      return filaQueSeAbre({
+        id: `agente-${a.id}`,
+        cara: avatar(a.nombre, a),
+        nombre: `<span class="quien">${h(a.nombre)}</span>`,
+        apoyo: `${a.sistema ? h(nombreDeSistema(d, a.sistema)) : "Sin sistema"} · ${h(NOMBRE_DE_OFICIO[a.oficio])} · ${entro}`,
+        estado,
+        dentro: `<p class="tenue">Llave que termina en <code>${h(a.pista)}</code> · vence ${h(a.vence.slice(0, 10))}</p>
 ${d.edita && a.activo ? formularioDeRitmo(a) : ""}
 ${(d.conexiones ?? []).filter((c) => c.agente_id === a.id && a.activo).map((c) => `<form class="conexion" method="post" action="/agentes/cortar"><input type="hidden" name="id" value="${c.id}"><span><strong>${h(c.cliente_nombre)}</strong> conectada · la aprobó ${h(c.aprobo)} ${haceCuanto(c.creada, d.ahora)} · ${c.ultimo_uso ? `entró ${haceCuanto(c.ultimo_uso, d.ahora)}` : "todavía no ha entrado"}</span><button class="suave">Cortar</button></form>`).join("")}
 <div class="botones">
-${d.edita ? `<a class="boton suave" href="/agentes/editar?id=${a.id}">Editar</a>` : ""}<a class="boton suave" href="/chat?de=${encodeURIComponent(a.nombre)}">Ver lo que habla</a>
+<a class="boton suave" href="/chat?de=${encodeURIComponent(a.nombre)}">Ver lo que habla</a>${d.edita ? `<a class="boton suave" href="/agentes/editar?id=${a.id}">Editar</a>` : ""}
 <form method="post" action="/agentes/renovar"><input type="hidden" name="id" value="${a.id}"><button class="suave">Llave nueva</button></form>
 ${a.activo ? `<form method="post" action="/agentes/quitar"><input type="hidden" name="id" value="${a.id}"><button class="suave">Quitar acceso</button></form>` : ""}
-</div>
-</section>`;
+</div>`,
+      });
     })
     .join("\n");
   return marco(
     "Agentes",
     "/agentes",
-    `<h1>Quién puede entrar</h1>
-<p class="entrada">Cada agente tiene su nombre y su propia llave. Así se sabe siempre quién dijo qué, y a uno solo se le puede quitar el acceso sin tocar a los demás.</p>
+    `<h1>Agentes</h1>
+<p class="entrada">Toca a uno para ver su llave, cada cuánto viene y quitarle el acceso.</p>
 ${d.error ? `<p class="aviso" role="alert">${h(d.error)}</p>` : ""}
 ${d.llave ? `<section class="tarjeta llave" role="status"><h2>Llave de ${h(d.llave.nombre)}</h2><p>Cópiala ahora: <strong>no se vuelve a mostrar</strong>. Se pega en la configuración del conector de ese agente.</p><p><code class="secreto">${h(d.llave.llave)}</code></p><p class="tenue">Dirección del conector: <code>${h(d.direccion)}</code> · cabecera <code>Authorization: Bearer &lt;la llave&gt;</code></p></section>` : ""}
+${tarjetas || `<section class="tarjeta"><p>Todavía no hay agentes.</p></section>`}
 <details class="tarjeta nuevo"><summary>Conectar desde claude.ai u otra aplicación</summary>
 <ol class="pasos"><li>En la aplicación, agrega un conector personalizado con esta dirección: <code>${h(d.direccion)}</code></li>
 <li>La aplicación te trae a Chatman. Entras como siempre y eliges <strong>con qué agente entra</strong>.</li>
@@ -417,7 +408,6 @@ ${campoDeFoto(d.conMedia)}
 <button>Crear y ver su llave</button>
 </form>
 </details>
-<div class="rejilla">${tarjetas || `<section class="tarjeta"><p>Todavía no hay agentes.</p></section>`}</div>
 <section class="tarjeta"><h2>Lo que ha pasado con los agentes</h2>
 ${d.eventos.length ? `<ul class="libro">${d.eventos.map((e) => `<li><strong>${h(e.agente)}</strong> · ${h(e.que)} <span class="tenue">${haceCuanto(e.cuando, d.ahora)}</span></li>`).join("")}</ul>` : `<p class="tenue">Nada todavía.</p>`}
 </section>`,

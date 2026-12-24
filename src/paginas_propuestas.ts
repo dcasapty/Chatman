@@ -72,15 +72,14 @@ ${p.estado === "despues" ? `<p class="tenue">Vuelve a salir el ${h(p.vuelve.slic
   return marco(
     "Propuestas",
     "/",
-    `<h1>Lo que te proponen los agentes</h1>
-<p class="entrada">Cuando un agente revisa algo y ve que a Chatman le falta una cosa, que una herramienta no le sirve a su cliente, o necesita permiso, te lo pide aquí. Contestas con un toque.</p>
+    `<h1>Por aprobar</h1>
+<p class="entrada">Lo que los agentes te piden decidir. Contestas con un toque.</p>
 ${d.error ? `<p class="aviso alerta" role="alert">${h(d.error)}</p>` : ""}
 <h2>Esperan tu respuesta</h2>
 ${enEspera.length ? enEspera.map(una).join("\n") : `<p class="nadie-espera"><span class="punto verde" aria-hidden="true"></span>Ninguna propuesta espera tu respuesta.</p>`}
 <h2>Ya decididas</h2>
 ${decididas.length ? decididas.map(una).join("\n") : `<p class="tenue">Todavía no has decidido ninguna.</p>`}
-<p class="tenue">Un «sí» no cambia nada por sí solo: es el permiso que el agente lee antes de hacerlo. Un «no» cierra ese tema por 30 días. «Después» vuelve a salir en una semana. Cada agente puede tener hasta 3 propuestas sin responder.</p>
-<p><a href="/">← Volver a Inicio</a></p>`,
+<p class="tenue">Un «sí» no cambia nada por sí solo: es el permiso que el agente lee antes de hacerlo. Un «no» cierra ese tema por 30 días. «Después» vuelve a salir en una semana. Cada agente puede tener hasta 3 propuestas sin responder.</p>`,
   );
 }
 

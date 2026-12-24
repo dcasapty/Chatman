@@ -187,10 +187,13 @@ describe("proponer_al_dueno: el agente pide, la persona contesta con un toque", 
     const inicio = await ver("/");
     expect(inicio).toContain("Un agente te propone algo");
     expect(inicio).toContain("Avisar cuando un sistema calla tres días");
+    // La pestaña de Inicio dice cuántas cosas esperan por ti, estés donde estés; y se va al contestar.
+    for (const ruta of ["/", "/memoria", "/chat"]) expect(await ver(ruta), ruta).toMatch(/<b class="por-ti" aria-label="1 cosa espera por ti">1<\/b>/);
     for (const que of ["si", "no", "despues"]) expect(inicio).toContain(`name="que" value="${que}"`);
     expect((await usar(deps, ana.llave, "mi_turno")).esperan_respuesta_de_la_persona_duena).toHaveLength(1);
     expect((await enviar("/propuestas/decidir", { id: "1", que: "si" })).status).toBe(303);
     expect(await ver("/")).not.toContain("Un agente te propone algo");
+    expect(await ver("/memoria")).not.toContain("por-ti");
     const turno = await usar(deps, ana.llave, "mi_turno");
     expect(turno.decidio_la_persona_duena[0].decision).toMatch(/^SÍ · lo decidió/);
     expect(turno.decidio_la_persona_duena[0].texto_del_agente).toContain("Avisar cuando");

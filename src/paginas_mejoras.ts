@@ -43,8 +43,8 @@ ${d.escribe && m.estado !== "descartada" ? `<details class="mas"><summary>Decir 
   return marco(
     "Mejoras",
     "/mejoras",
-    `<h1>Mejoras para todos</h1>
-<p class="entrada">Solo problemas que viven dos sistemas o más, con una solución que les sirva a todos. Los agentes las proponen y cada uno dice qué pasa en el suyo; aprobar es tuyo.</p>
+    `<h1>Mejoras</h1>
+<p class="entrada">Problemas que comparten dos negocios o más, con una solución para todos. Aprobar es tuyo.</p>
 ${d.error ? `<p class="aviso" role="alert">${h(d.error)}</p>` : ""}
 <div class="tablero">${visibles}</div>
 ${d.escribe ? `<details class="tarjeta nuevo"${d.error && b.titulo !== undefined ? " open" : ""}><summary>Proponer una mejora</summary><form method="post" action="/mejoras/nueva">

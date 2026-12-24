@@ -114,3 +114,28 @@ it("en el celular la escala es compacta, pero lo que se escribe no baja de 16 (c
   // Y no toca la barra de abajo.
   expect(compacto.slice(0, compacto.indexOf("\n}\n"))).not.toMatch(/(^|[},\n])nav[ {:]/);
 });
+
+it("hoja lisa: una sección no tiene caja, y solo hay tres redondeos", () => {
+  const lisa = ESTILOS.slice(ESTILOS.indexOf("/* HOJA LISA"));
+  expect(lisa).toContain(".tarjeta,.filtros,.desliza{background:none;box-shadow:none;border:0;border-top:1px solid var(--linea);border-radius:0;padding:16px 0;margin:0}");
+  expect(lisa).toContain("--r-campo:12px;--r-burbuja:18px");
+  for (const [, valor] of lisa.matchAll(/border-radius:([^;}]+)/g)) expect(["0", "999px", "var(--r-campo)", "var(--r-burbuja)"], `un redondeo nuevo: ${valor}`).toContain(valor);
+  // Nadie le vuelve a poner caja a una sección en otra parte de la hoja (la escala del celular, por ejemplo).
+  const resto = ESTILOS.slice(ESTILOS.indexOf("/* EL CELULAR, COMPACTO"), ESTILOS.indexOf("/* HOJA LISA"));
+  expect(resto).not.toMatch(/\.tarjeta\{[^}]*(border-radius|background|padding)/);
+  // «.cuenta» es el numerito de un botón y también el enlace de las cuentas: el alto para el dedo es solo del enlace.
+  expect(ESTILOS).not.toMatch(/(^|[,}\n])\.cuenta\{[^}]*min-height/);
+  // Lo elegido no se pinta como lo que se hace.
+  expect(lisa).toMatch(/\.boton\[aria-current=true\]\{background:var\(--tinta\)/);
+});
+
+it("ninguna pantalla se queda sin salida: las que no son una pestaña dicen a dónde se vuelve, y una sola vez", () => {
+  for (const [titulo, ruta, a] of [["Agentes", "/agentes", "/ajustes"], ["Propuestas", "/", "/"], ["Incidentes", "/memoria", "/memoria"], ["Historial", "/versiones", "/versiones"], ["Matriz", "/matriz", "/"]]) {
+    const pagina = sinReflejo(marco(titulo, ruta, "<h1>x</h1>"));
+    expect(pagina.match(/class="volver"/g), titulo).toHaveLength(1);
+    expect(pagina).toContain(`<p class="volver"><a href="${a}">← `);
+  }
+  // Las pestañas no llevan vuelta, y sin menú (Entrar) tampoco.
+  expect(sinReflejo(marco("Inicio", "/", "<h1>x</h1>"))).not.toContain('class="volver"');
+  expect(marco("Agentes", "/agentes", "<h1>x</h1>", false)).not.toContain('class="volver"');
+});

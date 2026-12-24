@@ -52,15 +52,15 @@ export function paginaIncidentes(d: DatosDeIncidentes): string {
   return marco(
     "Incidentes",
     "/memoria",
-    `<h1>Lo que cada sistema ya vivió</h1>
-<p class="entrada">Cada sistema lleva escrito, en su propio documento, lo que le falló y cómo lo arregló. Aquí están juntos, para que una falla de uno no la repita otro. <a href="/memoria">Volver a la memoria</a></p>
+    `<h1>Incidentes</h1>
+<p class="entrada">Lo que le falló a cada negocio y cómo lo arregló, para que no se repita en otro.</p>
 <div class="rejilla">${cifras}</div>
 <form class="filtros" method="get" action="/incidentes">
 <label class="campo"><span>Buscar</span><input type="search" name="q" value="${h(d.q)}" placeholder="Una falla, una pieza, una palabra" maxlength="120"></label>
 ${d.sistema ? `<input type="hidden" name="sistema" value="${h(d.sistema)}">` : ""}${d.solo ? `<input type="hidden" name="solo" value="1">` : ""}
 <button>Buscar</button>
 </form>
-<p class="botones" role="group" aria-label="Qué ver"><a class="boton ${d.solo ? "suave" : ""}" href="${enlace({ ...d, solo: false })}">Todos</a><a class="boton ${d.solo ? "" : "suave"}" href="${enlace({ ...d, solo: true })}">Los que tiene uno solo</a>${d.sistema ? `<a class="boton suave" href="${enlace({ ...d, sistema: "" })}">Quitar filtro: ${h(nombreDe(d.sistema))}</a>` : ""}</p>
+<p class="botones" role="group" aria-label="Qué ver"><a class="boton ${d.solo ? "suave" : ""}" href="${enlace({ ...d, solo: false })}"${d.solo ? "" : ' aria-current="true"'}>Todos</a><a class="boton ${d.solo ? "" : "suave"}" href="${enlace({ ...d, solo: true })}"${d.solo ? ' aria-current="true"' : ""}>Los que tiene uno solo</a>${d.sistema ? `<a class="boton suave" href="${enlace({ ...d, sistema: "" })}">Quitar filtro: ${h(nombreDe(d.sistema))}</a>` : ""}</p>
 ${lista || `<section class="tarjeta"><p class="tenue">${conDatos.length ? "Nada con ese filtro." : "Ningún sistema ha mandado todavía su documento de contexto. Lo manda el mismo script de la ficha, con la opción --contexto."}</p></section>`}
 ${d.hayMas ? `<p class="tenue">Hay más: afina con el buscador o con un filtro.</p>` : ""}`,
   );
@@ -72,7 +72,7 @@ export function paginaIncidente(i: IncidenteCruzado, sistemas: readonly Sistema[
   return marco(
     "Incidente",
     "/memoria",
-    `<p><a href="/incidentes">← Incidentes</a></p>
+    `<p class="volver"><a href="/incidentes">← Incidentes</a></p>
 <section class="tarjeta">
 <p class="etiquetas"><span class="etiqueta">${h(nombreDe(i.sistema))}</span>${i.fecha ? `<span class="etiqueta tenue">${h(i.fecha)}</span>` : ""}</p>
 <h1>${h(i.titulo)}</h1>

@@ -147,8 +147,9 @@ export async function compararCopia(altura: number | "fin") {
   if (enPagina.length === enCopia.length) {
     enPagina.forEach((pieza: any, i: number) => {
       const p = pieza.getBoundingClientRect();
-      // Solo lo que se ve y pasa por detrás de la barra (lo de un desplegable cerrado no se ve en ninguna de las dos).
-      if (!p.width || !p.height || p.bottom <= arriba || p.top >= abajo || !pieza.checkVisibility()) return;
+      // Solo lo que se ve y pasa por detrás de la barra (lo de un desplegable cerrado no se ve en ninguna de las dos, y un control con
+      // opacidad 0, como los botones de «Tema», no se dibuja: la copia lo omite a propósito).
+      if (!p.width || !p.height || p.bottom <= arriba || p.top >= abajo || !pieza.checkVisibility({ opacityProperty: true })) return;
       const c = enCopia[i].getBoundingClientRect();
       const desvio = Math.max(Math.abs(cx + (c.x - cx) / escala - p.x), Math.abs(cy + (c.y - cy) / escala - p.y), Math.abs(c.width / escala - p.width), Math.abs(c.height / escala - p.height));
       comparadas++;

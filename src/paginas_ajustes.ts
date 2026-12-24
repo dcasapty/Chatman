@@ -1,5 +1,5 @@
 /** La pantalla de Ajustes: lo propio de cada persona (nombre, tema, pantalla de entrada) y, para quien es dueño, las personas. */
-import { h, haceCuanto, marco } from "./paginas";
+import { filaQueSeAbre, h, haceCuanto, marco, menu } from "./paginas";
 import type { Rol, Usuario } from "./usuarios";
 
 export const NOMBRE_DE_ROL: Record<Rol, string> = { dueno: "Dueño", supervisor: "Supervisor", lector: "Solo lee" };
@@ -46,10 +46,10 @@ ${yo.id ? `<label class="ancho">Al entrar, abrir <select name="inicio">${opcione
 </form>
 </section>`;
 
-  const mas = `<section class="tarjeta">
-<h2>Más pantallas</h2>
-<div class="botones"><a class="boton suave" href="/sistemas">Sistemas (sumar un cliente)</a><a class="boton suave" href="/agentes">Agentes y sus llaves</a><a class="boton suave" href="/diferencias">Diferencias entre sistemas</a><a class="boton suave" href="/versiones">Versiones (en vivo y por desplegar)</a><a class="boton suave" href="/control">Control (quién pregunta y respaldo)</a><a class="boton suave" href="/avisos">Avisos al teléfono</a></div>
-</section>`;
+  const mas = `<h2 class="seccion">Tu equipo</h2>
+${menu([["/agentes", "Agentes", "Quién entra, su llave y cada cuánto viene"], ["/sistemas", "Negocios", "Sumar un cliente o cambiar sus datos"], ["/avisos", "Avisos al teléfono", "Qué te avisa Chatman y a dónde"]])}
+<h2 class="seccion">Revisar</h2>
+${menu([["/versiones", "Versiones", "Qué se hizo y qué está en vivo"], ["/historial", "Historial", "Todo lo que cambió, desde el primer día"], ["/matriz", "Quién tiene qué", "Las piezas de cada negocio, lado a lado"], ["/diferencias", "Comparar dos negocios", "Qué tiene uno que al otro le falta"], ["/control", "Uso y respaldo", "Quién pregunta antes de tocar, y la copia diaria"]])}`;
 
   const estado = `<section class="tarjeta">
 <h2>Qué está conectado</h2>
@@ -65,18 +65,18 @@ ${yo.id ? `<label class="ancho">Al entrar, abrir <select name="inicio">${opcione
     : `<h2 class="seccion">Personas</h2>
 <p class="entrada">Solo entra quien esté en esta lista, con ese correo de Google exacto. Tener una cuenta de Google no basta.</p>
 ${d.personas
-  .map(
-    (p) => `<section class="tarjeta agente">
-<p class="etiquetas"><span class="chip ${p.activo ? "e-comprobado" : ""}">${p.activo ? "Con acceso" : "Sin acceso"}</span><span class="chip">${NOMBRE_DE_ROL[p.rol]}</span></p>
-<h2 class="quien">${h(p.nombre)}</h2>
-<p class="tenue">${h(p.correo)} · ${p.ultimo_ingreso ? `entró ${haceCuanto(p.ultimo_ingreso, d.ahora)}` : "todavía no ha entrado"}</p>
-<div class="botones">
+  .map((p) =>
+    filaQueSeAbre({
+      nombre: `<span class="quien">${h(p.nombre)}</span>`,
+      apoyo: `${h(p.correo)} · ${p.ultimo_ingreso ? `entró ${haceCuanto(p.ultimo_ingreso, d.ahora)}` : "todavía no ha entrado"}`,
+      estado: `<span class="chip ${p.activo ? "" : "g-alta"}">${p.activo ? NOMBRE_DE_ROL[p.rol] : "Sin acceso"}</span>`,
+      dentro: `<div class="botones">
 <form method="post" action="/ajustes/persona"><input type="hidden" name="id" value="${p.id}"><select name="rol" aria-label="Rol">${opciones([["dueno", "Dueño"], ["supervisor", "Supervisor"], ["lector", "Solo lee"]], p.rol)}</select><button class="suave" name="accion" value="rol">Cambiar rol</button></form>
 <form method="post" action="/ajustes/persona"><input type="hidden" name="id" value="${p.id}">${
-      p.activo ? `<button class="suave" name="accion" value="quitar">Quitar acceso</button>` : `<button class="suave" name="accion" value="devolver">Devolver acceso</button>`
-    }<button class="suave" name="accion" value="cerrar">Cerrar sus sesiones</button></form>
-</div>
-</section>`,
+        p.activo ? `<button class="suave" name="accion" value="quitar">Quitar acceso</button>` : `<button class="suave" name="accion" value="devolver">Devolver acceso</button>`
+      }<button class="suave" name="accion" value="cerrar">Cerrar sus sesiones</button></form>
+</div>`,
+    }),
   )
   .join("\n")}
 <details class="tarjeta nuevo"${d.personas.length ? "" : " open"}>
@@ -95,9 +95,9 @@ ${d.personas
     `<h1>Ajustes</h1>
 ${d.error ? `<p class="aviso" role="alert">${h(d.error)}</p>` : ""}
 ${d.aviso ? `<p class="aviso bien" role="status">${h(d.aviso)}</p>` : ""}
+${mas}
 ${perfil}
 ${personas}
-${mas}
 ${yo.rol === "dueno" ? estado : ""}
 ${yo.rol === "dueno" ? `<section class="tarjeta"><h2>Entrada de emergencia</h2><p class="tenue">Es la clave que se teclea cuando Google no responde. Si crees que alguien más la usó, cierra aquí todas las sesiones abiertas con ella; después cámbiala en Cloudflare.</p><form method="post" action="/ajustes/persona"><input type="hidden" name="accion" value="cerrar_clave"><input type="hidden" name="id" value="0"><button class="suave">Cerrar las sesiones de la clave</button></form></section>` : ""}
 <form class="salir" method="post" action="/salir"><button class="suave">Cerrar sesión</button></form>`,

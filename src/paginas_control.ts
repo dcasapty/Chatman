@@ -59,8 +59,8 @@ ${bueno?.detalle ? `<p class="aviso">${h(bueno.detalle)}</p>` : ""}${ultimo?.est
   return marco(
     "Control",
     "/ajustes",
-    `<h1>¿Se está usando bien?</h1>
-<p class="entrada">Chatman no puede obligar a un agente a preguntar antes de tocar algo, pero sí ver si lo hizo. Últimos ${d.dias} días.</p>
+    `<h1>Uso y respaldo</h1>
+<p class="entrada">Quién preguntó antes de tocar algo, en los últimos ${d.dias} días, y cómo va la copia diaria.</p>
 <div class="rejilla">${tarjetas}</div>
 <section class="tarjeta"><h2>Cambiaron sin preguntar</h2>
 ${cambios ? `<ul class="linea">${cambios}</ul>${d.sinPreguntar.length > MAX_SIN_PREGUNTAR ? `<p class="tenue">Hay más: se muestran los ${MAX_SIN_PREGUNTAR} últimos.</p>` : ""}` : `<p class="tenue">Ninguno.</p>`}</section>

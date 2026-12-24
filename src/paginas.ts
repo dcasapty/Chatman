@@ -130,7 +130,29 @@ function reflejo(cuerpo: string): string {
 export const MADRE_EN_CELULAR: Record<string, string> = { "/agentes": "/ajustes", "/sistemas": "/ajustes", "/matriz": "/", "/diferencias": "/", "/versiones": "/" };
 const PASTILLA = '<i class="pastilla"></i>';
 
-export function marco(titulo: string, actual: string, cuerpo: string, conMenu = true): string {
+/** Donde va cuántas cosas esperan por la persona que mira (lo pone `vestir`, en src/entrada.ts). */
+export const HUECO_DE_AVISOS = "<!--por-ti-->";
+
+/** A dónde se vuelve desde cada pantalla que no es una pestaña. Se pone solo: ninguna pantalla se queda sin salida. */
+const VUELTA: Record<string, [ruta: string, nombre: string]> = {
+  Agentes: ["/ajustes", "Ajustes"], Sistemas: ["/ajustes", "Ajustes"], Avisos: ["/ajustes", "Ajustes"], Control: ["/ajustes", "Ajustes"],
+  Versiones: ["/", "Inicio"], Matriz: ["/", "Inicio"], Diferencias: ["/", "Inicio"], Propuestas: ["/", "Inicio"], "No encontrada": ["/", "Inicio"],
+  Historial: ["/versiones", "Versiones"], Incidentes: ["/memoria", "Memoria"],
+};
+
+/** Una fila que se abre: cara, nombre, una línea de apoyo y su estado; lo que se hace con ella queda dentro. */
+export function filaQueSeAbre(f: { id?: string; cara?: string; nombre: string; apoyo: string; estado?: string; dentro: string; abierta?: boolean }): string {
+  return `<details class="fila"${f.id ? ` id="${f.id}"` : ""}${f.abierta ? " open" : ""}><summary>${f.cara ?? ""}<span class="fila-texto"><strong>${f.nombre}</strong><small>${f.apoyo}</small></span>${f.estado ? `<span class="fila-estado">${f.estado}</span>` : ""}</summary><div class="fila-dentro">${f.dentro}</div></details>`;
+}
+
+/** Filas que llevan a otra pantalla. */
+export function menu(filas: ReadonlyArray<[ruta: string, nombre: string, apoyo: string]>): string {
+  return `<ul class="filas">${filas.map(([ruta, nombre, apoyo]) => `<li><a class="fila" href="${ruta}"><span class="fila-texto"><strong>${nombre}</strong><small>${apoyo}</small></span></a></li>`).join("")}</ul>`;
+}
+
+export function marco(titulo: string, actual: string, contenido: string, conMenu = true): string {
+  const vuelta = conMenu ? VUELTA[titulo] : undefined;
+  const cuerpo = vuelta ? `<p class="volver"><a href="${vuelta[0]}">← ${vuelta[1]}</a></p>\n${contenido}` : contenido;
   const entradas: Array<[ruta: string, nombre: string, dibujo: string, clase: string]> = [
     ["/", "Inicio", "inicio", ""],
     ["/chat", "Chat", "chat", ""],
@@ -148,7 +170,7 @@ export function marco(titulo: string, actual: string, cuerpo: string, conMenu = 
           // La cápsula va una sola vez: en la pestaña de la página o, si la página no es pestaña del celular, en su madre.
           const atributos = ruta === actual ? ' aria-current="page"' : ruta === madre ? ' class="rama"' : "";
           const capsula = ruta === madre || (ruta === actual && !madre) ? PASTILLA : "";
-          return `<li${clase ? ` class="${clase}"` : ""}><a href="${ruta}"${atributos}>${capsula}${icono(dibujo)}<span>${nombre}</span></a></li>`;
+          return `<li${clase ? ` class="${clase}"` : ""}><a href="${ruta}"${atributos}>${capsula}${icono(dibujo)}<span>${nombre}</span>${ruta === "/" ? HUECO_DE_AVISOS : ""}</a></li>`;
         })
         .join("")}</ul>${HUECO_DE_PERSONA}</nav>${FIN_RITMO}`
     : "";
@@ -281,7 +303,7 @@ export function paginaFaltanFichas(actual: string): string {
 }
 
 export function paginaNoEncontrada(): string {
-  return marco("No encontrada", "", `<section class="tarjeta angosta"><h1>Esa página no existe</h1><p><a href="/">Volver al inicio</a></p></section>`);
+  return marco("No encontrada", "", `<section class="tarjeta angosta"><h1>Esa página no existe</h1><p class="tenue">Puede que se haya movido. Tócale a «Inicio», arriba, para seguir.</p></section>`);
 }
 
 // ------------------------------------------------------------------ Inicio
@@ -448,7 +470,7 @@ ${categorias.length ? `<label>Área <select name="categoria">${opciones([["", "T
   return marco(
     "Matriz",
     "/matriz",
-    `<h1>¿Quién tiene qué?</h1>
+    `<h1>Quién tiene qué</h1>
 ${formulario}
 <p class="entrada" role="status">Se muestran <strong>${filas.length}</strong> de ${todas.length}.</p>
 ${filas.length ? `<div class="desliza"><table class="matriz"><thead>${cabecera}</thead><tbody>${cuerpo}</tbody></table></div>` : `<p class="tarjeta">Nada coincide con esos filtros.</p>`}
@@ -502,7 +524,7 @@ ${d.tipo === "herramienta" ? "" : `<td>${parecido === undefined ? "" : `${pareci
   return marco(
     "Diferencias",
     "/diferencias",
-    `<h1>¿Qué separa a estos dos?</h1>
+    `<h1>Comparar dos negocios</h1>
 <form class="filtros" method="get" action="/diferencias">
 <label>Comparar ${elegir("a", d.a.id)}</label><label>con ${elegir("b", d.b.id)}</label>
 <label>en <select name="tipo">${opciones(TIPOS, d.tipo)}</select></label><button>Comparar</button>
@@ -556,7 +578,7 @@ ${listaDeArchivos(`Solo en ${sistemas[j].nombre}`, c.soloB)}</section>`);
   return marco(
     nombre,
     "/matriz",
-    `<p><a href="/matriz${consulta({ tipo })}">← Matriz</a></p>
+    `<p class="volver"><a href="/matriz${consulta({ tipo })}">← Matriz</a></p>
 <h1><code>${h(nombre)}</code></h1>
 ${titulo ? `<p class="entrada">${h(titulo)}</p>` : ""}
 ${piezas.length ? tabla : `<p class="tarjeta">Ningún sistema tiene esto.</p>`}
@@ -608,7 +630,7 @@ export function paginaHerramienta(nombre: string, sistemas: readonly Sistema[], 
   return marco(
     nombre,
     "/matriz",
-    `<p><a href="/matriz${consulta({ tipo: "herramienta" })}">← Matriz</a></p>
+    `<p class="volver"><a href="/matriz${consulta({ tipo: "herramienta" })}">← Matriz</a></p>
 <h1><code>${h(nombre)}</code></h1>
 <div class="rejilla">${tarjetas}</div>
 ${decidir}`,

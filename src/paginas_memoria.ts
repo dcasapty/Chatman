@@ -47,8 +47,8 @@ ${etiquetas(l)}
   return marco(
     "Memoria",
     "/memoria",
-    `<h1>Lo que ya se aprendió</h1>
-<p class="entrada">Cada vez que un agente termina un trabajo deja aquí qué hizo y cómo le fue. El siguiente lo lee antes de empezar, para no repetir el mismo error. Una lección es <strong>comprobada</strong> cuando otro sistema la siguió y le funcionó.</p>
+    `<h1>Memoria</h1>
+<p class="entrada">Lo que los agentes ya aprendieron. Una lección es <strong>comprobada</strong> cuando otro negocio la siguió y le funcionó.</p>
 <p class="cifras cuatro"><span><strong>${d.cuentas.vigentes}</strong>lecciones</span><span><strong>${d.cuentas.comprobadas}</strong>comprobadas</span><span><strong>${d.cuentas.sin_comprobar}</strong>sin comprobar</span><span><strong>${d.cuentas.en_duda}</strong>en duda</span></p>
 <p><a href="/incidentes">Los incidentes que cada sistema ya tiene escritos →</a></p>
 <form class="filtros" method="get" action="/memoria">
@@ -98,7 +98,7 @@ ${e.nota ? `<p class="cuerpo">${h(e.nota)}</p>` : ""}${e.registro ? `<pre class=
   return marco(
     l.titulo,
     "/memoria",
-    `<p><a href="/memoria">← Memoria</a></p>
+    `<p class="volver"><a href="/memoria">← Memoria</a></p>
 ${etiquetas(l)}
 <h1>${h(l.titulo)}</h1>
 <p class="entrada">La escribió <strong>${h(l.autor)}</strong>${l.autor_sistema ? ` (${h(sistema(d.sistemas, l.autor_sistema))})` : ""}${l.autor_modelo ? `, modelo ${h(l.autor_modelo)}` : ""}, ${haceCuanto(l.creado, d.ahora)}${l.elemento ? `, sobre <code>${h(l.elemento)}</code>` : ""}.</p>

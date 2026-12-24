@@ -78,7 +78,7 @@ function tarjetaDeRepo(r: ResumenDeRepo, ahora: Date): string {
   const base = `https://github.com/${s.repo}`;
   const falta = commit && despliegue && commit.ref !== despliegue.commit_ref;
   return `<section class="tarjeta"><h2>${h(s.nombre)}</h2>
-${commit ? `<p class="dato"><span class="rotulo">Último cambio</span>${fuera(enlaceDe(s.repo, commit), h(commit.titulo))} <span class="tenue">${h(haceCuanto(commit.cuando, ahora))}</span></p>` : ""}
+${commit ? `<p class="dato"><span class="rotulo">Último cambio</span>${fuera(enlaceDe(s.repo, commit), h(commit.titulo.replace(/\s*\[skip ci\]\s*/gi, " ").trim()))} <span class="tenue">${h(haceCuanto(commit.cuando, ahora))}</span></p>` : ""}
 ${despliegue ? `<p class="dato"><span class="rotulo">En producción</span>${fuera(enlaceDe(s.repo, despliegue), corto(despliegue.commit_ref))} <span class="tenue">${h(haceCuanto(despliegue.cuando, ahora))}</span></p>` : s.repo_leido ? `<p class="dato"><span class="rotulo">En producción</span><span class="tenue">sin despliegues a la vista</span></p>` : ""}
 ${falta ? `<p class="estado-version alerta">Hay cambios sin desplegar. ${fuera(`${base}/compare/${despliegue.commit_ref}...${commit.ref}`, "Ver cuáles")}</p>` : commit && despliegue ? `<p class="estado-version bien">Producción tiene lo último.</p>` : ""}
 ${s.repo_leido ? `<p class="dato">${fuera(`${base}/pulls`, `${r.propuestas} pull ${r.propuestas === 1 ? "request abierto" : "requests abiertos"}`)} · ${fuera(`${base}/issues`, `${r.issues} ${r.issues === 1 ? "issue abierto" : "issues abiertos"}`)}</p>` : ""}
@@ -121,8 +121,8 @@ ${d.sucesos.length ? `<ul class="linea">${d.sucesos.map((s) => suceso(s, nombreD
   return marco(
     "Versiones",
     "/versiones",
-    `<h1>Qué se hizo y qué hay en vivo</h1>
-<p class="entrada">Qué cambió en cada negocio, qué propuestas esperan (pull requests), qué pendientes hay (issues) y qué ya está funcionando. Se lee solo, una vez por hora.</p>
+    `<h1>Versiones</h1>
+<p class="entrada">Qué cambió en cada negocio, qué espera y qué ya está en vivo. Se lee solo, una vez por hora.</p>
 <p><a class="boton suave" href="/historial">Ver el historial completo</a></p>
 ${d.error ? `<p class="aviso" role="alert">${h(d.error)}</p>` : ""}
 <div class="rejilla">${d.repos.map((r) => tarjetaDeRepo(r, d.ahora)).join("")}</div>

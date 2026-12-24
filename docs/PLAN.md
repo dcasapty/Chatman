@@ -638,3 +638,9 @@ sala fija por sistema y otra de la plataforma. La fase 1 es Chatman en el celula
 
 Lo que eso pide al código, por orden: salas de verdad en el panel, una pantalla «Cómo vamos» con gráficas sencillas, y
 una vista por agente de lo que le toca en la semana (etapas 3 y 4 de `docs/PLAN_SINERGIA.md`).
+
+## Interfaz: hoja lisa y revisión por tandas (2026-12-24)
+
+Tanda 1 hecha: sin tarjetas, tres redondeos, vuelta atrás en todas las pantallas, Agentes y Negocios como filas que se abren,
+Ajustes con menú y el número de lo que espera por ti en la pestaña Inicio. Faltan las tandas 2 a 5 de
+`docs/REVISION_INTERFAZ.md` (Inicio y aprobaciones, Chat, Memoria y Mejoras, Versiones y ajustes).

@@ -475,3 +475,17 @@ viaje por pantalla da casi igual que correr en Panamá; lo que acorta de verdad 
 Las filas con solo «PTY» son la primera visita de cada proceso (aún no sabía dónde corría): 30 de 70, o sea que casi la
 mitad de sus visitas despertaban un proceso. Para eso está la instantánea, desplegada ese mismo día (versión `6d7cf9f19155`).
 Falta leer las medidas «VISTO» (el faro) cuando el dueño vuelva a usar la app.
+
+## «No me gusta ver tarjetas»: la hoja lisa (2026-12-24)
+
+- **Pedido:** coherencia, geometría y botones, estados y aprobaciones que se vean. Lista completa: `docs/REVISION_INTERFAZ.md`.
+- **Regla:** bloque «HOJA LISA» al final de `src/estilos.ts` (cinco reglas en su comentario). `test/estilos.test.ts` rechaza un
+  redondeo nuevo o una sección con caja. Las listas se hacen con `filaQueSeAbre` y `menu` (`src/paginas.ts`); la vuelta atrás
+  la pone `marco` (tabla `VUELTA`), no cada pantalla.
+- **El número de la pestaña Inicio** lo pone `vestir` (propuestas en espera, si es dueño, y preguntas). Se pide a la vez que la
+  pantalla, así que no suma un viaje; si falla, la página sale sin él.
+- **Trampas pisadas:** (1) la prueba de la copia comparaba un control con opacidad 0 que la copia omite a propósito: nunca se
+  había visto porque no pasaba tras la barra; ahora solo mide lo que se dibuja. (2) Con filas, Agentes y Negocios caben casi
+  enteras: la prueba exigía pantallas largas; hay más agentes sembrados y un grupo `CORTAS`. (3) Una regla que llega después
+  pierde igual si la otra es más específica (`:is(a,button).boton`): se cambió el número en su sitio.
+- **Un medidor también se prueba:** el de contraste dio 0 fallas; antes de creerle se puso un gris malo y marcó 60.

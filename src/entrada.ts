@@ -1,7 +1,7 @@
 /** Entrar y salir del panel: la clave de emergencia, Google, la sesión y el freno de intentos. */
 import { type Persona } from "./paginas_ajustes";
 import { EntradaFallida, GALLETA_GOOGLE, GALLETA_GOOGLE_BORRADA, idaAGoogle, NOMBRE_DE_CLAVE, vueltaDeGoogle } from "./usuarios";
-import { HUECO_DE_PERSONA, paginaEntrando, paginaEntrar, paginaNoEncontrada, h, llevandoLoEscrito, sinReflejo } from "./paginas";
+import { HUECO_DE_AVISOS, HUECO_DE_PERSONA, paginaEntrando, paginaEntrar, paginaNoEncontrada, h, llevandoLoEscrito, sinReflejo } from "./paginas";
 import { crearSesion, GALLETA, galletaDeSesion, iguales, leerGalleta, leerSesion, type Sesion } from "./sesion";
 import { MAX_INTENTOS, VENTANA_INTENTOS_MS, type Deps, html, redirigir, SEGURIDAD } from "./http";
 
@@ -112,13 +112,20 @@ export async function personaDeSesion(sesion: Sesion | null, deps: Deps): Promis
   return { id: u.id, nombre: u.nombre, correo: u.correo, rol: u.rol, tema: u.tema, inicio: u.inicio };
 }
 
-/** Pone en la página el tema de la persona y su inicial en el menú. */
-export async function vestir(respuesta: Response, yo: Persona, peticion: Request): Promise<Response> {
+/** Cuántas cosas esperan por esta persona: lo que los agentes le proponen (si decide) y las preguntas que le hicieron. */
+export async function esperanPor(yo: Persona, deps: Deps): Promise<number> {
+  const [propuestas, preguntas] = await Promise.all([yo.rol === "dueno" ? deps.propuestas.enEspera(deps.ahora()) : [], deps.chat.menciones.paraPersona(yo)]);
+  return propuestas.length + preguntas.length;
+}
+
+/** Pone en la página el tema de la persona, su inicial en el menú y cuántas cosas esperan por ella. */
+export async function vestir(respuesta: Response, yo: Persona, peticion: Request, porTi = 0): Promise<Response> {
   if (!(respuesta.headers.get("Content-Type") ?? "").startsWith("text/html")) return respuesta;
   const inicial = h([...yo.nombre][0]?.toUpperCase() ?? "?");
   const texto = (await respuesta.text())
     // Con función: así un nombre con signos como «$» no se interpreta como una orden de reemplazo.
     .replace('<html lang="es" data-tema="auto">', () => `<html lang="es" data-tema="${h(yo.tema)}">`)
+    .replace(HUECO_DE_AVISOS, () => (porTi ? `<b class="por-ti" aria-label="${porTi === 1 ? "1 cosa espera" : `${porTi} cosas esperan`} por ti">${porTi > 9 ? "9+" : porTi}</b>` : ""))
     .replace(HUECO_DE_PERSONA, (_, donde: number, todo: string) => {
       const enlace = `<a class="persona" href="/ajustes" title="${h(yo.nombre)}" aria-label="Tus ajustes, ${h(yo.nombre)}">${inicial}</a>`;
       const formulario = /<form class="[^"]*" id="(escribir|responder)"/.exec(todo.slice(donde))?.[1];
