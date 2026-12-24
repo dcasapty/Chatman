@@ -15,7 +15,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { chromium, webkit, type Browser, type BrowserContext, type Page } from "playwright";
 import { ESTILOS, RUTA_ESTILOS } from "../../src/estilos";
 import { depsDePrueba } from "../datos";
-import { acabado, asentar, bajarAlFinal, compararCopia, inicioDeLaHoja, medir, medirChat, pestanas, ponerEn, recorrer, renglonesDeTema, ritmo, transicionTerminada, vigilarAnchoAlCargar,
+import { aDondeVa, acabado, asentar, bajarAlFinal, compararCopia, inicioDeLaHoja, medir, medirChat, mensajeDeTituloLargo, pestanas, ponerEn, recorrer, renglonesDeTema, ritmo, transicionTerminada, vigilarAnchoAlCargar,
   vigilarTransicion, yaBajo, type Caja } from "./en_pagina";
 import { sembrar, servirPanel, type Panel } from "./servidor";
 
@@ -439,6 +439,23 @@ describe.each(CAMINOS)("la barra del celular (camino de %s)", (camino) => {
       expect(r.alto, `«${r.texto}» ocupa más de un renglón`).toBeLessThanOrEqual(r.renglon * 1.5);
       expect(r.sobra, `«${r.texto}» se sale de la burbuja`).toBeLessThanOrEqual(0.5);
     }
+  });
+
+  it("al responder en el chat, dónde cae la respuesta cabe en un renglón y «Quitar» se toca con el dedo", async () => {
+    const pagina = await abrir({ camino });
+    await ir(pagina, "/chat");
+    const largo = await pagina.evaluate(mensajeDeTituloLargo);
+    await ir(pagina, `/chat?traer=mensaje:${largo}`);
+    const m = await pagina.evaluate(aDondeVa);
+    expect(m.cortado, "el título de la prueba tiene que ser más largo que el renglón").toBe(true);
+    expect(m.alto).toBeLessThanOrEqual(46);
+    expect(m.quitar.alto).toBeGreaterThanOrEqual(44);
+    expect(m.quitar.ancho).toBeGreaterThanOrEqual(44);
+    expect(m.quitar.derecha).toBeLessThanOrEqual(ANCHO);
+    expect(m.ancho).toBeLessThanOrEqual(ANCHO);
+    // Quitar deja la caja de siempre.
+    await pagina.locator(".a-donde > :last-child").click();
+    await pagina.waitForSelector(".a-donde", { state: "detached" });
   });
 
   it("con el teclado abierto en el chat, la barra se quita y el alto es para escribir", async () => {

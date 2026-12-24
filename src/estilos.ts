@@ -424,6 +424,7 @@ main:has(.charla){padding-top:8px;padding-bottom:14px}
 .cierre{background:color-mix(in srgb,var(--agua) 11%,transparent)!important}.cierre .cuerpo strong{display:inline-block;margin:6px 8px 0 0;color:var(--agua);font-size:.85rem}
 .mas-viejo{text-align:center;margin:6px 0;font-size:.85rem}.mas-viejo .boton{display:inline-flex;margin:0;min-height:40px;padding:8px 18px}.vacia{text-align:center;padding:28px 12px}
 .charla details,.charla .aviso{margin:0}.charla .traido>span>span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.citando p{margin:0 0 6px}
+.a-donde{display:flex;align-items:center;justify-content:space-between;gap:12px}.a-donde .en-tema{flex:1;margin:0!important;font-size:.85rem}.a-donde .en-tema span:only-child{flex:0 1 auto}.a-donde>:is(a,button){flex:none;display:inline-flex;align-items:center;min-height:44px;padding:0 8px;font-size:.85rem;font-weight:600}.a-donde+.traidos{margin-top:0}
 .llamados summary{font-weight:600;color:var(--naranja)}.llamados[open]{max-height:40dvh;overflow-y:auto}.llamados .tarjeta{margin:6px 0 0;padding:14px}.llamados h2{display:none}
 .escribir{display:flex;flex-direction:column;gap:6px}.linea-de-escribir{display:flex;align-items:flex-end;gap:8px}
 .linea-de-escribir textarea{flex:1;min-width:0;min-height:48px;max-height:32dvh;resize:none;field-sizing:content;border-radius:24px;padding:12px 18px;font-size:1rem}

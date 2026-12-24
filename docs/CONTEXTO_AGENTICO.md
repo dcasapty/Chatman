@@ -555,6 +555,8 @@ trae una mala noticia.
   `mi_turno` cuántas son, para que note que tiene que reconectar.
 - **Una prueba que no podía fallar:** la primera versión de la prueba de la recarga escribía y miraba desde el mismo proceso, que
   nunca se sirve viejo. Con dos procesos, sí falla al romper el código.
+- **La caja de escribir decía «para todos» y la respuesta caía en un tema:** la pantalla y `decir` calculaban el destino por
+  separado. Ahora los dos preguntan a `destinoDe` (`src/chat.ts`), y la prueba compara lo que se anuncia con dónde cae de verdad.
 
 ## De la clave a Google sin perder el perfil (2026-12-24)
 
@@ -657,3 +659,6 @@ trae una mala noticia.
 - **Límite:** Chatman no despierta a nadie. Se contesta en la próxima visita programada, no al momento.
 - **Inicio** es el mismo tablero en el celular y en el escritorio; **Comparar** abre con todo a la vista (sin filtros ni «Aplicar»).
   Las «herramientas» de la ficha son las que declara el decorador `@herramienta`: las mismas que publica el conector MCP de cada Odoo.
+- **El «recibido» que pedía otro «recibido»:** cuando un agente contestaba nombrando a quien le preguntó, esa respuesta contaba como una
+  pregunta nueva y obligaba a contestar otra vez. Se llenaban las visitas de acuses y lo de la persona quedaba debajo. Ahora, si es la
+  respuesta a algo que uno preguntó en ese tema y no trae una pregunta, basta con leerla.

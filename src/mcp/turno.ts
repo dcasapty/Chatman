@@ -64,7 +64,7 @@ export const HERRAMIENTAS_DE_TURNO: Herramienta[] = [
         yaVa.add(m.hilo);
         const aQuien = m.clase === "agente" ? "te mencionó por tu nombre" : m.clase === "sistema" ? "mencionó a tu sistema" : "mencionó a todos";
         pasos.push({
-          haz: escribe ? `${m.autor} ${aQuien} y espera respuesta. Lee el tema y contesta con responder, aunque sea «no me toca» o «no lo sé».` : `${m.autor} ${aQuien}. Léelo.`,
+          haz: m.es_respuesta ? `${m.autor} te contestó. Léelo; no hace falta que respondas si no tienes algo nuevo que decir.` : escribe ? `${m.autor} ${aQuien} y espera respuesta. Lee el tema y contesta con responder, aunque sea «no me toca» o «no lo sé».` : `${m.autor} ${aQuien}. Léelo.`,
           herramienta: "ver_hilo", argumentos: { hilo: m.hilo }, texto_del_agente: m.titulo,
         });
       }

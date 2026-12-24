@@ -86,6 +86,8 @@ export interface MencionPendiente {
   cuando: string;
   texto: string;
   leido: number;
+  /** Es la respuesta a algo que este agente preguntó en ese tema, y no trae otra pregunta: basta con leerla. */
+  es_respuesta?: number;
 }
 
 /** Una letra sin tilde ni mayúscula; los apóstrofos curvos valen como el recto. */
@@ -257,7 +259,8 @@ export class Menciones {
 
   /**
    * Lo que le toca a un agente: lo que no ha leído y, si lo llamaron por su nombre, también lo que leyó y no contestó
-   * (mientras el tema siga vivo). Leer y callar no la quita de la lista.
+   * (mientras el tema siga vivo). Leer y callar no la quita de la lista, salvo que sea la respuesta a algo que él preguntó y no traiga
+   * otra pregunta: si no, un «recibido» obligaba a contestar otro «recibido», sin fin.
    */
   async paraAgente(q: Agente, ahora: Date): Promise<MencionPendiente[]> {
     // Desde la hora en punto: así la consulta no cambia en cada llamada y sirve lo ya leído (src/base_rapida.ts).
@@ -267,11 +270,13 @@ export class Menciones {
         `SELECT * FROM (
            SELECT me.id, me.hilo, me.mensaje, me.clase, h.titulo, h.estado, m.autor, m.autor_sistema, m.autor_oficio, me.cuando, substr(m.texto, 1, 301) AS texto,
              EXISTS (SELECT 1 FROM lecturas l WHERE l.hilo = me.hilo AND l.agente = ?1 AND l.hasta >= me.mensaje) AS leido,
-             EXISTS (SELECT 1 FROM mensajes x WHERE x.hilo = me.hilo AND x.id > me.mensaje AND x.autor = ?1 AND x.autor_oficio <> 'dueno') AS contesto
+             EXISTS (SELECT 1 FROM mensajes x WHERE x.hilo = me.hilo AND x.id > me.mensaje AND x.autor = ?1 AND x.autor_oficio <> 'dueno') AS contesto,
+             m.autor_oficio <> 'dueno' AND instr(m.texto, '?') = 0 AND EXISTS (SELECT 1 FROM menciones y JOIN mensajes z ON z.id = y.mensaje JOIN agentes g ON y.quien = CAST(g.id AS TEXT)
+               WHERE y.hilo = me.hilo AND y.mensaje < me.mensaje AND y.clase = 'agente' AND g.nombre = m.autor AND z.autor = ?1 AND z.autor_oficio <> 'dueno') AS es_respuesta
            FROM menciones me JOIN mensajes m ON m.id = me.mensaje JOIN hilos h ON h.id = me.hilo
            WHERE ((me.clase = 'agente' AND me.quien = ?2) OR (me.clase = 'sistema' AND me.quien = ?3) OR me.clase = 'todos')
              AND me.cuando > ?4 AND me.cuando >= ?5 AND NOT (m.autor = ?1 AND m.autor_oficio <> 'dueno'))
-         WHERE leido = 0 OR (clase = 'agente' AND contesto = 0 AND ?6 <> 'lee' AND estado IN ('abierto', 'tomado', 'resuelto'))
+         WHERE leido = 0 OR (clase = 'agente' AND contesto = 0 AND es_respuesta = 0 AND ?6 <> 'lee' AND estado IN ('abierto', 'tomado', 'resuelto'))
          ORDER BY clase <> 'agente', id DESC LIMIT 21`,
       )
       .bind(q.nombre, String(q.id), q.sistema || "-", desde, q.creado, q.oficio)

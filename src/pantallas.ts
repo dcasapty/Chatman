@@ -281,14 +281,15 @@ export async function verChat(url: URL, deps: Deps, yo: Persona, extra: { error?
   // En la página más nueva, lo que cuelga de los mensajes se pide «desde el más viejo de la página» (redondeado), no
   // con la lista exacta: así la consulta no cambia con cada mensaje nuevo y viaja con todo lo demás, en un solo viaje.
   const desde = !antes && ids.length ? Math.floor(Math.min(...ids) / 25) * 25 : null;
-  const [menciones, pendientes, traidos, directorio, recientes, agentes, adjuntos, pausa, cierres] = await Promise.all([
+  const [menciones, pendientes, traidos, directorio, recientes, agentes, adjuntos, pausa, cierres, destino] = await Promise.all([
     Promise.resolve(desde === null ? null : m.desdeMensaje(desde)).then((x) => x ?? m.deMensajes(ids)), m.paraPersona(yo), m.traer(cita ? [...refs, cita] : refs), m.directorio(), m.recientes(), deps.chat.agentes(),
     Promise.resolve(desde === null ? null : deps.media.desdeMensaje(desde)).then((x) => x ?? deps.media.deMensajes(ids)), deps.chat.enPausa(), deps.chat.cierresDeHoy(ahora),
+    cita ? deps.chat.destinoDe(cita.id) : null,
   ]);
   return html(
     paginaConversacion({
       mensajes, hayMas, antes, sala, de, sistemas: deps.sistemas, archivados: archivados(deps), agentes, menciones, pendientes, traidos, adjuntos, cierres, directorio, recientes,
-      cita: cita && traidos.get(claveDe(cita)), borrador: extra.borrador ?? guardado?.texto ?? "", sinEnviar: guardado !== null, faltanArchivos: guardado?.archivos === 1, envio: crypto.randomUUID(), error: extra.error ?? "", pausa, yo: yo.nombre, escribe: puedeEscribir(yo), conMedia: deps.media.disponible, ahora,
+      cita: destino && cita ? traidos.get(claveDe(cita)) : undefined, destino, borrador: extra.borrador ?? guardado?.texto ?? "", sinEnviar: guardado !== null, faltanArchivos: guardado?.archivos === 1, envio: crypto.randomUUID(), error: extra.error ?? "", pausa, yo: yo.nombre, escribe: puedeEscribir(yo), conMedia: deps.media.disponible, ahora,
     }),
     extra.error ? 400 : 200,
   );

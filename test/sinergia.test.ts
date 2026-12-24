@@ -401,3 +401,20 @@ describe("lo que dice una persona sin nombrar a nadie", () => {
     expect(await ver("/chat")).not.toContain("Nadie ha contestado todavía");
   });
 });
+
+it("un «recibido» no obliga a contestar otro «recibido»; una pregunta, sí", async () => {
+  const deps = depsDePrueba();
+  const { llave: ana } = await deps.chat.crearAgente({ nombre: "Ana", sistema: "alfa", oficio: "programa" }, AHORA);
+  const { llave: beto } = await deps.chat.crearAgente({ nombre: "Beto", sistema: "beta", oficio: "programa" }, AHORA);
+  const { hilo } = await usar(deps, ana, "abrir_hilo", { tipo: "pregunta", titulo: "mod_ventas: prueba de turnos", texto: "@Beto ¿te pasa lo mismo con mod_ventas?" });
+  const deTema = (r: any) => (r.haz_ahora as any[]).filter((p) => p.argumentos.hilo === hilo);
+  await usar(deps, beto, "responder", { hilo, texto: "@Ana no lo sé, no lo he comprobado." });
+  // Sin leer, sale una vez y dice que no hace falta contestar; leído, ya no sale.
+  expect(deTema(await usar(deps, ana, "mi_turno"))[0].haz).toContain("Beto te contestó");
+  await usar(deps, ana, "ver_hilo", { hilo });
+  expect(deTema(await usar(deps, ana, "mi_turno"))).toHaveLength(0);
+  // Si la respuesta trae una pregunta, sigue esperando aunque ya la haya leído.
+  await usar(deps, beto, "responder", { hilo, texto: "@Ana ¿en qué commit lo viste?" });
+  await usar(deps, ana, "ver_hilo", { hilo });
+  expect(deTema(await usar(deps, ana, "mi_turno"))[0].haz).toContain("espera respuesta");
+});
