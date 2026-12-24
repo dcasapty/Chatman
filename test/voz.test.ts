@@ -68,8 +68,12 @@ describe("cómo se dice un mensaje", () => {
     const texto = "Esta es una frase de prueba. ".repeat(80).trim();
     const partes = enPartes(texto);
     expect(partes.join(" ")).toBe(texto);
-    expect(partes[0].length).toBeLessThanOrEqual(320);
+    expect(partes[0].length).toBeLessThanOrEqual(110);
+    expect(partes[1].length).toBeLessThanOrEqual(320);
     for (const p of partes) expect(p.endsWith(".") && p.length <= 900).toBe(true);
+    const larga = `Leí tu mensaje de ayer sobre las pruebas, y ${"esto sigue sin punto ".repeat(12).trim()}. Fin.`;
+    expect(enPartes(larga)[0]).toBe("Leí tu mensaje de ayer sobre las pruebas,");
+    expect(enPartes(larga).join(" ")).toBe(larga);
     const corrido = "palabra ".repeat(600).trim();
     expect(enPartes(corrido).join(" ")).toBe(corrido);
   });

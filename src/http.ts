@@ -116,7 +116,7 @@ export const SEGURIDAD: Record<string, string> = {
 };
 
 /** La única pantalla con un guion (propio, nunca de terceros) es la de Avisos: el permiso de notificaciones no se puede pedir sin él. */
-export const CON_GUION: Record<string, string> = { "Content-Security-Policy": `${SEGURIDAD["Content-Security-Policy"]}; script-src 'self'; connect-src 'self'; worker-src 'self'` };
+export const CON_GUION: Record<string, string> = { "Content-Security-Policy": `${SEGURIDAD["Content-Security-Policy"].replace("media-src 'self'", "media-src 'self' blob:")}; script-src 'self'; connect-src 'self'; worker-src 'self'` };
 
 export function html(cuerpo: string, status = 200, extra: Record<string, string> = {}): Response {
   return new Response(cuerpo, { status, headers: { "Content-Type": "text/html; charset=utf-8", ...SEGURIDAD, ...extra } });

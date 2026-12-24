@@ -677,22 +677,31 @@ describe.skipIf(MOTOR === "webkit")("escuchar y copiar en el chat", () => {
   it("al terminar uno sigue el de abajo, hasta que se pausa; y copiar se lleva el texto", async () => {
     const page = await abrir();
     const pedidos: string[] = [];
-    let cupo = true;
+    let cupo = true, cortos: (string | null)[] = [];
     await page.route("**/chat/voz*", async (ruta) => {
       const u = new URL(ruta.request().url());
-      if (ruta.request().resourceType() === "media") pedidos.push(u.searchParams.get("m")!);
-      await (cupo ? ruta.fulfill({ status: 200, contentType: "audio/mpeg", body: silencio(pedidos.length < 3 ? 0.4 : 30) }) : ruta.fulfill({ status: 503, contentType: "text/plain; charset=utf-8", body: "Por hoy se acabó." }));
+      pedidos.push(`${u.searchParams.get("m")}/${u.searchParams.get("p")}`);
+      await (cupo ? ruta.fulfill({ status: 200, contentType: "audio/mpeg", body: silencio(cortos.includes(u.searchParams.get("m")) ? 0.4 : 30) }) : ruta.fulfill({ status: 503, contentType: "text/plain; charset=utf-8", body: "Por hoy se acabó." }));
     });
     await page.goto(`${panel.url}/chat`);
     const oir = page.locator("body > main button.oir");
     const total = await oir.count();
     expect(total).toBeGreaterThan(6);
     const ids = await oir.evaluateAll((todos) => todos.map((b) => b.getAttribute("value")));
+    // Al abrir se preparan los tres últimos: al tocar uno suena sin pedir nada.
+    await expect.poll(() => [...pedidos].sort()).toEqual(ids.slice(-3).map((id) => `${id}/0`).sort());
+    await oir.last().click();
+    await expect.poll(() => oir.last().getAttribute("data-estado")).toBe("suena");
+    expect(pedidos).toHaveLength(3);
+    await oir.last().click();
     const uno = total - 5;
+    cortos = ids.slice(uno, uno + 2);
     await oir.nth(uno).click();
     // Dos cortos pasan solos; el tercero dura y se puede pausar.
     await expect.poll(() => oir.nth(uno + 2).getAttribute("data-estado"), { timeout: 8000 }).toBe("suena");
-    expect(pedidos.slice(0, 3)).toEqual(ids.slice(uno, uno + 3));
+    // Cada uno se pidió una sola vez: ni el que se adelantó ni el preparado se hacen dos veces.
+    expect(pedidos.slice(3, 5)).toEqual(expect.arrayContaining([`${ids[uno]}/0`]));
+    expect(new Set(pedidos).size).toBe(pedidos.length);
     expect(await page.locator("li.sonando").count()).toBe(1);
     await oir.nth(uno + 2).click();
     await expect.poll(() => oir.nth(uno + 2).getAttribute("data-estado")).toBe("pausa");
@@ -700,7 +709,7 @@ describe.skipIf(MOTOR === "webkit")("escuchar y copiar en el chat", () => {
     expect(await oir.nth(uno + 3).getAttribute("data-estado")).toBe("quieto");
     // Si no sale, el porqué queda debajo de ese mensaje.
     cupo = false;
-    await oir.nth(uno + 3).click();
+    await oir.nth(uno - 1).click();
     await expect.poll(() => page.locator(".nota-voz").textContent()).toBe("Por hoy se acabó.");
     // Copiar.
     await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);

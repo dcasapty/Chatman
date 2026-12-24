@@ -691,6 +691,9 @@ trae una mala noticia.
   `INSERT … WHERE`. Lo que otros programas gasten en la misma cuenta no se ve desde aquí.
 - **El primer tope (3.300, solo lo gratis) se agotó sin que la persona oyera nada:** lo gastaron las muestras y el intento de la pantalla que
   se quitó. Un tope tan chico convierte una prueba en un día entero sin servicio: subido a 20.000 con su visto bueno.
+- **No suena nada hasta que una parte está hecha entera**, y tarda según lo larga que es. Con la primera de 320 letras la espera medida fue
+  de 3,6 s de media y 20 la peor. Arreglo: partes que crecen (110, 320, 900), la primera frase de los tres últimos mensajes se prepara al
+  abrir, y mientras suena una se trae la que sigue. Lo que viene en camino se espera: pedirlo otra vez lo haría (y lo cobraría) dos veces.
 - Tres palabras seguidas en mayúsculas se pasan a minúsculas: la voz las deletreaba.
 - Las latinas de hombre son tres (`sirio`, `javier`, `aquila`) y las de España no gustaron: con más de tres agentes, alguna se repite. El
   nombre de quien habla no se dice, salvo que dos agentes activos compartan voz (`loQueSeDice`).

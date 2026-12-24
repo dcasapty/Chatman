@@ -2,7 +2,8 @@
  * Leer el chat en voz alta, con las voces de Workers AI: corren en Cloudflare, donde ya vive Chatman, y no guardan lo que leen.
  * Reglas:
  *  - Tope por día, aprobado por la persona dueña: las letras se apartan ANTES de pedir el audio, con condición, y se devuelven si no salió.
- *  - Solo se lee el mensaje que alguien toca (y los de abajo, si no lo para): nada se prepara por si acaso.
+ *  - Solo se lee el mensaje que alguien toca (y los de abajo, si no lo para). Por adelantado va nada más la primera frase, que es corta, de
+ *    los últimos mensajes a la vista: así suena al tocar.
  *  - Cada audio se hace una sola vez y queda en R2: oírlo de nuevo no gasta.
  */
 import { SOLO_ADJUNTO, type Agente, type MensajeEnChat } from "./chat";
@@ -31,9 +32,12 @@ export const vozDe = (a: Pick<Agente, "id" | "voz"> | undefined): NombreDeVoz =>
  * unos 45 mensajes al día. El día cambia a las 00:00 UTC.
  */
 export const LETRAS_AL_DIA = 20_000;
-/** Un mensaje largo va por partes: la primera corta, para que empiece a sonar enseguida. El modelo no acepta más de 2.000 letras. */
-const PRIMERA_PARTE = 320;
-const OTRAS_PARTES = 900;
+/**
+ * Un mensaje largo va por partes que crecen. No suena nada hasta que una parte está hecha entera, y tarda según lo larga que es: con la
+ * primera de 320 letras se esperaban 3,6 segundos de media (medido en vivo). Mientras suena una, se hace la que sigue.
+ */
+const PARTES = [110, 320, 900] as const;
+const MAS_LARGA = PARTES[2];
 
 /** Lo mínimo que hace falta de Workers AI (así las pruebas usan una de mentira). */
 export interface Locutor {
@@ -63,7 +67,7 @@ export function paraOir(texto: string): string {
     .trim();
 }
 
-/** En partes que terminan en una frase completa; una frase larguísima se parte entre palabras. */
+/** En partes que terminan en una frase completa. Si la primera es larga se corta en una coma; una larguísima, entre palabras. */
 export function enPartes(texto: string): string[] {
   const partes: string[] = [];
   let van = "";
@@ -71,8 +75,12 @@ export function enPartes(texto: string): string[] {
     if (van.trim()) partes.push(van.trim());
     van = "";
   };
-  for (const frase of texto.match(/[^.!?…]+[.!?…]*\s*|[.!?…]+\s*/g) ?? []) {
-    const cabe = (t: string): boolean => (van + t).trim().length <= (partes.length ? OTRAS_PARTES : PRIMERA_PARTE);
+  const frases = texto.match(/[^.!?…]+[.!?…]*\s*|[.!?…]+\s*/g) ?? [];
+  const primera = frases[0] ?? "";
+  const coma = primera.trim().length > PARTES[0] ? /^[^]{30,108}[,;:]\s/.exec(primera)?.[0] : undefined;
+  if (coma) frases.splice(0, 1, coma, primera.slice(coma.length));
+  const cabe = (t: string): boolean => (van + t).trim().length <= (PARTES[partes.length] ?? MAS_LARGA);
+  for (const frase of frases) {
     if (cabe(frase)) {
       van += frase;
       continue;
@@ -80,7 +88,7 @@ export function enPartes(texto: string): string[] {
     cerrar();
     for (const palabra of frase.match(/\S+\s*/g) ?? []) {
       if (!cabe(palabra)) cerrar();
-      van += palabra.slice(0, PRIMERA_PARTE);
+      van += palabra.slice(0, PARTES[0]);
     }
   }
   cerrar();
