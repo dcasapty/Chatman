@@ -672,3 +672,9 @@ Barra: lente que ensancha hacia el borde, el mismo en celular y escritorio, con 
 
 Notificaciones propias (Web Push), barra de escritorio a la medida de sus pestañas y sombra del toque separada: en vivo desde el 2026-12-24 (3d6b9f0). Confirmado en un iPhone real. Por decidir con el dueño: cómo llegan los reportes de los negocios a Comparar.
 Pantalla de Ramas y versiones estables, y herramienta `ver_ramas` (2026-12-24, pedido del dueño): construida.
+
+## Escuchar el chat (2026-12-24)
+
+Hecho: «▶ Escuchar» en el chat lee lo nuevo por tandas, con una voz por agente (Ajustes › Voces; se cambia en Agentes › Editar) y un tope
+mensual que no pasa de lo gratis. Falta que la persona dueña cree la cuenta de Azure (plan F0) y guarde `LLAVE_VOZ` en Produccion; hasta
+entonces el botón no sale. Por comprobar en vivo: que suene en un iPhone y que varias frases seguidas se oigan sin cortes.

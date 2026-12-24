@@ -1,4 +1,5 @@
 /** Lo que se hace desde el panel (los formularios). Todo pasa por aquí, con sus permisos. */
+import { esVoz } from "./voz";
 import { SIN_LLAVE } from "./historial";
 import { cargarHistorial, revisarRamas, revisarRepos } from "./tareas";
 import { Rechazo, type Quien } from "./chat";
@@ -239,12 +240,18 @@ export async function escribir(ruta: string, url: URL, peticion: Request, deps: 
       const clave = foto ? await deps.media.guardarFoto(id, foto) : "";
       try {
         await deps.chat.editarAgente(id, { nombre: c.nombre ?? "", oficio: c.oficio ?? "" }, yo.nombre, ahora);
+        if (esVoz(c.voz)) await deps.chat.ponerVoz(id, c.voz);
         if (foto || c.quitar_foto === "1") await deps.media.borrarFoto(await deps.chat.ponerFoto(id, { clave, tipo: foto?.tipo ?? "" }, yo.nombre, ahora));
       } catch (error) {
         await deps.media.borrarFoto(clave); // no se usó
         throw error;
       }
       return redirigir(`/agentes#agente-${id}`);
+    }
+    if (ruta === "/escuchar/oido") {
+      if (yo.rol !== "dueno") return redirigir("/chat");
+      await deps.voz.marcarOido(yo.id, Number(c.hasta));
+      return redirigir("/escuchar");
     }
     if (ruta === "/sistemas/nuevo") {
       const r = await deps.registro.crear({ nombre: c.nombre ?? "", id: c.id ?? "", salud_url: c.salud_url ?? "", repo: c.repo ?? "" }, yo.nombre, ahora);

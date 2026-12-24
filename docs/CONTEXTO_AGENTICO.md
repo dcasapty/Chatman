@@ -678,8 +678,12 @@ trae una mala noticia.
 
 ## Voces (2026-12-24)
 
-- Workers AI, `@cf/deepgram/aura-2-es`: corre en Cloudflare, sin guardar lo que lee. 0,03 USD por 1.000 letras; se regalan 10.000
-  «neurons» al día, unas 3.600 letras o cuatro minutos. **Un tope diario tiene que vivir en Chatman**: pasado el regalo, se cobra solo.
-- `/voces` son muestras con frase inventada, hechas una vez y guardadas en R2. Del chat todavía no se lee nada: falta que la persona dueña
-  escoja las voces y diga si se queda en lo gratis.
-- Un audio se sirve por tramos (`servirAudio`): sin `Range`, un iPhone no lo reproduce.
+- **Primero Workers AI** (`aura-2-es`, dentro de Cloudflare): a la persona dueña le sonaron a España y las descartó. Quedaron las de **Azure
+  Speech** (`src/voz.ts`), plan gratuito F0: 500.000 letras al mes, solo voces «Neural»; las «HD» no entran en lo gratis.
+- **El texto que se lee sale hacia Microsoft.** Sin la llave que pone la persona dueña no sale nada; con ella, solo cuando toca ▶.
+- **El tope vive en Chatman** (480.000 al mes): las letras se apartan antes de pedir el audio, en un solo `INSERT … WHERE`, y se devuelven si falla.
+- F0 deja pocas peticiones por minuto: por eso las tandas son de 12 mensajes. Cada frase queda en R2 y no se vuelve a pedir.
+- Sin JavaScript: varias frases van en un solo MP3, pegadas una tras otra (mismo formato). Un audio se sirve por tramos (`servirAudio`):
+  sin `Range`, un iPhone no lo reproduce.
+- `paraOir` quita códigos, rutas y enlaces, y corta en una frase completa diciendo que hay más.
+- Falta el secreto `LLAVE_VOZ` (región `eastus`, en `REGION_VOZ`). Sin él, todo lo demás funciona y la pantalla lo dice.

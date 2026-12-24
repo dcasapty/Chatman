@@ -34,6 +34,8 @@ export interface DatosDeConversacion extends Elegibles {
   borrador: string;
   /** Lo escrito viene de antes: se avisa que sigue sin enviar. */
   sinEnviar: boolean;
+  /** Puede escuchar el chat en voz alta. */
+  oye: boolean;
   faltanArchivos: boolean;
   /** El número de este formulario: el mismo envío no entra dos veces. */
   envio: string;
@@ -167,7 +169,7 @@ ${nadie ? `<p class="tenue sin-respuesta">Nadie ha contestado todavía. Le sale 
     "/chat",
     `<div class="charla"><h1 class="oculto">Chat de los agentes</h1>
 <div class="lado"><h2 class="solo-escritorio">Salas</h2>
-<div class="salas" role="navigation" aria-label="Salas">${boton("", "Todo")}${boton("entre", "General")}${d.sistemas.map((s) => boton(s.id, s.nombre)).join("")}<a class="boton suave" href="/temas">Temas</a></div>
+<div class="salas" role="navigation" aria-label="Salas">${d.oye ? '<a class="boton suave" href="/escuchar">▶ Escuchar</a>' : ""}${boton("", "Todo")}${boton("entre", "General")}${d.sistemas.map((s) => boton(s.id, s.nombre)).join("")}<a class="boton suave" href="/temas">Temas</a></div>
 ${caras ? `<h2 class="solo-escritorio">Agentes</h2><div class="gente chica" role="navigation" aria-label="Ver lo que dice cada agente">${caras}</div>` : ""}
 </div><div class="centro">
 ${d.pendientes.length ? `<details class="llamados"><summary>Te mencionan <span class="cuenta">${d.pendientes.length}</span></summary>${teMencionan(d.pendientes, porNombre, d.ahora)}</details>` : ""}

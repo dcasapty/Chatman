@@ -6,7 +6,7 @@ import { Almacen, type MedidaDeVelocidad } from "./almacen";
 import { Memoria } from "./memoria";
 import { Chat } from "./chat";
 import { Media, type Deposito } from "./media";
-import { Voz, type Locutor } from "./voz";
+import { Voz } from "./voz";
 import { Usuarios } from "./usuarios";
 import { atender, tareasDeCadaHora, type Deps } from "./handler";
 import { Puerta } from "./oauth";
@@ -32,8 +32,9 @@ export interface Env {
   APP_VERSION?: string;
   /** El depósito de R2 para los archivos del chat. */
   MEDIA?: R2Bucket;
-  /** Workers AI: las voces que leen en voz alta. */
-  AI?: Locutor;
+  /** Secreto: la llave de Azure Speech, para leer en voz alta; y su región (no es secreta). */
+  LLAVE_VOZ?: string;
+  REGION_VOZ?: string;
   /** Secreto: firma las sesiones y es la entrada de emergencia al panel. */
   CLAVE_PANEL?: string;
   /** Secreto: 32 letras o más al azar; firma las sesiones. */
@@ -88,7 +89,7 @@ function deps(env: Env): Deps {
     memoria: new Memoria(env.DB, () => registro.ids()),
     usuarios: new Usuarios(env.DB),
     media: new Media(env.DB, env.MEDIA as unknown as Deposito | undefined),
-    voz: new Voz(env.MEDIA as unknown as Deposito | undefined, env.AI),
+    voz: new Voz(env.DB, env.MEDIA as unknown as Deposito | undefined, env.LLAVE_VOZ && /^[a-z0-9]+$/.test(env.REGION_VOZ ?? "") ? { llave: env.LLAVE_VOZ, region: env.REGION_VOZ! } : undefined, (entrada, opciones) => fetch(entrada, opciones)),
     google: env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET ? { clienteId: env.GOOGLE_CLIENT_ID, secreto: env.GOOGLE_CLIENT_SECRET } : undefined,
     duenoCorreo: env.DUENO_CORREO || undefined,
     sistemas: registro.activos,

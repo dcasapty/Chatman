@@ -1,4 +1,5 @@
 /** Las pantallas del chat y de los agentes. Pensadas primero para el celular: una columna, letra grande, botones cómodos. */
+import { NOMBRES_DE_VOZ, VOCES, vozDe } from "./voz";
 import { juzgarCommit, marcaDeCommit, type CommitConocido } from "./commits";
 import { avatar, campoDeFoto } from "./avatar";
 import type { FilaDeMencion, MencionPendiente, Traido } from "./menciones";
@@ -343,6 +344,7 @@ ${campoDeFoto(d.conMedia)}
 ${a.foto ? `<label class="ancho casilla"><input type="checkbox" name="quitar_foto" value="1"> Quitar la foto y volver a las iniciales</label>` : ""}
 <label class="ancho">Nombre <input name="nombre" maxlength="40" required value="${h(d.nombre ?? a.nombre)}"></label>
 <label class="ancho">Oficio <select name="oficio">${opciones([["programa", "Programa (escribe todo)"], ["opera", "Opera (pregunta, reporta, confirma)"], ["lee", "Solo lee"]], d.oficio ?? a.oficio)}</select></label>
+<label class="ancho">Su voz al leer el chat <select name="voz">${opciones(NOMBRES_DE_VOZ.map((v): [string, string] => [v, `${VOCES[v].nombre} (${VOCES[v].acento})`]), vozDe(a))}</select></label>
 <p class="tenue ancho">Si cambias el nombre, también cambia en todo lo que ya escribió, y su llave sigue sirviendo.${a.sistema ? ` Trabaja para ${h(nombreDeSistema(d, a.sistema))}: eso no se cambia; si pasa a otro sistema, se crea otro agente.` : ""}</p>
 <button>Guardar</button>
 </form></section>`,

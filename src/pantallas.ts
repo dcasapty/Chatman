@@ -23,8 +23,8 @@ import { paginaRamas } from "./paginas_ramas";
 import { armarVersiones, lineaDeTiempo } from "./versiones";
 import type { SistemaGuardado } from "./sistemas";
 import { diasDelTablero, diasDeLaSemana } from "./tablero";
-import { paginaVoces } from "./paginas_voz";
-import { esVoz, servirAudio } from "./voz";
+import { paginaEscuchar, paginaVoces } from "./paginas_voz";
+import { esVoz, fraseDeMuestra, loQueSeDice, MENSAJES_POR_TANDA, servirAudio } from "./voz";
 import { armarMatriz, compararArchivos, ESTADOS, resumir, sugerirAlias, type Estado, type Fila, type Resumen } from "./comparar";
 import { paginaDiferencias, paginaFaltanFichas, paginaHerramienta, paginaInicio, paginaMatriz, paginaMatrizEntera, paginaNoEncontrada, paginaPieza, seccionDecidir, TIPOS, type Tipo } from "./paginas";
 import { type Sistema } from "./tipos";
@@ -291,7 +291,7 @@ export async function verChat(url: URL, deps: Deps, yo: Persona, extra: { error?
   return html(
     paginaConversacion({
       mensajes, hayMas, antes, sala, de, sistemas: deps.sistemas, archivados: archivados(deps), agentes, menciones, pendientes, traidos, adjuntos, cierres, directorio, recientes,
-      cita: destino && cita ? traidos.get(claveDe(cita)) : undefined, destino, borrador: extra.borrador ?? guardado?.texto ?? "", sinEnviar: guardado !== null, faltanArchivos: guardado?.archivos === 1, envio: crypto.randomUUID(), error: extra.error ?? "", pausa, yo: yo.nombre, escribe: puedeEscribir(yo), conMedia: deps.media.disponible, ahora,
+      cita: destino && cita ? traidos.get(claveDe(cita)) : undefined, destino, borrador: extra.borrador ?? guardado?.texto ?? "", sinEnviar: guardado !== null, faltanArchivos: guardado?.archivos === 1, envio: crypto.randomUUID(), error: extra.error ?? "", pausa, yo: yo.nombre, escribe: puedeEscribir(yo), oye: yo.rol === "dueno" && deps.voz.disponible, conMedia: deps.media.disponible, ahora,
     }),
     extra.error ? 400 : 200,
   );
@@ -394,8 +394,40 @@ export async function verMedia(id: number, peticion: Request, deps: Deps): Promi
 export async function verMuestraDeVoz(url: URL, deps: Deps, yo: Persona, peticion: Request): Promise<Response> {
   const voz = url.searchParams.get("voz");
   if (yo.rol !== "dueno" || !esVoz(voz)) return html(paginaNoEncontrada(), 404);
-  const audio = await deps.voz.muestra(voz);
-  return audio ? servirAudio(audio, peticion) : new Response("La voz no salió. Prueba otra vez en un momento.", { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
+  const audio = await deps.voz.clip({ voz, texto: fraseDeMuestra(voz) }, deps.ahora());
+  return audio ? servirAudio(audio, peticion) : sinAudio();
+}
+
+const sinAudio = (): Response => new Response("La voz no salió. Prueba otra vez en un momento.", { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
+
+async function verVoces(deps: Deps): Promise<Response> {
+  const [agentes, gastado] = await Promise.all([deps.chat.agentes(), deps.voz.gastado(deps.ahora())]);
+  return html(paginaVoces({ disponible: deps.voz.disponible, agentes, gastado }));
+}
+
+/** Lo que todavía no ha oído, por tandas y en orden. La primera vez, lo último que se dijo. */
+async function verEscuchar(deps: Deps, yo: Persona): Promise<Response> {
+  const [oido, agentes, gastado] = await Promise.all([deps.voz.oidoHasta(yo.id), deps.chat.agentes(), deps.voz.gastado(deps.ahora())]);
+  let desde = oido ?? 0;
+  let { mensajes, hayMas } = await deps.chat.corriente({ limite: MENSAJES_POR_TANDA, ...(oido === null ? {} : { despuesDe: oido }) });
+  let dichos = loQueSeDice(mensajes, agentes);
+  if (oido === null) (hayMas = false), (desde = (mensajes[0]?.id ?? 1) - 1);
+  // Una tanda sin nada que leer (solo suyos, o avisos de Chatman) no es «estás al día»: se sigue con la que viene.
+  for (let i = 0; i < 5 && !dichos.length && hayMas; i++) {
+    desde = mensajes.at(-1)!.id;
+    ({ mensajes, hayMas } = await deps.chat.corriente({ limite: MENSAJES_POR_TANDA, despuesDe: desde }));
+    dichos = loQueSeDice(mensajes, agentes);
+  }
+  return html(paginaEscuchar({ disponible: deps.voz.disponible, dichos, agentes, desde, hasta: mensajes.at(-1)?.id ?? desde, hayMas, gastado }));
+}
+
+/** El audio de esa misma tanda: se vuelve a armar con los mismos mensajes, y cada frase ya hecha sale del depósito. */
+export async function verAudioDelChat(url: URL, deps: Deps, yo: Persona, peticion: Request): Promise<Response> {
+  const [desde, hasta] = [Number(url.searchParams.get("desde")), Number(url.searchParams.get("hasta"))];
+  if (yo.rol !== "dueno" || !Number.isInteger(desde) || !Number.isInteger(hasta) || desde < 0 || hasta <= desde) return html(paginaNoEncontrada(), 404);
+  const [{ mensajes }, agentes] = await Promise.all([deps.chat.corriente({ despuesDe: desde, limite: MENSAJES_POR_TANDA }), deps.chat.agentes()]);
+  const audio = await deps.voz.seguido(loQueSeDice(mensajes.filter((m) => m.id <= hasta), agentes), deps.ahora());
+  return audio ? servirAudio(audio, peticion) : sinAudio();
 }
 
 export async function verAgentes(url: URL, deps: Deps, extra: { llave?: { nombre: string; llave: string }; error?: string } = {}, yo?: Persona): Promise<Response> {
@@ -486,7 +518,8 @@ export async function pantalla(ruta: string, url: URL, deps: Deps, yo: Persona):
   if (ruta === "/memoria") return verMemoria(url, deps);
   if (ruta === "/memoria/leccion") return verLeccion(Number(url.searchParams.get("id")), deps, yo);
   if (ruta === "/ajustes") return verAjustes(deps, yo, url.searchParams.has("guardado") ? { aviso: "Guardado. Así te ven ahora." } : {});
-  if (ruta === "/voces") return yo.rol === "dueno" ? html(paginaVoces(deps.voz.disponible)) : redirigir("/ajustes");
+  if (ruta === "/voces") return yo.rol === "dueno" ? verVoces(deps) : redirigir("/ajustes");
+  if (ruta === "/escuchar") return yo.rol === "dueno" ? verEscuchar(deps, yo) : redirigir("/chat");
   if (ruta === "/avisos") return verAvisos(deps, yo, url.searchParams.has("encendido") ? { aviso: "Listo: este aparato ya recibe los avisos. Manda uno de prueba para oírlo." } : {});
   if (ruta === "/control") return verControl(deps);
   if (ruta === "/incidentes") return verIncidentes(url, deps);

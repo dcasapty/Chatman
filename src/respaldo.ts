@@ -20,6 +20,7 @@ export const TABLAS_SIN_COPIA: Record<string, string> = {
   fichas: "vuelve con la próxima ficha", piezas: "vuelve con la próxima ficha", herramientas: "vuelve con la próxima ficha",
   cambios_de_repo: "se vuelve a leer de GitHub", archivos_de_cambio: "se vuelve a leer de GitHub", carga_de_repo: "se vuelve a leer de GitHub", ramas: "se vuelven a leer de GitHub", estables: "se vuelven a leer de GitHub", ramas_leidas: "se vuelve a leer de GitHub", incidentes: "vuelve con la próxima ficha", salud: "se lee cada hora", intentos: "caduca en minutos",
   entradas: "vuelve con la próxima visita de cada agente", subidas: "son enlaces que vencen en minutos",
+  voz_gasto: "es la cuenta del mes, y quien da las letras lleva la suya", voz_oido: "se vuelve a marcar al escuchar",
   borradores: "es lo que alguien está escribiendo", envios: "caduca en un día",
   avisos: "ya salieron", aparatos: "cada aparato se vuelve a encender desde Avisos", respaldos: "es la lista de esto mismo",
   marcas: "son sellos de un rato: se rehacen solos con la primera escritura",

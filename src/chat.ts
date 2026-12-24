@@ -53,6 +53,8 @@ export interface Agente {
   foto_tipo: string;
   /** Cada cuánto se le espera: «» (no se le espera), «diario» o «semanal». */
   ritmo: string;
+  /** Con qué voz se leen sus mensajes («» = la que le toque; src/voz.ts). */
+  voz: string;
 }
 
 /** Quien hace algo en el chat: un agente, o una persona desde el panel (oficio «dueno»: dueños y supervisores). */
@@ -216,7 +218,7 @@ function aAgente(fila: Record<string, unknown>, entradas?: ReadonlyMap<number, s
   return {
     id: Number(fila.id), nombre: String(fila.nombre), sistema: String(fila.sistema), oficio: fila.oficio as Oficio,
     pista: String(fila.llave_pista), creado: String(fila.creado), vence: String(fila.vence), activo: Number(fila.activo) === 1,
-    ultimo_uso: entradas?.get(Number(fila.id)) ?? String(fila.ultimo_uso), foto: String(fila.foto ?? ""), foto_tipo: String(fila.foto_tipo ?? ""), ritmo: String(fila.ritmo ?? ""),
+    ultimo_uso: entradas?.get(Number(fila.id)) ?? String(fila.ultimo_uso), foto: String(fila.foto ?? ""), foto_tipo: String(fila.foto_tipo ?? ""), ritmo: String(fila.ritmo ?? ""), voz: String(fila.voz ?? ""),
   };
 }
 
@@ -269,6 +271,12 @@ export class Chat {
    * la vez (o en ninguna). Si no, sus mensajes quedarían sin dueño y podría «comprobar» su propio arreglo con otro nombre.
    * El sistema no se cambia: lo que confirmó para uno no vale para otro.
    */
+  /** La voz con que se leen sus mensajes. Quien llama ya comprobó que existe. */
+  async ponerVoz(id: number, voz: string): Promise<void> {
+    if ((await this.agente(id))?.voz === voz) return;
+    await this.db.prepare("UPDATE agentes SET voz = ? WHERE id = ?").bind(voz, id).run();
+  }
+
   async editarAgente(id: number, datos: { nombre: string; oficio: string }, quien: string, ahora: Date): Promise<Agente> {
     const antes = await this.agente(id);
     if (!antes) throw new Rechazo("Ese agente no existe.");

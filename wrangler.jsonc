@@ -24,8 +24,6 @@
   // Los archivos del chat (capturas, video, PDF, texto). El depósito se crea una vez (docs/DESPLIEGUE.md).
   "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "chatman-media" }],
 
-  // Las voces que leen en voz alta (src/voz.ts). Cloudflare regala una cantidad cada día; lo que pase se cobra.
-  "ai": { "binding": "AI" },
 
   // UTC. Cada hora, al minuto 23, se lee la salud en vivo de cada sistema.
   // Lo comprueba test/tipos.test.ts.
@@ -41,6 +39,8 @@
   // Y un valor no secreto opcional en «vars»: URL_PUBLICA (https://…), para el enlace de los avisos de cada hora.
   "vars": {
     "APP_VERSION": "etapa-2",
+    // La región de Azure Speech, la que lee en voz alta. Su llave es el secreto LLAVE_VOZ.
+    "REGION_VOZ": "eastus",
     // Los sistemas hermanos. "salud_url" vacío = todavía no se vigila en vivo.
     "SISTEMAS": "[{\"id\":\"dcasa\",\"repo\":\"dcasapty/D_Casa_new_word\",\"nombre\":\"D'CASA\",\"salud_url\":\"https://dcasapty.com/__edge/health\"},{\"id\":\"caleb\",\"repo\":\"juanarrietabusiness-pixel/System-Baby-Cale\",\"nombre\":\"Baby Caleb\",\"salud_url\":\"\"},{\"id\":\"mida\",\"repo\":\"midapty/MidaPTY_New_word\",\"nombre\":\"MidaPTY\",\"salud_url\":\"\"}]"
   }

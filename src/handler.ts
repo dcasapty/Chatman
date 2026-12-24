@@ -11,7 +11,7 @@ import { MIN_SECRETO_SESION, type Deps, html, json, redirigir } from "./http";
 import { ingestaDeContexto, ingesta } from "./ingesta_http";
 import { entrar, entrarConGoogle, vieneDelPanel, personaDe, personaDeSesion, sesionDe, esperanPor, vestir } from "./entrada";
 import { GUION_DE_AVISOS, GUION_DEL_APARATO } from "./push";
-import { verMedia, verMuestraDeVoz, pantalla } from "./pantallas";
+import { verMedia, verAudioDelChat, verMuestraDeVoz, pantalla } from "./pantallas";
 import { escribir } from "./acciones";
 import { dondeEstaba, GALLETA_VOLVER_BORRADA, sinSesion } from "./sin_sesion";
 import { alDia, revisarAvisos } from "./tareas";
@@ -195,6 +195,7 @@ async function porDentro(peticion: Request, base: Deps, url: URL, ruta: string, 
   }
   if (peticion.method !== "GET" && peticion.method !== "HEAD") return html(paginaNoEncontrada(), 405);
   const archivo = /^\/media\/(\d{1,12})$/.exec(ruta);
+  if (ruta === "/escuchar/audio") return verAudioDelChat(url, deps, yo, peticion);
   if (ruta === "/voces/muestra") return verMuestraDeVoz(url, deps, yo, peticion);
   if (archivo) return verMedia(Number(archivo[1]), peticion, deps);
   // A la vez que la pantalla: así no cuesta una espera más. Si falla, la página sale igual, sin el número ni las fotos.
