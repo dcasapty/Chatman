@@ -104,3 +104,13 @@ it("las clases del marco que sacan algo de su sitio no se llaman como ninguna ot
   }
   expect([...ESTILOS.matchAll(/\.faro(?![\w-])/g)]).toHaveLength(1);
 });
+
+it("en el celular la escala es compacta, pero lo que se escribe no baja de 16 (con menos, iOS acerca la pantalla)", () => {
+  const compacto = ESTILOS.slice(ESTILOS.indexOf("/* EL CELULAR, COMPACTO"));
+  expect(compacto).toMatch(/^[^@]*@media \(max-width:640px\)\{\nhtml\{font-size:15px\}/);
+  expect(compacto).toContain("input,textarea,select{font-size:16px}");
+  // Lo que se toca con el dedo no baja de 34 de alto en las pastillas ni de 42 en los botones.
+  for (const alto of [...compacto.slice(0, compacto.indexOf("\n}\n")).matchAll(/min-height:(\d+)px/g)].map((m) => Number(m[1]))) expect(alto).toBeGreaterThanOrEqual(34);
+  // Y no toca la barra de abajo.
+  expect(compacto.slice(0, compacto.indexOf("\n}\n"))).not.toMatch(/(^|[},\n])nav[ {:]/);
+});

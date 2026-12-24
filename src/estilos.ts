@@ -546,6 +546,50 @@ body:has(>main details[open]:not([data-abierto]),>main details[data-abierto]:not
 ::view-transition{pointer-events:none}
 ::view-transition-group(pestana){animation-duration:.22s;animation-timing-function:cubic-bezier(.3,1.2,.5,1)}
 @media (prefers-reduced-motion:reduce){@view-transition{navigation:none}}
+/* EL CELULAR, COMPACTO (2026-12-24). El dueño: «todo muy grande… no se siente una aplicación móvil real». Medido en un
+   iPhone de 390: Inicio ocupaba 6,5 pantallas. Aquí va una sola escala para el teléfono, como la de una app nativa:
+   título de pantalla 21, texto 15, apoyo 13, rótulos 11,5; tarjetas con 16 de relleno y 20 de radio; botones de 44.
+   Lo que se escribe queda en 16: con menos, iOS acerca la pantalla al tocar la caja. La barra de abajo no se toca. */
+@media (max-width:640px){
+html{font-size:15px}
+body{line-height:1.45}
+input,textarea,select{font-size:16px}
+main{padding-left:14px;padding-right:14px}
+h1{font-size:1.4rem;line-height:1.2;letter-spacing:-.02em;font-weight:700;margin:2px 0 4px}
+.entrada{font-size:.87rem;line-height:1.4;margin:0 0 14px}
+h2{font-size:1.02rem;line-height:1.3;margin:0 0 8px}
+h3{font-size:.74rem;margin:0 0 6px}
+.tarjeta{padding:16px;border-radius:20px;margin:0 0 10px}
+a.hilo,.responder,.franja{padding:14px 16px;border-radius:20px}
+.nuevo{padding:12px 16px}
+.rejilla{gap:10px}.rejilla+.tarjeta{margin-top:10px}
+.dato{margin:3px 0;font-size:.93rem}
+.chip{font-size:.76rem}
+.cifras{gap:8px;margin-top:12px}.cifras.cuatro{margin-bottom:14px}
+.cifras span{padding:10px 10px;border-radius:16px;font-size:.72rem}
+.cifras strong{font-size:1.25rem}
+button:where(:not(.ir)){min-height:44px;padding:8px 18px}
+:is(a,button).boton{min-height:42px;padding:8px 16px;margin-top:8px;font-size:.95rem}
+.salas .boton,.filtros .boton{min-height:36px;padding:6px 14px;font-size:.87rem}
+main form.tres{gap:8px;margin:12px 0 8px}main form.tres button{min-height:44px;font-size:.98rem}
+.propuesta h3{font-size:1.02rem;margin:8px 0 2px}.propuesta .pregunta{margin:4px 0}
+.esperan ul{gap:14px}
+.lista li{padding:6px 0}
+.burbuja{padding:10px 14px;border-radius:20px 20px 20px 6px}
+.charla{gap:6px}
+.charla .salas .boton{min-height:34px;padding:5px 13px;font-size:.87rem}
+.charla .ventana{border-radius:20px}
+.charla .conversacion{gap:8px}
+.charla .turno .burbuja{padding:7px 12px 5px;border-radius:6px 18px 18px 18px}
+.charla .turno.mio .burbuja{border-radius:18px 6px 18px 18px}
+.charla .turno.sigue .burbuja{border-radius:18px}
+.charla .turno .avatar,.sin-cara{width:28px;height:28px}.sin-cara{height:auto}
+.charla .cuerpo{font-size:1rem;line-height:1.38}
+.charla .pie{margin-top:2px;font-size:.72rem}
+.gente.chica{padding:2px 4px}.gente.chica :is(a,button){width:44px;padding:2px}.gente.chica .avatar{width:36px;height:36px}
+.linea-de-escribir textarea{min-height:42px;border-radius:21px;padding:9px 16px}
+.linea-de-escribir button{width:42px;height:42px}
+}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.tarjeta,.filtros,.desliza,nav,.marca{background:var(--solido)}}
 @media (prefers-reduced-transparency:reduce){.tarjeta,.filtros,.desliza,nav,.marca{background:var(--solido);-webkit-backdrop-filter:none;backdrop-filter:none}nav::before,.marca::after,.reflejo{display:none}}
 `;

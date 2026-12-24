@@ -455,3 +455,14 @@ Con `medidas_de_velocidad` ya en vivo se leyó el uso real del dueño (entra por
   `.hoja`, `.reflejo`).
 - **Arreglo:** la clase es `faro`. `test/estilos.test.ts` exige que `faro` y `novedad` se usen en un solo sitio.
 - **Lección:** antes de poner un nombre de clase, `grep` en `src/`. Y un CI en rojo no se despliega aunque aquí pase.
+
+## «Todo muy grande, no se siente una app»: la escala compacta del celular (2026-12-24, propuesta sin desplegar)
+
+- **Medido en un iPhone de 390:** Inicio ocupaba 6,5 pantallas; título de 27, texto de 16 con renglones de 25, tarjetas con 22
+  de relleno y 28 de radio, botones de 46 a 52.
+- **Propuesta (un solo bloque al final de `src/estilos.ts`, solo ≤640 px):** `html{font-size:15px}` (toda medida en `rem` baja
+  un 6 %), título de pantalla 21, renglones a 1,45, tarjetas 16/20, botones 42–44, burbujas del chat 7×12 con avatares de 28.
+  Inicio baja a 5,7 pantallas y en el chat entra un mensaje y medio más.
+- **Trampa evitada:** `input,textarea,select` se quedan en 16 px. Con menos, iOS acerca la pantalla al tocar la caja.
+- **Sigue pendiente (es arquitectura, no escala):** Inicio sigue largo porque muestra todo de cada negocio; hay dos pull
+  requests del equipo sobre eso (Inicio con lo técnico plegado; el tema del chat en un renglón) esperando revisión.
