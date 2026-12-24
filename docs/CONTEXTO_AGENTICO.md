@@ -569,3 +569,12 @@ trae una mala noticia.
 - **La causa fue la tercera:** ya había otra persona invitada con rol de dueño, y la regla «solo nace si no hay ningún dueño» dejaba
   fuera a la persona declarada. Ahora la cuenta declarada nace una sola vez (`ajustes.dueno_declarado` apunta con qué correo),
   haya o no otros dueños. Cambiar el secreto después sigue sin crear otra, y quitarle el acceso sigue valiendo.
+
+## La barra en pantalla ancha era otra (2026-12-24)
+
+- **Falla:** doce vueltas afinaron la barra del celular y ninguna tocó la de escritorio: seguía con filos de colores, sin cápsula y sin naranja. El
+  dueño: «el navbar del escritorio no es como el del celular». **Causa:** todo vivía dentro de `max-width:640px` y la prueba de pantalla ancha solo
+  pedía que la barra «estuviera arriba».
+- **Arreglo:** mismo alto (60), vidrio, cápsula que viaja, naranja y achicarse al bajar. Va arriba, con las ocho pestañas y sus nombres; entre 641 y
+  1100 solo iconos. Lo común está escrito una vez, y una prueba de navegador compara el acabado de las dos.
+- **Ojo:** la negrita en la pestaña marcada cambia el ancho y la barra «salta» al cambiar de página. Peso fijo.

@@ -120,7 +120,7 @@ nav,.marca{box-shadow:none}nav::after{content:"";position:absolute;inset:0;borde
 @supports not (${SABE_DOBLAR}){
 nav,.marca{isolation:isolate;background:var(--barra-agua);-webkit-backdrop-filter:blur(16px) saturate(210%) brightness(1.08);backdrop-filter:blur(16px) saturate(210%) brightness(1.08);box-shadow:var(--burbuja)}
 }
-.reflejo,.pastilla{display:none}
+.reflejo{display:none}
 
 /* ---- Marco ---- */
 .cabecera{overflow-x:clip;position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:14px 20px;max-width:1120px;margin:0 auto}
@@ -128,12 +128,8 @@ nav,.marca{isolation:isolate;background:var(--barra-agua);-webkit-backdrop-filte
 .marca:hover{text-decoration:none}
 .marca::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:10px;background:var(--naranja)}
 nav{display:flex;flex-wrap:nowrap;align-items:center;gap:2px;padding:5px;border-radius:999px;flex:1;min-width:0}
-nav ul{display:flex;flex-wrap:nowrap;gap:2px;list-style:none;margin:0;padding:0;flex:1;min-width:0;white-space:nowrap;overflow-x:auto;scrollbar-width:none}
+nav ul{display:flex;flex-wrap:nowrap;gap:2px;list-style:none;margin:0;padding:0;flex:1;min-width:0;white-space:nowrap}
 nav :is(a,button){display:flex;align-items:center;gap:6px;color:var(--tenue);padding:7px 11px;border-radius:999px;transition:color .2s,background .2s}
-@media(min-width:761px) and (max-width:1500px){nav :is(a,button){font-size:.9rem;padding:7px 9px}nav :is(a,button) .icono{width:18px;height:18px}}
-@media(min-width:641px) and (max-width:1000px){nav :is(a,button) .icono{display:none}nav :is(a,button){padding:7px 9px}}
-@media(min-width:641px) and (max-width:800px){.cabecera{padding:12px 14px}nav :is(a,button){font-size:.84rem;padding:7px 6px}.marca{padding:9px 13px}}
-@media(min-width:641px) and (max-width:700px){.cabecera{padding:12px 8px;gap:6px}.marca{padding:9px 10px}nav :is(a,button){padding:7px 3px}}
 nav :is(a,button):hover{color:var(--tinta);text-decoration:none}
 nav :is(a,button)[aria-current=page]{color:var(--tinta);font-weight:600;background:var(--toque)}
 nav form{margin:0}
@@ -380,6 +376,14 @@ span.cuenta{display:inline-block;min-width:1.5em;margin-left:4px;padding:0 6px;b
 .botones select{min-height:44px}
 @media (max-width:640px){main{padding:14px 14px 56px}.cabecera{padding:10px 14px;gap:8px}.marca{padding:8px 14px;font-size:1.05rem}.filtros label{flex:1 1 140px}nav :is(a,button),.enlace{padding:7px 12px}.cifras strong{font-size:1.4rem}.burbuja{max-width:94%}.franja .ir{margin-left:0;flex:1 1 100%}button:where(:not(.ir)){min-height:46px}.botones button{flex:1 1 auto}}
 /* En el celular el menú baja al pie, como en una aplicación: cinco pestañas con icono, al alcance del pulgar. */
+/* Lo que comparten la barra del celular y la de pantalla ancha: va escrito una sola vez, para que no se vuelvan a separar. */
+/* La cápsula de la pestaña marcada es una pieza aparte (.pastilla): al cambiar de página, el navegador la lleva de un icono al otro. */
+.pastilla{display:block;position:absolute;inset:6px -5px;z-index:-1;border-radius:999px;background:var(--pestana);view-transition-name:pestana}
+/* Al tocar otra pestaña se enciende ahí una cápsula tenue en el acto, y se queda hasta que llega la página (en el teléfono
+   :hover queda puesto tras el toque). Cambia solo el color de fondo: si apareciera algo nuevo, iOS pediría un segundo toque. */
+nav :is(a,button)::before{content:"";position:absolute;inset:6px -5px;z-index:-1;border-radius:999px;background-color:transparent;transition:background-color .1s}
+nav :is(a,button):not([aria-current],.rama):is(:hover,:active)::before{background-color:var(--toque)}
+nav :is(a,button):focus-visible{outline-offset:-8px;border-radius:999px}
 @media (max-width:640px){
 nav{position:fixed;left:var(--lado);right:var(--lado);height:60px;bottom:var(--pie);z-index:6;flex:none;padding:0 10px;border-radius:30px;transform-origin:50% 50%;box-shadow:none}
 nav ul{justify-content:space-between;overflow:visible;gap:0;height:100%}
@@ -390,14 +394,7 @@ nav :is(a,button):active .icono{transform:scale(.86)}
 /* El nombre de cada pestaña sigue ahí para quien usa lector de pantalla; a la vista quedan solo los iconos. */
 nav :is(a,button) span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 nav :is(a,button):is([aria-current=page],.rama){color:var(--naranja);background:none;box-shadow:none}
-/* La cápsula de la pestaña marcada es una pieza aparte (.pastilla): al cambiar de página, el navegador la lleva de un icono al otro. */
-.pastilla{display:block;position:absolute;inset:6px -5px;z-index:-1;border-radius:999px;background:var(--pestana);view-transition-name:pestana}
-/* Al tocar otra pestaña se enciende ahí una cápsula tenue en el acto, y se queda hasta que llega la página (en el teléfono
-   :hover queda puesto tras el toque). Cambia solo el color de fondo: si apareciera algo nuevo, iOS pediría un segundo toque. */
-nav :is(a,button)::before{content:"";position:absolute;inset:6px -5px;z-index:-1;border-radius:999px;background-color:transparent;transition:background-color .1s}
-nav :is(a,button):not([aria-current],.rama):is(:hover,:active)::before{background-color:var(--toque)}
 /* Con teclado: el aro del foco va por dentro de la píldora y con su forma. Con colores forzados (alto contraste): un borde y la marcada con el color de selección. */
-nav :is(a,button):focus-visible{outline-offset:-8px;border-radius:999px}
 @media (forced-colors:active){nav{border:1px solid CanvasText}nav :is(a,button):is([aria-current=page],.rama){forced-color-adjust:none;color:Highlight}}
 .solo-ancho,.persona{display:none}
 main{padding-bottom:calc(120px + env(safe-area-inset-bottom,0px))}
@@ -407,7 +404,7 @@ main{padding-bottom:calc(120px + env(safe-area-inset-bottom,0px))}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 /* El chat continuo: ocupa la pantalla, la ventana abre en lo último y la caja queda siempre a la mano. */
 main:has(.charla){padding-top:8px;padding-bottom:14px}
-.charla{display:flex;flex-direction:column;gap:8px;height:calc(100dvh - 104px);min-height:420px;max-width:860px;margin:0 auto}
+.charla{display:flex;flex-direction:column;gap:8px;height:calc(100dvh - 112px);min-height:420px;max-width:860px;margin:0 auto}
 .charla>*{flex:none}.charla .salas{margin:0 -2px;padding:4px 2px}.charla .salas .boton{margin:0;min-height:40px;padding:8px 16px;font-size:.9rem}
 .oculto{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .gente.chica{margin:0 -4px;padding:6px 4px 4px;gap:2px}.gente.chica :is(a,button){width:70px;gap:6px;padding:4px 2px;font-size:.7rem}.gente.chica :is(a,button) span:last-child{-webkit-line-clamp:1}
@@ -454,7 +451,7 @@ main form.tres{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10
 /* Celular: la caja de escribir nunca queda bajo el menú; con el teclado abierto, el alto es para el chat. */
 @media (max-width:640px){.charla{min-height:0}}
 @media (max-width:640px) and (max-height:440px){body:has(.charla) nav,.charla .gente,.charla .llamados:not([open]),.charla .salas{display:none}main:has(.charla){padding-top:4px;padding-bottom:4px}.charla{height:calc(100dvh - 10px - env(safe-area-inset-top,0px))}}
-@media (min-width:641px) and (max-height:520px){.cabecera{padding-top:8px;padding-bottom:6px}main:has(.charla){padding-top:0;padding-bottom:6px}.charla{height:calc(100dvh - 66px);min-height:0;gap:5px}.charla .gente{display:none}.llamados[open]{max-height:60dvh}}
+@media (min-width:641px) and (max-height:520px){.cabecera{padding-top:8px;padding-bottom:6px}main:has(.charla){padding-top:0;padding-bottom:6px}.charla{height:calc(100dvh - 90px);min-height:0;gap:5px}.charla .gente{display:none}.llamados[open]{max-height:60dvh}}
 /* Sin desenfoque disponible, o si la persona pide menos transparencia: superficies sólidas, mismo orden visual. */
 /* En el celular baja la hoja (main), no el documento. Con el documento quieto, la barra no depende de cómo el iPhone recoloca
    lo fijo al cerrar el teclado o al esconder sus propios botones: ahí iOS 26 la dejaba a media pantalla. Es la misma forma
@@ -477,8 +474,28 @@ main:has(.charla){padding-top:calc(4px + env(safe-area-inset-top,0px))}
 body:has(nav)>main:not(:has(.charla)){height:var(--alto);overflow-y:auto;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;scroll-timeline:--pagina block;scroll-padding-bottom:calc(76px + var(--pie))}}
 /* En el celular no va el nombre arriba: la pantalla es para el contenido. */
 @media (max-width:640px){.marca{display:none}}
-/* El vidrio de la barra del celular: un tinte muy leve, un filo fino de luz y el lente en las orillas. Nada de colores. */
-@media (max-width:640px){
+/* LA BARRA EN PANTALLA ANCHA: la misma del celular (alto, vidrio, cápsula que viaja, naranja la marcada, se achica al bajar).
+   Lo único distinto: va arriba, trae las ocho pestañas y, si caben, sus nombres. Sin el nombre «Chatman» al lado, como allá. */
+@media (min-width:641px){
+.cabecera:has(nav){justify-content:center;pointer-events:none}.cabecera:has(nav) .marca{display:none}
+.cabecera{padding:14px 20px}
+nav{flex:none;height:60px;padding:0 10px;border-radius:30px;pointer-events:auto;transform-origin:50% 50%;box-shadow:none}
+nav ul{gap:12px;height:100%;padding:0 5px}nav li{height:100%}
+nav :is(a,button){position:relative;height:100%;gap:8px;padding:0 9px;border-radius:0;font-size:.94rem;font-weight:500;color:var(--tinta)}
+nav :is(a,button) .icono{width:24px;height:24px;transition:transform .14s}
+nav :is(a,button):active .icono{transform:scale(.86)}
+nav :is(a,button):is([aria-current=page],.rama){color:var(--naranja);background:none;box-shadow:none;font-weight:500}
+nav:has([aria-current=page]) .rama{color:var(--tinta)}
+nav:has([aria-current=page]) .rama .pastilla{display:none}
+nav:has([aria-current=page]) .rama:is(:hover,:active)::before{background-color:var(--toque)}
+.persona{width:38px;height:38px;margin:0 1px 0 8px}
+}
+@media (min-width:641px) and (forced-colors:active){nav{border:1px solid CanvasText}nav [aria-current=page]{forced-color-adjust:none;color:Highlight}}
+/* Entre teléfono y computadora no caben ocho nombres: solo iconos, como en el celular. */
+@media (min-width:641px) and (max-width:1100px){nav ul{gap:14px}nav :is(a,button){width:52px;padding:0;justify-content:center}nav :is(a,button) .icono{width:28px;height:28px}
+nav :is(a,button)>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}}
+/* El vidrio de la barra: un tinte muy leve, un filo fino de luz y el lente en las orillas. Nada de colores. */
+@media all{
 nav::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;box-shadow:var(--filo)}
 @supports ${SABE_DOBLAR}{nav::before{inset:0;clip-path:none;border-radius:inherit;background:var(--tinte);backdrop-filter:url(#lente) blur(.7px) saturate(150%)}}
 @supports not (${SABE_DOBLAR}){nav{background:var(--tinte);-webkit-backdrop-filter:blur(14px) saturate(160%);backdrop-filter:blur(14px) saturate(160%);box-shadow:none}}
@@ -495,7 +512,7 @@ nav::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-ev
 @property --m{syntax:"<number>";inherits:true;initial-value:0}
 @property --e{syntax:"<number>";inherits:true;initial-value:0}
 .ritmo{display:contents}
-@supports (animation-timeline:scroll()) and (timeline-scope:--a){@media (max-width:640px) and (prefers-reduced-motion:no-preference){
+@supports (animation-timeline:scroll()) and (timeline-scope:--a){@media (min-width:641px){html{scroll-timeline:--pagina block}.ritmo{flex:none}}@media (prefers-reduced-motion:no-preference){
 .ritmo{display:block}.reflejo-marco{display:contents}
 .cabecera,.reflejo-marco{animation:medir linear both;animation-timeline:--pagina;animation-range:0px 400000px}
 .ritmo-a{--q:var(--p);transition:--q .1s linear}
@@ -637,7 +654,7 @@ a.hilo{padding:12px 0}a.hilo:has(>.hilo-texto){display:flex;gap:12px}a.hilo>.ava
 /* Cuántas cosas esperan por ti, en la pestaña de Inicio. */
 .por-ti{position:absolute;top:9px;left:calc(50% + 5px);min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:var(--boton);color:var(--sobre-naranja);font-size:11px;font-weight:700;line-height:18px;text-align:center;font-style:normal}
 .por-ti.solo-preguntas{background:var(--agua)}
-@media (min-width:641px){.por-ti{position:static}}
+@media (min-width:1101px){.por-ti{position:static}}
 [aria-current=true]>span.cuenta{color:inherit;background:rgba(127,127,127,.28)}
 /* INICIO Y APROBACIONES (tanda 2): la pregunta manda; qué pasa y si tiene vuelta, a la vista */
 .propuesta h3.pregunta{font-size:1.16rem;font-weight:650;line-height:1.35;margin:2px 0 12px}.consecuencias{margin:12px 0 4px;display:grid;grid-template-columns:6.2em minmax(0,1fr);gap:8px 12px;align-items:baseline}.consecuencias dt{font-size:.84rem;line-height:1.35;color:var(--tenue)}.consecuencias dd{margin:0;line-height:1.45;overflow-wrap:anywhere}

@@ -129,6 +129,7 @@ function reflejo(cuerpo: string): string {
 /** En el celular la barra tiene cinco pestañas. Una pantalla que no es ninguna de ellas marca a la que la contiene. */
 export const MADRE_EN_CELULAR: Record<string, string> = { "/agentes": "/ajustes", "/sistemas": "/ajustes", "/matriz": "/", "/diferencias": "/", "/versiones": "/" };
 const PASTILLA = '<i class="pastilla"></i>';
+const PASTILLA_ANCHA = '<i class="pastilla ancha"></i>';
 
 /** Donde va cuántas cosas esperan por la persona que mira (lo pone `vestir`, en src/entrada.ts). */
 export const HUECO_DE_AVISOS = "<!--por-ti-->";
@@ -169,7 +170,8 @@ export function marco(titulo: string, actual: string, contenido: string, conMenu
         .map(([ruta, nombre, dibujo, clase]) => {
           // La cápsula va una sola vez: en la pestaña de la página o, si la página no es pestaña del celular, en su madre.
           const atributos = ruta === actual ? ' aria-current="page"' : ruta === madre ? ' class="rama"' : "";
-          const capsula = ruta === madre || (ruta === actual && !madre) ? PASTILLA : "";
+          // En pantalla ancha esa página sí es pestaña: lleva su propia cápsula, que en el celular no se dibuja.
+          const capsula = ruta === madre || (ruta === actual && !madre) ? PASTILLA : ruta === actual ? PASTILLA_ANCHA : "";
           return `<li${clase ? ` class="${clase}"` : ""}><a href="${ruta}"${atributos}>${capsula}${icono(dibujo)}<span>${nombre}</span>${ruta === "/" ? HUECO_DE_AVISOS : ""}</a></li>`;
         })
         .join("")}</ul>${HUECO_DE_PERSONA}</nav>${FIN_RITMO}`

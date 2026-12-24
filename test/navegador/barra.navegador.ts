@@ -15,7 +15,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { chromium, webkit, type Browser, type BrowserContext, type Page } from "playwright";
 import { ESTILOS, RUTA_ESTILOS } from "../../src/estilos";
 import { depsDePrueba } from "../datos";
-import { asentar, bajarAlFinal, compararCopia, inicioDeLaHoja, medir, medirChat, pestanas, ponerEn, recorrer, renglonesDeTema, ritmo, transicionTerminada, vigilarAnchoAlCargar,
+import { acabado, asentar, bajarAlFinal, compararCopia, inicioDeLaHoja, medir, medirChat, pestanas, ponerEn, recorrer, renglonesDeTema, ritmo, transicionTerminada, vigilarAnchoAlCargar,
   vigilarTransicion, yaBajo, type Caja } from "./en_pagina";
 import { sembrar, servirPanel, type Panel } from "./servidor";
 
@@ -489,33 +489,64 @@ describe.runIf(CAMINOS.includes("iphone"))("el agua del iPhone: la copia de la p
 });
 
 describe("en pantalla ancha", () => {
-  it("la barra va arriba, dentro de la cabecera, con los nombres a la vista y sin achicarse", async () => {
+  const TODAS = ["Inicio", "Chat", "Memoria", "Agentes", "Mejoras", "Matriz", "Versiones", "Ajustes"];
+
+  it("es la misma barra del celular: alto, vidrio, naranja y una sola cápsula; va arriba y con las ocho pestañas", async () => {
+    const chica = await abrir();
+    await ir(chica, "/memoria");
+    const elCelular = await chica.evaluate(acabado);
+    for (const [ancho, conNombres] of [[1440, true], [1280, true], [1024, false], [768, false]] as const) {
+      const pagina = await abrir({ ancho, alto: 800 });
+      const lugares: number[][] = [];
+      // /agentes y /versiones no son pestañas en el celular; aquí sí, y la cápsula va en ellas y no en su madre.
+      for (const [ruta, nombre] of [["/memoria", "Memoria"], ["/agentes", "Agentes"], ["/versiones", "Versiones"]] as const) {
+        await ir(pagina, ruta);
+        const donde = `${ruta} a ${ancho}`;
+        const m = await pagina.evaluate(medir);
+        expect(await pagina.evaluate(acabado), `${donde}: el acabado no es el del celular`).toEqual(elCelular);
+        expect(m.barra!.y, donde).toBeLessThan(40);
+        cerca(m.barra!.alto, BARRA.alto, 0.05, `${donde}: el alto`);
+        cerca(m.barra!.x + m.barra!.ancho / 2, ancho / 2, 8, `${donde}: centrada`);
+        expect(m.barra!.x, donde).toBeGreaterThanOrEqual(10);
+        expect(m.sobraDeAncho, donde).toBeLessThanOrEqual(0);
+        expect(m.hayCopia, donde).toBe(false);
+        lugares.push([m.barra!.x, m.barra!.ancho]);
+        const p = await pagina.evaluate(pestanas);
+        expect(p.lista.map((x) => x.nombre), donde).toEqual(TODAS);
+        expect(p.lista.filter((x) => x.color === p.naranja).map((x) => x.nombre), `${donde}: la naranja`).toEqual([nombre]);
+        expect(p.capsulas, `${donde}: una sola cápsula`).toHaveLength(1);
+        const caja = p.lista.find((x) => x.nombre === nombre)!.caja;
+        cajaCerca(p.capsulas[0], { x: caja.x - 5, y: caja.y + 6, ancho: caja.ancho + 10, alto: caja.alto - 12 }, `la cápsula en ${donde}`, 0.3);
+        for (const x of p.lista) {
+          if (conNombres) expect(x.nombreALaVista.ancho, `${donde}: «${x.nombre}» no se lee`).toBeGreaterThan(20);
+          else expect(x.nombreALaVista.ancho, `${donde}: «${x.nombre}» se ve`).toBeLessThanOrEqual(1);
+          expect(Math.min(x.caja.ancho, x.caja.alto), `${donde}: «${x.nombre}» es muy chica`).toBeGreaterThanOrEqual(44);
+        }
+      }
+      for (const lugar of lugares) for (const k of [0, 1]) cerca(lugar[k], lugares[0][k], 0.6, `la barra a ${ancho} se mueve al cambiar de página`);
+    }
+  });
+
+  it("al bajar se achica como en el celular, y al subir vuelve", async () => {
     const pagina = await abrir({ ancho: 1280, alto: 800 });
     await ir(pagina, "/memoria");
-    const m = await pagina.evaluate(medir);
-    expect(m.posicion).not.toBe("fixed");
-    expect(m.transform).toBe("none");
-    expect(m.barra!.y).toBeLessThan(40);
-    expect(m.barra!.y + m.barra!.alto).toBeLessThan(110);
-    expect(m.marcaALaVista).toBe(true);
-    expect(m.hayCopia).toBe(false);
-    expect(m.sobraDeAncho).toBeLessThanOrEqual(0);
-    expect(m.documentoBaja, "en pantalla ancha baja el documento, como siempre").toBeGreaterThan(300);
-    const p = await pagina.evaluate(pestanas);
-    expect(p.lista.map((x) => x.nombre)).toEqual(["Inicio", "Chat", "Memoria", "Agentes", "Mejoras", "Matriz", "Versiones", "Ajustes"]);
-    expect(p.lista.filter((x) => x.marcada).map((x) => x.nombre)).toEqual(["Memoria"]);
-    expect(p.capsulas).toHaveLength(0);
-    for (const x of p.lista) {
-      expect(x.nombreALaVista.ancho, `«${x.nombre}» no se lee`).toBeGreaterThan(20);
-      expect(x.caja.y + x.caja.alto, `«${x.nombre}» se salió de la fila`).toBeLessThan(110);
+    const ancho = (await pagina.evaluate(medir)).barra!.ancho;
+    const llegaA = (meta: number) =>
+      pagina.waitForFunction((x) => Math.abs((globalThis as any).document.querySelector("nav").getBoundingClientRect().width - x) < 0.5, meta, { timeout: 8000 });
+    await pagina.mouse.move(640, 500);
+    for (let i = 0; i < 6; i++) await pagina.mouse.wheel(0, 90);
+    await llegaA(ancho * CHICA);
+    for (let i = 0; i < 3; i++) await pagina.mouse.wheel(0, -90);
+    await llegaA(ancho);
+  });
+
+  it("en el chat acostado o en tableta, la caja de escribir queda entera a la vista", async () => {
+    for (const [ancho, alto] of [[1280, 800], [768, 1024], [844, 390]] as const) {
+      const pagina = await abrir({ ancho, alto });
+      await ir(pagina, "/chat");
+      const abajo = await pagina.evaluate(() => (globalThis as any).document.querySelector("main textarea").getBoundingClientRect().bottom as number);
+      expect(abajo, `${ancho}×${alto}`).toBeLessThanOrEqual(alto);
     }
-    // Al bajar, la barra no cambia de tamaño.
-    const ancho = m.barra!.ancho;
-    await pagina.mouse.wheel(0, 600);
-    await pagina.waitForFunction(yaBajo, { quien: "documento" as const, minimo: 300 });
-    const abajo = await pagina.evaluate(medir);
-    expect(abajo.barra!.ancho).toBe(ancho);
-    expect(abajo.transform).toBe("none");
   });
 });
 

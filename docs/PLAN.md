@@ -663,3 +663,5 @@ pantallas, los límites de las lecciones bien dichos y el aviso de lista vieja d
 
 Entrar con Google: encendido en vivo el 2026-12-24 (77a2214). La clave queda como entrada de emergencia. Falta: que la persona dueña confirme
 su primera entrada e invite a los demás desde Ajustes.
+
+Barra de pantalla ancha igual a la del celular, y la cuenta declarada con Google nace aunque ya haya otro dueño (2026-12-24).

@@ -328,3 +328,17 @@ export function transicionTerminada() {
   const nota = window.__transicion;
   return nota && (nota.fin || nota.error || !nota.hay) ? (nota as { hay: boolean; lista: boolean; fin: boolean; error: string; piezas: Array<{ pieza: string; dura: number; desde: string }> }) : null;
 }
+
+/** El acabado de la barra: lo que tiene que ser igual en el celular y en pantalla ancha. */
+export function acabado() {
+  const nav = document.querySelector("nav");
+  const [barra, antes, filo] = [getComputedStyle(nav), getComputedStyle(nav, "::before"), getComputedStyle(nav, "::after")];
+  const capsula = [...document.querySelectorAll(".pastilla")].find((e: any) => e.getClientRects().length > 0);
+  return {
+    fondo: [barra.backgroundColor, antes.backgroundColor] as string[],
+    vidrio: [barra.backdropFilter, antes.backdropFilter] as string[],
+    filo: filo.boxShadow as string,
+    redondeo: barra.borderRadius as string,
+    capsula: getComputedStyle(capsula).backgroundColor as string,
+  };
+}

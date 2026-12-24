@@ -98,7 +98,6 @@ it("al cambiar de pestaña solo viaja la cápsula, y el toque se nota al instant
   const pagina = marco("Prueba", "/memoria", "<p>hola</p>");
   expect(pagina.match(/<i class="pastilla"><\/i>/g)).toHaveLength(1);
   expect(pagina).toContain('<a href="/memoria" aria-current="page"><i class="pastilla"></i><svg');
-  expect(ESTILOS).toContain("\n.reflejo,.pastilla{display:none}");
   // Duodécima vuelta: NADA más entra en la transición. Con la página (root) y la barra dentro, la página nueva tardaba más
   // del doble en dibujarse y la barra, que en ese rato es una foto, se tragaba los toques.
   expect(ESTILOS).toContain("\n:root{view-transition-name:none}");
@@ -120,7 +119,7 @@ it("una pantalla que no es pestaña del celular marca a su pestaña madre, y la 
     // En pantalla ancha sigue marcada la suya: ahí sí está a la vista.
     const enLaBarraAncha = ["/agentes", "/matriz", "/versiones"].includes(ruta);
     expect(pagina.match(/aria-current="page"/g) ?? [], ruta).toHaveLength(enLaBarraAncha ? 1 : 0);
-    if (enLaBarraAncha) expect(pagina, ruta).toContain(`<a href="${ruta}" aria-current="page"><svg`);
+    if (enLaBarraAncha) expect(pagina, ruta).toContain(`<a href="${ruta}" aria-current="page"><i class="pastilla ancha"></i><svg`);
     expect(["/", "/chat", "/memoria", "/mejoras", "/ajustes"]).toContain(madre);
   }
   // Con los enlaces vueltos botones (pantallas donde se escribe) la marca de la madre se conserva.
