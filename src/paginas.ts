@@ -321,22 +321,37 @@ function teEsperan(d: DatosDeInicio): string {
     .join("")}</ul>${lista.length > ESPERAN_A_LA_VISTA ? `<p><a href="/temas">Ver los demás →</a></p>` : ""}</section>`;
 }
 
+/** Lo que se ve de un negocio sin abrir nada: si responde y si su reporte está al día. Lo de quien programa va en `detalleTecnico`. */
 function lineaDeSalud(sistema: Sistema, salud: Salud | undefined, ahora: Date): string {
-  if (!sistema.salud_url) return `<p class="dato"><span class="punto gris" aria-hidden="true"></span> En línea: no se vigila. Falta su dirección de salud, en <a href="/sistemas">Sistemas</a></p>`;
-  if (!salud) return `<p class="dato"><span class="punto gris" aria-hidden="true"></span> En línea: todavía no se ha revisado</p>`;
-  const bien = salud.estado === "ok";
-  const partes = [bien ? "responde bien" : `no está bien (${h(salud.estado)})`];
-  if (salud.version) partes.push(`versión <code>${h(salud.version.slice(0, 8))}</code>`);
-  if (salud.base_al_dia) partes.push(`base al día: ${h(salud.base_al_dia)}`);
-  if (salud.humo) partes.push(`prueba de humo: ${h(salud.humo)}`);
-  return `<p class="dato"><span class="punto ${bien ? "verde" : "rojo"}" aria-hidden="true"></span> En línea: ${partes.join(" · ")} <span class="tenue">(${h(haceCuanto(salud.cuando, ahora))})</span></p>`;
+  if (!sistema.salud_url) return `<p class="dato"><span class="punto gris" aria-hidden="true"></span> No se sabe si está en línea. Se activa en <a href="/sistemas">Sistemas</a></p>`;
+  if (!salud) return `<p class="dato"><span class="punto gris" aria-hidden="true"></span> Todavía no se ha revisado si está en línea</p>`;
+  // Las mismas dos señales que avisan al teléfono (src/avisos.ts): una falla nunca se queda dentro del desplegable.
+  const aMedias = salud.base_al_dia === "false" || Boolean(salud.humo && salud.humo !== "ok");
+  const [punto, texto] = salud.estado !== "ok" ? ["rojo", "<strong>No está respondiendo bien</strong>"] : aMedias ? ["ambar", "<strong>Está en línea, pero su última actualización quedó a medias</strong>"] : ["verde", "En línea y responde bien"];
+  return `<p class="dato"><span class="punto ${punto}" aria-hidden="true"></span> ${texto} <span class="tenue">(${h(haceCuanto(salud.cuando, ahora))})</span></p>`;
 }
 
 function lineaDeFicha(ficha: UltimaFicha | undefined, ahora: Date): string {
   if (!ficha) return `<p class="dato"><span class="punto gris" aria-hidden="true"></span> Todavía no ha mandado su reporte</p>`;
   const vieja = diasDesde(ficha.recibida, ahora) > DIAS_FICHA_VIEJA;
-  const rama = ficha.rama ? ` de <code>${h(ficha.rama)}</code>` : "";
-  return `<p class="dato"><span class="punto ${vieja ? "ambar" : "verde"}" aria-hidden="true"></span> Mandó su reporte ${h(haceCuanto(ficha.recibida, ahora))}${vieja ? " <strong>(está viejo)</strong>" : ""} <span class="tenue">(commit <code>${h(ficha.commit_sha.slice(0, 8) || "desconocido")}</code>${rama})</span></p>`;
+  return `<p class="dato"><span class="punto ${vieja ? "ambar" : "verde"}" aria-hidden="true"></span> Mandó su reporte ${h(haceCuanto(ficha.recibida, ahora))}${vieja ? " <strong>(está viejo)</strong>" : ""}</p>`;
+}
+
+/** Lo que solo le sirve a quien programa, guardado en un desplegable: no se pierde nada, pero no estorba. */
+function detalleTecnico(ficha: UltimaFicha | undefined, salud: Salud | undefined): string {
+  const filas: string[] = [];
+  if (salud) {
+    if (salud.estado !== "ok") filas.push(`Lo que contestó: ${h(salud.estado)}`);
+    if (salud.version) filas.push(`Versión en vivo: <code>${h(salud.version.slice(0, 8))}</code>`);
+    if (salud.base_al_dia) filas.push(`Base al día: ${h(salud.base_al_dia)}`);
+    if (salud.humo) filas.push(`Prueba de arranque: ${h(salud.humo)}`);
+  }
+  if (ficha) {
+    filas.push(`Último reporte: commit <code>${h(ficha.commit_sha.slice(0, 8) || "desconocido")}</code>${ficha.rama ? ` de <code>${h(ficha.rama)}</code>` : ""}`);
+    filas.push(`${ficha.n_modulos} módulos · ${ficha.n_herramientas} herramientas · ${ficha.n_pruebas} archivos de prueba`);
+    if (ficha.quitados) filas.push(`El limpiador quitó ${ficha.quitados} datos con forma de teléfono, correo, monto o llave.`);
+  }
+  return filas.length ? `<details class="leyenda"><summary>Detalle técnico</summary><ul>${filas.map((f) => `<li>${f}</li>`).join("")}</ul></details>` : "";
 }
 
 function bloqueDeResumen(sistema: string, tipo: Tipo, nombre: string, resumen: Resumen | undefined): string {
@@ -348,8 +363,8 @@ function bloqueDeResumen(sistema: string, tipo: Tipo, nombre: string, resumen: R
   const tiene = resumen.total - resumen.porEstado.falta - resumen.porEstado.no_aplica;
   return `<div class="resumen">
 <h3>${h(nombre)}: tiene ${tiene} de ${resumen.total}</h3>
-<p class="paridad"><b>${resumen.paridad}%</b> <span class="tenue">a la par: lo tiene, y no va atrás ni distinto de los demás</span></p>
-<progress max="100" value="${resumen.paridad}" aria-label="A la par, ${resumen.paridad} por ciento"></progress>
+<p class="paridad"><b>${resumen.paridad}%</b> <span class="tenue">al día con los demás negocios</span></p>
+<progress max="100" value="${resumen.paridad}" aria-label="Al día con los demás negocios, ${resumen.paridad} por ciento"></progress>
 <p class="cuentas">${(["igual", "unica", "atrasada", "distinta", "falta", "no_aplica"] as Estado[]).map(enlace).join("")}</p>
 </div>`;
 }
@@ -361,32 +376,33 @@ export function paginaInicio(d: DatosDeInicio): string {
   const tarjetas = d.sistemas
     .map((s) => {
       const ficha = d.fichas.find((f) => f.sistema === s.id);
-      const cifras = ficha
-        ? `<p class="cifras"><span><strong>${ficha.n_modulos}</strong> módulos</span><span><strong>${ficha.n_herramientas}</strong> herramientas</span><span><strong>${ficha.n_pruebas}</strong> archivos de prueba</span></p>`
-        : "";
-      const quitados = ficha && ficha.quitados ? `<p class="tenue">El limpiador quitó ${ficha.quitados} datos con forma de teléfono, correo, monto o llave.</p>` : "";
+      const salud = d.salud.find((x) => x.sistema === s.id);
       return `<section class="tarjeta">
 <h2>${h(s.nombre)}</h2>
-${lineaDeSalud(s, d.salud.find((x) => x.sistema === s.id), d.ahora)}
+${lineaDeSalud(s, salud, d.ahora)}
 ${lineaDeFicha(ficha, d.ahora)}
-${cifras}
 ${TIPOS.map(([tipo, nombre]) => bloqueDeResumen(s.id, tipo, nombre, d.resumenes[tipo]?.[s.id])).join("")}
-${quitados}
+${detalleTecnico(ficha, salud)}
 </section>`;
     })
     .join("\n");
   return marco(
     "Inicio",
     "/",
-    `<h1>¿Están todos bien y a la par?</h1>
-<p class="entrada">Primero, lo que te toca a ti. Después, una tarjeta por negocio: si está en línea y cuánto se parece a los demás.</p>
+    `<h1>¿Cómo va todo?</h1>
+<p class="entrada">Arriba, lo que te toca a ti. Abajo, cómo va cada negocio.</p>
 ${d.propuestas?.length ? tarjetaDePropuesta({ propuestas: d.propuestas, sistemas: d.sistemas, agentes: d.agentes ?? [], esDueno: !!d.esDueno, ahora: d.ahora }) : ""}
 ${teEsperan(d)}
-${d.asistencia ? quienVino(d.asistencia, d.ahora) : ""}
-${d.chat ? `<a class="tarjeta franja" href="/chat"><span><strong>${d.chat.vivos}</strong> temas vivos en el chat</span><span class="${d.chat.urgentes ? "alerta" : ""}"><strong>${d.chat.urgentes}</strong> ${d.chat.urgentes === 1 ? "urgente" : "urgentes"}</span><span><strong>${d.chat.por_comprobar}</strong> por comprobar</span><span class="ir">Abrir el chat →</span></a>` : ""}
+${d.chat ? `<a class="tarjeta franja" href="/chat"><span><strong>${d.chat.vivos}</strong> temas abiertos en el chat</span><span class="${d.chat.urgentes ? "alerta" : ""}"><strong>${d.chat.urgentes}</strong> ${d.chat.urgentes === 1 ? "urgente" : "urgentes"}</span><span><strong>${d.chat.por_comprobar}</strong> por comprobar</span><span class="ir">Abrir el chat →</span></a>` : ""}
 <div class="rejilla">${tarjetas}</div>
-<p><a href="/historial">Historial: quién tocó qué, y cuándo →</a> · <a href="/versiones">Qué hay en vivo y qué espera</a> · <a href="/matriz">Matriz</a> · <a href="/diferencias">Diferencias</a></p>
-<p><a href="/sistemas">Sumar o administrar sistemas →</a></p>
+${d.asistencia ? quienVino(d.asistencia, d.ahora) : ""}
+<section class="tarjeta"><h2>Ver más</h2><ul class="ver-mas">
+<li><a href="/historial">Qué se ha hecho en cada negocio</a></li>
+<li><a href="/versiones">Qué está funcionando y qué espera</a></li>
+<li><a href="/matriz">Qué tiene cada negocio</a></li>
+<li><a href="/diferencias">Comparar dos negocios</a></li>
+<li><a href="/sistemas">Sumar o administrar negocios</a></li>
+</ul></section>
 ${leyenda()}
 ${palabras()}`,
   );

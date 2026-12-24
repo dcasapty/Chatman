@@ -638,3 +638,7 @@ sala fija por sistema y otra de la plataforma. La fase 1 es Chatman en el celula
 
 Lo que eso pide al código, por orden: salas de verdad en el panel, una pantalla «Cómo vamos» con gráficas sencillas, y
 una vista por agente de lo que le toca en la semana (etapas 3 y 4 de `docs/PLAN_SINERGIA.md`).
+
+**Limpieza de las pantallas (JUANCITO ADS).** Una pantalla por cambio, con su captura y el «sí» del dueño. Construida y sin
+desplegar: Inicio (los negocios antes que los agentes, lo técnico plegado, los enlaces en una lista). Siguen, por orden:
+Mejoras, Memoria, Ajustes, Matriz y Diferencias (la tabla no cabe en 390).

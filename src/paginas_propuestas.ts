@@ -49,11 +49,11 @@ export function quienVino(asistencia: readonly Asistencia[], ahora: Date): strin
         ? `<span class="alerta">Falta desde hace ${a.falta} días</span>`
         : a.hoy
           ? `<span class="bien">Vino hoy${a.vecesHoy > 1 ? ` (${a.vecesHoy} veces)` : ""}</span>`
-          : `<span class="tenue">${a.ultima ? `Última vez ${haceCuanto(a.ultima, ahora)}` : "Todavía no ha pedido su turno"}</span>`;
-      return `<li>${avatar(a.agente.nombre, a.agente)}<p><strong class="quien">${h(a.agente.nombre)}</strong><br>${estado}${a.ritmo ? "" : ` <span class="tenue">· no se le espera</span>`}</p></li>`;
+          : `<span class="tenue">${a.ultima ? `Última vez ${haceCuanto(a.ultima, ahora)}` : "Todavía no ha venido"}</span>`;
+      return `<li>${avatar(a.agente.nombre, a.agente)}<p><strong class="quien">${h(a.agente.nombre)}</strong><br>${estado}${a.ritmo ? "" : ` <span class="tenue">· sin horario fijo</span>`}</p></li>`;
     })
     .join("")}</ul>
-<p class="tenue">Un agente «viene» cuando pide su turno. Para que venga solo hay que programarle una tarea y decir aquí cada cuánto se le espera: <a href="/agentes">Agentes</a>.</p>
+<p class="tenue">Cada cuánto debe venir cada uno se pone en <a href="/agentes">Agentes</a>.</p>
 </section>`;
 }
 

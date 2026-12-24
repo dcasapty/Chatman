@@ -409,3 +409,11 @@ El envío que solo tocaba documentos salió en rojo: con el motor de Safari, «l
 barra al 87 %, o sea a mitad de su cambio de tamaño. Con la barra quieta la copia calza al píxel; mientras cambia (dos
 décimas de segundo), en una máquina lenta la barra y la copia se miden en instantes que no coinciden, aunque se congele
 el movimiento. La prueba ahora exige 1 px con la barra quieta y admite 2,5 px solo mientras cambia de tamaño.
+
+## Limpiar Inicio sin esconder una falla (2026-12-24)
+
+Fase 1, limpieza en el celular. Lo que solo le sirve a quien programa (commit, versión, archivos de prueba) pasó a un
+desplegable, «Detalle técnico». **La trampa:** ahí adentro iban también `base_al_dia` y `humo`, que son fallas: un sistema
+puede contestar «ok» y tener la base sin actualizar. Quedan a la vista en palabras sencillas («su última actualización
+quedó a medias»), con las mismas dos señales que usa `src/avisos.ts`. Antes de plegar un dato, preguntar si alguna vez
+trae una mala noticia.
