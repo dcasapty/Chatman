@@ -59,10 +59,10 @@ async function escenario() {
   const entrada = await atender(new Request(`${BASE}/entrar`, { method: "POST", headers: { Origin: BASE, "Content-Type": "application/x-www-form-urlencoded" }, body: `clave=${CLAVE}` }), deps);
   const galleta = entrada.headers.getSetCookie().map((g) => g.split(";")[0]).join("; ");
   /** Mira una pantalla como el teléfono. Devuelve lo que esperó a la base y la página que llegó. */
-  const mirar = async (ruta: string, extra: Record<string, string> = {}) => {
+  const mirar = async (ruta: string, extra: Record<string, string> = {}, donde = deps) => {
     let pagina = "";
     const espero = await viajes(async () => {
-      const r = await atender(new Request(BASE + ruta, { headers: { ...TELEFONO, ...extra, Cookie: [galleta, extra.Cookie].filter(Boolean).join("; ") } }), deps);
+      const r = await atender(new Request(BASE + ruta, { headers: { ...TELEFONO, ...extra, Cookie: [galleta, extra.Cookie].filter(Boolean).join("; ") } }), donde);
       expect(r.status, ruta).toBe(200);
       pagina = await r.text();
     });
@@ -84,7 +84,9 @@ async function escenario() {
     const alVolver = await mirar(vuelta, recien ? { Cookie: recien } : {});
     return { alEnviar, alVolver: alVolver.espero, recien, pagina: alVolver.pagina };
   };
-  return { deps, otroProceso, ana, beto, usar, ver, mirar, decir, viajes };
+  /** Un proceso recién despierto sobre la misma base: no recuerda nada. */
+  const procesoNuevo = () => depsDePrueba({ ahora: () => new Date(reloj.t) }, cruda);
+  return { deps, otroProceso, procesoNuevo, ana, beto, usar, ver, mirar, decir, viajes };
 }
 
 const PANTALLAS = ["/", "/chat", "/memoria", "/mejoras", "/ajustes", "/chat/hilo?id=1", "/temas", "/versiones", "/historial", "/agentes", "/propuestas", "/matriz", "/diferencias", "/sistemas", "/control", "/avisos", "/incidentes"];
@@ -157,9 +159,39 @@ describe("el panel", () => {
     expect(recargada.espero).toBeLessThanOrEqual(1);
   });
 
-  it("la primera vez (el programa recién despierto) no pasa de lo que costaba antes", async () => {
+  it("la primera vez de todas (nadie guardó aún la pantalla) cuesta lo de antes y un viaje más", async () => {
     const { ver } = await escenario();
-    for (const ruta of ["/", "/chat", "/memoria", "/mejoras", "/ajustes"]) expect(await ver(ruta), ruta).toBeLessThanOrEqual(3);
+    for (const ruta of ["/", "/chat", "/memoria", "/mejoras", "/ajustes"]) expect(await ver(ruta), ruta).toBeLessThanOrEqual(4);
+  });
+
+  it("un proceso recién despierto (lo normal en vivo) espera UN viaje: arma la pantalla con su instantánea", async () => {
+    const { ver, mirar, procesoNuevo } = await escenario();
+    const pantallas = ["/", "/chat", "/memoria", "/mejoras", "/ajustes", "/historial", "/chat/hilo?id=1"];
+    for (const ruta of pantallas) await ver(ruta);
+    for (const ruta of pantallas) {
+      const vista = await mirar(ruta, {}, procesoNuevo());
+      expect(vista.espero, ruta).toBe(1);
+      expect(vista.pagina, ruta).not.toContain("Hay novedades");
+    }
+  });
+
+  it("un proceso recién despierto nunca muestra lo viejo de su instantánea: lo que cambió lo lee de la base", async () => {
+    const { ver, mirar, usar, beto, procesoNuevo } = await escenario();
+    await ver("/chat");
+    await ver("/chat");
+    await usar(beto.llave, "decir", { texto: "Mensaje posterior a la instantánea." });
+    const vista = await mirar("/chat", {}, procesoNuevo());
+    expect(vista.pagina).toContain("Mensaje posterior a la instantánea.");
+    expect(vista.espero).toBeLessThanOrEqual(3);
+  });
+
+  it("cada página lleva su faro, y el faro se contesta sin ir a la base", async () => {
+    const { mirar, viajes, deps } = await escenario();
+    const { pagina } = await mirar("/");
+    expect(pagina).toMatch(/<img class="visto" src="\/__visto\?n=\d+&amp;r=%2F" alt="" width="1" height="1" loading="lazy" decoding="async"><\/body>/);
+    let estado = 0;
+    expect(await viajes(async () => void (estado = (await atender(new Request(`${BASE}/__visto?n=1&r=%2F`), deps)).status))).toBe(0);
+    expect(estado).toBe(200);
   });
 
   it("escribir en el chat: tres viajes para enviar, y al volver se ve lo enviado, leído de la base", async () => {

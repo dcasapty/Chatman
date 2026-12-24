@@ -409,3 +409,24 @@ El envío que solo tocaba documentos salió en rojo: con el motor de Safari, «l
 barra al 87 %, o sea a mitad de su cambio de tamaño. Con la barra quieta la copia calza al píxel; mientras cambia (dos
 décimas de segundo), en una máquina lenta la barra y la copia se miden en instantes que no coinciden, aunque se congele
 el movimiento. La prueba ahora exige 1 px con la barra quieta y admite 2,5 px solo mientras cambia de tamaño.
+
+## «Sigue lento», otra vez: lo que dijeron las medidas de verdad (2026-12-24)
+
+Con `medidas_de_velocidad` ya en vivo se leyó el uso real del dueño (entra por el centro de datos de Panamá):
+
+- **Casi todas sus visitas caían en un proceso recién despierto** (0 cosas recordadas): Inicio 3 de 3, Memoria 3 de 3.
+  Cloudflare reparte las visitas entre varios procesos y los apaga cuando no hay tráfico; con una sola persona en ese
+  centro, casi nunca le toca el mismo. Recordar en la memoria del proceso (y «responder de memoria») casi no le servía:
+  solo 3 de sus 23 visitas salieron de memoria. En las pruebas locales hay un solo proceso, y por eso no se vio.
+- **El servidor tardaba 100 a 285 ms** por pantalla (3 o más viajes seguidos). Los agentes entran por Virginia y cada
+  llamada suya promedia 400 ms y 5 viajes: la base está al otro lado del país.
+- **Arreglo: la instantánea** (`traer` y `despues` en `src/base_rapida.ts`, tabla `guiones`). Después de responder se
+  guarda en la base lo que la pantalla leyó, con sus respuestas y sus sellos. Un proceso recién despierto la trae en su
+  primer viaje, junto con los sellos de hoy: lo que conserva el mismo sello vale tal cual y solo se lee lo que cambió.
+  Recién despierto pasa de 3 o más viajes a 1 (2 si algo cambió). Una pantalla que nadie guardó paga un viaje de más, una
+  vez. Las llamadas de los agentes no usan instantánea (no se guardan: buscarla sería un viaje perdido).
+- **Lo que el servidor no ve: el teléfono.** Cada página lleva al final un «faro»: una imagen invisible con
+  `loading="lazy"`, que el navegador pide cuando ya acomodó la página. Su dirección lleva la hora en que salió la página:
+  la diferencia (medida «VISTO», modo «teléfono») es red más el trabajo del teléfono. Sin JavaScript.
+- **También se mide dónde corre el programa** («PTY>SJC» sería entrar por Panamá y correr en la costa oeste).
+- **Lección:** tres veces se arregló «lo lento» sin mirar una visita real del dueño. La medida en vivo va primero.

@@ -285,8 +285,9 @@ describe("se adelanta y acompaña", () => {
     a.db.visita();
     a.db.repetir("GET /otra");
     await leer(a.db, "dos");
-    expect(a.viajes).toHaveLength(1);
-    expect(a.viajes[0].map((x) => x.sql)).toHaveLength(1);
+    // Un viaje busca si hay una instantánea guardada de esa pantalla (no la hay) y otro lee lo que pidió: nada de la otra.
+    expect(a.viajes.map((v) => v[0].motivo)).toEqual(["instantánea", "nueva"]);
+    expect(a.viajes[1].map((x) => x.sql)).toHaveLength(1);
   });
 
   it("al escribir, lo que la pantalla leyó de esa tabla la vez anterior vuelve fresco en el mismo viaje", async () => {
@@ -353,7 +354,7 @@ describe("se adelanta y acompaña", () => {
 });
 
 describe("responde de memoria y lo comprueba después", () => {
-  const sinLoDeAlLado = (viajes: Array<Array<{ motivo: string }>>) => viajes.filter((v) => !v.every((x) => x.motivo === "comprobación" || x.motivo === "después de responder"));
+  const sinLoDeAlLado = <T extends { motivo: string }>(viajes: T[][]): T[][] => viajes.filter((v) => !v.every((x) => x.motivo === "comprobación" || x.motivo === "después de responder"));
 
   it("un proceso que todavía no vio la base no se fía de nada", async () => {
     const { capa } = escenario();
@@ -475,5 +476,45 @@ describe("responde de memoria y lo comprueba después", () => {
     // Ni se cayó, ni corrió lo que no era una lectura.
     expect(await leerDespues(a.db, "uno")).toBe("1");
   });
-});
 
+  it("un proceso recién despierto arma la pantalla con su instantánea: un viaje, y solo vuelve a leer lo que cambió", async () => {
+    const { capa } = escenario();
+    const a = capa();
+    await poner(a.db, "uno", "1");
+    const pantalla = async (c: ReturnType<typeof capa>) => {
+      c.db.visita();
+      c.db.repetir("GET /ejemplo 7");
+      // Lecturas seguidas, una detrás de otra, como en una pantalla de verdad: sin ayuda serían tres viajes.
+      const uno = (await leer(c.db, "uno"))?.valor;
+      const cuantos = (await c.db.prepare("SELECT COUNT(*) AS n FROM ajustes").first<{ n: number }>())?.n;
+      const apagados = (await c.db.prepare("SELECT COUNT(*) AS n FROM avisos_apagados").first<{ n: number }>())?.n;
+      await c.db.despues("7", []);
+      return [uno, cuantos, apagados];
+    };
+    expect(await pantalla(a)).toEqual(["1", 1, 0]);
+    // Otro proceso, sin nada en memoria.
+    const b = capa();
+    expect(await pantalla(b)).toEqual(["1", 1, 0]);
+    expect(sinLoDeAlLado(b.viajes).map((v) => v[0].motivo)).toEqual(["instantánea"]);
+    // Alguien cambia una tabla: el siguiente proceso recién despierto usa lo que sigue valiendo y lee lo demás.
+    await poner(a.db, "dos", "2");
+    const c = capa();
+    expect(await pantalla(c)).toEqual(["1", 2, 0]);
+    const viajes = sinLoDeAlLado(c.viajes);
+    expect(viajes.map((v) => v[0].motivo)).toEqual(["instantánea", "nueva"]);
+    // Lo de la tabla que no cambió (avisos_apagados) no se volvió a pedir.
+    expect(viajes[1].some((x) => x.sql.includes("avisos_apagados"))).toBe(false);
+  });
+
+  it("una instantánea guardada con un sello que ya no es el de hoy no se usa", async () => {
+    const { capa, cruda } = escenario();
+    const a = capa();
+    await poner(a.db, "uno", "de verdad");
+    const paso = { sql: "SELECT valor FROM ajustes WHERE clave = ?", valores: ["uno"], sellos: [["*", ""], ["ajustes", "un-sello-viejo"]], filas: [{ valor: "guardado viejo" }] };
+    await cruda.prepare("INSERT INTO guiones (clave, grupo, pasos) VALUES ('GET /ejemplo 7', '7', ?)").bind(JSON.stringify([paso, { ...paso, sellos: [["ajustes", "x"]] }, { ...paso, sellos: "mal" }])).run();
+    const b = capa();
+    b.db.visita();
+    b.db.repetir("GET /ejemplo 7");
+    expect((await leer(b.db, "uno"))?.valor).toBe("de verdad");
+  });
+});

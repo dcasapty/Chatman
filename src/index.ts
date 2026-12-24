@@ -162,13 +162,24 @@ let ultimaGuardada = 0;
 const SIN_MEDIR = /^\/(estilos\.css|icono\.svg|robots\.txt|manifiesto\.webmanifest|__salud)$/;
 
 function medir(peticion: Request, env: Env, ctx: ExecutionContext, m: Pick<MedidaDeVelocidad, "ms" | "viajes" | "recordadas" | "modo">): void {
-  const ruta = new URL(peticion.url).pathname;
+  const url = new URL(peticion.url);
+  const ruta = url.pathname;
   if (SIN_MEDIR.test(ruta)) return;
+  let que = `${peticion.method} ${ruta.replace(/\d+/g, "N")}`;
+  if (ruta === "/__visto") {
+    // El faro de una página: cuánto pasó desde que salió de aquí hasta que el teléfono la tuvo acomodada.
+    const salio = Number(url.searchParams.get("n"));
+    const pagina = url.searchParams.get("r") ?? "";
+    const tardo = Date.now() - salio;
+    if (!Number.isFinite(salio) || tardo < 0 || tardo > 60000 || !/^\/[\w/.-]{0,60}$/.test(pagina) || MEDIDAS.length > 200) return;
+    que = `VISTO ${pagina.replace(/\d+/g, "N")}`;
+    m = { ...m, ms: tardo, viajes: 0, modo: "teléfono" };
+  }
   averiguarDondeCorre(ctx);
   // Por dónde entró la visita y, si es otro sitio, dónde corrió el programa: «PTY>SJC» es entrar por uno y correr en otro.
   const entro = String((peticion as Request & { cf?: { colo?: unknown } }).cf?.colo ?? "");
   const lugar = correEn && correEn !== entro ? `${entro}>${correEn}` : entro;
-  MEDIDAS.push({ ...m, cuando: new Date().toISOString(), que: `${peticion.method} ${ruta.replace(/\d+/g, "N")}`, lugar });
+  MEDIDAS.push({ ...m, cuando: new Date().toISOString(), que, lugar });
   if (MEDIDAS.length < 8 && Date.now() - ultimaGuardada < 20000) return;
   ultimaGuardada = Date.now();
   const tanda = MEDIDAS.splice(0);

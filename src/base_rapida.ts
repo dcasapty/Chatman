@@ -20,8 +20,10 @@
  *    sin esperar a la base, con los últimos sellos que este proceso conoce, y a la vez sale un viaje corto que trae los
  *    sellos frescos. `comprobar()` dice después si algo de lo servido ya había cambiado; quien responde lo usa para
  *    corregir la página que ya mandó (src/handler.ts). Lo viejo dura, como mucho, lo que tarda ese viaje.
- * 7. GUARDA los guiones de las pantallas principales en la base (`despues`): un proceso recién despierto los trae y
- *    deja listas todas esas pantallas en segundo plano, después de responder la primera.
+ * 7. GUARDA una INSTANTÁNEA de cada pantalla en la base (`despues`): qué leyó y qué le contestaron, con sus sellos. En
+ *    vivo casi cada visita de una persona cae en un proceso recién despierto, que no recuerda nada. Ese proceso trae la
+ *    instantánea de la pantalla en su primer viaje, junto con los sellos: lo que siga con el mismo sello vale tal cual,
+ *    y solo se vuelve a leer lo que cambió. Una pantalla recién despierta pasa de tres o más viajes seguidos a uno.
  *
  * No depende de Cloudflare: recibe una base con la forma de D1 y se prueba con `node:sqlite`.
  *
@@ -42,7 +44,7 @@ export interface Despensa {
   sellos: Map<string, string> | null;
   /** Tras encontrar algo viejo, un rato sin responder de memoria: la página que se corrige sola llega exacta. */
   estrictoHasta: number;
-  /** De qué personas ya se trajeron los guiones guardados, y cómo está guardado cada uno. */
+  /** De qué pantallas ya se buscó la instantánea guardada en este proceso, y la firma de lo último guardado de cada una. */
   cargados: Set<string>;
   guardados: Map<string, string>;
 }
@@ -50,6 +52,12 @@ export interface Despensa {
 interface Paso {
   sql: string;
   valores: unknown[];
+}
+
+/** Un paso guardado en la base: además de la lectura, lo que contestó y con qué sellos. */
+interface PasoGuardado extends Paso {
+  sellos?: Array<[string, string]>;
+  filas?: unknown[];
 }
 
 interface Entrada {
@@ -86,9 +94,11 @@ export const MAX_POR_LOTE = 40;
 const TODO = "*";
 
 const LEER_MARCAS = "SELECT tabla, n FROM marcas LIMIT 1000";
-const LEER_GUIONES = "SELECT clave, pasos FROM guiones WHERE grupo = ? LIMIT 20";
+const LEER_INSTANTANEAS = "SELECT clave, pasos FROM guiones WHERE clave IN (?, ?, ?, ?, ?, ?) LIMIT 6";
+/** Una instantánea más grande que esto se guarda sin las respuestas (solo qué leer). */
+const MAX_LETRAS_DE_INSTANTANEA = 300000;
+const MAX_LETRAS_DE_CLAVE = 90;
 const GUARDAR_GUION = "INSERT INTO guiones (clave, grupo, pasos) VALUES (?, ?, ?) ON CONFLICT (clave) DO UPDATE SET grupo = excluded.grupo, pasos = excluded.pasos";
-const MAX_LETRAS_DE_GUION = 200000;
 /** Tras encontrar algo viejo, cuánto se deja de responder de memoria. */
 const PAUSA_TRAS_LO_VIEJO_MS = 3000;
 const SUBIR_MARCA = "INSERT INTO marcas (tabla, n) VALUES (?, ?) ON CONFLICT (tabla) DO UPDATE SET n = excluded.n";
@@ -221,6 +231,9 @@ class Capa {
   private verificacion: Promise<boolean> | null = null;
   escribio = false;
   deMemoria = false;
+  /** La pantalla de esta visita, y el viaje que trae su instantánea (mientras dura, las lecturas esperan). */
+  private clave = "";
+  private hidratando: Promise<void> | null = null;
   /** Ya se respondió: lo que viaje desde aquí no frena a nadie (para quien cuenta los viajes). */
   private yaRespondio = false;
 
@@ -247,6 +260,8 @@ class Capa {
     this.escribio = false;
     this.deMemoria = false;
     this.yaRespondio = false;
+    this.clave = "";
+    this.hidratando = null;
     const d = this.despensa;
     if (fiarse && d.sellos && this.reloj() >= d.estrictoHasta) {
       this.sellos = new Map(d.sellos);
@@ -290,26 +305,12 @@ class Capa {
   async despues(grupo: string, claves: string[]): Promise<void> {
     this.yaRespondio = true;
     await this.verificacion?.catch(() => false);
+    await this.hidratando?.catch(() => undefined);
     const d = this.despensa;
-    if (!d.cargados.has(grupo)) {
-      d.cargados.add(grupo);
-      try {
-        this.avisar([{ sql: LEER_GUIONES, motivo: "guiones guardados" }]);
-        const r = await this.db.prepare(LEER_GUIONES).bind(grupo).all();
-        for (const f of (r.results ?? []) as Array<{ clave: string; pasos: string }>) {
-          d.guardados.set(f.clave, f.pasos);
-          if (d.guiones.has(f.clave)) continue;
-          try {
-            const pasos = JSON.parse(f.pasos) as Paso[];
-            if (Array.isArray(pasos)) d.guiones.set(f.clave, pasos.filter((x) => typeof x?.sql === "string" && Array.isArray(x.valores)).slice(0, MAX_PASOS));
-          } catch {
-            // Un guion ilegible no se usa: la pantalla lo vuelve a apuntar.
-          }
-        }
-      } catch {
-        d.cargados.delete(grupo);
-      }
-    }
+    // Las otras pantallas del menú que este proceso aún no conoce: se traen sus instantáneas, de una vez.
+    const sinConocer = claves.filter((c) => !d.cargados.has(c) && !d.guiones.get(c)?.length);
+    if (sinConocer.length) await this.traer(sinConocer);
+    // Y lo que les falte o haya cambiado se lee ahora: el siguiente toque ya no espera.
     const lecturas: Promise<unknown>[] = [];
     const vistas = new Set<string>();
     for (const clave of claves) {
@@ -322,16 +323,25 @@ class Capa {
       }
     }
     await Promise.all(lecturas);
+    // La instantánea de la pantalla de esta visita y de las del menú, si cambió algo desde la última guardada.
     const cambios: Sentencia[] = [];
-    for (const clave of claves) {
+    for (const clave of new Set([this.clave, ...claves])) {
       const guion = d.guiones.get(clave);
-      if (!guion?.length) continue;
-      const texto = JSON.stringify(guion);
-      if (texto.length > MAX_LETRAS_DE_GUION || d.guardados.get(clave) === texto) continue;
-      d.guardados.set(clave, texto);
+      if (!clave.startsWith("GET ") || clave.length > MAX_LETRAS_DE_CLAVE || !guion?.length) continue;
+      const pasos: PasoGuardado[] = guion.map((paso) => {
+        const e = d.entradas.get(`${paso.sql}\u0000${JSON.stringify(paso.valores)}`);
+        return e && !this.porQueNo(e) ? { sql: paso.sql, valores: paso.valores, sellos: e.sellos, filas: e.filas } : { sql: paso.sql, valores: paso.valores };
+      });
+      const firma = JSON.stringify(pasos.map((x) => [x.sql, x.valores, x.sellos ?? null]));
+      if (d.guardados.get(clave) === firma) continue;
+      let texto = JSON.stringify(pasos);
+      if (texto.length > MAX_LETRAS_DE_INSTANTANEA) texto = JSON.stringify(guion);
+      if (texto.length > MAX_LETRAS_DE_INSTANTANEA) continue;
+      d.guardados.set(clave, firma);
       cambios.push(new Sentencia(this, GUARDAR_GUION, [clave, grupo, texto]));
     }
-    if (cambios.length) await this.escribir(cambios).catch(() => undefined);
+    // De a una: una instantánea grande no hace fallar a las demás.
+    for (const cambio of cambios) await this.escribir([cambio]).catch(() => undefined);
   }
 
   /**
@@ -346,9 +356,23 @@ class Capa {
     this.apuntadas.clear();
     this.previo = previo ?? [];
     d.guiones.set(clave, this.guion);
+    this.clave = clave;
     for (const k of d.guiones.keys()) {
       if (d.guiones.size <= MAX_GUIONES) break;
       d.guiones.delete(k);
+    }
+    // Este proceso no conoce la pantalla: antes de leer nada, se trae su instantánea (un viaje, con los sellos).
+    if (!previo?.length && clave.startsWith("GET ") && clave.length <= MAX_LETRAS_DE_CLAVE && !d.cargados.has(clave)) {
+      const tarea = this.traer([clave]).then((pasos) => {
+        if (this.hidratando === tarea) this.hidratando = null;
+        this.previo = pasos.get(clave) ?? [];
+        for (const paso of this.previo) {
+          const a = analizar(paso.sql);
+          if (a.lee && a.recordable) void this.leer(new Sentencia(this, paso.sql, paso.valores), a, true).catch(() => undefined);
+        }
+      });
+      this.hidratando = tarea;
+      return;
     }
     for (const paso of previo ?? []) {
       const a = analizar(paso.sql);
@@ -365,7 +389,59 @@ class Capa {
     return "";
   }
 
+  /**
+   * Trae de la base las instantáneas de unas pantallas (hasta seis) junto con los sellos, y deja en memoria lo que siga
+   * valiendo. Devuelve qué leía cada pantalla. No falla: sin instantánea, la pantalla lee como siempre.
+   */
+  private async traer(claves: string[]): Promise<Map<string, Paso[]>> {
+    const d = this.despensa;
+    const pasosDe = new Map<string, Paso[]>();
+    const pedir = claves.filter((c) => c.length <= MAX_LETRAS_DE_CLAVE).slice(0, 6);
+    for (const c of pedir) d.cargados.add(c);
+    if (!pedir.length) return pasosDe;
+    const salida = ++this.salidas;
+    const ordenAlSalir = this.orden;
+    this.avisar([{ sql: LEER_INSTANTANEAS, motivo: "instantánea" }]);
+    try {
+      const r = await this.db.batch([this.db.prepare(LEER_MARCAS), this.db.prepare(LEER_INSTANTANEAS).bind(...pedir, ...Array<string>(6 - pedir.length).fill(""))]);
+      const frescos = new Map<string, string>();
+      for (const f of (r[0].results ?? []) as Array<{ tabla: string; n: string }>) frescos.set(String(f.tabla), String(f.n));
+      const ahora = this.reloj();
+      for (const f of (r[1].results ?? []) as Array<{ clave: string; pasos: string }>) {
+        let guardados: PasoGuardado[];
+        try {
+          guardados = JSON.parse(f.pasos) as PasoGuardado[];
+        } catch {
+          continue;
+        }
+        if (!Array.isArray(guardados)) continue;
+        const pasos: Paso[] = [];
+        for (const g of guardados.slice(0, MAX_PASOS)) {
+          if (typeof g?.sql !== "string" || !Array.isArray(g.valores) || !g.valores.every(sencillo)) continue;
+          const a = analizar(g.sql);
+          // Solo lecturas que se pueden recordar: lo guardado nunca hace escribir nada.
+          if (!a.lee || !a.recordable) continue;
+          pasos.push({ sql: g.sql, valores: g.valores });
+          if (!Array.isArray(g.filas) || !Array.isArray(g.sellos)) continue;
+          // Vale solo si cada palabra de la consulta de HOY tiene, guardado, el mismo sello que acaba de llegar.
+          const guardadosPorPalabra = new Map<string, string>();
+          for (const x of g.sellos) if (Array.isArray(x) && typeof x[0] === "string" && typeof x[1] === "string") guardadosPorPalabra.set(x[0], x[1]);
+          const iguales = [TODO, ...a.palabras].every((p) => guardadosPorPalabra.has(p) && guardadosPorPalabra.get(p) === (frescos.get(p) ?? ""));
+          if (iguales) this.guardar(`${g.sql}\u0000${JSON.stringify(g.valores)}`, g.filas, a.palabras, frescos, ahora);
+        }
+        pasosDe.set(f.clave, pasos);
+        if (!d.guiones.get(f.clave)?.length && f.clave !== this.clave) d.guiones.set(f.clave, pasos);
+      }
+      this.aplicar(frescos, salida, ordenAlSalir);
+    } catch {
+      // Sin instantánea se sigue igual: la pantalla lee de la base.
+    }
+    return pasosDe;
+  }
+
   leer(sentencia: Sentencia, analisis: Lectura, adelantada = false): Promise<unknown[]> {
+    // Mientras llega la instantánea de esta pantalla, las lecturas esperan: casi todas saldrán de ella sin viajar.
+    if (this.hidratando && !adelantada) return this.hidratando.then(() => this.leer(sentencia, analisis, adelantada));
     // Solo se recuerda (y se junta con otra igual) lo que se puede nombrar sin dudas: textos, números, sí/no y vacío.
     if (!sentencia.valores.every(sencillo)) analisis = { ...analisis, recordable: false };
     const clave = analisis.recordable ? `${sentencia.sql}\u0000${JSON.stringify(sentencia.valores)}` : `\u0001${++this.sueltas}`;

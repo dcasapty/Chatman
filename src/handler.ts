@@ -101,14 +101,25 @@ async function alSalir(peticion: Request, base: Deps, url: URL, sesion: Sesion, 
     if (base.luego) base.luego(tarea);
     else await tarea;
   }
-  return base.deMemoria?.() && base.comprobar ? conCola(respuesta, base.comprobar, url) : respuesta;
+  // El faro: una imagen invisible que el teléfono pide cuando ya acomodó la página. Con la hora de salida en su
+  // dirección, el servidor sabe cuánto tardó de verdad en llegar y armarse allá (src/index.ts, «VISTO»).
+  const texto = await respuesta.text();
+  const corte = texto.lastIndexOf("</body>");
+  const faro = `<img class="visto" src="/__visto?n=${Date.now()}&amp;r=${encodeURIComponent(url.pathname)}" alt="" width="1" height="1" loading="lazy" decoding="async">`;
+  const cabeceras = new Headers(respuesta.headers);
+  cabeceras.delete("Content-Length");
+  const conFaro = new Response(corte < 0 ? texto : texto.slice(0, corte) + faro + texto.slice(corte), { status: 200, headers: cabeceras });
+  return base.deMemoria?.() && base.comprobar ? conCola(conFaro, base.comprobar, url) : conFaro;
 }
+
+/** Un punto transparente (GIF de 1 × 1). */
+const PUNTO = Uint8Array.from(atob("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"), (c) => c.charCodeAt(0));
 
 export async function atender(peticion: Request, base: Deps): Promise<Response> {
   const url = new URL(peticion.url);
   const ruta = url.pathname;
   // Los estilos y el icono no necesitan la base.
-  const sinBase = ruta === "/estilos.css" || ruta === "/icono.svg" || ruta === "/robots.txt" || ruta === "/manifiesto.webmanifest";
+  const sinBase = ruta === "/__visto" || ruta === "/estilos.css" || ruta === "/icono.svg" || ruta === "/robots.txt" || ruta === "/manifiesto.webmanifest";
   // En el panel, la persona y los sistemas se leen a la vez: cada viaje seguido a la base es una espera más al cambiar de página.
   const secreto = base.secretoSesion;
   const delPanel = !sinBase && ruta !== "/mcp" && !ruta.startsWith("/ingesta") && !ruta.startsWith("/__") && !!secreto && secreto.length >= MIN_SECRETO_SESION;
@@ -128,6 +139,8 @@ async function porDentro(peticion: Request, base: Deps, url: URL, ruta: string, 
   if (ruta === "/mcp") return mcp(peticion, url, base);
   const deps = sinBase ? base : await alDia(base);
 
+  // El faro de cada página: el teléfono lo pide cuando ya la acomodó. Lo mide src/index.ts; aquí solo se contesta.
+  if (ruta === "/__visto") return new Response(PUNTO, { headers: { "Content-Type": "image/gif", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } });
   if (ruta === "/__salud") return json({ ok: true, version: deps.version, sistemas: deps.sistemas.length });
   if (ruta === "/estilos.css") {
     return new Response(ESTILOS, {
