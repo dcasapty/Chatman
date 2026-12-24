@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { ALTO_BARRA, CROMA, FUERZA, ESTILOS, LENTES, RUTA_ESTILOS } from "../src/estilos";
+import { A_LOS_LADOS, ALTO_BARRA, ARRIBA_Y_ABAJO, CROMA, FUERZA, ESTILOS, LENTES, RUTA_ESTILOS } from "../src/estilos";
 import { marco, sinReflejo } from "../src/paginas";
 
 it("a Safari y a Firefox, que dicen saber doblar el fondo y no lo hacen, no se les quita el desenfoque", () => {
@@ -8,39 +8,54 @@ it("a Safari y a Firefox, que dicen saber doblar el fondo y no lo hacen, no se l
   for (const p of preguntas) for (const excluido of ["(not (font:-apple-system-body))", "(not (-webkit-touch-callout:none))", "(not (-moz-appearance:none))"]) expect(p).toContain(excluido);
   // La rama de respaldo desenfoca la barra, con el nombre viejo y el nuevo.
   const respaldo = ESTILOS.slice(ESTILOS.indexOf("@supports not ((backdrop-filter:url"));
-  expect(respaldo.slice(0, 700)).toMatch(/nav,\.marca\{[^}]*-webkit-backdrop-filter:blur\(\d+px\)[^}]*;backdrop-filter:blur/);
+  expect(respaldo.slice(0, 700)).toMatch(/nav\{background:var\(--vidrio\);-webkit-backdrop-filter:blur\(\d+px\)[^}]*;backdrop-filter:blur/);
 });
 
-it("en pantalla ancha la barra lleva el filtro de la cabecera de D'CASA, número por número", () => {
-  const [entero] = LENTES.match(/<filter[\s\S]*?<\/filter>/g)!;
-  for (const v of ['id="liquido"', 'baseFrequency="0.009 0.022"', 'numOctaves="2"', 'seed="7"', 'stdDeviation="1.5"', 'scale="38"']) expect(entero).toContain(v);
-  expect(ESTILOS).toContain("backdrop-filter:url(#liquido) blur(3px) saturate(220%) brightness(1.08)");
-});
-
-it("en el celular la barra lleva un lente: quieto en el centro, y arriba y abajo trae lo de adentro como un espejo", () => {
-  const [, entero, tercio] = LENTES.match(/<filter[\s\S]*?<\/filter>/g)!;
-  // Dos franjas finas (verde lleno arriba: trae lo de más abajo; verde vacío abajo: trae lo de más arriba) sobre gris quieto,
-  // con un desenfoque ancho: fuerte pegado al filo y nada a unos 16 puntos, que es la curva medida en el vidrio de iOS 26.
-  for (const v of ['id="lente"', 'flood-color="rgb(128,128,128)"', 'flood-color="rgb(128,255,128)" y="0" height="2"', 'flood-color="rgb(128,0,128)" y="58" height="2"', 'stdDeviation="0 6" edgeMode="duplicate"', 'scale="92"', 'yChannelSelector="G"']) expect(entero).toContain(v);
+it("el lente ensancha hacia el borde sin darle la vuelta a nada, y es el mismo en el celular y en pantalla ancha", () => {
+  for (const lado of [ARRIBA_Y_ABAJO, A_LOS_LADOS]) {
+    // Cada escalón trae menos que el anterior: fuerte pegado al filo, nada en el centro.
+    const centros = lado.map(([hasta, trae], i) => ({ en: ((lado[i - 1]?.[0] ?? 0) + hasta) / 2, trae }));
+    for (let i = 1; i < centros.length; i++) {
+      const baja = centros[i - 1]!.trae - centros[i]!.trae;
+      expect(baja).toBeGreaterThan(0);
+      // Si baja más de lo que avanza, la letra sale al revés: eran las rayas azules del lente anterior.
+      expect(baja, `escalón ${i}`).toBeLessThan(centros[i]!.en - centros[i - 1]!.en);
+    }
+    expect(lado.at(-1)![1]).toBeLessThanOrEqual(2);
+  }
+  // El centro de la barra (donde van los iconos) queda quieto.
+  expect(ARRIBA_Y_ABAJO.at(-1)![0]).toBeLessThan(ALTO_BARRA / 3);
+  expect(FUERZA).toBe(26);
+  const [entero, tercio] = LENTES.match(/<filter[\s\S]*?<\/filter>/g)!;
+  expect(LENTES.match(/<filter/g)).toHaveLength(2);
+  for (const v of ['id="lente"', 'y="0" height="2"', 'y="58" height="2"', 'stdDeviation="2.4" edgeMode="duplicate"', 'scale="26"']) expect(entero).toContain(v);
   // El del iPhone es el mismo dibujo a un tercio: la copia se calcula a un tercio de tamaño y se agranda.
-  for (const v of ['id="lente-tercio"', 'y="0" height="0.667"', 'y="19.333" height="0.667"', 'stdDeviation="0 2" edgeMode="duplicate"', 'scale="30.667"']) expect(tercio).toContain(v);
+  for (const v of ['id="lente-tercio"', 'y="0" height="0.667"', 'y="19.333" height="0.667"', 'stdDeviation="0.8" edgeMode="duplicate"', 'scale="8.667"']) expect(tercio).toContain(v);
   // Nada de ruido (era lo caro) ni de imágenes aparte (la política de contenido no las dejaría pasar).
   for (const f of [entero, tercio]) expect(f).not.toMatch(/feTurbulence|feImage/);
-  expect([ALTO_BARRA, FUERZA]).toEqual([60, 92]);
-  // Aberración cromática muy leve: el rojo se dobla un 3 % más y el azul un 3 % menos, así que solo se nota donde el lente dobla.
+  // Aberración cromática muy leve: solo se nota donde el lente dobla.
   expect(CROMA).toBeGreaterThan(0);
   expect(CROMA).toBeLessThanOrEqual(0.05);
-  for (const v of ['scale="94.76"', 'scale="89.24"', '<feBlend in="rojo" in2="verde" mode="screen" result="rv"/><feBlend in="rv" in2="azul" mode="screen"/>']) expect(entero).toContain(v);
-  expect(entero.match(/<feDisplacementMap/g)).toHaveLength(3);
-  expect(ESTILOS).toContain("backdrop-filter:url(#lente) blur(.7px) saturate(150%)");
+  for (const v of ['scale="26.78"', 'scale="25.22"', '<feBlend in="rojo" in2="verde" mode="screen" result="rv"/><feBlend in="rv" in2="azul" mode="screen"/>']) expect(entero).toContain(v);
+  expect(entero!.match(/<feDisplacementMap/g)).toHaveLength(3);
   expect(ESTILOS).toContain("filter:url(#lente-tercio)}");
 });
 
+it("el vidrio es uno solo y se aclara en las orillas; al llegar arriba la página no se estira, así el reflejo no se frena", () => {
+  // Con dos vidrios (la barra y su ::before) el de adentro no ve la página y el lente no dobla nada.
+  expect(ESTILOS).toMatch(/nav\{background:none;-webkit-backdrop-filter:none;backdrop-filter:none\}nav::before\{[^}]*background:var\(--vidrio\);backdrop-filter:url\(#lente\)/);
+  expect(ESTILOS).toContain("--vidrio:linear-gradient(var(--tinte-orilla),var(--tinte) 34%,var(--tinte) 66%,var(--tinte-orilla))");
+  const alfa = (cual: string): number[] => [...ESTILOS.matchAll(new RegExp(`${cual}:rgba\\([^)]*,([.\\d]+)\\)`, "g"))].map((m) => Number(m[1]));
+  expect([...new Set(alfa("--tinte"))]).toEqual([0.78]);
+  expect([...new Set(alfa("--tinte-orilla"))]).toEqual([0.12]);
+  expect(ESTILOS).toMatch(/>main:not\(:has\(\.charla\)\)\{[^}]*overscroll-behavior-y:none/);
+});
+
 it("la barra es liviana: no se mueve sola, las tarjetas no desenfocan un fondo liso y el lente se hace a un tercio", () => {
-  // Lo único que se mueve sin parar es la cara de quien está aquí o vino hoy, y solo si la persona no pidió menos movimiento.
+  // Lo único que se mueve sin parar es la cara de quien está aquí o vino hoy y la luz que cruza la barra ancha, y solo si la persona no pidió menos movimiento.
   const vida = ESTILOS.slice(ESTILOS.indexOf("/* VIDA"));
   expect(ESTILOS.slice(0, ESTILOS.indexOf("/* VIDA"))).not.toContain("infinite");
-  for (const [, quien] of vida.matchAll(/([^{}]+)\{[^{}]*infinite[^{}]*\}/g)) expect(quien).toMatch(/^\n?(:is\()?\.(presentes|gente)/);
+  for (const [, quien] of vida.matchAll(/([^{}]+)\{[^{}]*infinite[^{}]*\}/g)) expect(quien).toMatch(/^\n?(:is\()?\.(presentes|gente|destello)/);
   expect(vida).toMatch(/^[^@]*@media \(prefers-reduced-motion:no-preference\)\{/);
   // Solo transform y opacity: lo demás haría que el teléfono vuelva a dibujar la página en cada cuadro.
   for (const [, cuadros] of vida.matchAll(/@keyframes [a-z]+\{((?:[^{}]+\{[^{}]*\})+)\}/g)) expect(cuadros.replace(/[^{}]+\{|\}/g, ";").replace(/(transform|opacity):[^;]*/g, "")).toMatch(/^;*$/);
@@ -76,8 +91,7 @@ it("la copia es solo dibujo: no se toca, no se lee, no repite nombres ni envía 
   expect(marco("Entrar", "", cuerpo, false)).not.toContain('class="reflejo"');
 });
 
-it("en pantalla ancha la barra tiene forma de burbuja; en el celular, un filo fino de luz y ningún color", () => {
-  expect(ESTILOS).toMatch(/nav,\.marca\{[^}]*box-shadow:var\(--burbuja\)\}/);
+it("la barra lleva un filo fino de luz y ningún color", () => {
   expect(ESTILOS).not.toContain("var(--filos");
   expect(ESTILOS).toContain("\nnav::after{content:\"\";position:absolute;inset:0;border-radius:inherit;pointer-events:none;box-shadow:var(--filo)}");
   for (const filo of ESTILOS.match(/--filo:[^;}]*(?:\([^)]*\)[^;}]*)*/g)!) expect(filo).not.toMatch(/255,92,72|74,160,255|255,140,66/);

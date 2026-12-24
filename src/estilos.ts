@@ -11,43 +11,55 @@
  */
 
 /**
- * El agua de la barra: el mismo filtro de la cabecera de D'CASA (`layout_filtro_liquido`), número por número. Va quieto: lo que
- * se mueve es la página al pasar. `k` lo encoge parejo (mismo dibujo con menos puntos): en Safari cuesta según cuántos procesa.
- */
-const agua = (id: string, k: number): string => {
-  const n = (x: number): string => String(Math.round(x * 1000) / 1000);
-  return (
-    `<filter id="${id}" x="-10%" y="-40%" width="120%" height="180%" color-interpolation-filters="sRGB">` +
-    `<feTurbulence type="fractalNoise" baseFrequency="${n(0.009 * k)} ${n(0.022 * k)}" numOctaves="2" seed="7" result="ruido"/>` +
-    `<feGaussianBlur in="ruido" stdDeviation="${n(1.5 / k)}" result="ruido_suave"/>` +
-    `<feDisplacementMap in="SourceGraphic" in2="ruido_suave" scale="${n(38 / k)}" xChannelSelector="R" yChannelSelector="G"/></filter>`
-  );
-};
-
-/**
- * El lente de la barra del celular: en el centro no toca nada y en una franja arriba y otra abajo trae lo de más adentro,
- * así que el texto se ve ahí comprimido y como en un espejo (es lo que hace el vidrio de iOS 26 en su orilla). El mapa se arma
- * con rellenos y un desenfoque vertical: sin imagen aparte ni ruido, que es lo que costaba. `alto` es el de quien lo lleva.
+ * El lente de la barra, en el celular y en pantalla ancha: agua puesta encima de la página. En el centro no toca nada; hacia el
+ * borde ENSANCHA lo que pasa por debajo, cada vez más, y lo deja pegado al filo. En los cuatro lados.
+ *
+ * Cada escalón es [hasta dónde llega desde el filo, cuántos puntos trae de más adentro]. Si de un escalón al siguiente baja MÁS de
+ * lo que se avanza, la imagen se da la vuelta (el lente anterior lo hacía: en vez de letras se veían rayas azules, al revés).
+ * Por eso solo el último pelo del filo refleja y el resto ensancha: lo comprueba una prueba.
+ *
+ * El mapa se arma con rellenos y un desenfoque: sin ruido ni imagen aparte, que es lo que costaba. El lado derecho se hace
+ * corriendo rellenos a la izquierda porque el filtro no sabe cuánto mide la barra.
  */
 export const ALTO_BARRA = 60;
-/** Cuánto se separan los colores en la orilla del lente: el rojo se dobla este tanto más y el azul este tanto menos. Muy poco. */
+type Escalon = readonly [hasta: number, trae: number];
+export const ARRIBA_Y_ABAJO: readonly Escalon[] = [[2, 11], [6, 8.2], [11, 5], [17, 2]];
+export const A_LOS_LADOS: readonly Escalon[] = [[3, 13], [9, 8.6], [16, 4.8], [24, 1.8]];
+const SUAVE = 2.4;
+/** Cuánto se separan los colores donde el lente dobla: el rojo se dobla este tanto más y el azul este tanto menos. Muy poco. */
 export const CROMA = 0.03;
-/** Cuánto trae el lente desde adentro en su orilla. Con la franja fina y el desenfoque ancho da la curva medida en iOS 26: fuerte pegado al filo y nada a 16 puntos. */
-export const FUERZA = 92;
+export const FUERZA = 2 * Math.max(...[...ARRIBA_Y_ABAJO, ...A_LOS_LADOS].map(([, trae]) => trae));
+
+/** `k` lo encoge parejo (mismo dibujo con menos puntos): en Safari cuesta según cuántos procesa. */
 const lente = (id: string, k: number): string => {
   const n = (x: number): string => String(Math.round(x * 1000) / 1000);
-  const alto = ALTO_BARRA / k, banda = 2 / k;
+  const tono = (trae: number, signo: number): number => Math.round(128 + (signo * 127 * trae * 2) / FUERZA);
+  const primitivas: string[] = [], capas: string[] = [];
+  const relleno = (color: string, sitio: string): void => {
+    primitivas.push(`<feFlood flood-color="rgb(${color})" ${sitio}result="p${capas.length}"/>`);
+    capas.push(`p${capas.length}`);
+  };
+  // Derecha: el escalón del filo debajo, y encima cada uno corrido hacia la izquierda hasta donde acaba el anterior.
+  relleno(`${tono(A_LOS_LADOS[0][1], -1)},128,128`, "");
+  A_LOS_LADOS.forEach(([hasta], i) => {
+    const sigue = A_LOS_LADOS[i + 1];
+    primitivas.push(`<feFlood flood-color="rgb(${sigue ? tono(sigue[1], -1) : 128},128,128)" result="c${i}"/><feOffset in="c${i}" dx="${n(-hasta / k)}" result="p${capas.length}"/>`);
+    capas.push(`p${capas.length}`);
+  });
+  for (const [hasta, trae] of [...A_LOS_LADOS].reverse()) relleno(`${tono(trae, 1)},128,128`, `x="0" width="${n(hasta / k)}" `);
+  for (const [hasta, trae] of [...ARRIBA_Y_ABAJO].reverse()) {
+    relleno(`128,${tono(trae, 1)},128`, `y="0" height="${n(hasta / k)}" `);
+    relleno(`128,${tono(trae, -1)},128`, `y="${n((ALTO_BARRA - hasta) / k)}" height="${n(hasta / k)}" `);
+  }
   // Un color: la imagen doblada con su propia fuerza, y de ella solo ese canal. Sumados dan la imagen entera donde nada se dobla.
   const color = (nombre: string, fuerza: number, canal: string): string =>
     `<feDisplacementMap in="SourceGraphic" in2="mapa" scale="${n(fuerza)}" xChannelSelector="R" yChannelSelector="G" result="d-${nombre}"/>` +
     `<feColorMatrix in="d-${nombre}" type="matrix" values="${canal}" result="${nombre}"/>`;
   return (
     `<filter id="${id}" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB">` +
-    `<feFlood flood-color="rgb(128,128,128)" result="quieto"/>` +
-    `<feFlood flood-color="rgb(128,255,128)" y="0" height="${n(banda)}" result="arriba"/>` +
-    `<feFlood flood-color="rgb(128,0,128)" y="${n(alto - banda)}" height="${n(banda)}" result="abajo"/>` +
-    `<feMerge result="bandas"><feMergeNode in="quieto"/><feMergeNode in="arriba"/><feMergeNode in="abajo"/></feMerge>` +
-    `<feGaussianBlur in="bandas" stdDeviation="0 ${n(6 / k)}" edgeMode="duplicate" result="mapa"/>` +
+    primitivas.join("") +
+    `<feMerge result="escalones">${capas.map((c) => `<feMergeNode in="${c}"/>`).join("")}</feMerge>` +
+    `<feGaussianBlur in="escalones" stdDeviation="${n(SUAVE / k)}" edgeMode="duplicate" result="mapa"/>` +
     color("rojo", (FUERZA * (1 + CROMA)) / k, "1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0") +
     color("verde", FUERZA / k, "0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 1 0") +
     color("azul", (FUERZA * (1 - CROMA)) / k, "0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0 1 0") +
@@ -58,7 +70,6 @@ const lente = (id: string, k: number): string => {
 /** Los filtros del líquido. Van una vez en cada página, justo al abrir el cuerpo. */
 export const LENTES =
   `<svg class="lentes" aria-hidden="true" focusable="false" width="0" height="0">` +
-  agua("liquido", 1) +
   lente("lente", 1) +
   lente("lente-tercio", 3) +
   `</svg>`;
@@ -74,7 +85,7 @@ const CLARO = `color-scheme:light;
 --gota:inset 0 30px 36px -32px rgba(255,255,255,1),inset 0 -22px 30px -28px rgba(0,0,0,.07);
 --hueco:rgba(0,0,0,.055);--hueco-fuerte:rgba(0,0,0,.09);--hundido:inset 0 10px 14px -12px rgba(0,0,0,.16),inset 0 -12px 16px -16px rgba(255,255,255,.9);
 --raya:rgba(0,0,0,.09);--toque:rgba(0,0,0,.07);--velo:rgba(255,255,255,.5);--solido:#f6f6f4;--sobre-naranja:#fff;
---barra:linear-gradient(155deg,rgba(255,255,255,.72),rgba(246,246,244,.56));--barra-agua:rgba(255,255,255,.62);--tinte:rgba(233,233,230,.835);--pestana:rgba(0,0,0,.085);--filo:inset 0 .5px 0 rgba(255,255,255,.95),inset 0 -.5px 0 rgba(255,255,255,.7),inset 0 0 0 .5px rgba(0,0,0,.05),0 0 24px rgba(0,0,0,.08)`;
+--tinte:rgba(233,233,230,.78);--destello:rgba(255,255,255,.55);--tinte-orilla:rgba(233,233,230,.12);--pestana:rgba(0,0,0,.085);--filo:inset 0 .5px 0 rgba(255,255,255,.95),inset 0 -.5px 0 rgba(255,255,255,.7),inset 0 0 0 .5px rgba(0,0,0,.05),0 0 24px rgba(0,0,0,.08)`;
 
 export const ESTILOS = `
 /* Tres colores y nada más: gris (fondo y texto), naranja (lo que pide atención y la acción) y aguamarina (lo que
@@ -87,7 +98,7 @@ export const ESTILOS = `
 --gota:inset 0 30px 36px -32px rgba(255,255,255,.20),inset 0 -22px 30px -28px rgba(255,255,255,.07);
 --hueco:rgba(0,0,0,.26);--hueco-fuerte:rgba(0,0,0,.4);--hundido:inset 0 12px 16px -14px rgba(0,0,0,.6),inset 0 -14px 18px -18px rgba(255,255,255,.10);
 --raya:rgba(255,255,255,.06);--toque:rgba(255,255,255,.09);--velo:rgba(255,255,255,.03);--solido:#202123;--sobre-naranja:#1a1209;
---barra:linear-gradient(155deg,rgba(38,39,41,.74),rgba(30,31,32,.60));--barra-agua:rgba(0,0,0,.26);--burbuja:var(--gota),inset 12px 4px 16px -11px rgba(255,92,72,.8),inset -12px -4px 16px -11px rgba(74,160,255,.85),inset 0 7px 10px -8px rgba(255,255,255,.7),inset 0 -8px 12px -10px rgba(95,224,207,.5);--tinte:rgba(22,23,24,.835);--pestana:rgba(255,255,255,.18);--filo:inset 0 .5px 0 rgba(255,255,255,.42),inset 0 -.5px 0 rgba(255,255,255,.34),inset 0 6px 6px -6px rgba(255,255,255,.12),inset 0 -6px 6px -6px rgba(255,255,255,.12),0 0 24px rgba(0,0,0,.06);--radio:28px}
+--tinte:rgba(22,23,24,.78);--destello:rgba(255,255,255,.075);--tinte-orilla:rgba(22,23,24,.12);--pestana:rgba(255,255,255,.18);--filo:inset 0 .5px 0 rgba(255,255,255,.42),inset 0 -.5px 0 rgba(255,255,255,.34),inset 0 6px 6px -6px rgba(255,255,255,.12),inset 0 -6px 6px -6px rgba(255,255,255,.12),0 0 24px rgba(0,0,0,.06);--radio:28px}
 /* Tema: automático sigue al teléfono; claro u oscuro lo fija la persona en Ajustes. */
 :root[data-tema=claro]{${CLARO}}
 @media (prefers-color-scheme:light){:root[data-tema=auto]{${CLARO}}}
@@ -106,21 +117,8 @@ strong{font-weight:600}
 
 /* ---- Líquido: sin borde ni sombra. Un relleno muy leve que dobla lo que pasa detrás. ---- */
 /* El vidrio va solo en la barra. Las secciones son hoja lisa (ver «HOJA LISA», al final). */
-nav,.marca{position:relative;border:0;background:var(--liquido);box-shadow:var(--gota)}
-@supports ${SABE_DOBLAR}{
-/* En la barra el líquido va en una capa más grande que la pastilla y recortada a su forma: así el filtro tiene de
-   dónde traer lo que dobla y no deja un hueco en la orilla. */
-nav,.marca{isolation:isolate;background:none;-webkit-backdrop-filter:none;backdrop-filter:none}
-nav::before,.marca::after{content:"";position:absolute;inset:-48px;z-index:-1;pointer-events:none;clip-path:inset(48px round 999px);
-background:var(--barra-agua);
-backdrop-filter:url(#liquido) blur(3px) saturate(220%) brightness(1.08)}
-nav,.marca{box-shadow:none}nav::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;box-shadow:var(--burbuja)}
-}
-/* Donde no se puede doblar el fondo, el vidrio que D'CASA enseña ahí: más desenfoque y los mismos filos. */
-@supports not (${SABE_DOBLAR}){
-nav,.marca{isolation:isolate;background:var(--barra-agua);-webkit-backdrop-filter:blur(16px) saturate(210%) brightness(1.08);backdrop-filter:blur(16px) saturate(210%) brightness(1.08);box-shadow:var(--burbuja)}
-}
-.reflejo,.solo-escritorio{display:none}
+nav,.marca{position:relative;border:0;isolation:isolate;background:var(--tinte);-webkit-backdrop-filter:blur(14px) saturate(160%);backdrop-filter:blur(14px) saturate(160%);box-shadow:none}
+.reflejo,.solo-escritorio,.destello{display:none}
 
 /* ---- Marco ---- */
 .cabecera{overflow-x:clip;position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:14px 20px;max-width:1120px;margin:0 auto}
@@ -472,7 +470,7 @@ main:not(:has(.charla)){padding-top:calc(14px + env(safe-area-inset-top,0px))}
 /* El chat también empieza DEBAJO de la hora y la señal del teléfono: sin esto las salas quedaban tapadas y no se podían
    tocar (la cabecera, que antes dejaba ese hueco, ya no ocupa lugar). El alto de .charla descuenta lo mismo. */
 main:has(.charla){padding-top:calc(4px + env(safe-area-inset-top,0px))}
-body:has(nav)>main:not(:has(.charla)){height:var(--alto);overflow-y:auto;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;scroll-timeline:--pagina block;scroll-padding-bottom:calc(76px + var(--pie))}}
+body:has(nav)>main:not(:has(.charla)){height:var(--alto);overflow-y:auto;overscroll-behavior-y:none;-webkit-overflow-scrolling:touch;scroll-timeline:--pagina block;scroll-padding-bottom:calc(76px + var(--pie))}}
 /* En el celular no va el nombre arriba: la pantalla es para el contenido. */
 @media (max-width:640px){.marca{display:none}}
 /* LA BARRA EN PANTALLA ANCHA: la misma del celular (alto, vidrio, cápsula que viaja, naranja la marcada, se achica al bajar).
@@ -498,11 +496,14 @@ nav:has(.solo-celular :is([aria-current=page],.rama)):not(:has(li:not(.solo-celu
 /* Entre teléfono y computadora no caben los nombres: solo iconos, como en el celular. */
 @media (min-width:641px) and (max-width:1100px){nav ul{gap:14px}nav :is(a,button){width:52px;padding:0;justify-content:center}nav :is(a,button) .icono{width:28px;height:28px}
 nav :is(a,button)>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}}
-/* El vidrio de la barra: un tinte muy leve, un filo fino de luz y el lente en las orillas. Nada de colores. */
+/* El vidrio de la barra: un filo fino de luz, el lente en las orillas y un tinte que protege los iconos en el centro y se aclara
+   hacia arriba y abajo: ahí es donde se ve el agua. Nada de colores. */
+nav{--vidrio:linear-gradient(var(--tinte-orilla),var(--tinte) 34%,var(--tinte) 66%,var(--tinte-orilla))}
 @media all{
 nav::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;box-shadow:var(--filo)}
-@supports ${SABE_DOBLAR}{nav::before{inset:0;clip-path:none;border-radius:inherit;background:var(--tinte);backdrop-filter:url(#lente) blur(.7px) saturate(150%)}}
-@supports not (${SABE_DOBLAR}){nav{background:var(--tinte);-webkit-backdrop-filter:blur(14px) saturate(160%);backdrop-filter:blur(14px) saturate(160%);box-shadow:none}}
+/* Un solo vidrio: si la barra también desenfocara, su ::before no vería la página sino la barra, y el lente no doblaría nada. */
+@supports ${SABE_DOBLAR}{nav{background:none;-webkit-backdrop-filter:none;backdrop-filter:none}nav::before{content:"";position:absolute;z-index:-1;pointer-events:none;inset:0;clip-path:none;border-radius:inherit;background:var(--vidrio);backdrop-filter:url(#lente) blur(.4px) saturate(150%)}}
+@supports not (${SABE_DOBLAR}){nav{background:var(--vidrio);-webkit-backdrop-filter:blur(14px) saturate(160%);backdrop-filter:blur(14px) saturate(160%);box-shadow:none}}
 }
 /* Como la barra de iOS 26: al BAJAR se achica un poco (a 0.85, desde su centro), se queda así aunque la página pare, y al SUBIR
    vuelve. Sin JavaScript: --p sigue los píxeles bajados; --q lo persigue con un instante de atraso; su diferencia (--v) dice
@@ -527,6 +528,8 @@ nav,.reflejo{transform:scale(calc(1 - .16*var(--e)));transition:transform .34s c
 nav>*,.reflejo>*{--p:0;--q:0;--v:0;--m:0;--baja:0}
 body:has(.charla) :is(.cabecera,.reflejo-marco){animation:none}body:has(.charla) nav{transform:none}}}
 @keyframes medir{to{--p:400000}}
+/* Al llegar arriba (o abajo) el iPhone estira la página como goma, y la copia, que sigue el desplazamiento, se queda en cero: el
+   reflejo se veía «pausado». Por eso la hoja lleva overscroll-behavior-y:none (arriba, en main): lo que se mueve, se refleja. */
 /* Safari no ondula lo de atrás, pero sí una capa propia: dentro de la píldora va una copia de la página que baja al mismo
    ritmo que ella (scroll() la mueve, sin JavaScript) y a esa copia se le pone el filtro. Fuera de la píldora no se toca nada. */
 @supports (animation-timeline:scroll()) and (timeline-scope:--a) and (not (${SABE_DOBLAR})){@media (max-width:640px){
@@ -759,6 +762,10 @@ main:has(.charla){padding:4px clamp(20px,1.8vw,40px) 16px}
 .charla .conversacion>.turno:nth-last-child(-n+3) .burbuja{animation:llegar .34s cubic-bezier(.2,.9,.3,1.2)}
 .por-ti{animation:llamar 2.2s ease-in-out 3}
 nav .logo:hover img{animation:saludar .6s ease-in-out}
+/* En pantalla ancha, arriba del todo no hay página detrás de la barra que reflejar: una luz lenta cruza el agua. En el celular
+   no va, porque ahí siempre hay página detrás y gastaría batería. */
+@keyframes cruzar{from,35%{transform:translateX(-100%)}to{transform:translateX(350%)}}
+@media (min-width:641px){.destello{display:block;position:absolute;inset:0;z-index:-1;border-radius:999px;overflow:hidden;pointer-events:none}.destello::before{content:"";position:absolute;inset:0 auto 0 0;width:30%;background:linear-gradient(100deg,transparent,var(--destello),transparent);animation:cruzar 11s ease-in-out infinite}}
 }
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){nav,.marca{background:var(--solido)}}
 @media (prefers-reduced-transparency:reduce){nav,.marca{background:var(--solido);-webkit-backdrop-filter:none;backdrop-filter:none}nav::before,.marca::after,.reflejo{display:none}}

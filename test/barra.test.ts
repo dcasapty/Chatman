@@ -15,7 +15,7 @@ const regla = (selector: string, empieza = ""): string => {
 it("en el celular baja la hoja, no el documento: así el iPhone no deja la barra a media pantalla", () => {
   expect(ESTILOS).toContain("html:has(nav):not(:has(.charla)),html:has(nav):not(:has(.charla)) body{height:100%;min-height:var(--alto);overflow:hidden}");
   const hoja = regla("body:has(nav)>main:not(:has(.charla))");
-  for (const pieza of ["height:var(--alto)", "overflow-y:auto", "overscroll-behavior-y:contain", "scroll-timeline:--pagina block"]) expect(hoja).toContain(pieza);
+  for (const pieza of ["height:var(--alto)", "overflow-y:auto", "overscroll-behavior-y:none", "scroll-timeline:--pagina block"]) expect(hoja).toContain(pieza);
   expect(ESTILOS).toContain("html:has(nav):not(:has(.charla)) body{timeline-scope:--pagina}");
   // Nada sigue al documento: quedaría quieto, porque el documento ya no baja.
   expect(ESTILOS).not.toContain("scroll(root");

@@ -49,7 +49,7 @@ describe("Inicio en pantalla ancha", () => {
   it("lo que es solo de escritorio no se dibuja en el celular", async () => {
     const inicio = await panel(depsDePrueba(), "/");
     for (const pieza of ["pulso", "movimiento"]) expect(inicio).toMatch(new RegExp(`class="[^"]*${pieza} solo-escritorio"`));
-    expect(ESTILOS).toContain("\n.reflejo,.solo-escritorio{display:none}");
+    expect(ESTILOS).toContain("\n.reflejo,.solo-escritorio,.destello{display:none}");
     expect(ESTILOS).toContain("@media (min-width:1101px){\n.solo-escritorio{display:block}");
     expect(await panel(depsDePrueba(), "/chat")).toContain('class="de-que solo-escritorio"');
   });

@@ -667,3 +667,5 @@ su primera entrada e invite a los demás desde Ajustes.
 Barra de pantalla ancha igual a la del celular, y la cuenta declarada con Google nace aunque ya haya otro dueño (2026-12-24).
 
 Escritorio a pantalla completa, tablero en Inicio, chat en columnas, Comparar (antes Matriz) y movimiento (2026-12-24). Sigue: el lente de la barra (reflejo pegado al borde) y las notificaciones propias. Por decidir con el dueño: cómo llegan los reportes de los negocios.
+
+Barra: lente que ensancha hacia el borde, el mismo en celular y escritorio, con prueba de píxeles (2026-12-24).

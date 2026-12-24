@@ -590,3 +590,13 @@ trae una mala noticia.
 - **Trampa:** una función de fechas dentro de la consulta (`datetime(…)`) la saca de la memoria de la base rápida. Se agrupa por hora con `substr` y el
   día de Panamá se saca en el código.
 - **Movimiento:** solo `transform` y `opacity`, solo en quien está o vino hoy, y nada si la persona pide menos movimiento. Una prueba lo vigila.
+
+## La barra como agua: ensancha hacia el borde (2026-12-24)
+
+- **Pedido del dueño:** el reflejo pegado al borde, un ensanchamiento que se apaga hacia el centro, y que no se «pause» arriba del todo.
+- **Por qué no se notaba:** el lente anterior doblaba más de lo que avanzaba, así que daba la vuelta a las letras (rayas azules), y el tinte parejo de
+  .83 tapaba justo la orilla. Ahora son escalones que bajan menos de lo que avanzan, en los cuatro lados, y el tinte se aclara arriba y abajo.
+- **Por qué se pausaba:** en el iPhone la página se estira como goma al llegar arriba y la copia, que sigue el desplazamiento, se queda en cero.
+  `overscroll-behavior-y:none` quita ese estirón. En pantalla ancha no hay página detrás arriba del todo: una luz lenta cruza la barra.
+- **Trampa:** si la barra Y su `::before` llevan `backdrop-filter`, el de adentro ve la barra y no la página: el filtro está puesto y no hace nada.
+  Leer el estilo no lo descubre. Por eso hay una prueba que compara píxeles con el lente y sin él, a 390 y a 1440.

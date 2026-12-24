@@ -488,6 +488,54 @@ describe.runIf(CAMINOS.includes("iphone"))("el agua del iPhone: la copia de la p
   });
 });
 
+describe("el lente, mirado en los puntos de la pantalla", () => {
+  /** Cuánto cambia cada renglón de la barra entre dos capturas, en el tramo donde no hay iconos. */
+  const cambioPorRenglon = async (pagina: Page, con: Buffer, sin: Buffer): Promise<number[]> =>
+    pagina.evaluate(async (dos: string[]) => {
+      const g = globalThis as any;
+      const puntos = [];
+      for (const b64 of dos) {
+        const mapa = await g.createImageBitmap(new g.Blob([g.Uint8Array.from(g.atob(b64), (c: string) => c.charCodeAt(0))], { type: "image/png" }));
+        const lienzo = new g.OffscreenCanvas(mapa.width, mapa.height).getContext("2d");
+        lienzo.drawImage(mapa, 0, 0);
+        puntos.push(lienzo.getImageData(0, 0, mapa.width, mapa.height));
+      }
+      const [a, b] = puntos;
+      return Array.from({ length: a.height }, (_, y) => {
+        let suma = 0;
+        for (let i = y * a.width * 4; i < (y + 1) * a.width * 4; i += 4) suma += Math.abs(a.data[i + 1] - b.data[i + 1]);
+        return suma / a.width;
+      });
+    }, [con.toString("base64"), sin.toString("base64")]);
+
+  it.skipIf(MOTOR !== "chromium").each([[390, 844], [1440, 800]])("a %i de ancho dobla las orillas y deja quieto el centro", async (ancho, alto) => {
+    const pagina = await abrir({ ancho, alto, menosMovimiento: true });
+    await ir(pagina, "/memoria");
+    // Renglones de luz detrás de la barra: si el lente trabaja, en las orillas caen en otro sitio.
+    await pagina.evaluate(() => {
+      const d = (globalThis as any).document;
+      const rayas = d.createElement("div");
+      rayas.style.cssText = "position:fixed;inset:0;z-index:1;pointer-events:none;background:repeating-linear-gradient(#fff 0 4px,#000 4px 9px)";
+      d.body.append(rayas);
+      for (const e of d.querySelectorAll("nav>*")) e.style.visibility = "hidden";
+      for (const e of d.querySelectorAll("nav>* *")) e.style.visibility = "hidden";
+    });
+    const { barra } = await pagina.evaluate(medir);
+    const clip = { x: Math.round(barra!.x + barra!.ancho * 0.4), y: Math.round(barra!.y), width: 40, height: 60 };
+    const con = await pagina.screenshot({ clip });
+    await pagina.evaluate(() => {
+      const d = (globalThis as any).document;
+      for (const m of d.querySelectorAll("#lente feDisplacementMap")) m.setAttribute("scale", "0");
+    });
+    const sin = await pagina.screenshot({ clip });
+    const cambio = await cambioPorRenglon(pagina, con, sin);
+    const media = (de: number, a: number): number => cambio.slice(de, a).reduce((x, y) => x + y, 0) / (a - de);
+    expect(media(1, 12), `arriba no se dobla: ${cambio.map(Math.round)}`).toBeGreaterThan(20);
+    expect(media(48, 59), `abajo no se dobla: ${cambio.map(Math.round)}`).toBeGreaterThan(20);
+    expect(media(27, 33), `el centro se mueve: ${cambio.map(Math.round)}`).toBeLessThan(3);
+  });
+});
+
 describe("en pantalla ancha", () => {
   const TODAS = ["Inicio", "Chat", "Memoria", "Agentes", "Mejoras", "Comparar", "Versiones"];
 

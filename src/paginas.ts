@@ -170,7 +170,7 @@ export function marco(titulo: string, actual: string, contenido: string, conMenu
   ];
   const madre = MADRE_EN_CELULAR[actual] ?? "";
   const menu = conMenu
-    ? `${RITMO}<nav aria-label="Principal"><a class="logo" href="/" aria-label="Chatman, ir a Inicio"><img src="/logo.svg" alt="" width="40" height="40"></a><ul>${entradas
+    ? `${RITMO}<nav aria-label="Principal"><a class="logo" href="/" aria-label="Chatman, ir a Inicio"><img src="/logo.svg" alt="" width="40" height="40"></a><i class="destello" aria-hidden="true"></i><ul>${entradas
         .map(([ruta, nombre, dibujo, clase]) => {
           // La cápsula va una sola vez: en la pestaña de la página o, si la página no es pestaña del celular, en su madre.
           const atributos = ruta === actual ? ' aria-current="page"' : ruta === madre ? ' class="rama"' : "";
