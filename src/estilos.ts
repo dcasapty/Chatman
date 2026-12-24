@@ -346,6 +346,8 @@ span.cuenta{display:inline-block;min-width:1.5em;margin-left:4px;padding:0 6px;b
 .ficha{display:flex;align-items:center;gap:16px;margin:10px 0}.ficha h1,.ficha h2{margin:0;min-width:0;overflow-wrap:anywhere}
 .equipo li{display:flex;align-items:center;gap:12px}
 .mencion{color:var(--agua);font-weight:650}.mencion.humano{color:var(--naranja)}.mia .mencion{color:var(--agua)}
+/* Un nombre o un código dentro del texto se toca con el dedo: crece lo que recibe el toque, no el renglón. */
+.cuerpo :is(a,button):is(.mencion,.trae){padding:13px 4px;margin:-13px -4px}
 .trae{color:var(--agua)}.rota{color:var(--naranja)}
 .turno,.evento{scroll-margin-top:90px}.turno:target .burbuja{background:color-mix(in srgb,var(--agua) 14%,var(--fondo))}
 .traidos{display:flex;flex-direction:column;gap:8px;margin:10px 0}
@@ -419,7 +421,7 @@ main:has(.charla){padding-top:8px;padding-bottom:14px}
 .en-tema{display:flex;gap:4px;min-width:0;font-size:.78rem;color:var(--tenue)}.en-tema span{flex:none}.en-tema .de-tema{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .de-tema{color:var(--tenue);text-decoration:underline;text-decoration-color:var(--apagado);text-underline-offset:3px}
 .firma strong.humano{color:var(--naranja);background:none}
-.largo summary{width:auto;list-style:none;color:var(--tinta);padding:0}.largo summary::-webkit-details-marker{display:none}.largo .corto{display:block}.leer{display:inline-block;margin-top:4px;color:var(--agua);font-weight:600;font-size:.85rem}
+.charla .largo summary{margin:0}.largo summary{width:auto;list-style:none;color:var(--tinta);padding:0}.largo summary::-webkit-details-marker{display:none}.largo .corto{display:block}.leer{display:inline-block;margin-top:4px;color:var(--agua);font-weight:600;font-size:.85rem}
 .largo[open] summary{display:none}
 .cierre{background:color-mix(in srgb,var(--agua) 11%,transparent)!important}.cierre .cuerpo strong{display:inline-block;margin:6px 8px 0 0;color:var(--agua);font-size:.85rem}
 .mas-viejo{text-align:center;margin:6px 0;font-size:.85rem}.mas-viejo .boton{display:inline-flex;margin:0;min-height:40px;padding:8px 18px}.vacia{text-align:center;padding:28px 12px}

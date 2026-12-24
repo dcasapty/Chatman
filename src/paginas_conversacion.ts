@@ -65,6 +65,8 @@ export function nombreDelDia(iso: string, ahora: Date): string {
   return `${d} de ${MESES[m - 1]}${dia.slice(0, 4) === diaDePanama(ahora).slice(0, 4) ? "" : ` de ${a}`}`;
 }
 
+const palabras = (texto: string): number => texto.split(/\s+/).filter(Boolean).length;
+
 /** Corta para la vista plegada sin partir una palabra. El texto entero va siempre en la misma página. */
 function comienzo(texto: string): string {
   const t = texto.slice(0, 300);
@@ -127,7 +129,7 @@ export function paginaConversacion(d: DatosDeConversacion): string {
     const texto = m.texto === SOLO_ADJUNTO && suyos.length
       ? ""
       : visible.length > LARGO && !cierre
-        ? `<details class="largo"><summary><span class="cuerpo corto">${poner(comienzo(visible))}</span><span class="leer">Leer todo</span></summary><p class="cuerpo">${poner(visible)}</p></details>`
+        ? `<details class="largo"><summary><span class="cuerpo corto">${poner(comienzo(visible))}</span><span class="leer">Leer ${palabras(visible) - palabras(comienzo(visible))} palabras más</span></summary><p class="cuerpo">${poner(visible)}</p></details>`
         : `<p class="cuerpo">${poner(visible)}</p>`;
     // Si no nombró a nadie, se dice si alguien le contestó: callar parecía que no lo escuchaban.
     const nadie = persona && !soloDaLasGracias(m.texto) && !d.antes && !d.de && !suyas.some((x) => x.clase !== "persona") && d.ahora.getTime() - Date.parse(m.cuando) < 7 * 86400000 && !d.mensajes.some((x) => x.id > m.id && x.clase === "mensaje" && !esPersona(x) && (new RegExp(`#mensaje${m.id}(?!\\d)`).test(x.texto) || (x.hilo === m.hilo && d.menciones.some((y) => y.mensaje === x.id && y.clase === "persona"))));

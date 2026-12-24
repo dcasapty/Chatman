@@ -15,7 +15,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { chromium, webkit, type Browser, type BrowserContext, type Page } from "playwright";
 import { ESTILOS, RUTA_ESTILOS } from "../../src/estilos";
 import { depsDePrueba } from "../datos";
-import { aDondeVa, acabado, asentar, bajarAlFinal, compararCopia, inicioDeLaHoja, medir, medirChat, mensajeDeTituloLargo, pestanas, piezasCortadas, ponerEn, recorrer, renglonesDeTema, ritmo, transicionTerminada, vigilarAnchoAlCargar,
+import { aDondeVa, huecoAntesDelPie, acabado, asentar, bajarAlFinal, compararCopia, inicioDeLaHoja, medir, medirChat, mensajeDeTituloLargo, pestanas, piezasCortadas, ponerEn, recorrer, renglonesDeTema, ritmo, tocablesDelTexto, transicionTerminada, vigilarAnchoAlCargar,
   vigilarTransicion, yaBajo, type Caja } from "./en_pagina";
 import { sembrar, servirPanel, type Panel } from "./servidor";
 
@@ -439,6 +439,26 @@ describe.each(CAMINOS)("la barra del celular (camino de %s)", (camino) => {
       expect(r.alto, `«${r.texto}» ocupa más de un renglón`).toBeLessThanOrEqual(r.renglon * 1.5);
       expect(r.sobra, `«${r.texto}» se sale de la burbuja`).toBeLessThanOrEqual(0.5);
     }
+  });
+
+  it("en el chat, un nombre o un código dentro del texto se toca con el dedo y no separa los renglones", async () => {
+    const pagina = await abrir({ camino });
+    await ir(pagina, "/chat");
+    const tocables = await pagina.evaluate(tocablesDelTexto);
+    expect(tocables.map((t) => t.texto)).toEqual(["@Ope de Beta", "#tema1"]);
+    for (const t of tocables) {
+      expect(t.alto, t.texto).toBeGreaterThanOrEqual(44);
+      expect([t.arriba, t.abajo], `«${t.texto}» no recibe el toque en sus bordes`).toEqual([true, true]);
+      expect(Math.abs(t.separa), `«${t.texto}» separó los renglones`).toBeLessThan(0.5);
+    }
+  });
+
+  it("en el chat, «Leer N palabras más» no se pisa con la hora del mensaje", async () => {
+    const pagina = await abrir({ camino });
+    await ir(pagina, "/chat");
+    const huecos = await pagina.evaluate(huecoAntesDelPie);
+    expect(huecos.length, "con los datos sembrados tiene que haber un mensaje largo").toBeGreaterThan(0);
+    for (const hueco of huecos) expect(hueco).toBeGreaterThanOrEqual(2);
   });
 
   it("al responder en el chat, dónde cae la respuesta cabe en un renglón y «Quitar» se toca con el dedo", async () => {

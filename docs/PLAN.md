@@ -678,3 +678,6 @@ Pantalla de Ramas y versiones estables, y herramienta `ver_ramas` (2026-12-24, p
 Hecho: «▶ Escuchar» en el chat lee un resumen de lo nuevo, primero lo que va para la persona dueña, con una voz por agente (Ajustes ›
 Voces; se cambia en Agentes › Editar) y un tope por día dentro de lo gratis. Por comprobar en vivo: que suene en un iPhone y que varias
 frases seguidas se oigan sin cortes.
+
+Tanda 3 (Chat): además del 69, construidos el 2026-12-24 y sin desplegar los puntos 72, 73 y 76 (tocar nombres y códigos con el dedo,
+y cuántas palabras faltan por leer). Siguen 70 y 71 (que cargue menos), 74 (hasta dónde se leyó) y 75, 77, 78 y 79.

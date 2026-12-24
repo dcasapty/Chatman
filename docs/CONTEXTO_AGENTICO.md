@@ -691,3 +691,6 @@ trae una mala noticia.
 - Los agentes hablan con voz de hombre salvo que se escoja otra. Libres de acento de España y de hombre hay tres (`sirio`, `javier`, `aquila`):
   se repiten, y por eso cada mensaje empieza con el nombre de quien habla.
 - `wrangler dev` local no tiene Workers AI: las capturas se hacen con la voz sin conectar o con datos de mentira.
+- **«Leer todo» se pisaba con la hora del mensaje:** `summary` lleva un margen de -11 que compensa su relleno, y el del chat no
+  tiene relleno. Lo vigila `huecoAntesDelPie`. Para que algo crezca para el dedo sin mover el renglón: relleno y margen negativo
+  iguales, y la prueba compara el párrafo con y sin ellos.
