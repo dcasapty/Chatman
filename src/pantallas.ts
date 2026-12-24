@@ -24,7 +24,7 @@ import { armarVersiones, lineaDeTiempo } from "./versiones";
 import type { SistemaGuardado } from "./sistemas";
 import { diasDelTablero, diasDeLaSemana } from "./tablero";
 import { paginaEscuchar, paginaVoces } from "./paginas_voz";
-import { esVoz, fraseDeMuestra, loQueSeDice, MENSAJES_POR_TANDA, servirAudio } from "./voz";
+import { escoger, esVoz, fraseDeMuestra, LETRAS_AL_DIA, loQueSeDice, servirAudio } from "./voz";
 import { armarMatriz, compararArchivos, ESTADOS, resumir, sugerirAlias, type Estado, type Fila, type Resumen } from "./comparar";
 import { paginaDiferencias, paginaFaltanFichas, paginaHerramienta, paginaInicio, paginaMatriz, paginaMatrizEntera, paginaNoEncontrada, paginaPieza, seccionDecidir, TIPOS, type Tipo } from "./paginas";
 import { type Sistema } from "./tipos";
@@ -405,28 +405,23 @@ async function verVoces(deps: Deps): Promise<Response> {
   return html(paginaVoces({ disponible: deps.voz.disponible, agentes, gastado }));
 }
 
-/** Lo que todavía no ha oído, por tandas y en orden. La primera vez, lo último que se dijo. */
+/** Un resumen de lo que no ha oído: primero lo que va para quien escucha, después lo más nuevo. */
 async function verEscuchar(deps: Deps, yo: Persona): Promise<Response> {
-  const [oido, agentes, gastado] = await Promise.all([deps.voz.oidoHasta(yo.id), deps.chat.agentes(), deps.voz.gastado(deps.ahora())]);
-  let desde = oido ?? 0;
-  let { mensajes, hayMas } = await deps.chat.corriente({ limite: MENSAJES_POR_TANDA, ...(oido === null ? {} : { despuesDe: oido }) });
-  let dichos = loQueSeDice(mensajes, agentes);
-  if (oido === null) (hayMas = false), (desde = (mensajes[0]?.id ?? 1) - 1);
-  // Una tanda sin nada que leer (solo suyos, o avisos de Chatman) no es «estás al día»: se sigue con la que viene.
-  for (let i = 0; i < 5 && !dichos.length && hayMas; i++) {
-    desde = mensajes.at(-1)!.id;
-    ({ mensajes, hayMas } = await deps.chat.corriente({ limite: MENSAJES_POR_TANDA, despuesDe: desde }));
-    dichos = loQueSeDice(mensajes, agentes);
-  }
-  return html(paginaEscuchar({ disponible: deps.voz.disponible, dichos, agentes, desde, hasta: mensajes.at(-1)?.id ?? desde, hayMas, gastado }));
+  const [oido, agentes, gastado, menciones, { mensajes, hayMas }] = await Promise.all([deps.voz.oidoHasta(yo.id), deps.chat.agentes(), deps.voz.gastado(deps.ahora()), deps.chat.menciones.paraPersona(yo), deps.chat.corriente({ limite: 100 })]);
+  const nuevos = loQueSeDice(mensajes.filter((m) => m.id > (oido ?? 0)), agentes);
+  const paraTi = new Set(menciones.map((m) => m.mensaje));
+  const dichos = escoger(nuevos, paraTi);
+  const cabe = gastado + (await deps.voz.porGastar(dichos)) <= LETRAS_AL_DIA;
+  return html(paginaEscuchar({ disponible: deps.voz.disponible, dichos, agentes, paraTi, hasta: mensajes.at(-1)?.id ?? 0, quedan: nuevos.length - dichos.length, hayMas: hayMas && (mensajes[0]?.id ?? 0) > (oido ?? 0) + 1, cabe }));
 }
 
-/** El audio de esa misma tanda: se vuelve a armar con los mismos mensajes, y cada frase ya hecha sale del depósito. */
+/** El audio de ese resumen: los mismos mensajes, por su número. Cada frase ya hecha sale del depósito. */
 export async function verAudioDelChat(url: URL, deps: Deps, yo: Persona, peticion: Request): Promise<Response> {
-  const [desde, hasta] = [Number(url.searchParams.get("desde")), Number(url.searchParams.get("hasta"))];
-  if (yo.rol !== "dueno" || !Number.isInteger(desde) || !Number.isInteger(hasta) || desde < 0 || hasta <= desde) return html(paginaNoEncontrada(), 404);
-  const [{ mensajes }, agentes] = await Promise.all([deps.chat.corriente({ despuesDe: desde, limite: MENSAJES_POR_TANDA }), deps.chat.agentes()]);
-  const audio = await deps.voz.seguido(loQueSeDice(mensajes.filter((m) => m.id <= hasta), agentes), deps.ahora());
+  const pedidos = url.searchParams.get("ids") ?? "";
+  if (yo.rol !== "dueno" || !/^\d{1,9}(,\d{1,9}){0,11}$/.test(pedidos)) return html(paginaNoEncontrada(), 404);
+  const ids = new Set(pedidos.split(",").map(Number));
+  const [{ mensajes }, agentes] = await Promise.all([deps.chat.corriente({ despuesDe: Math.min(...ids) - 1, limite: 100 }), deps.chat.agentes()]);
+  const audio = await deps.voz.seguido(loQueSeDice(mensajes.filter((m) => ids.has(m.id)), agentes), deps.ahora());
   return audio ? servirAudio(audio, peticion) : sinAudio();
 }
 

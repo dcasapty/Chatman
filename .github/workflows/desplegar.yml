@@ -76,7 +76,6 @@ jobs:
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           LLAVE_GITHUB: ${{ secrets.LLAVE_GITHUB }}
-          LLAVE_VOZ: ${{ secrets.LLAVE_VOZ }}
           CHATMAN_DOMINIO: ${{ vars.CHATMAN_DOMINIO }}
         run: node scripts/preparar_despliegue.mjs "$MODO"
       - name: Punto de regreso de la base

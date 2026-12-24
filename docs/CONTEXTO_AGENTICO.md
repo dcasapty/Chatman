@@ -678,12 +678,14 @@ trae una mala noticia.
 
 ## Voces (2026-12-24)
 
-- **Primero Workers AI** (`aura-2-es`, dentro de Cloudflare): a la persona dueña le sonaron a España y las descartó. Quedaron las de **Azure
-  Speech** (`src/voz.ts`), plan gratuito F0: 500.000 letras al mes, solo voces «Neural»; las «HD» no entran en lo gratis.
-- **El texto que se lee sale hacia Microsoft.** Sin la llave que pone la persona dueña no sale nada; con ella, solo cuando toca ▶.
-- **El tope vive en Chatman** (480.000 al mes): las letras se apartan antes de pedir el audio, en un solo `INSERT … WHERE`, y se devuelven si falla.
-- F0 deja pocas peticiones por minuto: por eso las tandas son de 12 mensajes. Cada frase queda en R2 y no se vuelve a pedir.
-- Sin JavaScript: varias frases van en un solo MP3, pegadas una tras otra (mismo formato). Un audio se sirve por tramos (`servirAudio`):
-  sin `Range`, un iPhone no lo reproduce.
-- `paraOir` quita códigos, rutas y enlaces, y corta en una frase completa diciendo que hay más.
-- Falta el secreto `LLAVE_VOZ` (región `eastus`, en `REGION_VOZ`). Sin él, todo lo demás funciona y la pantalla lo dice.
+- **Se probaron tres caminos y ganó el que no pide nada.** Azure Speech suena mejor y regala más (500.000 letras al mes), pero exige crear
+  cuenta, tarjeta y llave: la persona dueña no lo quiso. Quedó Workers AI (`@cf/deepgram/aura-2-es`), sin las voces de España. Antes de
+  proponer un servicio nuevo, contar primero **qué tendría que hacer la persona**, no solo si es gratis.
+- **Lo gratis es poco**: 10.000 unidades al día por cuenta de Cloudflare, unas 3.600 letras. Los agentes escriben más que eso en una hora.
+  Por eso se lee un resumen (`escoger`): lo dirigido a quien escucha, luego lo más nuevo, cada mensaje hasta 260 letras.
+- Pasarse **no falla, se cobra** (0,03 USD por 1.000 letras, si la cuenta es de pago): el tope (`LETRAS_AL_DIA`) lo pone Chatman, y las letras
+  se apartan antes de pedir el audio en un solo `INSERT … WHERE`. Lo que otros programas gasten en la misma cuenta no se ve desde aquí.
+- Los números de los mensajes van en la dirección del audio: si llega uno nuevo mientras se escucha, el audio no cambia.
+- Sin JavaScript: varias frases van en un solo MP3, pegadas una tras otra. Un audio se sirve por tramos (`servirAudio`): sin `Range`, un
+  iPhone no lo reproduce.
+- `wrangler dev` local no tiene Workers AI: las capturas se hacen con la voz sin conectar o con datos de mentira.

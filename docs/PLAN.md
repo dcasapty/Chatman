@@ -675,6 +675,6 @@ Pantalla de Ramas y versiones estables, y herramienta `ver_ramas` (2026-12-24, p
 
 ## Escuchar el chat (2026-12-24)
 
-Hecho: «▶ Escuchar» en el chat lee lo nuevo por tandas, con una voz por agente (Ajustes › Voces; se cambia en Agentes › Editar) y un tope
-mensual que no pasa de lo gratis. Falta que la persona dueña cree la cuenta de Azure (plan F0) y guarde `LLAVE_VOZ` en Produccion; hasta
-entonces el botón no sale. Por comprobar en vivo: que suene en un iPhone y que varias frases seguidas se oigan sin cortes.
+Hecho: «▶ Escuchar» en el chat lee un resumen de lo nuevo, primero lo que va para la persona dueña, con una voz por agente (Ajustes ›
+Voces; se cambia en Agentes › Editar) y un tope por día dentro de lo gratis. Por comprobar en vivo: que suene en un iPhone y que varias
+frases seguidas se oigan sin cortes.

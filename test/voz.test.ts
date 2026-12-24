@@ -1,13 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { Quien } from "../src/chat";
 import { atender } from "../src/handler";
-import { LETRAS_AL_MES, LETRAS_POR_MENSAJE, paraOir, servirAudio, Voz, vozDe } from "../src/voz";
+import { escoger, LETRAS_AL_DIA, LETRAS_POR_MENSAJE, LETRAS_POR_TANDA, paraOir, servirAudio, Voz, vozDe } from "../src/voz";
 import { baseDePrueba } from "./d1";
 import { AHORA, CLAVE, depositoDePrueba, depsDePrueba } from "./datos";
 
 const BASE = "https://chatman.example";
-const CUENTA = { llave: "llave-de-prueba", region: "eastus" };
-const audio = (n = 2000): Response => new Response(new Uint8Array(n).fill(1));
+const audio = (n = 2000): Uint8Array => new Uint8Array(n).fill(1);
 
 async function panel(deps: ReturnType<typeof depsDePrueba>) {
   const r = await atender(new Request(`${BASE}/entrar`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: `clave=${encodeURIComponent(CLAVE)}` }), deps);
@@ -21,39 +20,49 @@ async function panel(deps: ReturnType<typeof depsDePrueba>) {
 describe("lo que se gasta", () => {
   it("cada frase se pide una sola vez, y solo entonces cuenta", async () => {
     let veces = 0;
-    const voz = new Voz(baseDePrueba(), depositoDePrueba(), CUENTA, async () => (veces++, audio()));
-    await voz.clip({ voz: "dalia", texto: "Hola a todos." }, AHORA);
-    expect(await voz.clip({ voz: "dalia", texto: "Hola a todos." }, AHORA)).toHaveLength(2000);
+    const voz = new Voz(baseDePrueba(), depositoDePrueba(), { run: async () => (veces++, audio()) });
+    await voz.clip({ voz: "celeste", texto: "Hola a todos." }, AHORA);
+    expect(await voz.clip({ voz: "celeste", texto: "Hola a todos." }, AHORA)).toHaveLength(2000);
     expect([veces, await voz.gastado(AHORA)]).toEqual([1, 13]);
   });
 
   it("si la voz falla no se guarda ni se gasta nada", async () => {
     const deposito = depositoDePrueba();
-    const voz = new Voz(baseDePrueba(), deposito, CUENTA, async () => new Response("no", { status: 429 }));
-    expect(await voz.clip({ voz: "dalia", texto: "Hola a todos." }, AHORA)).toBeNull();
+    const voz = new Voz(baseDePrueba(), deposito, { run: async () => { throw new Error("sin cupo"); } });
+    expect(await voz.clip({ voz: "celeste", texto: "Hola a todos." }, AHORA)).toBeNull();
     expect([deposito.objetos.size, await voz.gastado(AHORA)]).toEqual([0, 0]);
   });
 
-  it("nunca pasa de lo gratis, aunque lleguen varias a la vez; el mes que viene empieza de cero", async () => {
+  it("nunca pasa de lo gratis, aunque lleguen varias a la vez; al otro día empieza de cero", async () => {
     const db = baseDePrueba();
     let veces = 0;
-    const voz = new Voz(db, depositoDePrueba(), CUENTA, async () => (veces++, audio()));
-    await db.prepare("INSERT INTO voz_gasto (mes, letras) VALUES (?, ?)").bind(AHORA.toISOString().slice(0, 7), LETRAS_AL_MES - 25).run();
-    const r = await Promise.all(["Frase número uno.", "Frase número dos.", "Frase número tres."].map((texto) => voz.clip({ voz: "teo", texto }, AHORA)));
+    const voz = new Voz(db, depositoDePrueba(), { run: async () => (veces++, audio()) });
+    await db.prepare("INSERT INTO voz_gasto (dia, letras) VALUES (?, ?)").bind(AHORA.toISOString().slice(0, 10), LETRAS_AL_DIA - 25).run();
+    const r = await Promise.all(["Frase número uno.", "Frase número dos.", "Frase número tres."].map((texto) => voz.clip({ voz: "sirio", texto }, AHORA)));
     expect(r.filter(Boolean)).toHaveLength(1);
     expect(veces).toBe(1);
-    expect(await voz.gastado(AHORA)).toBeLessThanOrEqual(LETRAS_AL_MES);
-    expect(await voz.clip({ voz: "teo", texto: "Frase número cuatro." }, new Date(AHORA.getTime() + 32 * 86400000))).not.toBeNull();
+    expect(await voz.gastado(AHORA)).toBeLessThanOrEqual(LETRAS_AL_DIA);
+    expect(await voz.clip({ voz: "sirio", texto: "Frase número cuatro." }, new Date(AHORA.getTime() + 86400000))).not.toBeNull();
   });
 
-  it("la llave va en su cabecera y el texto no puede romper el pedido", async () => {
-    let pedido: { url: string; opciones: RequestInit } | undefined;
-    const voz = new Voz(baseDePrueba(), depositoDePrueba(), CUENTA, async (url, opciones) => ((pedido = { url: String(url), opciones: opciones! }), audio()));
-    await voz.clip({ voz: "juan", texto: `a < b & "c"</voice>` }, AHORA);
-    expect(pedido!.url).toBe("https://eastus.tts.speech.microsoft.com/cognitiveservices/v1");
-    expect((pedido!.opciones.headers as Record<string, string>)["Ocp-Apim-Subscription-Key"]).toBe("llave-de-prueba");
-    expect(pedido!.opciones.body).toContain('<voice name="es-CR-JuanNeural">a &lt; b &amp; &quot;c&quot;&lt;/voice&gt;</voice>');
+  it("lo ya hecho no cuenta como gasto pendiente", async () => {
+    const voz = new Voz(baseDePrueba(), depositoDePrueba(), { run: async () => audio() });
+    const [uno, dos] = [{ voz: "celeste", texto: "Hola a todos." }, { voz: "sirio", texto: "Adiós." }] as const;
+    await voz.clip(uno, AHORA);
+    expect(await voz.porGastar([uno, dos])).toBe(dos.texto.length);
   });
+});
+
+describe("qué entra en el resumen", () => {
+  const dicho = (id: number, largo = 200) => ({ id, voz: "celeste" as const, texto: "a".repeat(largo) });
+  it("lo que va para quien escucha entra aunque sea lo más viejo, y se lee en orden", () => {
+    const van = escoger(Array.from({ length: 40 }, (_, i) => dicho(i + 1)), new Set([2]));
+    expect(van[0].id).toBe(2);
+    expect(van.at(-1)!.id).toBe(40);
+    expect(van.map((x) => x.id)).toEqual([...van.map((x) => x.id)].sort((a, b) => a - b));
+    expect(van.reduce((n, x) => n + x.texto.length, 0)).toBeLessThanOrEqual(LETRAS_POR_TANDA);
+  });
+  it("una tanda cabe entera en lo de un día", () => expect(LETRAS_POR_TANDA).toBeLessThan(LETRAS_AL_DIA));
 });
 
 describe("cómo se dice un mensaje", () => {
@@ -62,11 +71,11 @@ describe("cómo se dice un mensaje", () => {
   });
   it("uno largo se corta en una frase completa y avisa que hay más", () => {
     const t = paraOir("Esta es una frase de prueba. ".repeat(60), "Ana");
-    expect(t.length).toBeLessThan(LETRAS_POR_MENSAJE + 40);
-    expect(t).toMatch(/prueba\. El resto está en el chat\.$/);
+    expect(t.length).toBeLessThan(LETRAS_POR_MENSAJE + 20);
+    expect(t).toMatch(/prueba\. Y sigue\.$/);
   });
   it("cada agente tiene su voz, y sin escoger le toca siempre la misma", () => {
-    expect(vozDe({ id: 4, voz: "dalia" })).toBe("dalia");
+    expect(vozDe({ id: 4, voz: "celeste" })).toBe("celeste");
     expect(vozDe({ id: 4, voz: "" })).toBe(vozDe({ id: 4, voz: "no-existe" }));
   });
 });
@@ -105,22 +114,22 @@ describe("la pantalla de escuchar", () => {
     const deps = depsDePrueba();
     const { agente } = await deps.chat.crearAgente({ nombre: "Ana", sistema: "alfa", oficio: "programa" }, AHORA);
     const { mandar } = await panel(deps);
-    await mandar("/agentes/editar", { id: String(agente.id), nombre: "Ana", oficio: "programa", voz: "carlos" });
-    expect((await deps.chat.agente(agente.id))!.voz).toBe("carlos");
+    await mandar("/agentes/editar", { id: String(agente.id), nombre: "Ana", oficio: "programa", voz: "javier" });
+    expect((await deps.chat.agente(agente.id))!.voz).toBe("javier");
     await mandar("/agentes/editar", { id: String(agente.id), nombre: "Ana", oficio: "programa", voz: "inventada" });
-    expect((await deps.chat.agente(agente.id))!.voz).toBe("carlos");
+    expect((await deps.chat.agente(agente.id))!.voz).toBe("javier");
   });
 
-  it("sin la llave se dice qué falta, y el chat no ofrece escuchar", async () => {
-    const deps = depsDePrueba({ voz: new Voz(baseDePrueba(), depositoDePrueba(), undefined, fetch) });
+  it("sin voces se dice, y el chat no ofrece escuchar", async () => {
+    const deps = depsDePrueba({ voz: new Voz(baseDePrueba(), depositoDePrueba(), undefined) });
     const { ver } = await panel(deps);
-    expect(await (await ver("/escuchar")).text()).toContain("LLAVE_VOZ");
+    expect(await (await ver("/escuchar")).text()).toContain("no están disponibles");
     expect(await (await ver("/chat")).text()).not.toContain('"/escuchar"');
-    expect((await ver("/escuchar/audio?desde=0&hasta=9")).status).toBe(503);
+    expect((await ver("/escuchar/audio?ids=1")).status).toBe(503);
   });
 
   it("sin entrar no suena nada", async () => {
-    expect((await atender(new Request(`${BASE}/escuchar/audio?desde=0&hasta=9`), depsDePrueba())).status).toBe(303);
+    expect((await atender(new Request(`${BASE}/escuchar/audio?ids=1`), depsDePrueba())).status).toBe(303);
   });
 });
 

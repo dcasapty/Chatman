@@ -103,7 +103,7 @@ export function depsDePrueba(cambios: Partial<Deps> = {}, cruda: D1Database = ba
     memoria: new Memoria(base, () => registro.ids()),
     usuarios: new Usuarios(base),
     media: new Media(base, depositoDePrueba()),
-    voz: new Voz(base, depositoDePrueba(), { llave: "llave-de-prueba", region: "eastus" }, async () => new Response(new Uint8Array(4000).fill(7))),
+    voz: new Voz(base, depositoDePrueba(), { run: async () => new Uint8Array(4000).fill(7) }),
     sistemas: SISTEMAS,
     secretoSesion: "secreto-de-sesion-de-prueba-0123456789-abcdef",
     clavePanel: CLAVE,
