@@ -41,7 +41,7 @@ export async function revisarAvisos(deps: Deps, origen: string, rapido = false):
 /** El cron de cada hora: la limpieza del chat (lo vencido deja de estorbar) y la salud de cada sistema. */
 export async function tareasDeCadaHora(base: Deps): Promise<void> {
   const deps = await alDia(base);
-  const [limpieza] = await Promise.allSettled([deps.chat.limpieza(deps.ahora()), revisarSalud(deps), revisarRepos(deps), deps.puerta.limpieza(deps.ahora()), deps.uso.limpieza(deps.ahora()), deps.borradores.limpieza(deps.ahora()), deps.turnos.limpieza(deps.ahora()), deps.propuestas.despertar(deps.ahora())]);
+  const [limpieza] = await Promise.allSettled([deps.chat.limpieza(deps.ahora()), revisarSalud(deps), revisarRepos(deps), deps.puerta.limpieza(deps.ahora()), deps.uso.limpieza(deps.ahora()), deps.borradores.limpieza(deps.ahora()), deps.subidas.limpieza(deps.ahora()), deps.turnos.limpieza(deps.ahora()), deps.propuestas.despertar(deps.ahora())]);
   if (limpieza.status === "rejected") console.error("chatman: la limpieza falló", limpieza.reason);
   // El respaldo del día: la primera pasada que lo encuentre sin hacer.
   try {

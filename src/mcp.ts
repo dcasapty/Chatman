@@ -149,7 +149,8 @@ export async function atenderMcp(peticion: Request, base: DepsMcp, alDia?: (d: D
     const ficha = await base.puerta.agenteDeFicha(llave, base.ahora(), huella || undefined);
     agente = ficha ? await base.chat.agenteActivo(ficha.agenteId, base.ahora()) : null;
   } else if (llave) agente = await base.chat.agenteDeLlave(llave, base.ahora(), huella || undefined);
-  const d = await listo;
+  const llegado = await listo;
+  const d: DepsMcp = { ...llegado, origen: new URL(peticion.url).origin, misHerramientas: agente ? HERRAMIENTAS.filter((t) => puedeUsar(t, agente.oficio)).map((t) => t.nombre) : [] };
   if (!agente) {
     // La cabecera le dice al cliente dónde está el inicio de sesión (así lo descubre claude.ai).
     const metadatos = `${new URL(peticion.url).origin}/.well-known/oauth-protected-resource`;

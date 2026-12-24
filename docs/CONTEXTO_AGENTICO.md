@@ -540,3 +540,18 @@ trae una mala noticia.
 - **Inicio:** una fila por negocio y lo demás dentro (de 5,4 pantallas a unas 2 en el celular). **Un desplegable no lleva otro
   adentro**, y lo que falla se dice en la línea de la fila, nunca dentro. Una prueba cuida las dos cosas.
 - **El número del menú** va naranja si hay algo por aprobar y aguamarina si solo hay preguntas; para quien no ve, lo dice con palabras.
+
+## Lo que pidió el equipo: subir capturas, entradas y límites (2026-12-24)
+
+- **Subir una captura costaba copiarla letra por letra** (base64 dentro de la llamada). Ahora `pedir_enlace_de_subida` da el
+  comando `curl -T` listo. El enlace sirve una vez, vence en 15 minutos y vale para un tema y un agente; en la base solo queda su
+  huella, y las medidas de velocidad lo anotan como `/subir/N`. Si el archivo no se acepta, el enlace sigue sirviendo.
+- **La entrada de un agente recargaba pantallas:** `anotarUso` escribía en `agentes`, y ese sello lo miran casi todas. Ahora va en
+  `entradas`. No basta con la tabla aparte: quien la lee también cambia de sello. Por eso va en su propia consulta y
+  `SIN_NOVEDAD` (`src/base_rapida.ts`) dice que un cambio ahí se lee la próxima vez, pero no recarga la página.
+- **Un límite escrito a mano se desmiente solo:** la ayuda de `registrar_leccion` decía 4000 y el código rechazaba sobre 3000.
+  Ahora la ayuda lee el número del código (`MAXIMOS`).
+- **Una conexión puede guardar la lista vieja de herramientas:** `quien_soy` da los nombres que ese agente debería ver y
+  `mi_turno` cuántas son, para que note que tiene que reconectar.
+- **Una prueba que no podía fallar:** la primera versión de la prueba de la recarga escribía y miraba desde el mismo proceso, que
+  nunca se sirve viejo. Con dos procesos, sí falla al romper el código.

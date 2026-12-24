@@ -1,6 +1,7 @@
 /** Entrada de Cloudflare: arma las dependencias con lo que da el entorno y llama al enrutador. */
 import { baseRapida, nuevaDespensa } from "./base_rapida";
 import { Borradores } from "./borradores";
+import { Subidas } from "./subidas";
 import { Almacen, type MedidaDeVelocidad } from "./almacen";
 import { Memoria } from "./memoria";
 import { Chat } from "./chat";
@@ -106,6 +107,7 @@ function deps(env: Env): Deps {
     llaveGithub: env.LLAVE_GITHUB || undefined,
     decisiones: new Decisiones(env.DB, new Almacen(env.DB)),
     borradores: new Borradores(env.DB),
+    subidas: new Subidas(env.DB),
     respaldo: new Respaldo(env.DB, env.MEDIA as unknown as Deposito | undefined),
     avisador: porTelegram(env.TELEGRAM_TOKEN, env.TELEGRAM_CHAT_ID),
     origenPublico: typeof env.URL_PUBLICA === "string" && /^https:\/\/[a-z0-9.-]+$/.test(env.URL_PUBLICA) ? env.URL_PUBLICA : undefined,
@@ -165,7 +167,8 @@ function medir(peticion: Request, env: Env, ctx: ExecutionContext, m: Pick<Medid
   const url = new URL(peticion.url);
   const ruta = url.pathname;
   if (SIN_MEDIR.test(ruta)) return;
-  let que = `${peticion.method} ${ruta.replace(/\d+/g, "N")}`;
+  // Un enlace de subida es un pase: no se anota en ninguna parte.
+  let que = `${peticion.method} ${ruta.startsWith("/subir/") ? "/subir/N" : ruta.replace(/\d+/g, "N")}`;
   if (ruta === "/__visto") {
     // El faro de una página: cuánto pasó desde que salió de aquí hasta que el teléfono la tuvo acomodada.
     const salio = Number(url.searchParams.get("n"));

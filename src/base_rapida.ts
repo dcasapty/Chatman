@@ -93,6 +93,8 @@ export const MAX_POR_LOTE = 40;
 /** El sello que invalida todo: lo cambia una escritura cuya tabla no se pudo leer del texto. */
 const TODO = "*";
 
+/** Lo que cambia sin que sea una novedad para quien mira: se vuelve a leer la próxima vez, pero no recarga la página. */
+const SIN_NOVEDAD: ReadonlySet<string> = new Set(["entradas"]);
 const LEER_MARCAS = "SELECT tabla, n FROM marcas LIMIT 1000";
 const LEER_INSTANTANEAS = "SELECT clave, pasos FROM guiones WHERE clave IN (?, ?, ?, ?, ?, ?) LIMIT 6";
 /** Una instantánea más grande que esto se guarda sin las respuestas (solo qué leer). */
@@ -287,7 +289,7 @@ class Capa {
       this.fiada = false;
       return false;
     }
-    const viejo = this.servidas.some((sellos) => sellos.some(([palabra, sello]) => (frescos.get(palabra) ?? "") !== sello));
+    const viejo = this.servidas.some((sellos) => sellos.some(([palabra, sello]) => !SIN_NOVEDAD.has(palabra) && (frescos.get(palabra) ?? "") !== sello));
     this.aplicar(frescos, salida, ordenAlSalir);
     if (viejo) this.despensa.estrictoHasta = this.reloj() + PAUSA_TRAS_LO_VIEJO_MS;
     return viejo;

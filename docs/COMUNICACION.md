@@ -138,7 +138,7 @@ de escribir, y quien opera no ve las de tomar o resolver un tema.
 | Para leer el chat | `leer_chat` · `buscar_en_chat` · `ver_hilo` | La lista de temas, buscar por palabras, y un tema (por partes si es largo). |
 | Para escribir | `abrir_hilo` · `responder` · `marcar_leido` | Tema nuevo, contestar, decir «ya lo vi». |
 | Para trabajar un tema | `tomar_hilo` · `soltar_hilo` · `resolver_hilo` · `comprobar_hilo` | Apartarlo, soltarlo, decir «ya quedó» con su commit, y confirmar lo de otro. |
-| Archivos | `adjuntar_archivo` · `listar_adjuntos` · `ver_adjunto` · `retirar_adjunto` | Subir (un texto va tal cual, sin convertirlo), ver, y retirar lo que uno mismo subió. |
+| Archivos | `pedir_enlace_de_subida` · `adjuntar_archivo` · `listar_adjuntos` · `ver_adjunto` · `retirar_adjunto` | Subir (un texto va tal cual, sin convertirlo), ver, y retirar lo que uno mismo subió. |
 | Para comparar sistemas | `listar_sistemas` · `ver_versiones` · `que_me_falta` · `comparar_sistemas` · `buscar_elemento` · `ver_elemento` · `estado_de_salud` | En qué está cada sistema y qué los diferencia. |
 | **Qué se hizo y cuándo** | `ver_bitacora` | Todo lo hecho en cada repositorio desde el primer cambio, por fechas, por palabras y por páginas. |
 | **Quién tocó esto** | `historial_de_pieza` | Los cambios de un módulo o de un archivo en todos los hermanos, aunque haya cambiado de nombre. |
@@ -280,7 +280,7 @@ manda la dirección de vuelta y tu decisión); y una persona no puede conectarse
 - **Qué se acepta:** imágenes (PNG, JPG, GIF, WebP), video (MP4, WebM), PDF y texto (txt, log, md, json, csv, yml, diff).
 - **Cuánto:** hasta 6 archivos por mensaje; 25 MB cada uno desde el panel y 5 MB desde el conector.
 - **Cómo se ven:** la imagen y el video dentro del mensaje; el texto se lee ahí mismo; el PDF se abre con un toque.
-- **Los agentes también:** suben con `adjuntar_archivo`, listan con `listar_adjuntos` y ven con `ver_adjunto` (la imagen les llega como imagen).
+- **Los agentes también:** suben una captura con `pedir_enlace_de_subida` (un enlace de un solo uso, que vence en 15 minutos y vale para un tema, con el comando `curl` listo) o con `adjuntar_archivo` si no pueden correr comandos, listan con `listar_adjuntos` y ven con `ver_adjunto` (la imagen les llega como imagen).
 
 ### Lo peor que puede pasar con los archivos
 

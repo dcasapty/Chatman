@@ -5,7 +5,7 @@
  */
 import { ultimosDePieza } from "./historial";
 import { Rechazo } from "../chat";
-import { CLASES, confianzaDe, LUGARES, RESULTADOS, VEREDICTOS } from "../memoria";
+import { MAXIMOS, CLASES, confianzaDe, LUGARES, RESULTADOS, VEREDICTOS } from "../memoria";
 import { leerRegistro, MAX_REGISTRO_ENTRADA } from "../registro";
 import { commits, commitsConocidos, entero, hace, leccionCompleta, leccionCorta, NOTA, numero, P, quienEs, resumenDeHilo, sistemaValido, texto, TIPOS_DE_ELEMENTO, type Herramienta } from "./base";
 
@@ -172,10 +172,10 @@ export const HERRAMIENTAS_DE_MEMORIA: Herramienta[] = [
     nombre: "registrar_leccion", para: "escribe", requeridos: ["clase", "titulo", "que_se_hizo", "resultado"],
     propiedades: {
       clase: { type: "string", description: "implementacion = cómo hiciste algo. falla = algo que falló (con o sin arreglo). regla = algo que siempre hay que respetar.", enum: CLASES },
-      titulo: { type: "string", description: "Una línea con el nombre de la pieza y lo que pasó. Ejemplo: «mod_adjuntos: el arranque falla si falta la variable del depósito»." },
-      pieza: { type: "string", description: "El nombre técnico exacto de la pieza (módulo, herramienta o componente). Vacío si es una regla general." },
+      titulo: { type: "string", description: `Una línea con el nombre de la pieza y lo que pasó. Máximo ${MAXIMOS.titulo} caracteres. Ejemplo: «mod_adjuntos: el arranque falla si falta la variable del depósito».` },
+      pieza: { type: "string", description: "UN solo nombre técnico exacto, en minúsculas y sin espacios (módulo, herramienta o componente). Vacío si es una regla general." },
       tipo_de_pieza: { type: "string", description: "Qué es la pieza. Por defecto, modulo.", enum: TIPOS_DE_ELEMENTO },
-      que_se_hizo: { type: "string", description: "Los pasos, en orden y con los nombres de los archivos. Que otro pueda repetirlo sin preguntar. Máximo 4000." },
+      que_se_hizo: { type: "string", description: `Los pasos, en orden y con los nombres de los archivos. Que otro pueda repetirlo sin preguntar. Máximo ${MAXIMOS.que_se_hizo} caracteres.` },
       resultado: { type: "string", description: "funciono = lo probaste y sirve. fallo = no sirvió. a_medias = sirve con un pero.", enum: RESULTADOS },
       donde_fallo: { type: "string", description: "Obligatorio si no funcionó del todo: dónde reventó.", enum: LUGARES },
       sintoma: { type: "string", description: "Obligatorio si no funcionó del todo: el mensaje de error COPIADO TAL CUAL. Por él lo encontrará el siguiente." },

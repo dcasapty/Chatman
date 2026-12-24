@@ -24,7 +24,7 @@ export type Resultado = (typeof RESULTADOS)[number];
 export type Confianza = "comprobada" | "sin_comprobar" | "en_duda";
 
 export const MAX_LECCIONES_POR_DIA = 40;
-const MAXIMOS = { titulo: 140, que_se_hizo: 3000, sintoma: 600, registro: 6000, causa: 1500, arreglo: 2000, nota: 800 } as const;
+export const MAXIMOS = { titulo: 140, que_se_hizo: 3000, sintoma: 600, registro: 6000, causa: 1500, arreglo: 2000, nota: 800 } as const;
 
 export interface Leccion {
   id: number;
@@ -166,7 +166,7 @@ export class Memoria {
     }
     if (clase === "falla" && resultado === "funciono") throw new Rechazo("Una «falla» no tiene resultado «funciono». Si ya la arreglaste, el resultado es «fallo» y el arreglo va en «arreglo».");
     const elemento = typeof datos.elemento === "string" ? datos.elemento.trim().toLowerCase().slice(0, 80) : "";
-    if (elemento && !/^[a-z0-9_.:/-]+$/.test(elemento)) throw new Rechazo("«elemento» es el nombre técnico exacto de la pieza (letras, números y _ . - / :), como sale en la matriz.");
+    if (elemento && !/^[a-z0-9_.:/-]+$/.test(elemento)) throw new Rechazo("«pieza» es UN solo nombre técnico exacto, en minúsculas y sin espacios ni comas (letras, números y _ . - / :), como sale en la matriz. Si son varias, pon la principal y nombra las demás en «que_se_hizo».");
     const elementoTipo = elemento ? (esUno(TIPOS_DE_ELEMENTO, datos.elemento_tipo) ? datos.elemento_tipo : "modulo") : "";
     const commit = commitLimpio(datos.commit);
     if (clase === "implementacion" && resultado === "funciono" && !commit) throw new Rechazo("Una implementación que funcionó lleva su «commit»: sin él nadie puede ir a ver cómo quedó.");

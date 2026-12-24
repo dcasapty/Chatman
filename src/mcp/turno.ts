@@ -90,6 +90,7 @@ export const HERRAMIENTAS_DE_TURNO: Herramienta[] = [
         nota: NOTA,
         ahora: ahora.toISOString(),
         turno_de_hoy: veces,
+        ...(d.misHerramientas?.length ? { herramientas: `Hoy tienes ${d.misHerramientas.length} herramientas de Chatman. Si ves menos, tu conexión guarda una lista vieja: reconecta Chatman o abre una sesión nueva (quien_soy da los nombres).` } : {}),
         ...(decididas.length ? { decidio_la_persona_duena: decididas.map((p) => paraAgente(p, ahora)), sobre_eso: "Léelo antes que nada. Un SÍ es permiso para lo que dice esa pregunta y nada más. Un NO no se discute ni se vuelve a proponer con otras palabras." } : {}),
         haz_ahora: ahoraVan,
         quedan: Math.max(0, pasos.length - MAX_PASOS),

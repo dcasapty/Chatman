@@ -1,6 +1,7 @@
 /** Datos inventados para las pruebas: sistemas «Alfa», «Beta» y «Zeta». Nada viene de un negocio real. */
 import { baseRapida, nuevaDespensa, type Espia } from "../src/base_rapida";
 import { Borradores } from "../src/borradores";
+import { Subidas } from "../src/subidas";
 import { Almacen } from "../src/almacen";
 import { Memoria } from "../src/memoria";
 import { Chat } from "../src/chat";
@@ -116,6 +117,7 @@ export function depsDePrueba(cambios: Partial<Deps> = {}, cruda: D1Database = ba
     propuestas: new Propuestas(base),
     decisiones: new Decisiones(base, new Almacen(base)),
     borradores: new Borradores(base),
+    subidas: new Subidas(base),
     respaldo: new Respaldo(base, depositoDePrueba()),
     ...cambios,
   };

@@ -18,6 +18,7 @@ import { confianzaDe, type Eco, type Leccion, type Memoria } from "../memoria";
 import { fraseDeCommit, juzgarCommit, type CommitConocido } from "../commits";
 import type { Incidentes } from "../incidentes";
 import type { Puerta } from "../oauth";
+import type { Subidas } from "../subidas";
 import type { Sistema } from "../tipos";
 
 export const NOTA =
@@ -58,6 +59,11 @@ export interface DepsMcp {
   almacen: Almacen;
   chat: Chat;
   media: Media;
+  subidas: Subidas;
+  /** La dirección por la que entró el agente (para armar un enlace que le sirva). */
+  origen?: string;
+  /** Los nombres de las herramientas que este agente puede usar hoy. */
+  misHerramientas?: readonly string[];
   memoria: Memoria;
   incidentes: Incidentes;
   uso: Uso;

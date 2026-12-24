@@ -202,11 +202,11 @@ function commitLimpio(valor: unknown): string {
   return texto.slice(0, 12);
 }
 
-function aAgente(fila: Record<string, unknown>): Agente {
+function aAgente(fila: Record<string, unknown>, entradas?: ReadonlyMap<number, string>): Agente {
   return {
     id: Number(fila.id), nombre: String(fila.nombre), sistema: String(fila.sistema), oficio: fila.oficio as Oficio,
     pista: String(fila.llave_pista), creado: String(fila.creado), vence: String(fila.vence), activo: Number(fila.activo) === 1,
-    ultimo_uso: String(fila.ultimo_uso), foto: String(fila.foto ?? ""), foto_tipo: String(fila.foto_tipo ?? ""), ritmo: String(fila.ritmo ?? ""),
+    ultimo_uso: entradas?.get(Number(fila.id)) ?? String(fila.ultimo_uso), foto: String(fila.foto ?? ""), foto_tipo: String(fila.foto_tipo ?? ""), ritmo: String(fila.ritmo ?? ""),
   };
 }
 
@@ -220,8 +220,17 @@ export class Chat {
   // ---------------------------------------------------------------- Agentes
 
   async agentes(): Promise<Agente[]> {
-    const { results } = await this.db.prepare("SELECT * FROM agentes ORDER BY activo DESC, sistema, nombre").all<Record<string, unknown>>();
-    return results.map(aAgente);
+    const [{ results }, entradas] = await Promise.all([this.db.prepare("SELECT * FROM agentes ORDER BY activo DESC, sistema, nombre").all<Record<string, unknown>>(), this.entradas()]);
+    return results.map((f) => aAgente(f, entradas));
+  }
+
+  /**
+   * Cuándo entró cada agente. Va en su propia tabla y en su propia consulta: cada entrada cambia el sello de lo que
+   * toca, y si fuera el de `agentes` se volverían a leer (y a recargar) todas las pantallas sin que hubiera novedad.
+   */
+  private async entradas(): Promise<Map<number, string>> {
+    const { results } = await this.db.prepare("SELECT agente_id, cuando FROM entradas ORDER BY cuando DESC LIMIT 1000").all<{ agente_id: number; cuando: string }>();
+    return new Map(results.map((x) => [Number(x.agente_id), String(x.cuando)]));
   }
 
   /** El nombre ya limpio, si nadie más lo usa ni lo usó. `propio` es el agente que se está editando. */
@@ -349,9 +358,10 @@ export class Chat {
   /** `huella`: la de esa llave, si quien llama ya la calculó (así la consulta sale sin esperar y viaja con las demás). */
   async agenteDeLlave(llave: string, ahora: Date, huella?: string): Promise<Agente | null> {
     if (!llave.startsWith(PREFIJO_LLAVE) || llave.length > 200) return null;
-    const fila = await this.db.prepare("SELECT * FROM agentes WHERE llave_hash = ?").bind(huella ?? (await huellaDeLlave(llave))).first<Record<string, unknown>>();
+    const suya = huella ?? (await huellaDeLlave(llave));
+    const [fila, entradas] = await Promise.all([this.db.prepare("SELECT * FROM agentes WHERE llave_hash = ?").bind(suya).first<Record<string, unknown>>(), this.entradas()]);
     if (!fila) return null;
-    const agente = aAgente(fila);
+    const agente = aAgente(fila, entradas);
     if (!agente.activo || agente.vence <= ahora.toISOString()) return null;
     return agente;
   }
@@ -362,14 +372,14 @@ export class Chat {
    */
   async anotarUso(agente: Agente, ahora: Date): Promise<void> {
     if (agente.ultimo_uso < new Date(ahora.getTime() - 300000).toISOString())
-      await this.db.prepare("UPDATE agentes SET ultimo_uso = ? WHERE id = ?").bind(ahora.toISOString(), agente.id).run();
+      await this.db.prepare("INSERT INTO entradas (agente_id, cuando) VALUES (?, ?) ON CONFLICT (agente_id) DO UPDATE SET cuando = excluded.cuando").bind(agente.id, ahora.toISOString()).run();
   }
 
   /** El agente por su número, si sigue con acceso. Lo usa la puerta de inicio de sesión: la conexión entra COMO él. */
   async agenteActivo(id: number, ahora: Date): Promise<Agente | null> {
-    const fila = await this.db.prepare("SELECT * FROM agentes WHERE id = ? LIMIT 1").bind(id).first<Record<string, unknown>>();
+    const [fila, entradas] = await Promise.all([this.db.prepare("SELECT * FROM agentes WHERE id = ? LIMIT 1").bind(id).first<Record<string, unknown>>(), this.entradas()]);
     if (!fila) return null;
-    const agente = aAgente(fila);
+    const agente = aAgente(fila, entradas);
     return agente.activo ? agente : null;
   }
 
@@ -381,8 +391,8 @@ export class Chat {
   /** Los agentes con acceso de un sistema: su equipo. */
   async equipo(sistema: string): Promise<Agente[]> {
     if (!sistema) return [];
-    const { results } = await this.db.prepare("SELECT * FROM agentes WHERE sistema = ? AND activo = 1 ORDER BY nombre LIMIT 100").bind(sistema).all<Record<string, unknown>>();
-    return results.map(aAgente);
+    const [{ results }, entradas] = await Promise.all([this.db.prepare("SELECT * FROM agentes WHERE sistema = ? AND activo = 1 ORDER BY nombre LIMIT 100").bind(sistema).all<Record<string, unknown>>(), this.entradas()]);
+    return results.map((f) => aAgente(f, entradas));
   }
 
   /** Cuántos temas vivos tiene la sala de cada equipo. */

@@ -1,6 +1,7 @@
 /** Las herramientas de archivos: capturas, registros y documentos dentro de un tema. */
-import { Rechazo } from "../chat";
-import { claseDe, MAX_BYTES_ARCHIVO_MCP, MAX_TEXTO_PARA_AGENTE, tamano } from "../media";
+import { MAX_TEXTO, Rechazo } from "../chat";
+import { claseDe, MAX_BYTES_ARCHIVO, MAX_BYTES_ARCHIVO_MCP, MAX_TEXTO_PARA_AGENTE, nombreSeguro, tamano } from "../media";
+import { MINUTOS_DE_SUBIDA } from "../subidas";
 import { aBase64, adjuntoParaAgente, commits, deBase64, entero, NOTA, numero, P, quienEs, texto, type Contenido, type Herramienta } from "./base";
 
 export const HERRAMIENTAS_DE_ARCHIVOS: Herramienta[] = [
@@ -14,7 +15,7 @@ export const HERRAMIENTAS_DE_ARCHIVOS: Herramienta[] = [
       texto: { type: "string", description: "Qué muestra el archivo y por qué importa. Muy recomendable: una captura sin explicación se malinterpreta." },
     },
     descripcion:
-      "Sube una captura, un registro o un archivo a un tema. Manda UNO de los dos: contenido_texto (texto) o contenido_base64 (imagen, video, PDF). " +
+      "Sube una captura, un registro o un archivo a un tema. Si es una imagen y puedes correr comandos, usa mejor pedir_enlace_de_subida. Manda UNO de los dos: contenido_texto (texto) o contenido_base64 (imagen, video, PDF). " +
       "NO subas capturas donde se vean clientes, teléfonos, correos o montos: una imagen no se puede limpiar. Recorta o tapa antes.",
     hacer: async (a, q, d) => {
       const id = numero(a, "hilo");
@@ -28,6 +29,31 @@ export const HERRAMIENTAS_DE_ARCHIVOS: Herramienta[] = [
       const r = await d.chat.responder(quienEs(q), id, a.texto, d.ahora(), { commitSistema: (await commits(d)).get(q.sistema), conAdjuntos: true });
       const guardado = await d.media.guardar(archivo, { hilo: id, mensaje: r.mensaje, autor: q.nombre }, d.ahora());
       return { guardado: true, hilo: id, mensaje: r.mensaje, ...adjuntoParaAgente(guardado) };
+    },
+  },
+  {
+    nombre: "pedir_enlace_de_subida", para: "escribe", requeridos: ["hilo", "nombre"],
+    propiedades: {
+      hilo: P.hilo,
+      nombre: { type: "string", description: "El nombre del archivo con su extensión, por ejemplo inicio-390.png." },
+      texto: { type: "string", description: "Qué muestra el archivo y por qué importa. Sale junto a él en el tema." },
+    },
+    descripcion:
+      `Para subir una CAPTURA, un video o un PDF que tienes guardado en un archivo, si puedes correr comandos: te da un enlace de un solo uso y el comando exacto. Es lo más fácil y no gasta en copiar el archivo. Vence en ${MINUTOS_DE_SUBIDA} minutos y sirve solo para ese tema. ` +
+      "Si no puedes correr comandos, usa adjuntar_archivo. NO subas capturas donde se vean clientes, teléfonos, correos o montos: una imagen no se puede limpiar. No pegues el enlace en un mensaje.",
+    hacer: async (a, q, d) => {
+      const id = numero(a, "hilo");
+      if (!d.media.disponible) throw new Rechazo("Chatman todavía no tiene dónde guardar archivos (falta conectar R2).");
+      if (!(await d.chat.hilo(id, { limite: 1 }))) throw new Rechazo(`No existe el tema ${id}. Míralo con leer_chat.`);
+      const nombre = nombreSeguro(texto(a, "nombre", 120));
+      const explica = typeof a.texto === "string" ? a.texto.trim() : "";
+      if (explica.length > MAX_TEXTO) throw new Rechazo(`«texto» pasa de ${MAX_TEXTO} caracteres (tiene ${explica.length}). Resume y pide el enlace otra vez.`);
+      const { pase, vence } = await d.subidas.crear({ agente: q.id, hilo: id, nombre, texto: explica }, d.ahora());
+      return {
+        comando: `curl -sS -T '${nombre}' '${d.origen ?? ""}/subir/${pase}'`,
+        hilo: id, vence, tope: tamano(MAX_BYTES_ARCHIVO),
+        que_sigue: "Corre el comando desde la carpeta del archivo (o cambia el nombre por su ruta completa). Si contesta «guardado: true», ya está en el tema; no lo subas otra vez con adjuntar_archivo. Si contesta «no_se_hizo», dice por qué. Si tu red no deja salir a esta dirección, usa adjuntar_archivo.",
+      };
     },
   },
   {

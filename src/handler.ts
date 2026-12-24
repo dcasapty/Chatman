@@ -1,5 +1,6 @@
 /** El enrutador de Chatman. No depende de Cloudflare: recibe lo que necesita (`Deps`) y devuelve una respuesta.
  * Aquí solo se decide a quién le toca; cada tema vive en su archivo (http, entrada, ingesta_http, pantallas, acciones, tareas). */
+import { subir } from "./subida_http";
 import { atenderMcp } from "./mcp";
 import { autorizar, GALLETA_PEDIDO_BORRADA, oauthPublico, pedidoPendiente } from "./puerta_http";
 import { ESTILOS, RUTA_ESTILOS } from "./estilos";
@@ -123,7 +124,7 @@ export async function atender(peticion: Request, base: Deps): Promise<Response> 
   const sinBase = ruta === "/__visto" || ruta === "/estilos.css" || ruta === "/icono.svg" || Object.hasOwn(ICONOS_PNG, ruta) || ruta === "/robots.txt" || ruta === "/manifiesto.webmanifest";
   // En el panel, la persona y los sistemas se leen a la vez: cada viaje seguido a la base es una espera más al cambiar de página.
   const secreto = base.secretoSesion;
-  const delPanel = !sinBase && ruta !== "/mcp" && !ruta.startsWith("/ingesta") && !ruta.startsWith("/__") && !!secreto && secreto.length >= MIN_SECRETO_SESION;
+  const delPanel = !sinBase && ruta !== "/mcp" && !ruta.startsWith("/subir/") && !ruta.startsWith("/ingesta") && !ruta.startsWith("/__") && !!secreto && secreto.length >= MIN_SECRETO_SESION;
   // Primero la firma de la sesión, que no va a la base. Con ella buena, salen a la vez (en un solo viaje) la persona,
   // los sistemas y todo lo que esta misma pantalla leyó la última vez.
   const sesion = delPanel ? await sesionDe(peticion, base, secreto) : null;
@@ -138,6 +139,7 @@ async function porDentro(peticion: Request, base: Deps, url: URL, ruta: string, 
   quien?.catch(() => undefined);
   // Los agentes: los sistemas se leen dentro, en el mismo viaje que su llave.
   if (ruta === "/mcp") return mcp(peticion, url, base);
+  if (ruta.startsWith("/subir/")) return subir(peticion, ruta.slice("/subir/".length), base);
   const deps = sinBase ? base : await alDia(base);
 
   // El faro de cada página: el teléfono lo pide cuando ya la acomodó. Lo mide src/index.ts; aquí solo se contesta.

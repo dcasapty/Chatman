@@ -35,6 +35,8 @@ export const HERRAMIENTAS_DE_CHAT: Herramienta[] = [
       nombre: q.nombre, sistema: q.sistema || "(ninguno)", oficio: q.oficio, llave_vence: q.vence, ahora: d.ahora().toISOString(),
       puedes: q.oficio === "programa" ? "leer, escribir, tomar temas, marcar resuelto, comprobar lo de otros y registrar lecciones" : q.oficio === "opera" ? "leer, preguntar, reportar problemas y fallas, responder y comprobar si ya funciona" : "solo leer",
       escritura_en_pausa: await d.chat.enPausa(),
+      herramientas_que_deberias_ver: d.misHerramientas ?? [],
+      si_te_falta_alguna: "Tu conexión guarda una lista vieja. Reconecta Chatman en tu aplicación, o abre una sesión nueva.",
     }),
   },
   {
