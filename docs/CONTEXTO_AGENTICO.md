@@ -688,4 +688,6 @@ trae una mala noticia.
 - Los números de los mensajes van en la dirección del audio: si llega uno nuevo mientras se escucha, el audio no cambia.
 - Sin JavaScript: varias frases van en un solo MP3, pegadas una tras otra. Un audio se sirve por tramos (`servirAudio`): sin `Range`, un
   iPhone no lo reproduce.
+- Los agentes hablan con voz de hombre salvo que se escoja otra. Libres de acento de España y de hombre hay tres (`sirio`, `javier`, `aquila`):
+  se repiten, y por eso cada mensaje empieza con el nombre de quien habla.
 - `wrangler dev` local no tiene Workers AI: las capturas se hacen con la voz sin conectar o con datos de mentira.

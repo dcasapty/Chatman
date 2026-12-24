@@ -77,6 +77,7 @@ describe("cómo se dice un mensaje", () => {
   it("cada agente tiene su voz, y sin escoger le toca siempre la misma", () => {
     expect(vozDe({ id: 4, voz: "celeste" })).toBe("celeste");
     expect(vozDe({ id: 4, voz: "" })).toBe(vozDe({ id: 4, voz: "no-existe" }));
+    for (let id = 1; id < 12; id++) expect(["sirio", "javier", "aquila"]).toContain(vozDe({ id, voz: "" }));
   });
 });
 

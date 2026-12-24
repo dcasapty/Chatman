@@ -21,8 +21,10 @@ export const VOCES = {
 export type NombreDeVoz = keyof typeof VOCES;
 export const NOMBRES_DE_VOZ = Object.keys(VOCES) as NombreDeVoz[];
 export const esVoz = (v: unknown): v is NombreDeVoz => typeof v === "string" && Object.hasOwn(VOCES, v);
+/** Las que se reparten solas a un agente nuevo: de hombre, como pidió la persona dueña. Las demás se escogen al editarlo. */
+const POR_DEFECTO: readonly NombreDeVoz[] = ["sirio", "javier", "aquila"];
 /** La voz escogida; si no tiene, una fija según su número (así no cambia de voz de un día para otro). */
-export const vozDe = (a: Pick<Agente, "id" | "voz"> | undefined): NombreDeVoz => (a && esVoz(a.voz) ? a.voz : NOMBRES_DE_VOZ[(a?.id ?? 0) % NOMBRES_DE_VOZ.length]);
+export const vozDe = (a: Pick<Agente, "id" | "voz"> | undefined): NombreDeVoz => (a && esVoz(a.voz) ? a.voz : POR_DEFECTO[(a?.id ?? 0) % POR_DEFECTO.length]);
 
 /** Cloudflare regala 10.000 unidades al día (unas 3.600 letras de estas voces). Se para antes. El día cambia a las 00:00 UTC. */
 export const LETRAS_AL_DIA = 3_300;
