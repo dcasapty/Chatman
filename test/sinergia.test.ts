@@ -155,8 +155,8 @@ describe("quién vino y quién falta", () => {
     expect(lista.find((x) => x.agente.nombre === "Ana")!.falta).toBe(3);
     expect(lista.find((x) => x.agente.nombre === "Beto")!.falta).toBe(0);
     const inicio = await ver("/");
-    expect(inicio).toContain("Hoy no ha venido ningún agente");
-    expect(inicio).toContain("Falta desde hace 3 días");
+    expect(inicio).not.toMatch(/Vino hoy|Aquí ahora/);
+    expect(inicio).toContain("Falta hace 3 días");
     // Y se avisa una vez al día, no cada hora.
     expect((await revisarAvisos(deps, BASE)).nuevos).toBeGreaterThanOrEqual(1);
     const antes = (await deps.avisos.ultimos(100)).filter((a) => a.clase === "ausente").length;
@@ -178,8 +178,9 @@ describe("quién vino y quién falta", () => {
     const { deps, ana, ver } = await escenario();
     await usar(deps, ana.llave, "mi_turno");
     const inicio = await ver("/");
-    expect(inicio).toContain("Hoy vino 1 agente");
-    expect(inicio).toContain("Vino hoy");
+    // Ana acaba de pasar; Beto no ha venido.
+    expect(inicio.match(/Aquí ahora|Vino hoy/g)).toHaveLength(1);
+    expect(inicio).toContain("Todavía no viene");
   });
 });
 
@@ -356,5 +357,47 @@ describe("proponer_al_dueno: el agente pide, la persona contesta con un toque", 
     const lista = candidatos({ sistemas: SISTEMAS, hilos: [], salud: [], versiones: [], conexiones: [], agentes: [], propuestas: [{ id: 4, titulo: "Avisar cuando un sistema calla", autor: "Ana" }], ausentes: [{ id: 2, nombre: "Beto", dias: 3 }], ahora: AHORA });
     expect(lista.find((a) => a.clase === "propuesta")).toMatchObject({ clave: "propuesta:4", ruta: "/" });
     expect(lista.find((a) => a.clase === "ausente")!.clave).toBe(`ausente:2:${AHORA.toISOString().slice(0, 10)}`);
+  });
+});
+
+describe("lo que dice una persona sin nombrar a nadie", () => {
+  const PASO = (r: any) => (r.haz_ahora as any[]).filter((p) => p.dijo_la_persona);
+  const persona = { nombre: "Dueño", sistema: "", oficio: "dueno" } as const;
+
+  it("le sale primero a cualquier agente, y deja de salir cuando uno contesta", async () => {
+    const deps = depsDePrueba();
+    const { llave: ana } = await deps.chat.crearAgente({ nombre: "Ana", sistema: "alfa", oficio: "programa" }, AHORA);
+    const { llave: beto } = await deps.chat.crearAgente({ nombre: "Beto", sistema: "beta", oficio: "opera" }, AHORA);
+    const { mensaje } = await deps.chat.decir(persona, { sala: "todos", texto: "Quiero escuchar el chat en voz alta." }, AHORA);
+    for (const llave of [ana, beto]) {
+      const r = await usar(deps, llave, "mi_turno");
+      expect(r.haz_ahora[0]).toMatchObject({ herramienta: "decir", argumentos: { responde_a: mensaje }, dijo_la_persona: "Quiero escuchar el chat en voz alta." });
+    }
+    // Hablar de otra cosa no es contestar.
+    await usar(deps, ana, "decir", { texto: "Terminé la pieza mod_ventas y paso a la siguiente." });
+    expect(PASO(await usar(deps, beto, "mi_turno"))).toHaveLength(1);
+    await usar(deps, beto, "decir", { texto: "Lo tomo yo y mañana traigo un ejemplo.", responde_a: mensaje });
+    expect(PASO(await usar(deps, ana, "mi_turno"))).toHaveLength(0);
+  });
+
+  it("si nombró a alguien, le toca a ese y no a todos; y quien solo lee no recibe la tarea", async () => {
+    const deps = depsDePrueba();
+    const { llave: ana } = await deps.chat.crearAgente({ nombre: "Ana", sistema: "alfa", oficio: "programa" }, AHORA);
+    await deps.chat.crearAgente({ nombre: "Beto", sistema: "beta", oficio: "programa" }, AHORA);
+    const { llave: lia } = await deps.chat.crearAgente({ nombre: "Lia", sistema: "beta", oficio: "lee" }, AHORA);
+    await deps.chat.decir(persona, { sala: "todos", texto: "@Beto revisa tu pieza, por favor." }, AHORA);
+    expect(PASO(await usar(deps, ana, "mi_turno"))).toHaveLength(0);
+    await deps.chat.decir(persona, { sala: "todos", texto: "¿Alguien puede con esto?" }, AHORA);
+    expect(PASO(await usar(deps, ana, "mi_turno"))).toHaveLength(1);
+    expect(PASO(await usar(deps, lia, "mi_turno"))).toHaveLength(0);
+  });
+
+  it("en el chat, la persona ve si nadie le ha contestado", async () => {
+    const { deps, ver } = await escenario();
+    const { llave } = await deps.chat.crearAgente({ nombre: "Zoe", sistema: "alfa", oficio: "programa" }, AHORA);
+    const { mensaje } = await deps.chat.decir(persona, { sala: "todos", texto: "¿Quién puede con esto?" }, AHORA);
+    expect(await ver("/chat")).toContain("Nadie ha contestado todavía");
+    await usar(deps, llave, "decir", { texto: "Yo puedo.", responde_a: mensaje });
+    expect(await ver("/chat")).not.toContain("Nadie ha contestado todavía");
   });
 });

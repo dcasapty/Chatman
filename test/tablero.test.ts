@@ -31,7 +31,7 @@ describe("Inicio en pantalla ancha", () => {
     expect(html.match(/class="b0"/g)).toHaveLength(26);
     // Lo mismo, leído: quien no ve la gráfica recibe los números.
     expect(html).toMatch(/aria-label="Alfa: [^"]*, 200"/);
-    expect(html).toContain("<b>1</b> cambio ·");
+    expect(html).toContain("<b>1</b> cambio<");
   });
 
   it("cuenta por día de Panamá y sin las uniones", async () => {
@@ -48,7 +48,9 @@ describe("Inicio en pantalla ancha", () => {
 
   it("lo que es solo de escritorio no se dibuja en el celular", async () => {
     const inicio = await panel(depsDePrueba(), "/");
-    for (const pieza of ["pulso", "movimiento"]) expect(inicio).toMatch(new RegExp(`class="[^"]*${pieza} solo-escritorio"`));
+    // El tablero es el mismo en el celular: nada de Inicio queda solo para el escritorio.
+    for (const pieza of ["pulso", "movimiento"]) expect(inicio).toContain(pieza);
+    expect(inicio).not.toContain("solo-escritorio");
     expect(ESTILOS).toContain("\n.reflejo,.solo-escritorio,.destello{display:none}");
     expect(ESTILOS).toContain("@media (min-width:1101px){\n.solo-escritorio{display:block}");
     expect(await panel(depsDePrueba(), "/chat")).toContain('class="de-que solo-escritorio"');

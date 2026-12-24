@@ -221,7 +221,7 @@ describe("las pantallas", () => {
     expect(pagina).toContain("commit <code>");
     for (const tecnica of ["archivos de prueba", "commit", "herramientas ·", "dirección de salud", "pedido su turno"]) expect(aLaVista, tecnica).not.toContain(tecnica);
     expect(aLaVista.indexOf("<strong>Alfa</strong>")).toBeGreaterThan(0);
-    expect(aLaVista.indexOf("Hoy no ha venido")).toBeGreaterThan(aLaVista.indexOf("<strong>Alfa</strong>"));
+    expect(aLaVista.indexOf("Tu equipo")).toBeGreaterThan(aLaVista.indexOf("<strong>Alfa</strong>"));
     for (const ruta of ["/historial", "/versiones", "/diferencias"]) expect(aLaVista).toContain(`<li><a class="fila" href="${ruta}">`);
   });
 
@@ -236,7 +236,7 @@ describe("las pantallas", () => {
     const deps = depsDePrueba();
     await cargar(deps);
     const cookie = await galleta(deps);
-    const todo = (await ver(deps, "/matriz", cookie)).texto;
+    const todo = (await ver(deps, "/matriz?tipo=modulo", cookie)).texto;
     expect(todo).toContain("Se muestran <strong>3</strong> de 3");
     expect(todo).toMatch(/mod_ventas[\s\S]*Atrasada[\s\S]*19\.0\.1\.2[\s\S]*Igual[\s\S]*19\.0\.1\.10/);
     const soloDiferencias = (await ver(deps, "/matriz?ver=diferencias", cookie)).texto;
@@ -246,6 +246,19 @@ describe("las pantallas", () => {
     expect(leFaltaABeta).toContain("mod_solo_alfa");
     const buscada = (await ver(deps, "/matriz?tipo=herramienta&q=ensenar", cookie)).texto;
     expect(buscada).toContain("Se muestran <strong>2</strong> de 3");
+  });
+
+  it("Comparar, de entrada: todo a la vista sin escoger ni aplicar nada, y dice quién no ha mandado su reporte", async () => {
+    const deps = depsDePrueba();
+    await cargar(deps);
+    const { texto } = await ver(deps, "/matriz", await galleta(deps));
+    for (const titulo of ["Módulos (3)", "Herramientas (3)", "Componentes ("]) expect(texto).toContain(titulo);
+    expect(texto).toMatch(/mod_ventas[\s\S]*Atrasada/);
+    expect(texto).toContain("Ensenar a ");
+    expect(texto).not.toContain(">Aplicar<");
+    const sinReporte = deps.sistemas.filter((s) => !["alfa", "beta"].includes(s.id));
+    expect(sinReporte.length).toBeGreaterThan(0);
+    expect(texto).toMatch(/todavía no mandan? su reporte/);
   });
 
   it("Matriz y Diferencias: sin fichas suficientes lo dicen en vez de mostrar una tabla vacía", async () => {

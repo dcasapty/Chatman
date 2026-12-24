@@ -24,7 +24,7 @@ import { armarVersiones, lineaDeTiempo } from "./versiones";
 import type { SistemaGuardado } from "./sistemas";
 import { diasDelTablero } from "./tablero";
 import { armarMatriz, compararArchivos, ESTADOS, resumir, sugerirAlias, type Estado, type Fila, type Resumen } from "./comparar";
-import { paginaDiferencias, paginaFaltanFichas, paginaHerramienta, paginaInicio, paginaMatriz, paginaNoEncontrada, paginaPieza, seccionDecidir, TIPOS, type Tipo } from "./paginas";
+import { paginaDiferencias, paginaFaltanFichas, paginaHerramienta, paginaInicio, paginaMatriz, paginaMatrizEntera, paginaNoEncontrada, paginaPieza, seccionDecidir, TIPOS, type Tipo } from "./paginas";
 import { type Sistema } from "./tipos";
 import { CON_GUION, type Deps, html, esTipo, redirigir } from "./http";
 
@@ -64,6 +64,11 @@ export async function matriz(url: URL, deps: Deps): Promise<Response> {
   const sistema = p.get("sistema") ?? "";
   const sistemas = await conFicha(deps);
   if (!sistemas.length) return html(paginaFaltanFichas("/matriz"));
+  if (![...p.keys()].length) {
+    const ids = sistemas.map((s) => s.id);
+    const matrices = await Promise.all(TIPOS.map(([t]) => matrizDe(t, deps, ids)));
+    return html(paginaMatrizEntera(sistemas, deps.sistemas.filter((s) => !ids.includes(s.id)), Object.fromEntries(TIPOS.map(([t], i) => [t, matrices[i]])) as Record<Tipo, Fila[]>));
+  }
   const filas = await matrizDe(tipo, deps, sistemas.map((s) => s.id));
   return html(
     paginaMatriz(sistemas, filas, {

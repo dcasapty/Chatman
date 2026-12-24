@@ -125,6 +125,8 @@ export function paginaConversacion(d: DatosDeConversacion): string {
       : visible.length > LARGO && !cierre
         ? `<details class="largo"><summary><span class="cuerpo corto">${poner(comienzo(visible))}</span><span class="leer">Leer todo</span></summary><p class="cuerpo">${poner(visible)}</p></details>`
         : `<p class="cuerpo">${poner(visible)}</p>`;
+    // Si no nombró a nadie, se dice si alguien le contestó: callar parecía que no lo escuchaban.
+    const nadie = persona && !d.antes && !d.de && !suyas.some((x) => x.clase !== "persona") && d.ahora.getTime() - Date.parse(m.cuando) < 7 * 86400000 && !d.mensajes.some((x) => x.id > m.id && x.clase === "mensaje" && !esPersona(x) && (new RegExp(`#mensaje${m.id}(?!\\d)`).test(x.texto) || (x.hilo === m.hilo && d.menciones.some((y) => y.mensaje === x.id && y.clase === "persona"))));
     const agente = porNombre.get(m.autor);
     partes.push(`<li class="turno${mio ? " mio" : ""}${sigue ? " sigue" : ""}" id="m${m.id}">${sigue ? '<span class="sin-cara" aria-hidden="true"></span>' : avatar(m.autor, persona ? undefined : agente, persona ? "humano" : "")}<div class="burbuja${mio ? " mia" : ""}${cierre ? " cierre" : ""}">
 ${sigue ? "" : `<p class="firma"><strong${persona ? ' class="humano"' : ""}>${h(m.autor)}</strong>${m.autor_sistema ? `<span>${h(nombreDeSistema(d, m.autor_sistema))}</span>` : ""}</p>`}
@@ -133,6 +135,7 @@ ${tarjetas(m.texto, d.traidos)}
 ${texto}
 ${suyos.map((a) => vistaDeAdjunto(a, new Map(), false)).join("")}
 ${mio && m.id === ultimoMio ? estados(suyas) + dudas(m.texto, d.directorio) : ""}
+${nadie ? `<p class="tenue sin-respuesta">Nadie ha contestado todavía. Le sale primero al próximo agente que entre.</p>` : ""}
 <p class="pie">${hora(m.cuando)}${m.commit_ref ? ` · commit <code>${h(m.commit_ref)}</code>` : ""}${m.quitados ? ` · ${m.quitados} dato(s) quitados` : ""}${d.escribe ? ` · <a href="${direccion(d.sala, { traer: `mensaje:${m.id}` })}#escribir">Responder</a>` : ""}</p>
 </div></li>`);
     antes = m;

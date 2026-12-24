@@ -11,7 +11,7 @@ import type { Asistencia } from "./turno";
 import type { CambioDeRepo, MovimientoDelDia } from "./repos";
 import { estaCerca } from "./paginas_chat";
 import { cifras, equipoALaVista, loUltimo, movimiento } from "./tablero";
-import { quienVino, recienContestada, tarjetaDePropuesta } from "./paginas_propuestas";
+import { recienContestada, tarjetaDePropuesta } from "./paginas_propuestas";
 
 export type Tipo = "modulo" | "componente" | "herramienta";
 
@@ -452,13 +452,12 @@ ${deUnVistazo(d)}
 ${recienContestada(d.contestada)}
 ${d.propuestas?.length ? tarjetaDePropuesta({ propuestas: d.propuestas, sistemas: d.sistemas, agentes: d.agentes ?? [], esDueno: !!d.esDueno, ahora: d.ahora }) : ""}
 ${teEsperan(d)}
-${d.chat ? `<a class="tarjeta franja" href="/chat"><span><strong>${d.chat.vivos}</strong> temas abiertos en el chat</span><span class="${d.chat.urgentes ? "alerta" : ""}"><strong>${d.chat.urgentes}</strong> ${d.chat.urgentes === 1 ? "urgente" : "urgentes"}</span><span><strong>${d.chat.por_comprobar}</strong> por comprobar</span><span class="ir">Abrir el chat →</span></a>` : ""}
 <section class="tarjeta negocios"><h2>Tus negocios</h2>
 ${d.sistemas.map((s) => filaDeNegocio(s, d)).join("\n")}
 </section>
 ${movimiento(d.sistemas, d.movimiento ?? [], d.ahora)}
 </div><div class="al-lado">
-${d.asistencia ? equipoALaVista(d.asistencia, (a) => estaCerca(a, d.ahora), d.ahora) + quienVino(d.asistencia, d.ahora) : ""}
+${d.asistencia ? equipoALaVista(d.asistencia, (a) => estaCerca(a, d.ahora), d.ahora) : ""}
 ${loUltimo(d.ultimos ?? [], d.sistemas, d.ahora)}
 <section class="tarjeta ver-mas"><h2>Ver más</h2>${menu([
       ["/historial", "Historial", "Todo lo que se ha hecho, desde el primer día"],
@@ -496,20 +495,9 @@ export function filtrarFilas(filas: readonly Fila[], f: FiltrosDeMatriz): Fila[]
   });
 }
 
-export function paginaMatriz(sistemas: readonly Sistema[], todas: readonly Fila[], f: FiltrosDeMatriz): string {
-  const filas = filtrarFilas(todas, f);
-  const categorias = [...new Set(todas.map((x) => x.categoria).filter(Boolean))].sort();
-  const formulario = `<form class="filtros" method="get" action="/matriz">
-<label>Qué comparar <select name="tipo">${opciones(TIPOS, f.tipo)}</select></label>
-<label>Mostrar <select name="ver">${opciones([["todo", "Todo"], ["diferencias", "Solo diferencias"]], f.ver)}</select></label>
-${categorias.length ? `<label>Área <select name="categoria">${opciones([["", "Todas"], ...categorias.map((c): [string, string] => [c, c])], f.categoria)}</select></label>` : ""}
-<label>Sistema <select name="sistema">${opciones([["", "Cualquiera"], ...sistemas.map((s): [string, string] => [s.id, s.nombre])], f.sistema)}</select></label>
-<label>con estado <select name="estado">${opciones([["", "Cualquiera"], ...(Object.entries(NOMBRE_DE_ESTADO) as Array<[string, string]>)], f.estado)}</select></label>
-<label>Buscar <input type="search" name="q" value="${h(f.q)}" placeholder="nombre o descripción"></label>
-<button>Aplicar</button>
-<a href="/matriz${consulta({ tipo: f.tipo })}">Quitar filtros</a>
-</form>`;
-  const cabecera = `<tr><th scope="col">${f.tipo === "herramienta" ? "Herramienta" : f.tipo === "modulo" ? "Módulo" : "Componente"}</th>${sistemas.map((s) => `<th scope="col">${h(s.nombre)}</th>`).join("")}</tr>`;
+function tablaDe(sistemas: readonly Sistema[], tipo: Tipo, filas: readonly Fila[]): string {
+  if (!filas.length) return `<p class="tarjeta">Nada coincide con esos filtros.</p>`;
+  const cabecera = `<tr><th scope="col">${tipo === "herramienta" ? "Herramienta" : tipo === "modulo" ? "Módulo" : "Componente"}</th>${sistemas.map((s) => `<th scope="col">${h(s.nombre)}</th>`).join("")}</tr>`;
   const cuerpo = filas
     .map((fila) => {
       const celdas = sistemas
@@ -517,20 +505,87 @@ ${categorias.length ? `<label>Área <select name="categoria">${opciones([["", "T
           const c = fila.celdas[s.id];
           const otroNombre = c.nombre && c.nombre !== fila.clave ? `<br><span class="tenue">como <code>${h(c.nombre)}</code></span>` : "";
           const version = c.version ? ` <span class="tenue">${h(c.version)}</span>` : "";
-          return `<td>${chip(c.estado, c.motivo)}${version}${otroNombre}</td>`;
+          // Con un solo negocio no hay con qué comparar: «única» diría algo que no se sabe.
+          return `<td>${sistemas.length > 1 ? chip(c.estado, c.motivo) : ""}${version}${otroNombre}</td>`;
         })
         .join("");
-      return `<tr><th scope="row"><a href="/elemento${consulta({ tipo: f.tipo, nombre: fila.clave })}"><code>${h(fila.clave)}</code></a>${fila.texto ? `<br><span class="tenue">${h(fila.texto.slice(0, 110))}${fila.texto.length > 110 ? "…" : ""}</span>` : ""}</th>${celdas}</tr>`;
+      const texto = fila.texto.length > 110 ? `${fila.texto.slice(0, 110)}…` : fila.texto;
+      return `<tr><th scope="row"><a href="/elemento${consulta({ tipo, nombre: fila.clave })}">${texto ? h(texto) : `<code>${h(fila.clave)}</code>`}</a>${texto ? `<code class="codigo">${h(fila.clave)}</code>` : ""}</th>${celdas}</tr>`;
     })
     .join("\n");
+  return `<div class="desliza"><table class="matriz${sistemas.length < 4 ? " cabe" : ""}"><thead>${cabecera}</thead><tbody>${cuerpo}</tbody></table></div>`;
+}
+
+const enPalabras = (clave: string): string => { const t = clave.replace(/_/g, " "); return t.charAt(0).toUpperCase() + t.slice(1); };
+
+/** Las herramientas son cientos: van por área y con su nombre en palabras; solo se marca lo que no está igual en todos. */
+function porAreas(sistemas: readonly Sistema[], filas: readonly Fila[]): string {
+  const areas = new Map<string, Fila[]>();
+  for (const f of filas) areas.set(f.categoria, [...(areas.get(f.categoria) ?? []), f]);
+  const que = (f: Fila): string => {
+    if (sistemas.length < 2) return "";
+    const con = (e: Estado): string => sistemas.filter((s) => f.celdas[s.id].estado === e).map((s) => s.nombre).join(", ");
+    const partes = [con("falta") && `Le falta a ${con("falta")}`, con("distinta") && "No es igual en todos"].filter(Boolean);
+    return partes.length ? `<small class="alerta">${h(partes.join(" · "))}</small>` : "";
+  };
+  return `<div class="areas">${[...areas]
+    .sort((a, b) => a[0].localeCompare(b[0]))
+    .map(([area, suyas]) => `<section><h3>${h(area ? enPalabras(area) : "Otras")} <span>${suyas.length}</span></h3><ul>${suyas.map((f) => `<li><a href="/elemento${consulta({ tipo: "herramienta", nombre: f.clave })}">${h(enPalabras(f.clave))}${que(f)}</a></li>`).join("")}</ul></section>`)
+    .join("")}</div>`;
+}
+
+function atajosDeMatriz(actual: Tipo | "", cuantos: Partial<Record<Tipo, number>>): string {
+  const uno = (a: string, texto: string, puesto: boolean): string => `<a class="boton${puesto ? "" : " suave"}" href="${a}"${puesto ? ' aria-current="true"' : ""}>${texto}</a>`;
+  return `<div class="salas" role="navigation" aria-label="Qué comparar">${uno("/matriz", "Todo", !actual)}${TIPOS.map(([t, nombre]) => uno(`/matriz?tipo=${t}`, `${nombre}${cuantos[t] === undefined ? "" : ` ${cuantos[t]}`}`, actual === t)).join("")}<a class="boton suave" href="/diferencias">Dos negocios</a></div>`;
+}
+
+/** Comparar, de entrada: todo a la vista, sin escoger un filtro ni tocar «Aplicar». */
+export function paginaMatrizEntera(sistemas: readonly Sistema[], sinReporte: readonly Sistema[], todas: Record<Tipo, readonly Fila[]>): string {
+  const lista = (ss: readonly Sistema[]): string => ss.map((s) => s.nombre).join(" y ");
+  const tiene = (s: Sistema, t: Tipo): number => todas[t].filter((f) => !["falta", "no_aplica"].includes(f.celdas[s.id].estado)).length;
+  const deNegocio = (s: Sistema): string => {
+    const cuenta = (e: Estado): number => TIPOS.reduce((n, [t]) => n + todas[t].filter((f) => f.celdas[s.id].estado === e).length, 0);
+    const [falta, atrasadas, distintas] = [cuenta("falta"), cuenta("atrasada"), cuenta("distinta")];
+    const contra = [falta && `le ${falta === 1 ? "falta" : "faltan"} <b>${falta}</b>`, atrasadas && `<b>${atrasadas}</b> con versión vieja`, distintas && `<b>${distintas}</b> no ${distintas === 1 ? "es igual" : "son iguales"}`].filter(Boolean).join(", ");
+    return `<div><strong>${h(s.nombre)}</strong><p><b>${tiene(s, "modulo")}</b> módulos y <b>${tiene(s, "herramienta")}</b> herramientas${sistemas.length < 2 ? "" : contra ? `<br>Frente a los demás: ${contra}` : "<br>Igual que los demás"}</p></div>`;
+  };
+  // Lo que no está igual en todos va primero: es lo que se viene a buscar.
+  const ordenadas = (t: Tipo): Fila[] => [...todas[t]].sort((a, b) => Number(b.diferencia) - Number(a.diferencia));
   return marco(
     "Comparar",
     "/matriz",
     `<h1>Quién tiene qué</h1>
-<p class="entrada">Cada fila es una función del sistema y cada columna, un negocio. Sirve para ver de un vistazo qué le falta a uno que otro ya tiene.</p>
+${atajosDeMatriz("", Object.fromEntries(TIPOS.map(([t]) => [t, todas[t].length])))}
+<div class="quien-tiene">${sistemas.map(deNegocio).join("")}</div>
+${sinReporte.length ? `<p class="aviso" role="status">${h(lista(sinReporte))} todavía no ${sinReporte.length === 1 ? "manda su reporte" : "mandan su reporte"}: ${sinReporte.length === 1 ? "saldrá aquí solo" : "saldrán aquí solos"} cuando llegue.</p>` : ""}
+${TIPOS.map(([t, nombre]) => `<section class="tarjeta"><h2>${h(nombre)} (${todas[t].length})</h2>${t === "herramienta" ? `<p class="tenue">Es lo que cada asistente puede hacer dentro del sistema: las mismas que salen en su conector (MCP).</p>${porAreas(sistemas, todas[t])}` : tablaDe(sistemas, t, ordenadas(t))}</section>`).join("\n")}
+${sistemas.length > 1 ? leyenda() : ""}
+${palabras()}`,
+  );
+}
+
+export function paginaMatriz(sistemas: readonly Sistema[], todas: readonly Fila[], f: FiltrosDeMatriz): string {
+  const filas = filtrarFilas(todas, f);
+  const categorias = [...new Set(todas.map((x) => x.categoria).filter(Boolean))].sort();
+  const filtrado = f.ver !== "todo" || !!f.sistema || !!f.estado || !!f.q || !!f.categoria;
+  const formulario = `<details class="leyenda"${filtrado ? " open" : ""}><summary>Buscar o filtrar</summary><form class="filtros" method="get" action="/matriz">
+<input type="hidden" name="tipo" value="${f.tipo}">
+<label>Buscar <input type="search" name="q" value="${h(f.q)}" placeholder="nombre o descripción"></label>
+<label>Mostrar <select name="ver">${opciones([["todo", "Todo"], ["diferencias", "Solo diferencias"]], f.ver)}</select></label>
+${categorias.length ? `<label>Área <select name="categoria">${opciones([["", "Todas"], ...categorias.map((c): [string, string] => [c, c])], f.categoria)}</select></label>` : ""}
+<label>Negocio <select name="sistema">${opciones([["", "Cualquiera"], ...sistemas.map((s): [string, string] => [s.id, s.nombre])], f.sistema)}</select></label>
+<label>con estado <select name="estado">${opciones([["", "Cualquiera"], ...(Object.entries(NOMBRE_DE_ESTADO) as Array<[string, string]>)], f.estado)}</select></label>
+<button>Aplicar</button>
+<a href="/matriz${consulta({ tipo: f.tipo })}">Quitar filtros</a>
+</form></details>`;
+  return marco(
+    "Comparar",
+    "/matriz",
+    `<h1>Quién tiene qué</h1>
+${atajosDeMatriz(f.tipo, {})}
 ${formulario}
 <p class="entrada" role="status">Se muestran <strong>${filas.length}</strong> de ${todas.length}.</p>
-${filas.length ? `<div class="desliza"><table class="matriz"><thead>${cabecera}</thead><tbody>${cuerpo}</tbody></table></div>` : `<p class="tarjeta">Nada coincide con esos filtros.</p>`}
+${tablaDe(sistemas, f.tipo, filas)}
 ${leyenda()}
 ${palabras()}`,
   );

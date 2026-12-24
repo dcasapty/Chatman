@@ -438,7 +438,6 @@ main:has(.charla){padding-top:8px;padding-bottom:14px}
 .rescatado textarea{min-height:140px}
 .propuesta h3{margin:10px 0 4px;font-size:1.12rem;line-height:1.3;text-transform:none;letter-spacing:0;color:var(--tinta)}.propuesta .pregunta{font-weight:600;line-height:1.4;margin:6px 0}.propuesta .ficha{display:flex;gap:10px;align-items:center}.propuesta .ficha p{margin:0}.propuesta .etiquetas{margin:10px 0 0}
 main form.tres{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0 12px}main form.tres button{width:100%;min-width:0;min-height:52px;padding:10px 6px;font-size:1.05rem;font-weight:650;justify-content:center;text-align:center}
-.vinieron ul{list-style:none;margin:0 0 12px;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px 18px}.vinieron li{display:flex;gap:10px;align-items:center;min-width:0}.vinieron li p{margin:0;line-height:1.35;min-width:0;overflow-wrap:anywhere}
 .ritmo-de-agente{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:10px 0}.tarjeta>form.ritmo-de-agente label{display:flex;flex-direction:row;flex-wrap:wrap;gap:8px 10px;align-items:center;font-size:.95rem}.ritmo-de-agente select{width:auto;min-height:44px}.ritmo-de-agente button{min-height:44px}
 .esperan h2{color:var(--naranja)}.esperan ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:20px}.esperan li{display:flex;gap:12px;align-items:flex-start}.esperan li>div{flex:1;min-width:0}.esperan p{margin:0}.esperan .dice{margin:2px 0 10px;line-height:1.45}.esperan .botones .boton{min-height:44px;padding:9px 20px}.esperan ul+p{margin-top:16px}
 .nadie-espera{margin:0 0 16px;color:var(--tenue)}
@@ -685,6 +684,36 @@ main{padding-left:16px;padding-right:16px}
 .casilla input[type=checkbox]{width:24px;height:24px}
 .entrada{margin-bottom:16px}
 }
+/* EL TABLERO DE INICIO, el mismo en todos lados (la persona dueña: «me gusta cómo se ve en el escritorio, pero en versión móvil no
+   lo veo tan atractivo»). Aquí, como va en el celular; en pantalla ancha solo cambian los tamaños (más abajo). */
+.pulso{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px 0 18px}
+.pulso a{display:block;padding:12px 12px 11px;border-radius:var(--r-burbuja);background:var(--toque);color:var(--tenue);transition:transform .18s,background .18s}
+.pulso a:hover{text-decoration:none;background:var(--pestana)}
+.pulso strong{display:block;font-size:1.5rem;line-height:1.1;font-weight:650;letter-spacing:-.03em;color:var(--tinta);white-space:nowrap}.pulso span{display:block;font-size:.78rem;line-height:1.3;margin-top:2px}
+.pulso .llama strong{color:var(--naranja)}
+.movimiento>.tenue{margin:0}.negocios-en-fila{gap:16px;margin-top:12px}
+.movimiento figure{flex:1;min-width:0;margin:0;display:flex;flex-direction:column}.movimiento .barras{margin-top:auto}.movimiento figcaption{display:flex;flex-direction:column;flex:1;margin-bottom:8px;font-size:.8rem;line-height:1.35;color:var(--tenue)}.movimiento figcaption a{color:var(--tinta)}.movimiento b{color:var(--tinta);font-size:1.05rem}
+.barras{height:64px;align-items:flex-end;gap:2px;margin-top:8px;border-bottom:1px solid var(--linea)}
+.dia-de-barra{position:relative;flex:1;height:100%;display:flex;align-items:flex-end;justify-content:center}
+.dia-de-barra i{display:block;width:100%;max-width:24px;min-height:0;border-radius:4px 4px 0 0;background:var(--dibujo);transform-origin:50% 100%}
+.dia-de-barra:hover i{background:var(--agua)}
+/* El número de cada día sale al pasar el ratón: en el celular no hay ratón, y ahí se salía de la pantalla. */
+.dia-de-barra em{display:none}
+.eje{display:flex;justify-content:space-between;margin:4px 0 0;font-size:.78rem;color:var(--apagado)}
+.presentes{list-style:none;margin:0 -14px 4px;padding:2px 14px 6px;display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}.presentes::-webkit-scrollbar{display:none}.presentes li{flex:none;width:84px}
+.presentes a{display:flex;flex-direction:column;align-items:center;gap:3px;text-align:center;color:var(--tinta)}.presentes a:hover{text-decoration:none}
+.presentes .avatar{width:50px;height:50px;font-size:.95rem;margin-bottom:4px}.presentes strong{font-size:.8rem;line-height:1.25;overflow-wrap:anywhere}.presentes small{font-size:.78rem;line-height:1.3;color:var(--tenue)}
+.presentes li:not(.aqui,.hoy) .avatar{opacity:.45;filter:grayscale(1)}
+.lo-ultimo ol{list-style:none;margin:0;padding:0}.lo-ultimo li a{display:block;padding:10px 0;color:var(--tinta);line-height:1.35}.lo-ultimo li+li{border-top:1px solid var(--linea)}.lo-ultimo li a:hover{text-decoration:none;color:var(--agua)}.lo-ultimo li span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}.lo-ultimo small{color:var(--tenue)}.lo-ultimo>p{margin:10px 0 0}
+.lo-ultimo li:nth-child(n+5){display:none}
+/* COMPARAR: todo a la vista, sin elegir ni aplicar nada. */
+.quien-tiene{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px;margin:12px 0 4px}
+.quien-tiene>div{padding:14px 16px;border-radius:var(--r-burbuja);background:var(--toque)}.quien-tiene strong{display:block}.quien-tiene p{margin:4px 0 0;font-size:.85rem;line-height:1.45;color:var(--tenue)}.quien-tiene b{color:var(--tinta)}
+.matriz .codigo{display:block;font-size:.78rem;color:var(--tenue)}
+/* Con hasta tres negocios, la tabla entra entera en el celular: no hay que deslizarla. */
+@media (max-width:640px){.matriz.cabe{table-layout:fixed;width:100%;min-width:0}.matriz.cabe :is(th,td){padding:10px 6px 10px 0;overflow-wrap:anywhere;font-size:.8rem;line-height:1.35}.matriz.cabe tbody th{font-size:.86rem}.matriz.cabe thead th:first-child{width:37%}.matriz.cabe .chip{font-size:.72rem;padding:0;white-space:normal}.matriz.cabe .codigo{font-size:.68rem}}
+.areas h3{margin:0 0 4px;font-size:.95rem}.areas h3 span{font-weight:400;color:var(--tenue)}.areas section+section{margin-top:22px}.areas ul{list-style:none;margin:0;padding:0;columns:150px;column-gap:clamp(18px,3vw,48px);font-size:.9rem;line-height:1.35}.areas li{border-top:1px solid var(--linea);break-inside:avoid}.areas li a{display:block;padding:9px 0;color:var(--tinta)}.areas small{display:block;color:var(--tenue)}.areas small.alerta{color:var(--naranja)}
+.sin-respuesta{margin:6px 0 0;font-size:.82rem}
 /* ESCRITORIO (2026-12-24). El dueño: «que se utilice toda la pantalla, absolutamente toda». La hoja va de lado a lado, Inicio es
    un tablero de dos columnas y el chat, tres: salas y agentes, la conversación, y de qué se habla. Lo que solo existe aquí
    lleva .solo-escritorio: en el celular ni se dibuja. */
@@ -700,27 +729,17 @@ main:has(>.tarjeta.angosta:only-child){max-width:1120px}
 /* Inicio */
 .tablero-de-inicio{display:grid;grid-template-columns:minmax(0,1fr) clamp(340px,27vw,520px);gap:0 clamp(36px,3.4vw,72px);align-items:start}
 .tablero-de-inicio>:is(h1,.pulso,.palabras,.leyenda){grid-column:1/-1}
-.tablero-de-inicio .franja{display:none}
 .tablero-de-inicio :is(.lo-principal,.al-lado)>:first-child{border-top:0}
-.pulso{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:12px;margin:10px 0 22px}
-.pulso a{display:block;padding:16px 20px;border-radius:var(--r-burbuja);background:var(--toque);color:var(--tenue);transition:transform .18s,background .18s}
-.pulso a:hover{text-decoration:none;transform:translateY(-3px);background:var(--pestana)}
-.pulso strong{display:block;font-size:2.1rem;line-height:1.1;font-weight:650;letter-spacing:-.03em;color:var(--tinta)}.pulso span{font-size:.92rem}
-.pulso .llama strong{color:var(--naranja)}
-.negocios-en-fila{gap:clamp(24px,2.4vw,48px);margin-top:14px}.movimiento>.tenue{margin:0}
-.movimiento figure{flex:1;min-width:0;margin:0}.movimiento figcaption{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 12px;align-items:baseline;font-size:.92rem;color:var(--tenue)}.movimiento figcaption a{color:var(--tinta)}.movimiento b{color:var(--tinta);font-size:1.15rem}
-.barras{height:112px;align-items:flex-end;gap:2px;margin-top:12px;border-bottom:1px solid var(--linea)}
-.dia-de-barra{position:relative;flex:1;height:100%;display:flex;align-items:flex-end;justify-content:center}
-.dia-de-barra i{display:block;width:100%;max-width:24px;min-height:0;border-radius:4px 4px 0 0;background:var(--dibujo);transform-origin:50% 100%}
-.dia-de-barra:hover i{background:var(--agua)}
-.dia-de-barra em{position:absolute;bottom:calc(100% + 4px);left:50%;transform:translateX(-50%);padding:4px 10px;border-radius:12px;background:var(--tinta);color:var(--fondo);font-size:.8rem;font-style:normal;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .12s}.dia-de-barra:hover em{opacity:1}
-.eje{display:flex;justify-content:space-between;margin:4px 0 0;font-size:.78rem;color:var(--apagado)}
-.presentes{list-style:none;margin:0 0 8px;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:18px 8px}
-.presentes a{display:flex;flex-direction:column;align-items:center;gap:3px;text-align:center;color:var(--tinta)}.presentes a:hover{text-decoration:none}
-.presentes .avatar{width:58px;height:58px;font-size:1.05rem;margin-bottom:6px}.presentes strong{font-size:.88rem;overflow-wrap:anywhere}.presentes small{font-size:.78rem;color:var(--tenue)}
-.presentes li:not(.aqui,.hoy) .avatar{opacity:.45;filter:grayscale(1)}
-.vinieron{display:none}
-.lo-ultimo ol{list-style:none;margin:0;padding:0}.lo-ultimo li a{display:block;padding:10px 0;color:var(--tinta);line-height:1.35}.lo-ultimo li+li{border-top:1px solid var(--linea)}.lo-ultimo li a:hover{text-decoration:none;color:var(--agua)}.lo-ultimo li span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}.lo-ultimo small{color:var(--tenue)}.lo-ultimo>p{margin:10px 0 0}
+.pulso{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:1fr;gap:12px;margin:10px 0 22px}
+.pulso a{padding:16px 20px}.pulso a:hover{transform:translateY(-3px)}
+.pulso strong{font-size:2.1rem}.pulso span{font-size:.92rem}
+.negocios-en-fila{gap:clamp(24px,2.4vw,48px);margin-top:14px}
+.movimiento figcaption{flex-direction:row;gap:2px 12px;align-items:baseline;font-size:.92rem}.movimiento figcaption a{margin-right:auto}.movimiento b{font-size:1.15rem}
+.movimiento figcaption{flex-wrap:wrap;flex:none}.barras{height:112px}
+.dia-de-barra em{display:block;position:absolute;bottom:calc(100% + 4px);left:50%;transform:translateX(-50%);padding:4px 10px;border-radius:12px;background:var(--tinta);color:var(--fondo);font-size:.8rem;font-style:normal;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .12s}.dia-de-barra:hover em{opacity:1}.areas ul{columns:260px}
+.presentes{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:18px 8px;margin:0 0 8px;padding:0;overflow:visible}.presentes li{width:auto}
+.presentes .avatar{width:58px;height:58px;font-size:1.05rem;margin-bottom:6px}.presentes strong{font-size:.88rem}
+.lo-ultimo li:nth-child(n+5){display:block}
 /* Las listas largas, en dos columnas: a lo ancho, una fila sola deja la vista perdida entre el nombre y su estado. */
 main>.franja{max-width:none}.en-columnas,.hilos,.filas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 clamp(36px,3.4vw,72px);align-items:start}
 .al-lado .ver-mas{display:none}

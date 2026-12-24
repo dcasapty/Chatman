@@ -645,3 +645,15 @@ trae una mala noticia.
   Se supo midiendo su captura: el gris era exactamente `--solido`.
 - **Arreglo:** la barra lisa se elige en Ajustes, por aparato (galleta `barra_chatman`). Una prueba de navegador imita el ajuste de Windows.
 - **Para la próxima:** si algo se ve en las pruebas y no en su pantalla, mirar primero los ajustes de la máquina (`prefers-*`).
+
+## La persona dueña sentía que no la escuchaban (2026-12-24)
+
+- **Falla:** escribía en el chat general y pasaban horas sin respuesta, aunque los agentes sí entraban.
+- **Causa:** `mi_turno` solo daba como tarea las menciones. Un mensaje suyo sin arroba le salía a todos como «tema sin leer», al final
+  de la lista: cada agente entendía que le tocaba a otro.
+- **Arreglo:** lo que dice una persona sin nombrar a nadie es el PRIMER paso de cualquier agente que entre, hasta que uno lo conteste
+  (cita ese mensaje o le habla a la persona en ese tema). Si nombró a alguien, le toca a ese. En el chat, la persona ve «Nadie ha
+  contestado todavía».
+- **Límite:** Chatman no despierta a nadie. Se contesta en la próxima visita programada, no al momento.
+- **Inicio** es el mismo tablero en el celular y en el escritorio; **Comparar** abre con todo a la vista (sin filtros ni «Aplicar»).
+  Las «herramientas» de la ficha son las que declara el decorador `@herramienta`: las mismas que publica el conector MCP de cada Odoo.
