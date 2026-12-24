@@ -489,9 +489,9 @@ describe.runIf(CAMINOS.includes("iphone"))("el agua del iPhone: la copia de la p
 });
 
 describe("en pantalla ancha", () => {
-  const TODAS = ["Inicio", "Chat", "Memoria", "Agentes", "Mejoras", "Matriz", "Versiones", "Ajustes"];
+  const TODAS = ["Inicio", "Chat", "Memoria", "Agentes", "Mejoras", "Comparar", "Versiones"];
 
-  it("es la misma barra del celular: alto, vidrio, naranja y una sola cápsula; va arriba y con las ocho pestañas", async () => {
+  it("es la misma barra del celular: alto, vidrio, naranja y una sola cápsula; va arriba y con las siete pestañas", async () => {
     const chica = await abrir();
     await ir(chica, "/memoria");
     const elCelular = await chica.evaluate(acabado);
@@ -506,6 +506,7 @@ describe("en pantalla ancha", () => {
         expect(await pagina.evaluate(acabado), `${donde}: el acabado no es el del celular`).toEqual(elCelular);
         expect(m.barra!.y, donde).toBeLessThan(40);
         cerca(m.barra!.alto, BARRA.alto, 0.05, `${donde}: el alto`);
+        if (ancho > 1100) expect(m.barra!.ancho, `${donde}: va de lado a lado`).toBeGreaterThan(ancho * 0.94);
         cerca(m.barra!.x + m.barra!.ancho / 2, ancho / 2, 8, `${donde}: centrada`);
         expect(m.barra!.x, donde).toBeGreaterThanOrEqual(10);
         expect(m.sobraDeAncho, donde).toBeLessThanOrEqual(0);

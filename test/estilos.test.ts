@@ -36,8 +36,14 @@ it("en el celular la barra lleva un lente: quieto en el centro, y arriba y abajo
   expect(ESTILOS).toContain("filter:url(#lente-tercio)}");
 });
 
-it("la barra es liviana: nada se mueve solo, las tarjetas no desenfocan un fondo liso y el lente se hace a un tercio", () => {
-  expect(ESTILOS).not.toContain("infinite");
+it("la barra es liviana: no se mueve sola, las tarjetas no desenfocan un fondo liso y el lente se hace a un tercio", () => {
+  // Lo único que se mueve sin parar es la cara de quien está aquí o vino hoy, y solo si la persona no pidió menos movimiento.
+  const vida = ESTILOS.slice(ESTILOS.indexOf("/* VIDA"));
+  expect(ESTILOS.slice(0, ESTILOS.indexOf("/* VIDA"))).not.toContain("infinite");
+  for (const [, quien] of vida.matchAll(/([^{}]+)\{[^{}]*infinite[^{}]*\}/g)) expect(quien).toMatch(/^\n?(:is\()?\.(presentes|gente)/);
+  expect(vida).toMatch(/^[^@]*@media \(prefers-reduced-motion:no-preference\)\{/);
+  // Solo transform y opacity: lo demás haría que el teléfono vuelva a dibujar la página en cada cuadro.
+  for (const [, cuadros] of vida.matchAll(/@keyframes [a-z]+\{((?:[^{}]+\{[^{}]*\})+)\}/g)) expect(cuadros.replace(/[^{}]+\{|\}/g, ";").replace(/(transform|opacity):[^;]*/g, "")).toMatch(/^;*$/);
   expect(LENTES).not.toContain("<animate");
   // Vidrio solo en la barra, el nombre y la capa del agua.
   for (const [, quien] of ESTILOS.matchAll(/([^{}]+)\{[^{}]*[^-]backdrop-filter:(?!none)[^{}]*\}/g)) expect(quien).toMatch(/nav|\.marca/);
@@ -119,7 +125,8 @@ it("hoja lisa: una sección no tiene caja, y solo hay tres redondeos", () => {
   const lisa = ESTILOS.slice(ESTILOS.indexOf("/* HOJA LISA"));
   expect(lisa).toContain(".tarjeta,.filtros,.desliza{background:none;box-shadow:none;border:0;border-top:1px solid var(--linea);border-radius:0;padding:16px 0;margin:0}");
   expect(lisa).toContain("--r-campo:12px;--r-burbuja:18px");
-  for (const [, valor] of lisa.matchAll(/border-radius:([^;}]+)/g)) expect(["0", "999px", "var(--r-campo)", "var(--r-burbuja)"], `un redondeo nuevo: ${valor}`).toContain(valor);
+  for (const [, valor] of lisa.matchAll(/border-radius:([^;}]+)/g)) // Las barras de una gráfica llevan su punta de 4 y la base recta.
+  expect(["0", "50%", "999px", "12px", "var(--r-campo)", "var(--r-burbuja)", "4px 4px 0 0"], `un redondeo nuevo: ${valor}`).toContain(valor);
   // Nadie le vuelve a poner caja a una sección en otra parte de la hoja (la escala del celular, por ejemplo).
   const resto = ESTILOS.slice(ESTILOS.indexOf("/* EL CELULAR, COMPACTO"), ESTILOS.indexOf("/* HOJA LISA"));
   expect(resto).not.toMatch(/\.tarjeta\{[^}]*(border-radius|background|padding)/);
@@ -130,7 +137,7 @@ it("hoja lisa: una sección no tiene caja, y solo hay tres redondeos", () => {
 });
 
 it("ninguna pantalla se queda sin salida: las que no son una pestaña dicen a dónde se vuelve, y una sola vez", () => {
-  for (const [titulo, ruta, a] of [["Agentes", "/agentes", "/ajustes"], ["Propuestas", "/", "/"], ["Incidentes", "/memoria", "/memoria"], ["Historial", "/versiones", "/versiones"], ["Matriz", "/matriz", "/"]]) {
+  for (const [titulo, ruta, a] of [["Agentes", "/agentes", "/ajustes"], ["Propuestas", "/", "/"], ["Incidentes", "/memoria", "/memoria"], ["Historial", "/versiones", "/versiones"], ["Comparar", "/matriz", "/"]]) {
     const pagina = sinReflejo(marco(titulo, ruta, "<h1>x</h1>"));
     expect(pagina.match(/class="volver"/g), titulo).toHaveLength(1);
     expect(pagina).toContain(`<p class="volver"><a href="${a}">← `);

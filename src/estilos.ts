@@ -69,7 +69,7 @@ export const SABE_DOBLAR = "(backdrop-filter:url(#a)) and (not (font:-apple-syst
 /** El tema claro: los mismos tres colores, con el naranja y el aguamarina más hondos para que se lean sobre claro. */
 const CLARO = `color-scheme:light;
 --fondo:#e9e9e6;--tinta:#191a1b;--tenue:#47494c;--apagado:#4f5154;
---naranja:#873801;--boton:#c2540a;--agua:#065a50;
+--naranja:#873801;--boton:#c2540a;--agua:#065a50;--dibujo:#0a8a7a;
 --liquido:linear-gradient(155deg,rgba(255,255,255,.86),rgba(255,255,255,.52) 62%);
 --gota:inset 0 30px 36px -32px rgba(255,255,255,1),inset 0 -22px 30px -28px rgba(0,0,0,.07);
 --hueco:rgba(0,0,0,.055);--hueco-fuerte:rgba(0,0,0,.09);--hundido:inset 0 10px 14px -12px rgba(0,0,0,.16),inset 0 -12px 16px -16px rgba(255,255,255,.9);
@@ -81,7 +81,7 @@ export const ESTILOS = `
    está bien y lo que se puede tocar). Las superficies no tienen borde: son líquido abierto sobre el gris. */
 :root{color-scheme:dark;
 --fondo:#161718;--tinta:#ededec;--tenue:#aaacae;--apagado:#9a9c9e;
---naranja:#ff8c42;--boton:#ff8c42;--agua:#5fe0cf;
+--naranja:#ff8c42;--boton:#ff8c42;--agua:#5fe0cf;--dibujo:#1fa595;
 --liquido:linear-gradient(155deg,rgba(255,255,255,.075),rgba(255,255,255,.028) 62%);
 /* El volumen de una gota: luz suave por dentro, arriba y abajo. No es un borde: no dibuja ninguna línea. */
 --gota:inset 0 30px 36px -32px rgba(255,255,255,.20),inset 0 -22px 30px -28px rgba(255,255,255,.07);
@@ -120,7 +120,7 @@ nav,.marca{box-shadow:none}nav::after{content:"";position:absolute;inset:0;borde
 @supports not (${SABE_DOBLAR}){
 nav,.marca{isolation:isolate;background:var(--barra-agua);-webkit-backdrop-filter:blur(16px) saturate(210%) brightness(1.08);backdrop-filter:blur(16px) saturate(210%) brightness(1.08);box-shadow:var(--burbuja)}
 }
-.reflejo{display:none}
+.reflejo,.solo-escritorio{display:none}
 
 /* ---- Marco ---- */
 .cabecera{overflow-x:clip;position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:14px 20px;max-width:1120px;margin:0 auto}
@@ -396,7 +396,7 @@ nav :is(a,button) span{position:absolute;width:1px;height:1px;overflow:hidden;cl
 nav :is(a,button):is([aria-current=page],.rama){color:var(--naranja);background:none;box-shadow:none}
 /* Con teclado: el aro del foco va por dentro de la píldora y con su forma. Con colores forzados (alto contraste): un borde y la marcada con el color de selección. */
 @media (forced-colors:active){nav{border:1px solid CanvasText}nav :is(a,button):is([aria-current=page],.rama){forced-color-adjust:none;color:Highlight}}
-.solo-ancho,.persona{display:none}
+.solo-ancho,.persona,.logo{display:none}
 main{padding-bottom:calc(120px + env(safe-area-inset-bottom,0px))}
 .cabecera{padding-top:calc(10px + env(safe-area-inset-top,0px))}
 .tarjeta>form{grid-template-columns:1fr}
@@ -405,7 +405,8 @@ main{padding-bottom:calc(120px + env(safe-area-inset-bottom,0px))}
 /* El chat continuo: ocupa la pantalla, la ventana abre en lo último y la caja queda siempre a la mano. */
 main:has(.charla){padding-top:8px;padding-bottom:14px}
 .charla{display:flex;flex-direction:column;gap:8px;height:calc(100dvh - 112px);min-height:420px;max-width:860px;margin:0 auto}
-.charla>*{flex:none}.charla .salas{margin:0 -2px;padding:4px 2px}.charla .salas .boton{margin:0;min-height:40px;padding:8px 16px;font-size:.9rem}
+.lado,.centro{display:contents}
+:is(.charla,.lado,.centro)>*{flex:none}.charla .salas{margin:0 -2px;padding:4px 2px}.charla .salas .boton{margin:0;min-height:40px;padding:8px 16px;font-size:.9rem}
 .oculto{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .gente.chica{margin:0 -4px;padding:6px 4px 4px;gap:2px}.gente.chica :is(a,button){width:70px;gap:6px;padding:4px 2px;font-size:.7rem}.gente.chica :is(a,button) span:last-child{-webkit-line-clamp:1}
 .charla .ventana{flex:1 1 0;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column-reverse;border-radius:26px;background:var(--hueco);padding:0 12px;scrollbar-width:thin}
@@ -475,9 +476,9 @@ body:has(nav)>main:not(:has(.charla)){height:var(--alto);overflow-y:auto;overscr
 /* En el celular no va el nombre arriba: la pantalla es para el contenido. */
 @media (max-width:640px){.marca{display:none}}
 /* LA BARRA EN PANTALLA ANCHA: la misma del celular (alto, vidrio, cápsula que viaja, naranja la marcada, se achica al bajar).
-   Lo único distinto: va arriba, trae las ocho pestañas y, si caben, sus nombres. Sin el nombre «Chatman» al lado, como allá. */
+   Lo único distinto: va arriba, trae más pestañas y, si caben, sus nombres. Sin el nombre «Chatman» al lado, como allá. */
 @media (min-width:641px){
-.cabecera:has(nav){justify-content:center;pointer-events:none}.cabecera:has(nav) .marca{display:none}
+.cabecera:has(nav){justify-content:center;pointer-events:none;max-width:none}.cabecera:has(nav) .marca,.solo-celular{display:none}
 .cabecera{padding:14px 20px}
 nav{flex:none;height:60px;padding:0 10px;border-radius:30px;pointer-events:auto;transform-origin:50% 50%;box-shadow:none}
 nav ul{gap:12px;height:100%;padding:0 5px}nav li{height:100%}
@@ -489,9 +490,12 @@ nav:has([aria-current=page]) .rama{color:var(--tinta)}
 nav:has([aria-current=page]) .rama .pastilla{display:none}
 nav:has([aria-current=page]) .rama:is(:hover,:active)::before{background-color:var(--toque)}
 .persona{width:38px;height:38px;margin:0 1px 0 8px}
+/* El logo de la casa (la burbuja con cachitos) lleva a Inicio; la foto, a los ajustes: se marca cuando uno está ahí. */
+nav ul+.persona,nav .logo{flex:none}nav .logo{display:block;width:44px;height:44px;margin:0 8px 0 0;padding:2px}nav .logo::before{content:none}nav .logo img{display:block;width:40px;height:40px}
+nav:has(.solo-celular :is([aria-current=page],.rama)):not(:has(li:not(.solo-celular) [aria-current=page])) .persona{outline:2px solid var(--naranja);outline-offset:3px}
 }
 @media (min-width:641px) and (forced-colors:active){nav{border:1px solid CanvasText}nav [aria-current=page]{forced-color-adjust:none;color:Highlight}}
-/* Entre teléfono y computadora no caben ocho nombres: solo iconos, como en el celular. */
+/* Entre teléfono y computadora no caben los nombres: solo iconos, como en el celular. */
 @media (min-width:641px) and (max-width:1100px){nav ul{gap:14px}nav :is(a,button){width:52px;padding:0;justify-content:center}nav :is(a,button) .icono{width:28px;height:28px}
 nav :is(a,button)>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}}
 /* El vidrio de la barra: un tinte muy leve, un filo fino de luz y el lente en las orillas. Nada de colores. */
@@ -674,6 +678,87 @@ main{padding-left:16px;padding-right:16px}
 .gente.chica :is(a,button){min-height:44px}
 .casilla input[type=checkbox]{width:24px;height:24px}
 .entrada{margin-bottom:16px}
+}
+/* ESCRITORIO (2026-12-24). El dueño: «que se utilice toda la pantalla, absolutamente toda». La hoja va de lado a lado, Inicio es
+   un tablero de dos columnas y el chat, tres: salas y agentes, la conversación, y de qué se habla. Lo que solo existe aquí
+   lleva .solo-escritorio: en el celular ni se dibuja. */
+.negocios-en-fila,.barras{display:flex}
+@media (min-width:1101px){
+.solo-escritorio{display:block}
+.cabecera:has(nav){padding:14px 24px}
+.cabecera>.ritmo,.cabecera .ritmo{flex:1;min-width:0}nav{width:100%}
+nav ul{justify-content:center}
+main{max-width:none;padding:18px clamp(28px,2.6vw,64px) 48px}
+main:has(>.tarjeta.angosta:only-child){max-width:1120px}
+:is(.entrada,.explicacion,main>p){max-width:86ch}
+:is(.nuevo,.perfil,.apilado,.tarjeta>form,.adjuntar){max-width:900px}
+/* Inicio */
+.tablero-de-inicio{display:grid;grid-template-columns:minmax(0,1fr) clamp(340px,27vw,520px);gap:0 clamp(36px,3.4vw,72px);align-items:start}
+.tablero-de-inicio>:is(h1,.pulso,.palabras,.leyenda){grid-column:1/-1}
+.tablero-de-inicio .franja{display:none}
+.tablero-de-inicio :is(.lo-principal,.al-lado)>:first-child{border-top:0}
+.pulso{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:12px;margin:10px 0 22px}
+.pulso a{display:block;padding:16px 20px;border-radius:var(--r-burbuja);background:var(--toque);color:var(--tenue);transition:transform .18s,background .18s}
+.pulso a:hover{text-decoration:none;transform:translateY(-3px);background:var(--pestana)}
+.pulso strong{display:block;font-size:2.1rem;line-height:1.1;font-weight:650;letter-spacing:-.03em;color:var(--tinta)}.pulso span{font-size:.92rem}
+.pulso .llama strong{color:var(--naranja)}
+.negocios-en-fila{gap:clamp(24px,2.4vw,48px);margin-top:14px}.movimiento>.tenue{margin:0}
+.movimiento figure{flex:1;min-width:0;margin:0}.movimiento figcaption{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 12px;align-items:baseline;font-size:.92rem;color:var(--tenue)}.movimiento figcaption a{color:var(--tinta)}.movimiento b{color:var(--tinta);font-size:1.15rem}
+.barras{height:112px;align-items:flex-end;gap:2px;margin-top:12px;border-bottom:1px solid var(--linea)}
+.dia-de-barra{position:relative;flex:1;height:100%;display:flex;align-items:flex-end;justify-content:center}
+.dia-de-barra i{display:block;width:100%;max-width:24px;min-height:0;border-radius:4px 4px 0 0;background:var(--dibujo);transform-origin:50% 100%}
+.dia-de-barra:hover i{background:var(--agua)}
+.dia-de-barra em{position:absolute;bottom:calc(100% + 4px);left:50%;transform:translateX(-50%);padding:4px 10px;border-radius:12px;background:var(--tinta);color:var(--fondo);font-size:.8rem;font-style:normal;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .12s}.dia-de-barra:hover em{opacity:1}
+.eje{display:flex;justify-content:space-between;margin:4px 0 0;font-size:.78rem;color:var(--apagado)}
+.presentes{list-style:none;margin:0 0 8px;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:18px 8px}
+.presentes a{display:flex;flex-direction:column;align-items:center;gap:3px;text-align:center;color:var(--tinta)}.presentes a:hover{text-decoration:none}
+.presentes .avatar{width:58px;height:58px;font-size:1.05rem;margin-bottom:6px}.presentes strong{font-size:.88rem;overflow-wrap:anywhere}.presentes small{font-size:.78rem;color:var(--tenue)}
+.presentes li:not(.aqui,.hoy) .avatar{opacity:.45;filter:grayscale(1)}
+.vinieron{display:none}
+.lo-ultimo ol{list-style:none;margin:0;padding:0}.lo-ultimo li a{display:block;padding:10px 0;color:var(--tinta);line-height:1.35}.lo-ultimo li+li{border-top:1px solid var(--linea)}.lo-ultimo li a:hover{text-decoration:none;color:var(--agua)}.lo-ultimo li span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}.lo-ultimo small{color:var(--tenue)}.lo-ultimo>p{margin:10px 0 0}
+/* Las listas largas, en dos columnas: a lo ancho, una fila sola deja la vista perdida entre el nombre y su estado. */
+.en-columnas,.hilos,.filas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 clamp(36px,3.4vw,72px);align-items:start}
+.al-lado .ver-mas{display:none}
+/* Chat */
+main:has(.charla){padding:4px clamp(20px,1.8vw,40px) 16px}
+.charla{display:grid;grid-template-columns:250px minmax(0,1fr);gap:0 clamp(24px,2vw,44px);max-width:none;height:calc(100dvh - 108px)}
+.charla .lado{display:block}
+.charla :is(.lado,.de-que){min-height:0;overflow-y:auto;scrollbar-width:none;padding:6px 0}
+.charla :is(.lado,.de-que) h2{margin:0 0 6px;padding:0 14px;font-size:.85rem;font-weight:600;color:var(--tenue)}.charla .gente+h2,.charla .salas+h2{margin-top:22px}
+.charla .salas{flex-direction:column;gap:2px;margin:0;padding:0;overflow:visible}
+.charla .salas .boton{justify-content:flex-start;width:100%;padding:8px 14px;border-radius:12px;background:none;color:var(--tinta);font-weight:500}.charla .salas .boton:hover{background:var(--toque);opacity:1}
+.charla .salas .boton[aria-current=true]{background:var(--pestana);color:var(--naranja);font-weight:500}
+.charla .gente.chica{flex-direction:column;gap:2px;margin:0;padding:0;overflow:visible}
+.gente.chica :is(a,button){width:100%;flex-direction:row;justify-content:flex-start;gap:12px;padding:7px 12px;border-radius:12px;font-size:.92rem;text-align:left;color:var(--tinta)}.gente.chica :is(a,button):hover{background:var(--toque)}.gente.chica :is(a,button)[aria-current]{background:var(--pestana)}
+.gente.chica .avatar{width:34px;height:34px}.gente.chica .avatar.cerca{outline-width:2px;outline-offset:2px}
+.charla .centro{display:flex;flex-direction:column;gap:8px;min-width:0;min-height:0}
+.charla .ventana{background:none;border-radius:0;padding:0 14px 0 0}
+.charla .turno{max-width:min(860px,88%)}
+.charla .de-que{display:none}
+}
+@media (min-width:1360px){.charla{grid-template-columns:250px minmax(0,1fr) clamp(270px,20vw,360px)}.charla .de-que{display:block}}
+.de-que ul{list-style:none;margin:0;padding:0}.de-que li :is(a,button){display:block;width:100%;text-align:left;padding:9px 14px;border-radius:12px;color:var(--tinta);line-height:1.35;font-size:.92rem}.de-que li :is(a,button):hover{background:var(--toque);text-decoration:none}.de-que li span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}.de-que small{color:var(--tenue)}.de-que>p{padding:0 14px}
+.b1{height:5%}.b2{height:10%}.b3{height:15%}.b4{height:20%}.b5{height:25%}.b6{height:30%}.b7{height:35%}.b8{height:40%}.b9{height:45%}.b10{height:50%}.b11{height:55%}.b12{height:60%}.b13{height:65%}.b14{height:70%}.b15{height:75%}.b16{height:80%}.b17{height:85%}.b18{height:90%}.b19{height:95%}.b20{height:100%}
+/* VIDA (2026-12-24). El dueño: «todo está muerto, todo está estático». Se mueve lo que está vivo: el agente que está aquí ahora
+   respira y su aro late; el que vino hoy flota; lo que llega entra. Solo transform y opacity (los mueve la tarjeta gráfica) y
+   nada retrasa la página: lo escrito se lee desde el primer cuadro. Quien pide menos movimiento no recibe nada de esto. */
+@media (prefers-reduced-motion:no-preference){
+@keyframes flotar{50%{transform:translateY(-5px)}}
+@keyframes saludar{0%,100%{transform:none}25%{transform:translateY(-6px) rotate(-7deg)}60%{transform:translateY(-3px) rotate(6deg)}}
+@keyframes latir{from{transform:scale(.92);opacity:.75}to{transform:scale(1.5);opacity:0}}
+@keyframes crecer{from{transform:scaleY(0)}}
+@keyframes llegar{from{transform:translateY(12px) scale(.97)}}
+@keyframes llamar{50%{transform:scale(1.18)}}
+.gente li,.gente :is(a,button),.presentes a{--turno:0s}
+:is(.gente :is(a,button),.presentes li):nth-child(3n+2){--turno:-1.3s}:is(.gente :is(a,button),.presentes li):nth-child(3n){--turno:-2.4s}
+.presentes :is(.aqui,.hoy) .avatar,.gente .avatar.cerca{animation:flotar 3.8s ease-in-out var(--turno,0s) infinite}
+.presentes .aqui a,.gente :is(a,button):has(.avatar.cerca){position:relative}
+.presentes .aqui a::before{content:"";position:absolute;top:0;left:calc(50% - 29px);width:58px;height:58px;border-radius:50%;background:var(--dibujo);opacity:0;z-index:-1;animation:latir 2.4s ease-out var(--turno,0s) infinite}.presentes .aqui{isolation:isolate}
+:is(.gente :is(a,button),.presentes a,.turno):hover .avatar{animation:saludar .6s ease-in-out}
+.barras i{animation:crecer .5s cubic-bezier(.2,.8,.3,1) backwards}
+.charla .conversacion>.turno:nth-last-child(-n+3) .burbuja{animation:llegar .34s cubic-bezier(.2,.9,.3,1.2)}
+.por-ti{animation:llamar 2.2s ease-in-out 3}
+nav .logo:hover img{animation:saludar .6s ease-in-out}
 }
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){nav,.marca{background:var(--solido)}}
 @media (prefers-reduced-transparency:reduce){nav,.marca{background:var(--solido);-webkit-backdrop-filter:none;backdrop-filter:none}nav::before,.marca::after,.reflejo{display:none}}

@@ -379,7 +379,7 @@ ${a.activo ? `<form method="post" action="/agentes/quitar"><input type="hidden" 
 <p class="entrada">Toca a uno para ver su llave, cada cuánto viene y quitarle el acceso.</p>
 ${d.error ? `<p class="aviso" role="alert">${h(d.error)}</p>` : ""}
 ${d.llave ? `<section class="tarjeta llave" role="status"><h2>Llave de ${h(d.llave.nombre)}</h2><p>Cópiala ahora: <strong>no se vuelve a mostrar</strong>. Se pega en la configuración del conector de ese agente.</p><p><code class="secreto">${h(d.llave.llave)}</code></p><p class="tenue">Dirección del conector: <code>${h(d.direccion)}</code> · cabecera <code>Authorization: Bearer &lt;la llave&gt;</code></p></section>` : ""}
-${tarjetas || `<section class="tarjeta"><p>Todavía no hay agentes.</p></section>`}
+${tarjetas ? `<div class="en-columnas">${tarjetas}</div>` : `<section class="tarjeta"><p>Todavía no hay agentes.</p></section>`}
 <details class="tarjeta nuevo"><summary>Conectar desde claude.ai u otra aplicación</summary>
 <ol class="pasos"><li>En la aplicación, agrega un conector personalizado con esta dirección: <code>${h(d.direccion)}</code></li>
 <li>La aplicación te trae a Chatman. Entras como siempre y eliges <strong>con qué agente entra</strong>.</li>

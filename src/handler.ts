@@ -4,7 +4,7 @@ import { subir } from "./subida_http";
 import { atenderMcp } from "./mcp";
 import { autorizar, GALLETA_PEDIDO_BORRADA, oauthPublico, pedidoPendiente } from "./puerta_http";
 import { ESTILOS, RUTA_ESTILOS } from "./estilos";
-import { ICONO_SVG, ICONOS_PNG } from "./iconos";
+import { ICONO_SVG, LOGO_SVG, ICONOS_PNG } from "./iconos";
 import { h, llevandoLoEscrito, MANIFIESTO, paginaNoEncontrada, paginaSinConfigurar } from "./paginas";
 import { GALLETA_BORRADA, type Sesion } from "./sesion";
 import { MIN_SECRETO_SESION, type Deps, html, json, redirigir } from "./http";
@@ -121,7 +121,7 @@ export async function atender(peticion: Request, base: Deps): Promise<Response> 
   const url = new URL(peticion.url);
   const ruta = url.pathname;
   // Los estilos y el icono no necesitan la base.
-  const sinBase = ruta === "/__visto" || ruta === "/estilos.css" || ruta === "/icono.svg" || Object.hasOwn(ICONOS_PNG, ruta) || ruta === "/robots.txt" || ruta === "/manifiesto.webmanifest";
+  const sinBase = ruta === "/__visto" || ruta === "/estilos.css" || ruta === "/icono.svg" || ruta === "/logo.svg" || Object.hasOwn(ICONOS_PNG, ruta) || ruta === "/robots.txt" || ruta === "/manifiesto.webmanifest";
   // En el panel, la persona y los sistemas se leen a la vez: cada viaje seguido a la base es una espera más al cambiar de página.
   const secreto = base.secretoSesion;
   const delPanel = !sinBase && ruta !== "/mcp" && !ruta.startsWith("/subir/") && !ruta.startsWith("/ingesta") && !ruta.startsWith("/__") && !!secreto && secreto.length >= MIN_SECRETO_SESION;
@@ -160,6 +160,7 @@ async function porDentro(peticion: Request, base: Deps, url: URL, ruta: string, 
   if (dePuerta) return dePuerta;
 
   if (ruta === "/icono.svg") return new Response(ICONO_SVG, { headers: { "Content-Type": "image/svg+xml", "Cache-Control": "public, max-age=86400", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'" } });
+  if (ruta === "/logo.svg") return new Response(LOGO_SVG, { headers: { "Content-Type": "image/svg+xml", "Cache-Control": "public, max-age=86400", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'" } });
   if (Object.hasOwn(ICONOS_PNG, ruta)) return new Response(ICONOS_PNG[ruta](), { headers: { "Content-Type": "image/png", "Cache-Control": "public, max-age=86400", "X-Content-Type-Options": "nosniff" } });
   if (ruta === "/manifiesto.webmanifest") return new Response(MANIFIESTO, { headers: { "Content-Type": "application/manifest+json", "Cache-Control": "public, max-age=3600" } });
 

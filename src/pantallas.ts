@@ -21,6 +21,7 @@ import { Rechazo } from "./rechazo";
 import { paginaVersiones } from "./paginas_versiones";
 import { armarVersiones, lineaDeTiempo } from "./versiones";
 import type { SistemaGuardado } from "./sistemas";
+import { diasDelTablero } from "./tablero";
 import { armarMatriz, compararArchivos, ESTADOS, resumir, sugerirAlias, type Estado, type Fila, type Resumen } from "./comparar";
 import { paginaDiferencias, paginaFaltanFichas, paginaHerramienta, paginaInicio, paginaMatriz, paginaNoEncontrada, paginaPieza, seccionDecidir, TIPOS, type Tipo } from "./paginas";
 import { type Sistema } from "./tipos";
@@ -44,7 +45,7 @@ export async function conFicha(deps: Deps): Promise<Sistema[]> {
 
 export async function inicio(deps: Deps, yo: Persona, url?: URL): Promise<Response> {
   const ahora = deps.ahora();
-  const [fichas, chat, esperan, agentes, salud, propuestas, visitas, contestada] = await Promise.all([deps.almacen.ultimasFichas(), deps.chat.cuentas(), deps.chat.menciones.paraPersona(yo), deps.chat.agentes(), deps.almacen.salud(), deps.propuestas.enEspera(ahora), deps.turnos.leer(ahora), laContestada(deps, url)]);
+  const [fichas, chat, esperan, agentes, salud, propuestas, visitas, contestada, movimiento, ultimos] = await Promise.all([deps.almacen.ultimasFichas(), deps.chat.cuentas(), deps.chat.menciones.paraPersona(yo), deps.chat.agentes(), deps.almacen.salud(), deps.propuestas.enEspera(ahora), deps.turnos.leer(ahora), laContestada(deps, url), deps.repos.porDia(diasDelTablero(ahora)[0]), deps.repos.cambios({ clase: "commit", limite: 7 })]);
   const asistencia = armarAsistencia(agentes, visitas);
   const ids = deps.sistemas.filter((s) => fichas.some((f) => f.sistema === s.id)).map((s) => s.id);
   const matrices = await Promise.all(TIPOS.map(([tipo]) => matrizDe(tipo, deps, ids)));
@@ -52,7 +53,7 @@ export async function inicio(deps: Deps, yo: Persona, url?: URL): Promise<Respon
   TIPOS.forEach(([tipo], i) => {
     resumenes[tipo] = Object.fromEntries(ids.map((id) => [id, resumir(matrices[i], id)]));
   });
-  return html(paginaInicio({ sistemas: deps.sistemas, fichas, salud, resumenes, ahora, chat, esperan, agentes, escribe: puedeEscribir(yo), propuestas, asistencia, contestada, esDueno: yo.rol === "dueno" }));
+  return html(paginaInicio({ sistemas: deps.sistemas, fichas, salud, resumenes, ahora, chat, esperan, agentes, escribe: puedeEscribir(yo), propuestas, asistencia, contestada, movimiento, ultimos, esDueno: yo.rol === "dueno" }));
 }
 
 export async function matriz(url: URL, deps: Deps): Promise<Response> {

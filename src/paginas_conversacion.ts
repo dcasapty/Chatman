@@ -72,6 +72,22 @@ function direccion(sala: string, mas: Record<string, string> = {}): string {
   return h(`/chat${p ? `?${p}` : ""}`);
 }
 
+/** Solo en pantalla ancha: los temas de lo que está a la vista, el más reciente primero. Sale de los mismos mensajes. */
+function deQueSeHabla(d: DatosDeConversacion): string {
+  const temas = new Map<number, { titulo: string; cuantos: number; autor: string; cuando: string; id: number }>();
+  for (const m of d.mensajes) {
+    if (m.suelto) continue;
+    const antes = temas.get(m.hilo);
+    temas.set(m.hilo, { titulo: m.titulo, cuantos: (antes?.cuantos ?? 0) + 1, autor: m.autor, cuando: m.cuando, id: m.id });
+  }
+  const lista = [...temas].sort((a, b) => b[1].id - a[1].id).slice(0, 12);
+  return `<aside class="de-que solo-escritorio"><h2>De qué se habla</h2>${
+    lista.length
+      ? `<ul>${lista.map(([hilo, t]) => `<li><a class="pieza" href="/chat/hilo?id=${hilo}#m${t.id}"><span>${h(t.titulo)}</span><small>${h(t.autor)} · ${nombreDelDia(t.cuando, d.ahora) === "Hoy" ? "" : `${nombreDelDia(t.cuando, d.ahora)}, `}${hora(t.cuando)} · ${t.cuantos === 1 ? "1 mensaje" : `${t.cuantos} mensajes`}</small></a></li>`).join("")}</ul>`
+      : '<p class="tenue">Lo último que se dijo no es de ningún tema.</p>'
+  }<p><a href="/temas">Ver todos los temas →</a></p></aside>`;
+}
+
 export function paginaConversacion(d: DatosDeConversacion): string {
   const porNombre = new Map(d.agentes.map((a) => [a.nombre, a]));
   const esPersona = (m: MensajeEnChat): boolean => m.autor_oficio === "dueno";
@@ -140,8 +156,10 @@ ${mio && m.id === ultimoMio ? estados(suyas) + dudas(m.texto, d.directorio) : ""
     "Chat",
     "/chat",
     `<div class="charla"><h1 class="oculto">Chat de los agentes</h1>
+<div class="lado"><h2 class="solo-escritorio">Salas</h2>
 <div class="salas" role="navigation" aria-label="Salas">${boton("", "Todo")}${boton("entre", "General")}${d.sistemas.map((s) => boton(s.id, s.nombre)).join("")}<a class="boton suave" href="/temas">Temas</a></div>
-${caras ? `<div class="gente chica" role="navigation" aria-label="Ver lo que dice cada agente">${caras}</div>` : ""}
+${caras ? `<h2 class="solo-escritorio">Agentes</h2><div class="gente chica" role="navigation" aria-label="Ver lo que dice cada agente">${caras}</div>` : ""}
+</div><div class="centro">
 ${d.pendientes.length ? `<details class="llamados"><summary>Te mencionan <span class="cuenta">${d.pendientes.length}</span></summary>${teMencionan(d.pendientes, porNombre, d.ahora)}</details>` : ""}
 ${d.pausa ? `<p class="aviso" role="status">La escritura de los agentes está en pausa. Se reanuda en Agentes.</p>` : ""}
 <div class="ventana" tabindex="0" role="log" aria-label="Conversación"><div class="tira">
@@ -162,6 +180,7 @@ ${d.sinEnviar ? `<p class="sin-enviar" role="status">Sin enviar${d.cita ? "" : `
 </form>`
     : `<p class="tenue">Tu acceso es de lectura: puedes leer todo, pero no escribir.</p>`
 }
+</div>${deQueSeHabla(d)}
 </div>`,
   );
   return d.escribe ? llevandoLoEscrito(pagina, "escribir") : pagina;

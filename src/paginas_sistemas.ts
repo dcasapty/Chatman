@@ -25,7 +25,7 @@ function pasos(d: DatosDeSistemas, s: SistemaGuardado): string {
 <li>En el repositorio de <strong>${h(s.nombre)}</strong> en GitHub: <em>Settings › Secrets and variables › Actions › New repository secret</em>. Nombre: <code>CHATMAN_LLAVE</code>. Valor: la llave de arriba.</li>
 <li>Ahí mismo, en la pestaña <em>Variables</em>: <code>CHATMAN_URL</code> con el valor <code>${h(d.origen)}</code>, y <code>CHATMAN_SISTEMA</code> con el valor <code>${h(s.id)}</code>. Hasta que existan, el envío está apagado.</li>
 <li>Si el repositorio es copia de un sistema hermano, ya trae el flujo «Ficha para Chatman»: ábrelo en <em>Actions</em> y dale a <em>Run workflow</em>. Si no, se copia de <code>cliente/ejemplos/chatman-ficha.yml</code>. Lo que hace es:<pre class="registro">python3 ficha_chatman.py --sistema ${h(s.id)} --repo . --enviar ${h(d.origen)}/ingesta --contexto</pre></li>
-<li>Cuando llegue la primera ficha, <strong>${h(s.nombre)}</strong> aparece solo en Inicio y en la Matriz, ya comparado con los demás.</li>
+<li>Cuando llegue la primera ficha, <strong>${h(s.nombre)}</strong> aparece solo en Inicio y en Comparar, ya comparado con los demás.</li>
 <li>Crea sus agentes en <a href="/agentes">Agentes</a>: cada uno con su propia llave.</li>
 </ol>`;
 }

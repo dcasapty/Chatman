@@ -144,8 +144,9 @@ it("la barra tiene sus cinco pestañas, una sola marcada, y va en todas las pant
     const barra = pagina.slice(pagina.indexOf("<nav"), pagina.indexOf("</nav>"));
     expect(barra.match(/aria-current="page"/g), ruta).toHaveLength(1);
     expect(barra).toMatch(new RegExp(`<a href="${ruta}" aria-current="page">.*?<span>${nombre}</span>`));
-    // En celular se ven cinco; las demás llevan «solo-ancho».
-    expect(barra.match(/<li>/g)).toHaveLength(5);
+    // En celular se ven cinco; las demás llevan «solo-ancho». Ajustes va solo ahí: en pantalla ancha se entra por la foto.
+    expect(barra.match(/<li(?: class="solo-celular")?>/g)).toHaveLength(5);
+    expect(barra).toContain('<li class="solo-celular"><a href="/ajustes"');
   }
   expect(marco("Entrar", "", "<p>hola</p>", false)).not.toContain("<nav");
 });

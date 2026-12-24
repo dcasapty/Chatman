@@ -38,7 +38,7 @@ function tarjeta(v: VersionDeSistema, nombreDe: (id: string) => string, ahora: D
 <ul class="atrasos">${v.atrasos
         .slice(0, 80)
         .map((a) => `<li><a href="/elemento?tipo=modulo&amp;nombre=${encodeURIComponent(a.modulo)}">${h(a.modulo)}</a><span class="tenue">aquí ${h(a.aqui || "sin versión")} → ${h(a.mayor)} en ${h(a.quienes.map(nombreDe).join(", "))}</span></li>`)
-        .join("")}</ul>${v.atrasos.length > 80 ? `<p class="tenue">Son ${v.atrasos.length}; se muestran 80. El resto está en la <a href="/matriz?estado=atrasada&amp;sistema=${encodeURIComponent(v.sistema.id)}">Matriz</a>.</p>` : ""}</details>`
+        .join("")}</ul>${v.atrasos.length > 80 ? `<p class="tenue">Son ${v.atrasos.length}; se muestran 80. El resto está en la <a href="/matriz?estado=atrasada&amp;sistema=${encodeURIComponent(v.sistema.id)}">tabla de comparar</a>.</p>` : ""}</details>`
     : v.estado === "sin_ficha" ? "" : `<p class="dato"><span class="punto verde" aria-hidden="true"></span>Ningún módulo va atrás de sus hermanas.</p>`;
   return `<section class="tarjeta">
 <h2>${h(v.sistema.nombre)}</h2>

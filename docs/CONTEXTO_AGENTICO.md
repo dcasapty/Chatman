@@ -578,3 +578,15 @@ trae una mala noticia.
 - **Arreglo:** mismo alto (60), vidrio, cápsula que viaja, naranja y achicarse al bajar. Va arriba, con las ocho pestañas y sus nombres; entre 641 y
   1100 solo iconos. Lo común está escrito una vez, y una prueba de navegador compara el acabado de las dos.
 - **Ojo:** la negrita en la pestaña marcada cambia el ancho y la barra «salta» al cambiar de página. Peso fijo.
+
+## Escritorio a pantalla completa, y con vida (2026-12-24)
+
+- **Pedido del dueño:** usar toda la pantalla; Inicio como tablero; el chat «apiñado»; Matriz «no sé qué significa»; Ajustes repetido con la foto; el
+  logo de los cachitos en lugar del nombre; «todo está muerto».
+- **Qué quedó (desde 1101 de ancho):** la hoja va de lado a lado; Inicio en dos columnas con cifras, equipo y una gráfica por negocio con la MISMA
+  escala (`src/tablero.ts`); el chat en tres (salas y agentes · conversación · de qué se habla). Lo exclusivo lleva `.solo-escritorio`.
+- **Comparar (antes Matriz) sigue vacía** en vivo: ningún negocio manda su reporte. El envío está en propuestas sin unir de otros repositorios.
+- **Trampa:** `main li>a:not([class])` le gana a una regla de componente: un enlace que es una pieza lleva clase (`pieza`).
+- **Trampa:** una función de fechas dentro de la consulta (`datetime(…)`) la saca de la memoria de la base rápida. Se agrupa por hora con `substr` y el
+  día de Panamá se saca en el código.
+- **Movimiento:** solo `transform` y `opacity`, solo en quien está o vino hoy, y nada si la persona pide menos movimiento. Una prueba lo vigila.

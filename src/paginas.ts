@@ -8,6 +8,9 @@ import { compararArchivos, type Estado, type Fila, type Resumen } from "./compar
 import type { Sistema } from "./tipos";
 import type { Propuesta } from "./propuestas";
 import type { Asistencia } from "./turno";
+import type { CambioDeRepo, MovimientoDelDia } from "./repos";
+import { estaCerca } from "./paginas_chat";
+import { cifras, equipoALaVista, loUltimo, movimiento } from "./tablero";
 import { quienVino, recienContestada, tarjetaDePropuesta } from "./paginas_propuestas";
 
 export type Tipo = "modulo" | "componente" | "herramienta";
@@ -137,7 +140,7 @@ export const HUECO_DE_AVISOS = "<!--por-ti-->";
 /** A dónde se vuelve desde cada pantalla que no es una pestaña. Se pone solo: ninguna pantalla se queda sin salida. */
 const VUELTA: Record<string, [ruta: string, nombre: string]> = {
   Agentes: ["/ajustes", "Ajustes"], Sistemas: ["/ajustes", "Ajustes"], Avisos: ["/ajustes", "Ajustes"], Control: ["/ajustes", "Ajustes"],
-  Versiones: ["/", "Inicio"], Matriz: ["/", "Inicio"], Diferencias: ["/", "Inicio"], Propuestas: ["/", "Inicio"], "No encontrada": ["/", "Inicio"],
+  Versiones: ["/", "Inicio"], Comparar: ["/", "Inicio"], Diferencias: ["/", "Inicio"], Propuestas: ["/", "Inicio"], "No encontrada": ["/", "Inicio"],
   Historial: ["/versiones", "Versiones"], Incidentes: ["/memoria", "Memoria"],
 };
 
@@ -160,13 +163,14 @@ export function marco(titulo: string, actual: string, contenido: string, conMenu
     ["/memoria", "Memoria", "memoria", ""],
     ["/agentes", "Agentes", "agentes", "solo-ancho"],
     ["/mejoras", "Mejoras", "mejoras", ""],
-    ["/matriz", "Matriz", "matriz", "solo-ancho"],
+    ["/matriz", "Comparar", "matriz", "solo-ancho"],
     ["/versiones", "Versiones", "versiones", "solo-ancho"],
-    ["/ajustes", "Ajustes", "ajustes", ""],
+    // En pantalla ancha a Ajustes se entra por la foto de la persona: dos botones para lo mismo sobran.
+    ["/ajustes", "Ajustes", "ajustes", "solo-celular"],
   ];
   const madre = MADRE_EN_CELULAR[actual] ?? "";
   const menu = conMenu
-    ? `${RITMO}<nav aria-label="Principal"><ul>${entradas
+    ? `${RITMO}<nav aria-label="Principal"><a class="logo" href="/" aria-label="Chatman, ir a Inicio"><img src="/logo.svg" alt="" width="40" height="40"></a><ul>${entradas
         .map(([ruta, nombre, dibujo, clase]) => {
           // La cápsula va una sola vez: en la pestaña de la página o, si la página no es pestaña del celular, en su madre.
           const atributos = ruta === actual ? ' aria-current="page"' : ruta === madre ? ' class="rama"' : "";
@@ -300,7 +304,8 @@ export function paginaFaltanFichas(actual: string): string {
     "Faltan fichas",
     actual,
     `<section class="tarjeta"><h1>Todavía no hay qué comparar</h1>
-<p>Para comparar hacen falta las fichas de al menos dos sistemas, y aún no han llegado. En <a href="/">Inicio</a> se ve cuál falta.</p></section>`,
+<p>Aquí sale una tabla: cada fila es una función y cada columna, un negocio. Así se ve qué le falta a uno que otro ya tiene.</p>
+<p>Se llena con el reporte de al menos dos negocios, y aún no han llegado. En <a href="/">Inicio</a> se ve cuál falta.</p></section>`,
   );
 }
 
@@ -329,6 +334,9 @@ export interface DatosDeInicio {
   /** Quién vino hoy y quién falta. */
   asistencia?: readonly Asistencia[];
   esDueno?: boolean;
+  /** Solo para pantalla ancha. */
+  movimiento?: readonly MovimientoDelDia[];
+  ultimos?: readonly CambioDeRepo[];
 }
 
 const ESPERAN_A_LA_VISTA = 4;
@@ -413,6 +421,22 @@ ${detalleTecnico(ficha, salud)}`,
   });
 }
 
+function deUnVistazo(d: DatosDeInicio): string {
+  const conSalud = d.sistemas.filter((s) => s.salud_url);
+  const bien = conSalud.filter((s) => comoEsta(s, d.salud.find((x) => x.sistema === s.id))[0] === "verde").length;
+  const deben = (d.asistencia ?? []).length;
+  const hoy = (d.asistencia ?? []).filter((a) => a.hoy).length;
+  const aprobar = d.propuestas?.length ?? 0;
+  const preguntas = d.esperan?.length ?? 0;
+  return cifras([
+    ...(d.esDueno ? [{ valor: String(aprobar), nombre: "por aprobar", a: "/propuestas", llama: aprobar > 0 }] : []),
+    { valor: preguntas > 20 ? "20+" : String(preguntas), nombre: preguntas === 1 ? "pregunta para ti" : "preguntas para ti", a: "/temas", llama: preguntas > 0 },
+    ...(d.chat ? [{ valor: String(d.chat.vivos), nombre: "temas abiertos", a: "/temas" }, { valor: String(d.chat.urgentes), nombre: d.chat.urgentes === 1 ? "urgente" : "urgentes", a: "/temas", llama: d.chat.urgentes > 0 }] : []),
+    ...(deben ? [{ valor: `${hoy} de ${deben}`, nombre: "agentes vinieron hoy", a: "/agentes" }] : []),
+    ...(conSalud.length ? [{ valor: `${bien} de ${conSalud.length}`, nombre: conSalud.length === 1 ? "negocio vigilado, en línea" : "negocios vigilados, en línea", a: "/versiones" }] : []),
+  ]);
+}
+
 export function paginaInicio(d: DatosDeInicio): string {
   if (!d.sistemas.length) {
     return marco("Inicio", "/", `<section class="tarjeta"><h1>Todavía no hay sistemas</h1><p>Suma el primero y Chatman le da su llave para mandar su ficha.</p><a class="boton" href="/sistemas">Sumar un sistema</a></section>`);
@@ -420,7 +444,9 @@ export function paginaInicio(d: DatosDeInicio): string {
   return marco(
     "Inicio",
     "/",
-    `<h1>¿Cómo va todo?</h1>
+    `<div class="tablero-de-inicio"><h1>¿Cómo va todo?</h1>
+${deUnVistazo(d)}
+<div class="lo-principal">
 ${recienContestada(d.contestada)}
 ${d.propuestas?.length ? tarjetaDePropuesta({ propuestas: d.propuestas, sistemas: d.sistemas, agentes: d.agentes ?? [], esDueno: !!d.esDueno, ahora: d.ahora }) : ""}
 ${teEsperan(d)}
@@ -428,13 +454,17 @@ ${d.chat ? `<a class="tarjeta franja" href="/chat"><span><strong>${d.chat.vivos}
 <section class="tarjeta negocios"><h2>Tus negocios</h2>
 ${d.sistemas.map((s) => filaDeNegocio(s, d)).join("\n")}
 </section>
-${d.asistencia ? quienVino(d.asistencia, d.ahora) : ""}
-<section class="tarjeta"><h2>Ver más</h2>${menu([
+${movimiento(d.sistemas, d.movimiento ?? [], d.ahora)}
+</div><div class="al-lado">
+${d.asistencia ? equipoALaVista(d.asistencia, (a) => estaCerca(a, d.ahora), d.ahora) + quienVino(d.asistencia, d.ahora) : ""}
+${loUltimo(d.ultimos ?? [], d.sistemas, d.ahora)}
+<section class="tarjeta ver-mas"><h2>Ver más</h2>${menu([
       ["/historial", "Historial", "Todo lo que se ha hecho, desde el primer día"],
       ["/versiones", "Versiones", "Qué está funcionando y qué espera"],
       ["/diferencias", "Comparar dos negocios", "Qué tiene uno que al otro le falta"],
     ])}</section>
-${palabras()}`,
+</div>
+${palabras()}</div>`,
   );
 }
 
@@ -492,9 +522,10 @@ ${categorias.length ? `<label>Área <select name="categoria">${opciones([["", "T
     })
     .join("\n");
   return marco(
-    "Matriz",
+    "Comparar",
     "/matriz",
     `<h1>Quién tiene qué</h1>
+<p class="entrada">Cada fila es una función del sistema y cada columna, un negocio. Sirve para ver de un vistazo qué le falta a uno que otro ya tiene.</p>
 ${formulario}
 <p class="entrada" role="status">Se muestran <strong>${filas.length}</strong> de ${todas.length}.</p>
 ${filas.length ? `<div class="desliza"><table class="matriz"><thead>${cabecera}</thead><tbody>${cuerpo}</tbody></table></div>` : `<p class="tarjeta">Nada coincide con esos filtros.</p>`}
@@ -602,7 +633,7 @@ ${listaDeArchivos(`Solo en ${sistemas[j].nombre}`, c.soloB)}</section>`);
   return marco(
     nombre,
     "/matriz",
-    `<p class="volver"><a href="/matriz${consulta({ tipo })}">← Matriz</a></p>
+    `<p class="volver"><a href="/matriz${consulta({ tipo })}">← Comparar</a></p>
 <h1><code>${h(nombre)}</code></h1>
 ${titulo ? `<p class="entrada">${h(titulo)}</p>` : ""}
 ${piezas.length ? tabla : `<p class="tarjeta">Ningún sistema tiene esto.</p>`}
@@ -654,7 +685,7 @@ export function paginaHerramienta(nombre: string, sistemas: readonly Sistema[], 
   return marco(
     nombre,
     "/matriz",
-    `<p class="volver"><a href="/matriz${consulta({ tipo: "herramienta" })}">← Matriz</a></p>
+    `<p class="volver"><a href="/matriz${consulta({ tipo: "herramienta" })}">← Comparar</a></p>
 <h1><code>${h(nombre)}</code></h1>
 <div class="rejilla">${tarjetas}</div>
 ${decidir}`,
