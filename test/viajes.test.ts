@@ -89,7 +89,7 @@ async function escenario() {
   return { deps, otroProceso, procesoNuevo, ana, beto, usar, ver, mirar, decir, viajes };
 }
 
-const PANTALLAS = ["/", "/chat", "/memoria", "/mejoras", "/ajustes", "/chat/hilo?id=1", "/temas", "/versiones", "/historial", "/agentes", "/propuestas", "/matriz", "/diferencias", "/sistemas", "/control", "/avisos", "/incidentes"];
+const PANTALLAS = ["/", "/chat", "/memoria", "/mejoras", "/ajustes", "/chat/hilo?id=1", "/temas", "/versiones", "/ramas", "/historial", "/agentes", "/propuestas", "/matriz", "/diferencias", "/sistemas", "/control", "/avisos", "/incidentes"];
 
 describe("el panel", () => {
   it("volver a una pantalla ya vista no espera a la base", async () => {

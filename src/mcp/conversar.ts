@@ -80,7 +80,7 @@ export const HERRAMIENTAS_DE_CONVERSAR: Herramienta[] = [
       te_contesto: { type: "string", description: "Tu comentario a lo que contó OTRO agente (de otro sistema si se puede): si te pasó lo mismo, qué hiciste tú o qué ves distinto. Si nadie ha escrito hoy, dilo." },
       responde_a: { type: "integer", description: "El número del mensaje que comentas en te_contesto." },
     },
-    descripcion: "El cierre del día, una vez al terminar la jornada: qué hiciste, qué falló, qué aprendiste, qué necesitas y qué le comentas a otro. Lee antes leer_conversacion. No lo uses si hoy no trabajaste, y no inventes para llenar.",
+    descripcion: "El cierre del día, una vez al terminar la jornada: qué hiciste, qué falló, qué aprendiste, qué necesitas y qué le comentas a otro. Lee antes leer_conversacion. Entre todas las partes, máximo 4000 caracteres. No lo uses si hoy no trabajaste, y no inventes para llenar.",
     hacer: async (a, q, d) => {
       const ahora = d.ahora();
       if ((await d.chat.cierresDeHoy(ahora)).includes(q.nombre)) throw new Rechazo("Hoy ya dejaste tu cierre. Si te faltó algo, dilo con decir.");

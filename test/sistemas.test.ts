@@ -103,7 +103,7 @@ describe("sumar un sistema desde el panel", () => {
     const deps = depsDePrueba();
     const cookie = await conClave(deps);
     const vieja = await crearGama(deps, cookie);
-    const r = await enviar(deps, cookie, "/sistemas/llave", { id: "tienda_gama" });
+    const r = await enviar(deps, cookie, "/sistemas/llave", { id: "tienda_gama", vista: deps.registro.todos.find((x) => x.id === "tienda_gama")!.pista });
     const nueva = /chs_[0-9a-f]{64}/.exec(await r.text())![0];
     expect(nueva).not.toBe(vieja);
     expect((await atender(enviarFicha(deps, "tienda_gama", ficha("tienda_gama", []), vieja), deps)).status).toBe(401);
@@ -272,5 +272,41 @@ describe("cambiar y archivar un sistema", () => {
     await ver(deps, cookie, "/");
     await deps.registro.cargar(AHORA);
     expect(deps.registro.ids()).toEqual(["alfa", "beta"]);
+  });
+});
+
+describe("la llave de fichas, pegada donde no era", () => {
+  const mandar = async (deps: Deps, llave: string) => {
+    const r = await atender(enviarFicha(deps, "tienda_gama", ficha("tienda_gama", []), llave), deps);
+    return { estado: r.status, error: ((await r.json()) as { error?: string }).error ?? "" };
+  };
+
+  it("recargar la página no mata la llave que se acaba de copiar", async () => {
+    const deps = depsDePrueba();
+    const cookie = await conClave(deps);
+    const primera = await crearGama(deps, cookie);
+    const vista = primera.slice(-4);
+    const segunda = /chs_[0-9a-f]{64}/.exec(await (await enviar(deps, cookie, "/sistemas/llave", { id: "tienda_gama", vista })).text())![0];
+    // El navegador repite el mismo envío.
+    const repetida = await enviar(deps, cookie, "/sistemas/llave", { id: "tienda_gama", vista });
+    expect(repetida.status).toBe(400);
+    const texto = await repetida.text();
+    expect(texto).toContain("ya tiene una llave recién creada");
+    expect(texto).toContain(segunda.slice(-4));
+    expect(texto).not.toMatch(/chs_[0-9a-f]{64}/);
+    expect((await mandar(deps, segunda)).estado).toBe(200);
+  });
+
+  it("dice qué pasó, sin contar nada que quien la mandó no sepa ya", async () => {
+    const deps = depsDePrueba();
+    const cookie = await conClave(deps);
+    const vieja = await crearGama(deps, cookie);
+    const { llave: deAgente } = await deps.chat.crearAgente({ nombre: "Ana", sistema: "alfa", oficio: "programa" }, AHORA);
+    const { llave: deAlfa } = await deps.registro.renovarLlave("alfa", "Dueño", AHORA);
+    await deps.registro.renovarLlave("tienda_gama", "Dueño", AHORA);
+    expect(await mandar(deps, deAgente)).toMatchObject({ estado: 401, error: expect.stringContaining("la llave de un agente") });
+    expect(await mandar(deps, deAlfa)).toMatchObject({ estado: 401, error: expect.stringContaining("cada negocio lleva la suya") });
+    expect(await mandar(deps, vieja)).toMatchObject({ estado: 401, error: expect.stringContaining("no es la vigente") });
+    expect(await mandar(deps, "x".repeat(40))).toEqual({ estado: 401, error: "Llave no válida." });
   });
 });

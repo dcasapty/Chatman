@@ -24,6 +24,9 @@
   // Los archivos del chat (capturas, video, PDF, texto). El depósito se crea una vez (docs/DESPLIEGUE.md).
   "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "chatman-media" }],
 
+  // Las voces que leen en voz alta (src/voz.ts). Cloudflare regala una cantidad cada día; lo que pase se cobra.
+  "ai": { "binding": "AI" },
+
   // UTC. Cada hora, al minuto 23, se lee la salud en vivo de cada sistema.
   // Lo comprueba test/tipos.test.ts.
   "triggers": { "crons": ["23 * * * *"] },

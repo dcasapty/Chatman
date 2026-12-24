@@ -99,3 +99,17 @@ it("el icono va también en PNG y sin pedir clave: el iPhone no acepta el dibujo
   expect(entrada).toContain('<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">');
   expect(JSON.parse(await (await atender(new Request(`${BASE}/manifiesto.webmanifest`), deps)).text()).icons[0].src).toBe("/icono-512.png");
 });
+
+it("la barra lisa se pide por aparato, y se puede quitar", async () => {
+  const { deps } = escenario();
+  const cookie = await entrar(deps);
+  expect(await pagina(deps, cookie, "/")).not.toContain('data-barra="lisa"');
+  const puesta = (await enviar(deps, cookie, "/ajustes/perfil", { ...YO, barra_lisa: "1" })).headers.get("Set-Cookie")!;
+  expect(puesta).toMatch(/^barra_chatman=lisa; .*Secure; SameSite=Strict/);
+  const conEsta = `${cookie}; ${puesta.split(";")[0]}`;
+  expect(await pagina(deps, conEsta, "/")).toContain('data-barra="lisa"');
+  expect(await pagina(deps, conEsta, "/ajustes")).toContain('name="barra_lisa" value="1" checked');
+  // En otro aparato, con la misma cuenta, sigue el agua.
+  expect(await pagina(deps, cookie, "/")).not.toContain('data-barra="lisa"');
+  expect((await enviar(deps, conEsta, "/ajustes/perfil", YO)).headers.get("Set-Cookie")).toContain("Max-Age=0");
+});

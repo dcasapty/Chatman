@@ -3,6 +3,7 @@
  * despliegues. Se lee de la dirección pública de GitHub, una vez por hora y solo para leer: Chatman no puede cambiar nada ahí.
  * Si GitHub no contesta, se queda lo último que se leyó y se dice de cuándo es.
  */
+import { diaDePanama } from "./chat";
 import { enTandas } from "./almacen";
 import { limpiar } from "./limpiador";
 import { Rechazo } from "./rechazo";
@@ -78,7 +79,7 @@ export type Pedir = (ruta: string) => Promise<Pagina>;
 /** Pide algo de un repositorio a GitHub. Lanza el motivo en palabras si no se pudo. */
 export function lector(repo: string, traer: typeof fetch, token?: string): Pedir {
   return async (ruta) => {
-    const r = await traer(`https://api.github.com/repos/${repo}/${ruta}`, {
+    const r = await traer(`https://api.github.com/repos/${repo}${ruta && `/${ruta}`}`, {
       headers: { Accept: "application/vnd.github+json", "User-Agent": "chatman-repos", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
       signal: AbortSignal.timeout(20000),
     });
@@ -188,6 +189,13 @@ export interface FiltroDeCambios {
   salto?: number;
 }
 
+/** Cuántos commits entraron en un día (calendario de Panamá) en un negocio. */
+export interface MovimientoDelDia {
+  sistema: string;
+  dia: string;
+  n: number;
+}
+
 export class Repos {
   constructor(private readonly db: D1Database) {}
 
@@ -234,6 +242,28 @@ export class Repos {
   async terminados(sistema: string): Promise<Map<string, string>> {
     const { results } = await this.db.prepare("SELECT ref, estado FROM cambios_de_repo WHERE sistema = ? AND clase = 'despliegue' AND estado NOT IN ('en_curso', '') ORDER BY cuando DESC LIMIT 500").bind(sistema).all<{ ref: string; estado: string }>();
     return new Map(results.map((r) => [r.ref, r.estado]));
+  }
+
+  /**
+   * Commits por negocio y por día desde ese día de Panamá (AAAA-MM-DD). Las uniones no cuentan: lo suyo ya está contado.
+   * Se agrupa por hora y el día se saca aquí: con una función de fechas dentro, la base rápida no recordaría la consulta.
+   */
+  async porDia(desde: string): Promise<MovimientoDelDia[]> {
+    const { results } = await this.db
+      .prepare(
+        `SELECT sistema, substr(cuando, 1, 13) AS hora, COUNT(*) AS n FROM cambios_de_repo
+         WHERE clase = 'commit' AND fuera = '' AND archivos <> ${ES_UNION} AND cuando >= ? GROUP BY sistema, hora ORDER BY hora DESC LIMIT 5000`,
+      )
+      .bind(`${desde}T05:00:00Z`)
+      .all<{ sistema: string; hora: string; n: number }>();
+    const porDia = new Map<string, MovimientoDelDia>();
+    for (const r of results) {
+      const dia = diaDePanama(`${r.hora}:00:00Z`);
+      const fila = porDia.get(`${r.sistema} ${dia}`) ?? { sistema: r.sistema, dia, n: 0 };
+      fila.n += r.n;
+      porDia.set(`${r.sistema} ${dia}`, fila);
+    }
+    return [...porDia.values()];
   }
 
   async cambios(f: FiltroDeCambios = {}): Promise<CambioDeRepo[]> {

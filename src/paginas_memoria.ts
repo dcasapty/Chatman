@@ -57,7 +57,7 @@ ${etiquetas(l)}
 <button>Buscar</button>
 </form>
 <p class="botones" role="group" aria-label="Qué ver">${FILTROS.map(([v, n]) => `<a class="boton ${v === d.filtro ? "" : "suave"}" href="/memoria?ver=${h(v)}${d.q ? `&amp;q=${encodeURIComponent(d.q)}` : ""}"${v === d.filtro ? ' aria-current="true"' : ""}>${n}</a>`).join("")}</p>
-${lista || `<p class="tenue">${d.q || d.filtro ? "No hay lecciones así." : "Todavía no hay lecciones. Aparecen cuando los agentes empiecen a trabajar conectados."}</p>`}`,
+${lista ? `<div class="hilos">${lista}</div>` :  `<p class="tenue">${d.q || d.filtro ? "No hay lecciones así." : "Todavía no hay lecciones. Aparecen cuando los agentes empiecen a trabajar conectados."}</p>`}`,
   );
 }
 

@@ -50,31 +50,6 @@ ${d.esDueno ? botones(primera, "inicio") : `<p class="tenue">La contesta quien t
 </section>`;
 }
 
-/** En Inicio: quién falta, a la vista; los que vinieron o no tienen horario, plegados. */
-export function quienVino(asistencia: readonly Asistencia[], ahora: Date): string {
-  if (!asistencia.length) return "";
-  const faltan = asistencia.filter((a) => a.falta).sort((a, b) => b.falta - a.falta || a.agente.nombre.localeCompare(b.agente.nombre));
-  const resto = asistencia.filter((a) => !a.falta).sort((a, b) => Number(b.hoy) - Number(a.hoy) || a.agente.nombre.localeCompare(b.agente.nombre));
-  const vinieron = asistencia.filter((a) => a.hoy).length;
-  const uno = (a: Asistencia): string => {
-    const estado = a.falta
-      ? `<span class="alerta">Falta desde hace ${a.falta} días</span>`
-      : a.hoy
-        ? `<span class="bien">Vino hoy${a.vecesHoy > 1 ? ` (${a.vecesHoy} veces)` : ""}</span>`
-        : `<span class="tenue">${a.ultima ? `Última vez ${haceCuanto(a.ultima, ahora)}` : "Todavía no ha venido"}</span>`;
-    return `<li>${avatar(a.agente.nombre, a.agente)}<p><strong class="quien">${h(a.agente.nombre)}</strong><br>${estado}${a.ritmo ? "" : ` <span class="tenue">· sin horario fijo</span>`}</p></li>`;
-  };
-  return `<section class="tarjeta vinieron">
-<h2>Tu equipo</h2>
-${faltan.length ? `<ul>${faltan.map(uno).join("")}</ul>` : ""}
-${filaQueSeAbre({
-    nombre: vinieron ? `Hoy ${vinieron === 1 ? "vino 1 agente" : `vinieron ${vinieron} agentes`}` : "Hoy no ha venido ningún agente",
-    apoyo: faltan.length ? (faltan.length === 1 ? "Falta 1 que debía venir" : `Faltan ${faltan.length} que debían venir`) : "Nadie está faltando a su horario",
-    dentro: `${resto.length ? `<ul>${resto.map(uno).join("")}</ul>` : ""}<p class="tenue">Cada cuánto debe venir cada uno se pone en <a href="/agentes">Agentes</a>.</p>`,
-  })}
-</section>`;
-}
-
 export function paginaPropuestas(d: { propuestas: readonly Propuesta[]; sistemas: readonly Sistema[]; agentes: readonly Agente[]; esDueno: boolean; ahora: Date; error?: string; contestada?: Propuesta; decididas?: boolean }): string {
   const enEspera = d.propuestas.filter((p) => p.estado === "espera").reverse();
   const decididas = d.propuestas.filter((p) => p.estado !== "espera").sort((a, b) => b.decidido.localeCompare(a.decidido));

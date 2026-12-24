@@ -164,6 +164,10 @@ export async function compararCopia(altura: number | "fin") {
     const s = getComputedStyle(e);
     return s.position !== "static" || s.transform !== "none" || s.filter !== "none" || s.opacity !== "1" || s.animationName !== "none" || (s.backdropFilter ?? "none") !== "none";
   }).length;
+  // Tampoco un ::before o ::after que se mueva (rehace el lente en cada cuadro) o que vaya suelto (se dibuja en medio de la barra).
+  const sueltos = [...agua.querySelectorAll(".reflejo-hoja *")].flatMap((e: any) =>
+    ["::before", "::after"].map((cual) => ({ cual, s: getComputedStyle(e, cual) })).filter(({ s }) => s.content !== "none" && s.content !== "normal" && s.display !== "none" && (s.animationName !== "none" || s.position === "absolute" || s.position === "fixed")).map(({ cual }) => `<${e.tagName.toLowerCase()} class="${e.className?.baseVal ?? e.className}">${cual}`),
+  );
   enMarcha.forEach((a: any) => a.play());
   return {
     piezasEnPagina: enPagina.length as number,
@@ -178,6 +182,7 @@ export async function compararCopia(altura: number | "fin") {
     /** Cuántos cambios de tamaño iban en marcha (y se congelaron) al medir. */
     enMarcha: enMarcha.length as number,
     conCapa,
+    sueltos: sueltos as string[],
     filtro: getComputedStyle(agua.querySelector(".reflejo-agua")).filter as string,
     hayLente: !!document.querySelector("#lente-tercio"),
     inerte: agua.hasAttribute("inert") && agua.getAttribute("aria-hidden") === "true",
@@ -214,6 +219,7 @@ export function pestanas() {
         trazo: getComputedStyle(icono).strokeWidth as string,
         color: getComputedStyle(enlace).color as string,
         toque: getComputedStyle(enlace, "::before").backgroundColor as string,
+        cajaDelToque: { x: caja(enlace).x + parseFloat(getComputedStyle(enlace, "::before").left), ancho: parseFloat(getComputedStyle(enlace, "::before").width) },
       };
     }),
   };
@@ -305,6 +311,25 @@ export function renglonesDeTema() {
   });
 }
 
+/** El número de un mensaje cuyo tema no cabe en su renglón. */
+export function mensajeDeTituloLargo() {
+  const titulo: any = [...document.querySelectorAll(".charla .en-tema .de-tema")].find((x: any) => x.scrollWidth > x.clientWidth);
+  return Number(titulo.closest(".turno").id.slice(1));
+}
+
+/** La línea que dice dónde cae la respuesta, con su «Quitar». */
+export function aDondeVa() {
+  const caja: any = document.querySelector(".a-donde");
+  const titulo = caja.querySelector(".de-tema");
+  const quitar = caja.lastElementChild.getBoundingClientRect();
+  return {
+    alto: caja.getBoundingClientRect().height as number,
+    cortado: titulo.scrollWidth > titulo.clientWidth,
+    quitar: { alto: quitar.height as number, ancho: quitar.width as number, derecha: quitar.right as number },
+    ancho: document.documentElement.scrollWidth as number,
+  };
+}
+
 /** Lo que la barra hereda del ritmo: `--p` sigue los píxeles bajados; debajo de la barra la herencia se corta. */
 export function ritmo() {
   const nav = document.querySelector("nav");
@@ -327,4 +352,31 @@ export function yaBajo({ quien, minimo }: { quien: "hoja" | "documento"; minimo:
 export function transicionTerminada() {
   const nota = window.__transicion;
   return nota && (nota.fin || nota.error || !nota.hay) ? (nota as { hay: boolean; lista: boolean; fin: boolean; error: string; piezas: Array<{ pieza: string; dura: number; desde: string }> }) : null;
+}
+
+/** El acabado de la barra: lo que tiene que ser igual en el celular y en pantalla ancha. */
+export function acabado() {
+  const nav = document.querySelector("nav");
+  const [barra, antes, filo] = [getComputedStyle(nav), getComputedStyle(nav, "::before"), getComputedStyle(nav, "::after")];
+  const capsula = [...document.querySelectorAll(".pastilla")].find((e: any) => e.getClientRects().length > 0);
+  return {
+    fondo: [barra.backgroundColor, antes.backgroundColor] as string[],
+    vidrio: [barra.backdropFilter, antes.backdropFilter] as string[],
+    filo: filo.boxShadow as string,
+    redondeo: barra.borderRadius as string,
+    capsula: getComputedStyle(capsula).backgroundColor as string,
+  };
+}
+
+/** Las piezas que una caja de más arriba recorta (con 6 px de aire para su aro) o que se salen de la pantalla. */
+export function piezasCortadas(cuales: string): string[] {
+  return [...document.querySelectorAll(cuales)].flatMap((pieza: any) => {
+    const p = pieza.getBoundingClientRect();
+    if (p.left < 6 || p.right > innerWidth - 6) return [`${pieza.textContent}: fuera de la pantalla`];
+    for (let caja = pieza.parentElement; caja && caja.tagName !== "MAIN"; caja = caja.parentElement) {
+      const c = caja.getBoundingClientRect();
+      if (getComputedStyle(caja).overflow !== "visible" && (p.top - 6 < c.top || p.left - 6 < c.left || p.right + 6 > c.right || p.bottom + 6 > c.bottom)) return [`${pieza.textContent}: la corta ${caja.className}`];
+    }
+    return [];
+  });
 }

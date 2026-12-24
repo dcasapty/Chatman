@@ -86,6 +86,8 @@ export interface MencionPendiente {
   cuando: string;
   texto: string;
   leido: number;
+  /** Es la respuesta a algo que este agente preguntó en ese tema, y no trae otra pregunta: basta con leerla. */
+  es_respuesta?: number;
 }
 
 /** Una letra sin tilde ni mayúscula; los apóstrofos curvos valen como el recto. */
@@ -178,6 +180,13 @@ const SQL_DESDE = `FROM menciones me JOIN mensajes m ON m.id = me.mensaje
   LEFT JOIN agentes a ON me.clase = 'agente' AND a.id = CAST(me.quien AS INTEGER)
   LEFT JOIN usuarios u ON me.clase = 'persona' AND u.id = CAST(me.quien AS INTEGER)`;
 
+const DE_CORTESIA = new Set("gracias muchas mil muchísimas ok vale listo perfecto excelente genial bien muy todos equipo a".split(" "));
+/** «Gracias», «Ok, muchas gracias»: no pide respuesta. Un «Sí» o un «Ok» solos sí cuentan: pueden ser la contestación a una pregunta. */
+export function soloDaLasGracias(texto: string): boolean {
+  const palabras: string[] = texto.toLowerCase().replace(/#[a-z]+ ?\d+/g, " ").match(/[\p{L}\d?]+/gu) ?? [];
+  return palabras.includes("gracias") && palabras.every((p) => DE_CORTESIA.has(p));
+}
+
 export class Menciones {
   constructor(private readonly db: D1Database, private readonly sistemas: () => ReadonlyArray<{ id: string; nombre: string }>, private readonly dueno: string) {}
 
@@ -257,7 +266,8 @@ export class Menciones {
 
   /**
    * Lo que le toca a un agente: lo que no ha leído y, si lo llamaron por su nombre, también lo que leyó y no contestó
-   * (mientras el tema siga vivo). Leer y callar no la quita de la lista.
+   * (mientras el tema siga vivo). Leer y callar no la quita de la lista, salvo que sea la respuesta a algo que él preguntó y no traiga
+   * otra pregunta: si no, un «recibido» obligaba a contestar otro «recibido», sin fin.
    */
   async paraAgente(q: Agente, ahora: Date): Promise<MencionPendiente[]> {
     // Desde la hora en punto: así la consulta no cambia en cada llamada y sirve lo ya leído (src/base_rapida.ts).
@@ -267,16 +277,39 @@ export class Menciones {
         `SELECT * FROM (
            SELECT me.id, me.hilo, me.mensaje, me.clase, h.titulo, h.estado, m.autor, m.autor_sistema, m.autor_oficio, me.cuando, substr(m.texto, 1, 301) AS texto,
              EXISTS (SELECT 1 FROM lecturas l WHERE l.hilo = me.hilo AND l.agente = ?1 AND l.hasta >= me.mensaje) AS leido,
-             EXISTS (SELECT 1 FROM mensajes x WHERE x.hilo = me.hilo AND x.id > me.mensaje AND x.autor = ?1 AND x.autor_oficio <> 'dueno') AS contesto
+             EXISTS (SELECT 1 FROM mensajes x WHERE x.hilo = me.hilo AND x.id > me.mensaje AND x.autor = ?1 AND x.autor_oficio <> 'dueno') AS contesto,
+             m.autor_oficio <> 'dueno' AND instr(m.texto, '?') = 0 AND EXISTS (SELECT 1 FROM menciones y JOIN mensajes z ON z.id = y.mensaje JOIN agentes g ON y.quien = CAST(g.id AS TEXT)
+               WHERE y.hilo = me.hilo AND y.mensaje < me.mensaje AND y.clase = 'agente' AND g.nombre = m.autor AND z.autor = ?1 AND z.autor_oficio <> 'dueno') AS es_respuesta
            FROM menciones me JOIN mensajes m ON m.id = me.mensaje JOIN hilos h ON h.id = me.hilo
            WHERE ((me.clase = 'agente' AND me.quien = ?2) OR (me.clase = 'sistema' AND me.quien = ?3) OR me.clase = 'todos')
              AND me.cuando > ?4 AND me.cuando >= ?5 AND NOT (m.autor = ?1 AND m.autor_oficio <> 'dueno'))
-         WHERE leido = 0 OR (clase = 'agente' AND contesto = 0 AND ?6 <> 'lee' AND estado IN ('abierto', 'tomado', 'resuelto'))
+         WHERE leido = 0 OR (clase = 'agente' AND contesto = 0 AND es_respuesta = 0 AND ?6 <> 'lee' AND estado IN ('abierto', 'tomado', 'resuelto'))
          ORDER BY clase <> 'agente', id DESC LIMIT 21`,
       )
       .bind(q.nombre, String(q.id), q.sistema || "-", desde, q.creado, q.oficio)
       .all<MencionPendiente>();
     return results.map((r) => ({ ...r, texto: corto(r.texto, 300) }));
+  }
+
+  /**
+   * Lo que una persona dijo sin nombrar a nadie y ningún agente ha contestado. Sin esto no le salía a ninguno como pendiente: cada
+   * quien pensaba que le tocaba a otro. Contestado es que un agente citó ese mensaje, o que después habló ahí nombrando a la persona.
+   */
+  async sinContestar(q: Agente, ahora: Date): Promise<Array<{ id: number; hilo: number; autor: string; texto: string }>> {
+    const desde = new Date(horaEnPunto(ahora) - DIAS_DE_MENCION * 86400000).toISOString();
+    const { results } = await this.db
+      .prepare(
+        `SELECT m.id, m.hilo, m.autor, substr(m.texto, 1, 601) AS texto FROM mensajes m JOIN hilos h ON h.id = m.hilo
+         WHERE m.autor_oficio = 'dueno' AND m.clase = 'mensaje' AND m.cuando > ?1 AND m.cuando >= ?3 AND h.para IN ('todos', ?2)
+           AND NOT EXISTS (SELECT 1 FROM menciones a WHERE a.mensaje = m.id AND a.clase <> 'persona')
+           AND NOT EXISTS (SELECT 1 FROM mensajes x WHERE x.id > m.id AND x.clase = 'mensaje' AND x.autor_oficio <> 'dueno'
+             AND (x.texto GLOB '*#mensaje' || m.id || '[^0-9]*' OR x.texto GLOB '*#mensaje' || m.id
+               OR (x.hilo = m.hilo AND EXISTS (SELECT 1 FROM menciones p WHERE p.mensaje = x.id AND p.clase = 'persona'))))
+         ORDER BY m.id LIMIT 20`,
+      )
+      .bind(desde, q.sistema || "-", q.creado)
+      .all<{ id: number; hilo: number; autor: string; texto: string }>();
+    return results.filter((r) => !soloDaLasGracias(r.texto)).slice(0, 5).map((r) => ({ ...r, texto: corto(r.texto, 600) }));
   }
 
   /** Lo que una persona no ha abierto. Quien es dueño recibe también lo que va a «@Dueño». */

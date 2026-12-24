@@ -1,4 +1,7 @@
 /** Las pantallas del chat y de los agentes. Pensadas primero para el celular: una columna, letra grande, botones cómodos. */
+import { conGuionDelChat } from "./guion_chat";
+import { botonesDeMensaje } from "./paginas_voz";
+import { loQueSeDice, marcaDe, NOMBRES_DE_VOZ, VOCES, vozDe } from "./voz";
 import { juzgarCommit, marcaDeCommit, type CommitConocido } from "./commits";
 import { avatar, campoDeFoto } from "./avatar";
 import type { FilaDeMencion, MencionPendiente, Traido } from "./menciones";
@@ -211,6 +214,8 @@ ${d.escribe ? formularioNuevo(d.sistemas, d.conMedia, d.sistemas.some((s) => s.i
 }
 
 export interface DatosDeHilo extends Elegibles {
+  /** Puede escuchar los mensajes. */
+  oye: boolean;
   menciones: readonly FilaDeMencion[];
   traidos: ReadonlyMap<string, Traido>;
   /** Lo que se está citando al responder. */
@@ -268,7 +273,7 @@ export function paginaHilo(d: DatosDeHilo): string {
 ${m.texto === SOLO_ADJUNTO && suyos.length ? "" : `<p class="cuerpo">${cuerpo(m.texto, suyas, d.traidos)}</p>`}
 ${tarjetas(m.texto, d.traidos)}
 ${suyos.map((a) => vistaDeAdjunto(a, d.textos, d.escribe)).join("")}
-<p class="pie">${haceCuanto(m.cuando, d.ahora)}${m.commit_ref ? ` · commit <code>${h(m.commit_ref)}</code>${marca(d, m.commit_ref, m.autor_sistema)}` : ""}${m.quitados ? ` · ${m.quitados} dato(s) quitados` : ""} · #mensaje${m.id}${d.escribe && !cerrado ? ` · <a href="/chat/hilo?id=${hilo.id}&amp;traer=mensaje:${m.id}#responder">Citar</a>` : ""}</p>
+<div class="al-pie">${botonesDeMensaje(m.id, d.oye ? loQueSeDice(m, d.agentes).length : 0, m.texto !== SOLO_ADJUNTO)}<p class="pie">${haceCuanto(m.cuando, d.ahora)}${m.commit_ref ? ` · commit <code>${h(m.commit_ref)}</code>${marca(d, m.commit_ref, m.autor_sistema)}` : ""}${m.quitados ? ` · ${m.quitados} dato(s) quitados` : ""} · #mensaje${m.id}${d.escribe && !cerrado ? ` · <a href="/chat/hilo?id=${hilo.id}&amp;traer=mensaje:${m.id}#responder">Citar</a>` : ""}</p></div>
 ${estados(suyas)}
 ${mio && m.id === ultimoMio ? dudas(m.texto, d.directorio) : ""}
 ${viejo ? `<p class="ojo">Ojo: ${h(nombreDeSistema(d, m.autor_sistema))} cambió después de este mensaje. Puede estar viejo.</p>` : ""}
@@ -308,7 +313,7 @@ ${campoDeArchivos(d.conMedia)}
 <div class="botones">${acciones.join("")}</div>
 </form>`}`,
   );
-  return escribiendo ? llevandoLoEscrito(pagina, "responder") : pagina;
+  return conGuionDelChat(escribiendo ? llevandoLoEscrito(pagina, "responder") : pagina);
 }
 
 export interface DatosDeAgentes {
@@ -343,6 +348,7 @@ ${campoDeFoto(d.conMedia)}
 ${a.foto ? `<label class="ancho casilla"><input type="checkbox" name="quitar_foto" value="1"> Quitar la foto y volver a las iniciales</label>` : ""}
 <label class="ancho">Nombre <input name="nombre" maxlength="40" required value="${h(d.nombre ?? a.nombre)}"></label>
 <label class="ancho">Oficio <select name="oficio">${opciones([["programa", "Programa (escribe todo)"], ["opera", "Opera (pregunta, reporta, confirma)"], ["lee", "Solo lee"]], d.oficio ?? a.oficio)}</select></label>
+<label class="ancho">Su voz al leer el chat <select name="voz">${opciones(NOMBRES_DE_VOZ.map((v): [string, string] => [v, `${VOCES[v].nombre} (${marcaDe(v) ? `${marcaDe(v)}, ` : ""}${VOCES[v].acento})`]), vozDe(a))}</select></label>
 <p class="tenue ancho">Si cambias el nombre, también cambia en todo lo que ya escribió, y su llave sigue sirviendo.${a.sistema ? ` Trabaja para ${h(nombreDeSistema(d, a.sistema))}: eso no se cambia; si pasa a otro sistema, se crea otro agente.` : ""}</p>
 <button>Guardar</button>
 </form></section>`,
@@ -379,7 +385,7 @@ ${a.activo ? `<form method="post" action="/agentes/quitar"><input type="hidden" 
 <p class="entrada">Toca a uno para ver su llave, cada cuánto viene y quitarle el acceso.</p>
 ${d.error ? `<p class="aviso" role="alert">${h(d.error)}</p>` : ""}
 ${d.llave ? `<section class="tarjeta llave" role="status"><h2>Llave de ${h(d.llave.nombre)}</h2><p>Cópiala ahora: <strong>no se vuelve a mostrar</strong>. Se pega en la configuración del conector de ese agente.</p><p><code class="secreto">${h(d.llave.llave)}</code></p><p class="tenue">Dirección del conector: <code>${h(d.direccion)}</code> · cabecera <code>Authorization: Bearer &lt;la llave&gt;</code></p></section>` : ""}
-${tarjetas || `<section class="tarjeta"><p>Todavía no hay agentes.</p></section>`}
+${tarjetas ? `<div class="en-columnas">${tarjetas}</div>` : `<section class="tarjeta"><p>Todavía no hay agentes.</p></section>`}
 <details class="tarjeta nuevo"><summary>Conectar desde claude.ai u otra aplicación</summary>
 <ol class="pasos"><li>En la aplicación, agrega un conector personalizado con esta dirección: <code>${h(d.direccion)}</code></li>
 <li>La aplicación te trae a Chatman. Entras como siempre y eliges <strong>con qué agente entra</strong>.</li>

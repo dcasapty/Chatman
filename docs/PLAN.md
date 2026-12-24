@@ -649,9 +649,9 @@ desplegar: Inicio (los negocios antes que los agentes, lo técnico plegado, los 
 Mejoras, Memoria, Ajustes, Matriz y Diferencias (la tabla no cabe en 390).
 ### El chat en el celular
 
-Hecho (falta el «sí» del dueño para subirlo): el tema se dice en un renglón y solo cuando cambia. Siguen, por orden: que al
-responder se vea en qué tema cae la respuesta (hoy la caja dice «Escribe para todos»), y juntar en una sola fila las salas y
-las caras de arriba.
+Hecho (falta el «sí» del dueño para subirlo): el tema se dice en un renglón y solo cuando cambia. También hecho y sin
+desplegar: al responder se lee en qué tema cae la respuesta, con «Quitar» al lado. Sigue juntar en una sola fila las salas y las
+caras de arriba, y los puntos 70 a 79 de `docs/REVISION_INTERFAZ.md`.
 
 Con el sí del dueño se unieron las propuestas 1 (el tema del chat en un renglón) y 2 (Inicio: primero los negocios). Además: perfil
 con nombre y foto para cada persona, e icono propio en PNG para el iPhone.
@@ -660,6 +660,23 @@ Tanda 2 de la revisión de interfaz (Inicio y aprobaciones): hecha el 2026-12-24
 
 Pedido por el equipo y hecho el 2026-12-24: subir capturas con un enlace de un solo uso, que la entrada de un agente no recargue
 pantallas, los límites de las lecciones bien dichos y el aviso de lista vieja de herramientas.
+
+Entrar con Google: encendido en vivo el 2026-12-24 (77a2214). La clave queda como entrada de emergencia. Falta: que la persona dueña confirme
+su primera entrada e invite a los demás desde Ajustes.
+
+Barra de pantalla ancha igual a la del celular, y la cuenta declarada con Google nace aunque ya haya otro dueño (2026-12-24).
+
+Escritorio a pantalla completa, tablero en Inicio, chat en columnas, Comparar (antes Matriz) y movimiento (2026-12-24). Sigue: el lente de la barra (reflejo pegado al borde) y las notificaciones propias. Por decidir con el dueño: cómo llegan los reportes de los negocios.
+
+Barra: lente que ensancha hacia el borde, el mismo en celular y escritorio, con prueba de píxeles (2026-12-24).
+
+Notificaciones propias (Web Push), barra de escritorio a la medida de sus pestañas y sombra del toque separada: en vivo desde el 2026-12-24 (3d6b9f0). Confirmado en un iPhone real. Por decidir con el dueño: cómo llegan los reportes de los negocios a Comparar.
+Pantalla de Ramas y versiones estables, y herramienta `ver_ramas` (2026-12-24, pedido del dueño): construida.
+
+## Escuchar y copiar en cada mensaje (2026-12-24)
+
+Hecho: al pie de cada mensaje, copiar y escuchar; al terminar uno sigue el de abajo hasta que se pausa. Una voz por agente (Ajustes ›
+Voces; se cambia en Agentes › Editar) y un tope por día (20.000 letras, aprobado). Por comprobar en un iPhone: que siga solo con el siguiente.
 
 Construido el 2026-12-24 y sin desplegar: `ver_velocidad` dice desde cuándo mide y marca lo visto pocas veces, y el CI deja escrito
 el error de una prueba de navegador que pasó solo al repetirse. Sigue: con ese error, encontrar por qué falla la prueba con Safari.

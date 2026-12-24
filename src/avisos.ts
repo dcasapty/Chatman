@@ -13,10 +13,11 @@ import type { FilaDeRespaldo } from "./respaldo";
 import type { Sistema } from "./tipos";
 import type { VersionDeSistema } from "./versiones";
 
-export const CLASES_DE_AVISO = ["urgente", "mencion", "salud", "arranque", "conexion", "despliegue", "llave", "respaldo", "propuesta", "ausente"] as const;
+export const CLASES_DE_AVISO = ["mensaje", "urgente", "mencion", "salud", "arranque", "conexion", "despliegue", "llave", "respaldo", "propuesta", "ausente"] as const;
 export type ClaseDeAviso = (typeof CLASES_DE_AVISO)[number];
 
 export const NOMBRE_DE_CLASE: Record<ClaseDeAviso, { titulo: string; cuando: string }> = {
+  mensaje: { titulo: "Mensajes nuevos", cuando: `Un agente escribe en el chat. Los seguidos se juntan: uno cada ${10} minutos como mucho.` },
   urgente: { titulo: "Temas urgentes", cuando: "Un agente abre un tema marcado como urgente." },
   mencion: { titulo: "Te mencionan", cuando: "Un agente te menciona con «@Dueño» o con tu nombre y todavía no lo abriste. Una vez al día por tema." },
   salud: { titulo: "Un sistema no responde", cuando: "La revisión de cada hora encuentra un sistema que no contesta bien. Una vez al día por sistema." },
@@ -29,6 +30,8 @@ export const NOMBRE_DE_CLASE: Record<ClaseDeAviso, { titulo: string; cuando: str
   respaldo: { titulo: "Problema con el respaldo", cuando: "Pasaron más de dos días sin un respaldo completo, o el último salió con mucho menos de lo normal." },
 };
 
+/** Los mensajes seguidos se juntan: entre un aviso de mensajes y el siguiente pasa al menos esto. */
+export const JUNTAR_MENSAJES_MS = 10 * 60000;
 export const DIAS_SIN_DESPLEGAR = 3;
 export const DIAS_AVISO_DE_LLAVE = 5;
 export const MAX_POR_PASADA = 8;
@@ -51,8 +54,35 @@ export interface Aviso extends Candidato {
   error: string;
 }
 
+/** Lo mismo que el texto, por partes: una notificación lleva título, cuerpo y a dónde ir. */
+export interface AvisoParaMandar {
+  clase: string;
+  titulo: string;
+  texto: string;
+  ruta: string;
+}
+
 /** Quien manda el mensaje. Lanza si no pudo. Nunca debe poner su secreto en el mensaje del error. */
-export type Avisador = (texto: string) => Promise<void>;
+export type Avisador = (texto: string, aviso?: AvisoParaMandar) => Promise<void>;
+
+export interface MensajeReciente {
+  id: number;
+  hilo: number;
+  titulo: string;
+  autor: string;
+}
+
+/** Un solo aviso por todo lo que se escribió desde el anterior. Lleva quién y en qué tema, nunca lo que dijo. */
+export function avisoDeMensajes(mensajes: readonly MensajeReciente[]): Candidato | null {
+  if (!mensajes.length) return null;
+  const autores = [...new Set(mensajes.map((m) => m.autor))];
+  const temas = new Map(mensajes.map((m) => [m.hilo, m.titulo]));
+  const quienes = autores.length > 3 ? `${autores.slice(0, 2).join(", ")} y ${autores.length - 2} más` : autores.length > 1 ? `${autores.slice(0, -1).join(", ")} y ${autores.at(-1)}` : autores[0];
+  const [hilo, titulo] = [...temas][0]!;
+  const donde = temas.size === 1 ? `en «${corto(titulo, 120)}»` : `en ${temas.size} temas`;
+  const cuantos = mensajes.length === 1 ? "escribió" : `${autores.length > 1 ? "escribieron" : "escribió"} ${mensajes.length} mensajes`;
+  return { clave: `mensaje:${Math.max(...mensajes.map((m) => m.id))}`, clase: "mensaje", texto: `${quienes} ${cuantos} ${donde}`, ruta: temas.size === 1 ? `/chat/hilo?id=${hilo}` : "/chat" };
+}
 
 const corto = (texto: string, tope: number): string => (texto.length > tope ? `${texto.slice(0, tope - 1)}…` : texto);
 const dias = (desde: string, ahora: Date): number => Math.floor((ahora.getTime() - Date.parse(desde)) / 86400000);
@@ -142,6 +172,12 @@ export class Avisos {
     else await this.db.prepare("INSERT OR IGNORE INTO avisos_apagados (clase, quien, cuando) VALUES (?, ?, ?)").bind(clase, quien.slice(0, 60), ahora.toISOString()).run();
   }
 
+  /** El último aviso de mensajes: hasta qué mensaje llegó y cuándo salió. */
+  async ultimoDeMensajes(): Promise<{ hasta: number; cuando: string }> {
+    const f = await this.db.prepare("SELECT clave, creado FROM avisos WHERE clase = 'mensaje' ORDER BY id DESC LIMIT 1").first<{ clave: string; creado: string }>();
+    return { hasta: Number(f?.clave.split(":")[1] ?? 0) || 0, cuando: f?.creado ?? "" };
+  }
+
   async ultimos(limite = 30): Promise<Aviso[]> {
     const { results } = await this.db.prepare("SELECT * FROM avisos ORDER BY id DESC LIMIT ?").bind(limite).all<Aviso>();
     return results;
@@ -178,7 +214,8 @@ export class Avisos {
       const mio = await this.db.prepare("UPDATE avisos SET enviado = ?, intentos = intentos + 1 WHERE id = ? AND enviado = '' RETURNING id").bind(cuando, aviso.id).first();
       if (!mio) continue;
       try {
-        await avisador(`Chatman · ${NOMBRE_DE_CLASE[aviso.clase as ClaseDeAviso]?.titulo ?? "Aviso"}\n${aviso.texto}${origen && aviso.ruta ? `\n${origen}${aviso.ruta}` : ""}`);
+        const titulo = NOMBRE_DE_CLASE[aviso.clase as ClaseDeAviso]?.titulo ?? "Aviso";
+        await avisador(`Chatman · ${titulo}\n${aviso.texto}${origen && aviso.ruta ? `\n${origen}${aviso.ruta}` : ""}`, { clase: aviso.clase, titulo, texto: aviso.texto, ruta: aviso.ruta });
         enviados++;
       } catch (error) {
         fallidos++;

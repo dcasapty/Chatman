@@ -7,15 +7,18 @@ import { Memoria } from "../src/memoria";
 import { Chat } from "../src/chat";
 import type { Deps } from "../src/handler";
 import { Media, type Deposito } from "../src/media";
+import { Voz } from "../src/voz";
 import { Usuarios } from "../src/usuarios";
 import { Puerta } from "../src/oauth";
 import { Incidentes } from "../src/incidentes";
 import { Avisos } from "../src/avisos";
+import { Push } from "../src/push";
 import { Sistemas } from "../src/sistemas";
 import { Decisiones } from "../src/decisiones";
 import { Uso } from "../src/uso";
 import { Repos } from "../src/repos";
 import { Historial } from "../src/historial";
+import { Ramas } from "../src/ramas";
 import { Mejoras } from "../src/mejoras";
 import { Turnos } from "../src/turno";
 import { Propuestas } from "../src/propuestas";
@@ -100,6 +103,7 @@ export function depsDePrueba(cambios: Partial<Deps> = {}, cruda: D1Database = ba
     memoria: new Memoria(base, () => registro.ids()),
     usuarios: new Usuarios(base),
     media: new Media(base, depositoDePrueba()),
+    voz: new Voz(base, depositoDePrueba(), { run: async () => new Uint8Array(4000).fill(7) }),
     sistemas: SISTEMAS,
     secretoSesion: "secreto-de-sesion-de-prueba-0123456789-abcdef",
     clavePanel: CLAVE,
@@ -108,10 +112,12 @@ export function depsDePrueba(cambios: Partial<Deps> = {}, cruda: D1Database = ba
     version: "prueba",
     traer: async () => new Response("{}"),
     avisos: new Avisos(base),
+    push: new Push(base),
     incidentes: new Incidentes(base, () => registro.ids()),
     uso: new Uso(base),
     repos: new Repos(base),
     historial: new Historial(base, new Repos(base)),
+    ramas: new Ramas(base),
     mejoras: new Mejoras(base, () => registro.ids()),
     turnos: new Turnos(base),
     propuestas: new Propuestas(base),

@@ -6,16 +6,19 @@ import { Almacen, type MedidaDeVelocidad } from "./almacen";
 import { Memoria } from "./memoria";
 import { Chat } from "./chat";
 import { Media, type Deposito } from "./media";
+import { Voz, type Locutor } from "./voz";
 import { Usuarios } from "./usuarios";
 import { atender, tareasDeCadaHora, type Deps } from "./handler";
 import { Puerta } from "./oauth";
 import { Incidentes } from "./incidentes";
 import { Avisos, type Avisador } from "./avisos";
+import { Push } from "./push";
 import { Sistemas } from "./sistemas";
 import { Decisiones } from "./decisiones";
 import { Uso } from "./uso";
 import { Repos } from "./repos";
 import { Historial } from "./historial";
+import { Ramas } from "./ramas";
 import { Mejoras } from "./mejoras";
 import { Turnos } from "./turno";
 import { Propuestas } from "./propuestas";
@@ -29,6 +32,8 @@ export interface Env {
   APP_VERSION?: string;
   /** El depósito de R2 para los archivos del chat. */
   MEDIA?: R2Bucket;
+  /** Workers AI: las voces que leen en voz alta. */
+  AI?: Locutor;
   /** Secreto: firma las sesiones y es la entrada de emergencia al panel. */
   CLAVE_PANEL?: string;
   /** Secreto: 32 letras o más al azar; firma las sesiones. */
@@ -83,6 +88,7 @@ function deps(env: Env): Deps {
     memoria: new Memoria(env.DB, () => registro.ids()),
     usuarios: new Usuarios(env.DB),
     media: new Media(env.DB, env.MEDIA as unknown as Deposito | undefined),
+    voz: new Voz(env.DB, env.MEDIA as unknown as Deposito | undefined, env.AI),
     google: env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET ? { clienteId: env.GOOGLE_CLIENT_ID, secreto: env.GOOGLE_CLIENT_SECRET } : undefined,
     duenoCorreo: env.DUENO_CORREO || undefined,
     sistemas: registro.activos,
@@ -97,10 +103,12 @@ function deps(env: Env): Deps {
     version: env.APP_VERSION || "sin-version",
     traer: (entrada, opciones) => fetch(entrada, opciones),
     avisos: new Avisos(env.DB),
+    push: new Push(env.DB),
     incidentes: new Incidentes(env.DB, () => registro.ids()),
     uso: new Uso(env.DB),
     repos: new Repos(env.DB),
     historial: new Historial(env.DB, new Repos(env.DB)),
+    ramas: new Ramas(env.DB),
     mejoras: new Mejoras(env.DB, () => registro.ids()),
     turnos: new Turnos(env.DB),
     propuestas: new Propuestas(env.DB),

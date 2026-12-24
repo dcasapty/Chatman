@@ -1,12 +1,15 @@
 /** Lo que se hace desde el panel (los formularios). Todo pasa por aquí, con sus permisos. */
+import { esVoz } from "./voz";
 import { SIN_LLAVE } from "./historial";
-import { cargarHistorial, revisarRepos } from "./tareas";
+import { cargarHistorial, revisarRamas, revisarRepos } from "./tareas";
 import { Rechazo, type Quien } from "./chat";
 import { MAX_ARCHIVOS_POR_MENSAJE } from "./media";
 import { type Persona } from "./paginas_ajustes";
 import { paginaNoEncontrada } from "./paginas";
 import { lugarDe, rutaPropia } from "./borradores";
 import { MAX_BYTES_ENVIO, type Deps, esTipo, html, redirigir } from "./http";
+import { nombreDeAparato, porTodos } from "./push";
+import { galletaDeBarra } from "./sesion";
 import { elemento, verAvisos, verEditarAgente, puedeEscribir, verChat, verMejoras, verTemas, verVersiones, verHilo, verAjustes, verAgentes, verSistemas, verLeccion, verPropuestas } from "./pantallas";
 
 export interface Subido {
@@ -79,7 +82,7 @@ export async function escribir(ruta: string, url: URL, peticion: Request, deps: 
           throw error;
         }
       }
-      return redirigir("/ajustes?guardado=1");
+      return redirigir("/ajustes?guardado=1", { "Set-Cookie": galletaDeBarra(c.barra_lisa === "1") });
     }
     if (ruta === "/memoria/retirar") {
       if (yo.rol !== "dueno") throw new Rechazo("Retirar una lección lo hace solo quien tiene rol de dueño.");
@@ -106,14 +109,24 @@ export async function escribir(ruta: string, url: URL, peticion: Request, deps: 
       await deps.avisos.encender(c.clase ?? "", c.activo === "1", yo.nombre, ahora);
       return redirigir("/avisos");
     }
+    if (ruta === "/avisos/aparato") {
+      await deps.push.encender(yo.id, { direccion: c.direccion ?? "", p256dh: c.p256dh ?? "", secreto: c.secreto ?? "", aparato: nombreDeAparato(peticion.headers.get("User-Agent") ?? "") }, ahora);
+      return redirigir("/avisos");
+    }
+    if (ruta === "/avisos/quitar") {
+      await deps.push.quitar(Number(c.id));
+      return redirigir("/avisos");
+    }
     if (ruta === "/avisos/probar") {
-      if (!deps.avisador) throw new Rechazo("Todavía no hay a dónde mandar avisos. Mira «Cómo se enciende».");
+      const avisador = porTodos(deps.avisador, await deps.push.avisador(deps.traer, url.origin, ahora));
+      if (!avisador) throw new Rechazo("Todavía no hay ningún aparato encendido. Toca «Encender en este aparato» y vuelve a probar.");
+      const texto = "Si lees esto, los avisos llegan bien.";
       try {
-        await deps.avisador(`Chatman · Prueba\nSi lees esto, los avisos llegan bien.\n${url.origin}/avisos`);
+        await avisador(`Chatman · Prueba\n${texto}\n${url.origin}/avisos`, { clase: "prueba", titulo: "Chatman", texto, ruta: "/avisos" });
       } catch (error) {
-        throw new Rechazo(`El aviso de prueba no salió (${error instanceof Error ? error.message : "error"}). Revisa los dos secretos de Telegram y que le hayas escrito antes a tu bot.`);
+        throw new Rechazo(`El aviso de prueba no salió: ${error instanceof Error ? error.message : "error"}. Quita el aparato de la lista y vuelve a encenderlo.`);
       }
-      return verAvisos(deps, yo, { aviso: "Aviso de prueba enviado. Mira tu Telegram." });
+      return verAvisos(deps, yo, { aviso: "Aviso de prueba enviado: tiene que llegar en unos segundos." });
     }
     if (ruta === "/ajustes/invitar") {
       const nueva = await deps.usuarios.invitar({ correo: c.correo ?? "", nombre: c.nombre ?? "", rol: c.rol ?? "" }, ahora);
@@ -136,7 +149,7 @@ export async function escribir(ruta: string, url: URL, peticion: Request, deps: 
       if (!viejos.length) throw new Rechazo(`Se acaban de leer. Espera ${MINUTOS_ENTRE_LECTURAS} minutos: GitHub pone un tope de lecturas por hora.`);
       for (const s of viejos) await revisarRepos(deps, s.id);
       // Lo viejo sigue cargando por detrás, un pedazo pequeño: la página no se queda esperando.
-      if (deps.luego) deps.luego(cargarHistorial(deps, deps.llaveGithub ? { paginas: 10, estados: 20, detalles: 30 } : SIN_LLAVE));
+      if (deps.luego) deps.luego(revisarRamas(deps).then(() => cargarHistorial(deps, deps.llaveGithub ? { paginas: 10, estados: 20, detalles: 30 } : SIN_LLAVE)));
       return redirigir("/versiones");
     }
     if (ruta === "/propuestas/decidir") {
@@ -227,6 +240,7 @@ export async function escribir(ruta: string, url: URL, peticion: Request, deps: 
       const clave = foto ? await deps.media.guardarFoto(id, foto) : "";
       try {
         await deps.chat.editarAgente(id, { nombre: c.nombre ?? "", oficio: c.oficio ?? "" }, yo.nombre, ahora);
+        if (esVoz(c.voz)) await deps.chat.ponerVoz(id, c.voz);
         if (foto || c.quitar_foto === "1") await deps.media.borrarFoto(await deps.chat.ponerFoto(id, { clave, tipo: foto?.tipo ?? "" }, yo.nombre, ahora));
       } catch (error) {
         await deps.media.borrarFoto(clave); // no se usó
@@ -245,7 +259,7 @@ export async function escribir(ruta: string, url: URL, peticion: Request, deps: 
       return redirigir("/sistemas");
     }
     if (ruta === "/sistemas/llave") {
-      const r = await deps.registro.renovarLlave(c.id ?? "", yo.nombre, ahora);
+      const r = await deps.registro.renovarLlave(c.id ?? "", yo.nombre, ahora, c.vista ?? "");
       return verSistemas(url, deps, yo, { llave: { sistema: r.sistema, llave: r.llave, nuevo: false } });
     }
     if (ruta === "/sistemas/archivar") {

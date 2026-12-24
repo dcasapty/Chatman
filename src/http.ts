@@ -1,4 +1,5 @@
 /** Lo común de todas las respuestas: lo que recibe Chatman (`Deps`), los topes y las cabeceras de seguridad. */
+import type { Voz } from "./voz";
 import type { Almacen } from "./almacen";
 import { Chat } from "./chat";
 import { Media } from "./media";
@@ -7,11 +8,13 @@ import type { Memoria } from "./memoria";
 import type { Puerta } from "./oauth";
 import { type Incidentes } from "./incidentes";
 import { type Avisador, type Avisos } from "./avisos";
+import type { Push } from "./push";
 import type { Sistemas } from "./sistemas";
 import type { Decisiones } from "./decisiones";
 import type { Uso } from "./uso";
 import type { Repos } from "./repos";
 import type { Historial } from "./historial";
+import type { Ramas } from "./ramas";
 import type { Mejoras } from "./mejoras";
 import type { Turnos } from "./turno";
 import type { Propuestas } from "./propuestas";
@@ -41,6 +44,8 @@ export interface Deps {
   memoria: Memoria;
   usuarios: Usuarios;
   media: Media;
+  /** Las voces que leen en voz alta. */
+  voz: Voz;
   /** Los dos secretos de Google; sin ellos solo se entra con la clave de emergencia. */
   google?: Google;
   /** El correo de la primera persona dueña (secreto DUENO_CORREO): la única cuenta que nace sin invitación. */
@@ -72,6 +77,7 @@ export interface Deps {
   version: string;
   traer: typeof fetch;
   avisos: Avisos;
+  push: Push;
   incidentes: Incidentes;
   /** Quién pregunta antes de tocar. */
   uso: Uso;
@@ -84,12 +90,14 @@ export interface Deps {
   decisiones: Decisiones;
   repos: Repos;
   historial: Historial;
+  /** Las ramas y las versiones estables de cada repositorio. */
+  ramas: Ramas;
   mejoras: Mejoras;
   turnos: Turnos;
   propuestas: Propuestas;
   /** Opcional (secreto LLAVE_GITHUB): solo para que GitHub deje preguntar más seguido. */
   llaveGithub?: string;
-  /** Quien manda los avisos al teléfono (hoy, un bot de Telegram). Sin él, los avisos solo quedan anotados. */
+  /** Otro canal además de las notificaciones propias (`push`): un bot de Telegram, si se configuró. */
   avisador?: Avisador;
   /** La dirección pública del panel, para poner el enlace en el aviso cuando no hay una visita de donde sacarla. */
   origenPublico?: string;
@@ -106,6 +114,9 @@ export const SEGURIDAD: Record<string, string> = {
   "X-Frame-Options": "DENY",
   "Cache-Control": "no-store",
 };
+
+/** La única pantalla con un guion (propio, nunca de terceros) es la de Avisos: el permiso de notificaciones no se puede pedir sin él. */
+export const CON_GUION: Record<string, string> = { "Content-Security-Policy": `${SEGURIDAD["Content-Security-Policy"].replace("media-src 'self'", "media-src 'self' blob:")}; script-src 'self'; connect-src 'self'; worker-src 'self'` };
 
 export function html(cuerpo: string, status = 200, extra: Record<string, string> = {}): Response {
   return new Response(cuerpo, { status, headers: { "Content-Type": "text/html; charset=utf-8", ...SEGURIDAD, ...extra } });

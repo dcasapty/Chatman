@@ -11,43 +11,55 @@
  */
 
 /**
- * El agua de la barra: el mismo filtro de la cabecera de D'CASA (`layout_filtro_liquido`), número por número. Va quieto: lo que
- * se mueve es la página al pasar. `k` lo encoge parejo (mismo dibujo con menos puntos): en Safari cuesta según cuántos procesa.
- */
-const agua = (id: string, k: number): string => {
-  const n = (x: number): string => String(Math.round(x * 1000) / 1000);
-  return (
-    `<filter id="${id}" x="-10%" y="-40%" width="120%" height="180%" color-interpolation-filters="sRGB">` +
-    `<feTurbulence type="fractalNoise" baseFrequency="${n(0.009 * k)} ${n(0.022 * k)}" numOctaves="2" seed="7" result="ruido"/>` +
-    `<feGaussianBlur in="ruido" stdDeviation="${n(1.5 / k)}" result="ruido_suave"/>` +
-    `<feDisplacementMap in="SourceGraphic" in2="ruido_suave" scale="${n(38 / k)}" xChannelSelector="R" yChannelSelector="G"/></filter>`
-  );
-};
-
-/**
- * El lente de la barra del celular: en el centro no toca nada y en una franja arriba y otra abajo trae lo de más adentro,
- * así que el texto se ve ahí comprimido y como en un espejo (es lo que hace el vidrio de iOS 26 en su orilla). El mapa se arma
- * con rellenos y un desenfoque vertical: sin imagen aparte ni ruido, que es lo que costaba. `alto` es el de quien lo lleva.
+ * El lente de la barra, en el celular y en pantalla ancha: agua puesta encima de la página. En el centro no toca nada; hacia el
+ * borde ENSANCHA lo que pasa por debajo, cada vez más, y lo deja pegado al filo. En los cuatro lados.
+ *
+ * Cada escalón es [hasta dónde llega desde el filo, cuántos puntos trae de más adentro]. Si de un escalón al siguiente baja MÁS de
+ * lo que se avanza, la imagen se da la vuelta (el lente anterior lo hacía: en vez de letras se veían rayas azules, al revés).
+ * Por eso solo el último pelo del filo refleja y el resto ensancha: lo comprueba una prueba.
+ *
+ * El mapa se arma con rellenos y un desenfoque: sin ruido ni imagen aparte, que es lo que costaba. El lado derecho se hace
+ * corriendo rellenos a la izquierda porque el filtro no sabe cuánto mide la barra.
  */
 export const ALTO_BARRA = 60;
-/** Cuánto se separan los colores en la orilla del lente: el rojo se dobla este tanto más y el azul este tanto menos. Muy poco. */
+type Escalon = readonly [hasta: number, trae: number];
+export const ARRIBA_Y_ABAJO: readonly Escalon[] = [[2, 11], [6, 8.2], [11, 5], [17, 2]];
+export const A_LOS_LADOS: readonly Escalon[] = [[3, 13], [9, 8.6], [16, 4.8], [24, 1.8]];
+const SUAVE = 2.4;
+/** Cuánto se separan los colores donde el lente dobla: el rojo se dobla este tanto más y el azul este tanto menos. Muy poco. */
 export const CROMA = 0.03;
-/** Cuánto trae el lente desde adentro en su orilla. Con la franja fina y el desenfoque ancho da la curva medida en iOS 26: fuerte pegado al filo y nada a 16 puntos. */
-export const FUERZA = 92;
+export const FUERZA = 2 * Math.max(...[...ARRIBA_Y_ABAJO, ...A_LOS_LADOS].map(([, trae]) => trae));
+
+/** `k` lo encoge parejo (mismo dibujo con menos puntos): en Safari cuesta según cuántos procesa. */
 const lente = (id: string, k: number): string => {
   const n = (x: number): string => String(Math.round(x * 1000) / 1000);
-  const alto = ALTO_BARRA / k, banda = 2 / k;
+  const tono = (trae: number, signo: number): number => Math.round(128 + (signo * 127 * trae * 2) / FUERZA);
+  const primitivas: string[] = [], capas: string[] = [];
+  const relleno = (color: string, sitio: string): void => {
+    primitivas.push(`<feFlood flood-color="rgb(${color})" ${sitio}result="p${capas.length}"/>`);
+    capas.push(`p${capas.length}`);
+  };
+  // Derecha: el escalón del filo debajo, y encima cada uno corrido hacia la izquierda hasta donde acaba el anterior.
+  relleno(`${tono(A_LOS_LADOS[0][1], -1)},128,128`, "");
+  A_LOS_LADOS.forEach(([hasta], i) => {
+    const sigue = A_LOS_LADOS[i + 1];
+    primitivas.push(`<feFlood flood-color="rgb(${sigue ? tono(sigue[1], -1) : 128},128,128)" result="c${i}"/><feOffset in="c${i}" dx="${n(-hasta / k)}" result="p${capas.length}"/>`);
+    capas.push(`p${capas.length}`);
+  });
+  for (const [hasta, trae] of [...A_LOS_LADOS].reverse()) relleno(`${tono(trae, 1)},128,128`, `x="0" width="${n(hasta / k)}" `);
+  for (const [hasta, trae] of [...ARRIBA_Y_ABAJO].reverse()) {
+    relleno(`128,${tono(trae, 1)},128`, `y="0" height="${n(hasta / k)}" `);
+    relleno(`128,${tono(trae, -1)},128`, `y="${n((ALTO_BARRA - hasta) / k)}" height="${n(hasta / k)}" `);
+  }
   // Un color: la imagen doblada con su propia fuerza, y de ella solo ese canal. Sumados dan la imagen entera donde nada se dobla.
   const color = (nombre: string, fuerza: number, canal: string): string =>
     `<feDisplacementMap in="SourceGraphic" in2="mapa" scale="${n(fuerza)}" xChannelSelector="R" yChannelSelector="G" result="d-${nombre}"/>` +
     `<feColorMatrix in="d-${nombre}" type="matrix" values="${canal}" result="${nombre}"/>`;
   return (
     `<filter id="${id}" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB">` +
-    `<feFlood flood-color="rgb(128,128,128)" result="quieto"/>` +
-    `<feFlood flood-color="rgb(128,255,128)" y="0" height="${n(banda)}" result="arriba"/>` +
-    `<feFlood flood-color="rgb(128,0,128)" y="${n(alto - banda)}" height="${n(banda)}" result="abajo"/>` +
-    `<feMerge result="bandas"><feMergeNode in="quieto"/><feMergeNode in="arriba"/><feMergeNode in="abajo"/></feMerge>` +
-    `<feGaussianBlur in="bandas" stdDeviation="0 ${n(6 / k)}" edgeMode="duplicate" result="mapa"/>` +
+    primitivas.join("") +
+    `<feMerge result="escalones">${capas.map((c) => `<feMergeNode in="${c}"/>`).join("")}</feMerge>` +
+    `<feGaussianBlur in="escalones" stdDeviation="${n(SUAVE / k)}" edgeMode="duplicate" result="mapa"/>` +
     color("rojo", (FUERZA * (1 + CROMA)) / k, "1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0") +
     color("verde", FUERZA / k, "0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 1 0") +
     color("azul", (FUERZA * (1 - CROMA)) / k, "0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0 1 0") +
@@ -58,7 +70,6 @@ const lente = (id: string, k: number): string => {
 /** Los filtros del líquido. Van una vez en cada página, justo al abrir el cuerpo. */
 export const LENTES =
   `<svg class="lentes" aria-hidden="true" focusable="false" width="0" height="0">` +
-  agua("liquido", 1) +
   lente("lente", 1) +
   lente("lente-tercio", 3) +
   `</svg>`;
@@ -69,25 +80,25 @@ export const SABE_DOBLAR = "(backdrop-filter:url(#a)) and (not (font:-apple-syst
 /** El tema claro: los mismos tres colores, con el naranja y el aguamarina más hondos para que se lean sobre claro. */
 const CLARO = `color-scheme:light;
 --fondo:#e9e9e6;--tinta:#191a1b;--tenue:#47494c;--apagado:#4f5154;
---naranja:#873801;--boton:#c2540a;--agua:#065a50;
+--naranja:#873801;--boton:#c2540a;--agua:#065a50;--dibujo:#0a8a7a;--sobre-dibujo:#fff;
 --liquido:linear-gradient(155deg,rgba(255,255,255,.86),rgba(255,255,255,.52) 62%);
 --gota:inset 0 30px 36px -32px rgba(255,255,255,1),inset 0 -22px 30px -28px rgba(0,0,0,.07);
 --hueco:rgba(0,0,0,.055);--hueco-fuerte:rgba(0,0,0,.09);--hundido:inset 0 10px 14px -12px rgba(0,0,0,.16),inset 0 -12px 16px -16px rgba(255,255,255,.9);
 --raya:rgba(0,0,0,.09);--toque:rgba(0,0,0,.07);--velo:rgba(255,255,255,.5);--solido:#f6f6f4;--sobre-naranja:#fff;
---barra:linear-gradient(155deg,rgba(255,255,255,.72),rgba(246,246,244,.56));--barra-agua:rgba(255,255,255,.62);--tinte:rgba(233,233,230,.835);--pestana:rgba(0,0,0,.085);--filo:inset 0 .5px 0 rgba(255,255,255,.95),inset 0 -.5px 0 rgba(255,255,255,.7),inset 0 0 0 .5px rgba(0,0,0,.05),0 0 24px rgba(0,0,0,.08)`;
+--tinte:rgba(233,233,230,.78);--destello:rgba(255,255,255,.55);--tinte-orilla:rgba(233,233,230,.12);--pestana:rgba(0,0,0,.085);--filo:inset 0 .5px 0 rgba(255,255,255,.95),inset 0 -.5px 0 rgba(255,255,255,.7),inset 0 0 0 .5px rgba(0,0,0,.05),0 0 24px rgba(0,0,0,.08)`;
 
 export const ESTILOS = `
 /* Tres colores y nada más: gris (fondo y texto), naranja (lo que pide atención y la acción) y aguamarina (lo que
    está bien y lo que se puede tocar). Las superficies no tienen borde: son líquido abierto sobre el gris. */
 :root{color-scheme:dark;
 --fondo:#161718;--tinta:#ededec;--tenue:#aaacae;--apagado:#9a9c9e;
---naranja:#ff8c42;--boton:#ff8c42;--agua:#5fe0cf;
+--naranja:#ff8c42;--boton:#ff8c42;--agua:#5fe0cf;--dibujo:#1fa595;--sobre-dibujo:#0c1413;
 --liquido:linear-gradient(155deg,rgba(255,255,255,.075),rgba(255,255,255,.028) 62%);
 /* El volumen de una gota: luz suave por dentro, arriba y abajo. No es un borde: no dibuja ninguna línea. */
 --gota:inset 0 30px 36px -32px rgba(255,255,255,.20),inset 0 -22px 30px -28px rgba(255,255,255,.07);
 --hueco:rgba(0,0,0,.26);--hueco-fuerte:rgba(0,0,0,.4);--hundido:inset 0 12px 16px -14px rgba(0,0,0,.6),inset 0 -14px 18px -18px rgba(255,255,255,.10);
 --raya:rgba(255,255,255,.06);--toque:rgba(255,255,255,.09);--velo:rgba(255,255,255,.03);--solido:#202123;--sobre-naranja:#1a1209;
---barra:linear-gradient(155deg,rgba(38,39,41,.74),rgba(30,31,32,.60));--barra-agua:rgba(0,0,0,.26);--burbuja:var(--gota),inset 12px 4px 16px -11px rgba(255,92,72,.8),inset -12px -4px 16px -11px rgba(74,160,255,.85),inset 0 7px 10px -8px rgba(255,255,255,.7),inset 0 -8px 12px -10px rgba(95,224,207,.5);--tinte:rgba(22,23,24,.835);--pestana:rgba(255,255,255,.18);--filo:inset 0 .5px 0 rgba(255,255,255,.42),inset 0 -.5px 0 rgba(255,255,255,.34),inset 0 6px 6px -6px rgba(255,255,255,.12),inset 0 -6px 6px -6px rgba(255,255,255,.12),0 0 24px rgba(0,0,0,.06);--radio:28px}
+--tinte:rgba(22,23,24,.78);--destello:rgba(255,255,255,.075);--tinte-orilla:rgba(22,23,24,.12);--pestana:rgba(255,255,255,.18);--filo:inset 0 .5px 0 rgba(255,255,255,.42),inset 0 -.5px 0 rgba(255,255,255,.34),inset 0 6px 6px -6px rgba(255,255,255,.12),inset 0 -6px 6px -6px rgba(255,255,255,.12),0 0 24px rgba(0,0,0,.06);--radio:28px}
 /* Tema: automático sigue al teléfono; claro u oscuro lo fija la persona en Ajustes. */
 :root[data-tema=claro]{${CLARO}}
 @media (prefers-color-scheme:light){:root[data-tema=auto]{${CLARO}}}
@@ -106,21 +117,8 @@ strong{font-weight:600}
 
 /* ---- Líquido: sin borde ni sombra. Un relleno muy leve que dobla lo que pasa detrás. ---- */
 /* El vidrio va solo en la barra. Las secciones son hoja lisa (ver «HOJA LISA», al final). */
-nav,.marca{position:relative;border:0;background:var(--liquido);box-shadow:var(--gota)}
-@supports ${SABE_DOBLAR}{
-/* En la barra el líquido va en una capa más grande que la pastilla y recortada a su forma: así el filtro tiene de
-   dónde traer lo que dobla y no deja un hueco en la orilla. */
-nav,.marca{isolation:isolate;background:none;-webkit-backdrop-filter:none;backdrop-filter:none}
-nav::before,.marca::after{content:"";position:absolute;inset:-48px;z-index:-1;pointer-events:none;clip-path:inset(48px round 999px);
-background:var(--barra-agua);
-backdrop-filter:url(#liquido) blur(3px) saturate(220%) brightness(1.08)}
-nav,.marca{box-shadow:none}nav::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;box-shadow:var(--burbuja)}
-}
-/* Donde no se puede doblar el fondo, el vidrio que D'CASA enseña ahí: más desenfoque y los mismos filos. */
-@supports not (${SABE_DOBLAR}){
-nav,.marca{isolation:isolate;background:var(--barra-agua);-webkit-backdrop-filter:blur(16px) saturate(210%) brightness(1.08);backdrop-filter:blur(16px) saturate(210%) brightness(1.08);box-shadow:var(--burbuja)}
-}
-.reflejo,.pastilla{display:none}
+nav,.marca{position:relative;border:0;isolation:isolate;background:var(--tinte);-webkit-backdrop-filter:blur(14px) saturate(160%);backdrop-filter:blur(14px) saturate(160%);box-shadow:none}
+.reflejo,.solo-escritorio,.destello{display:none}
 
 /* ---- Marco ---- */
 .cabecera{overflow-x:clip;position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:14px 20px;max-width:1120px;margin:0 auto}
@@ -128,12 +126,8 @@ nav,.marca{isolation:isolate;background:var(--barra-agua);-webkit-backdrop-filte
 .marca:hover{text-decoration:none}
 .marca::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:10px;background:var(--naranja)}
 nav{display:flex;flex-wrap:nowrap;align-items:center;gap:2px;padding:5px;border-radius:999px;flex:1;min-width:0}
-nav ul{display:flex;flex-wrap:nowrap;gap:2px;list-style:none;margin:0;padding:0;flex:1;min-width:0;white-space:nowrap;overflow-x:auto;scrollbar-width:none}
+nav ul{display:flex;flex-wrap:nowrap;gap:2px;list-style:none;margin:0;padding:0;flex:1;min-width:0;white-space:nowrap}
 nav :is(a,button){display:flex;align-items:center;gap:6px;color:var(--tenue);padding:7px 11px;border-radius:999px;transition:color .2s,background .2s}
-@media(min-width:761px) and (max-width:1500px){nav :is(a,button){font-size:.9rem;padding:7px 9px}nav :is(a,button) .icono{width:18px;height:18px}}
-@media(min-width:641px) and (max-width:1000px){nav :is(a,button) .icono{display:none}nav :is(a,button){padding:7px 9px}}
-@media(min-width:641px) and (max-width:800px){.cabecera{padding:12px 14px}nav :is(a,button){font-size:.84rem;padding:7px 6px}.marca{padding:9px 13px}}
-@media(min-width:641px) and (max-width:700px){.cabecera{padding:12px 8px;gap:6px}.marca{padding:9px 10px}nav :is(a,button){padding:7px 3px}}
 nav :is(a,button):hover{color:var(--tinta);text-decoration:none}
 nav :is(a,button)[aria-current=page]{color:var(--tinta);font-weight:600;background:var(--toque)}
 nav form{margin:0}
@@ -380,6 +374,17 @@ span.cuenta{display:inline-block;min-width:1.5em;margin-left:4px;padding:0 6px;b
 .botones select{min-height:44px}
 @media (max-width:640px){main{padding:14px 14px 56px}.cabecera{padding:10px 14px;gap:8px}.marca{padding:8px 14px;font-size:1.05rem}.filtros label{flex:1 1 140px}nav :is(a,button),.enlace{padding:7px 12px}.cifras strong{font-size:1.4rem}.burbuja{max-width:94%}.franja .ir{margin-left:0;flex:1 1 100%}button:where(:not(.ir)){min-height:46px}.botones button{flex:1 1 auto}}
 /* En el celular el menú baja al pie, como en una aplicación: cinco pestañas con icono, al alcance del pulgar. */
+/* Lo que comparten la barra del celular y la de pantalla ancha: va escrito una sola vez, para que no se vuelvan a separar. */
+/* La cápsula de la pestaña marcada es una pieza aparte (.pastilla): al cambiar de página, el navegador la lleva de un icono al otro. */
+.pastilla{display:block;position:absolute;inset:6px -5px;z-index:-1;border-radius:999px;background:var(--pestana);view-transition-name:pestana}
+/* Al tocar otra pestaña se enciende ahí una cápsula tenue en el acto, y se queda hasta que llega la página (en el teléfono
+   :hover queda puesto tras el toque). Cambia solo el color de fondo: si apareciera algo nuevo, iOS pediría un segundo toque. */
+nav :is(a,button)::before{content:"";position:absolute;inset:6px -5px;z-index:-1;border-radius:999px;background-color:transparent;transition:background-color .1s}
+nav :is(a,button):not([aria-current],.rama):is(:hover,:active)::before{background-color:var(--toque)}
+/* En el celular las pestañas van pegadas: la sombra del toque es un círculo alrededor del icono, para que no se monte sobre la
+   cápsula de la marcada (el dueño lo vio en su iPhone, 2026-12-24). */
+@media (max-width:640px){nav :is(a,button)::before{inset:6px calc(50% - 24px)}}
+nav :is(a,button):focus-visible{outline-offset:-8px;border-radius:999px}
 @media (max-width:640px){
 nav{position:fixed;left:var(--lado);right:var(--lado);height:60px;bottom:var(--pie);z-index:6;flex:none;padding:0 10px;border-radius:30px;transform-origin:50% 50%;box-shadow:none}
 nav ul{justify-content:space-between;overflow:visible;gap:0;height:100%}
@@ -390,16 +395,9 @@ nav :is(a,button):active .icono{transform:scale(.86)}
 /* El nombre de cada pestaña sigue ahí para quien usa lector de pantalla; a la vista quedan solo los iconos. */
 nav :is(a,button) span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 nav :is(a,button):is([aria-current=page],.rama){color:var(--naranja);background:none;box-shadow:none}
-/* La cápsula de la pestaña marcada es una pieza aparte (.pastilla): al cambiar de página, el navegador la lleva de un icono al otro. */
-.pastilla{display:block;position:absolute;inset:6px -5px;z-index:-1;border-radius:999px;background:var(--pestana);view-transition-name:pestana}
-/* Al tocar otra pestaña se enciende ahí una cápsula tenue en el acto, y se queda hasta que llega la página (en el teléfono
-   :hover queda puesto tras el toque). Cambia solo el color de fondo: si apareciera algo nuevo, iOS pediría un segundo toque. */
-nav :is(a,button)::before{content:"";position:absolute;inset:6px -5px;z-index:-1;border-radius:999px;background-color:transparent;transition:background-color .1s}
-nav :is(a,button):not([aria-current],.rama):is(:hover,:active)::before{background-color:var(--toque)}
 /* Con teclado: el aro del foco va por dentro de la píldora y con su forma. Con colores forzados (alto contraste): un borde y la marcada con el color de selección. */
-nav :is(a,button):focus-visible{outline-offset:-8px;border-radius:999px}
 @media (forced-colors:active){nav{border:1px solid CanvasText}nav :is(a,button):is([aria-current=page],.rama){forced-color-adjust:none;color:Highlight}}
-.solo-ancho,.persona{display:none}
+.solo-ancho,.persona,.logo{display:none}
 main{padding-bottom:calc(120px + env(safe-area-inset-bottom,0px))}
 .cabecera{padding-top:calc(10px + env(safe-area-inset-top,0px))}
 .tarjeta>form{grid-template-columns:1fr}
@@ -407,8 +405,9 @@ main{padding-bottom:calc(120px + env(safe-area-inset-bottom,0px))}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 /* El chat continuo: ocupa la pantalla, la ventana abre en lo último y la caja queda siempre a la mano. */
 main:has(.charla){padding-top:8px;padding-bottom:14px}
-.charla{display:flex;flex-direction:column;gap:8px;height:calc(100dvh - 104px);min-height:420px;max-width:860px;margin:0 auto}
-.charla>*{flex:none}.charla .salas{margin:0 -2px;padding:4px 2px}.charla .salas .boton{margin:0;min-height:40px;padding:8px 16px;font-size:.9rem}
+.charla{display:flex;flex-direction:column;gap:8px;height:calc(100dvh - 112px);min-height:420px;max-width:860px;margin:0 auto}
+.lado,.centro{display:contents}
+:is(.charla,.lado,.centro)>*{flex:none}.charla .salas{margin:0 -2px;padding:4px 2px}.charla .salas .boton{margin:0;min-height:40px;padding:8px 16px;font-size:.9rem}
 .oculto{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .gente.chica{margin:0 -4px;padding:6px 4px 4px;gap:2px}.gente.chica :is(a,button){width:70px;gap:6px;padding:4px 2px;font-size:.7rem}.gente.chica :is(a,button) span:last-child{-webkit-line-clamp:1}
 .charla .ventana{flex:1 1 0;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column-reverse;border-radius:26px;background:var(--hueco);padding:0 12px;scrollbar-width:thin}
@@ -425,6 +424,7 @@ main:has(.charla){padding-top:8px;padding-bottom:14px}
 .cierre{background:color-mix(in srgb,var(--agua) 11%,transparent)!important}.cierre .cuerpo strong{display:inline-block;margin:6px 8px 0 0;color:var(--agua);font-size:.85rem}
 .mas-viejo{text-align:center;margin:6px 0;font-size:.85rem}.mas-viejo .boton{display:inline-flex;margin:0;min-height:40px;padding:8px 18px}.vacia{text-align:center;padding:28px 12px}
 .charla details,.charla .aviso{margin:0}.charla .traido>span>span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.citando p{margin:0 0 6px}
+.a-donde{display:flex;align-items:center;justify-content:space-between;gap:12px}.a-donde .en-tema{flex:1;margin:0!important;font-size:.85rem}.a-donde .en-tema span:only-child{flex:0 1 auto}.a-donde>:is(a,button){flex:none;display:inline-flex;align-items:center;min-height:44px;padding:0 8px;font-size:.85rem;font-weight:600}.a-donde+.traidos{margin-top:0}
 .llamados summary{font-weight:600;color:var(--naranja)}.llamados[open]{max-height:40dvh;overflow-y:auto}.llamados .tarjeta{margin:6px 0 0;padding:14px}.llamados h2{display:none}
 .escribir{display:flex;flex-direction:column;gap:6px}.linea-de-escribir{display:flex;align-items:flex-end;gap:8px}
 .linea-de-escribir textarea{flex:1;min-width:0;min-height:48px;max-height:32dvh;resize:none;field-sizing:content;border-radius:24px;padding:12px 18px;font-size:1rem}
@@ -439,7 +439,6 @@ main:has(.charla){padding-top:8px;padding-bottom:14px}
 .rescatado textarea{min-height:140px}
 .propuesta h3{margin:10px 0 4px;font-size:1.12rem;line-height:1.3;text-transform:none;letter-spacing:0;color:var(--tinta)}.propuesta .pregunta{font-weight:600;line-height:1.4;margin:6px 0}.propuesta .ficha{display:flex;gap:10px;align-items:center}.propuesta .ficha p{margin:0}.propuesta .etiquetas{margin:10px 0 0}
 main form.tres{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0 12px}main form.tres button{width:100%;min-width:0;min-height:52px;padding:10px 6px;font-size:1.05rem;font-weight:650;justify-content:center;text-align:center}
-.vinieron ul{list-style:none;margin:0 0 12px;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px 18px}.vinieron li{display:flex;gap:10px;align-items:center;min-width:0}.vinieron li p{margin:0;line-height:1.35;min-width:0;overflow-wrap:anywhere}
 .ritmo-de-agente{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:10px 0}.tarjeta>form.ritmo-de-agente label{display:flex;flex-direction:row;flex-wrap:wrap;gap:8px 10px;align-items:center;font-size:.95rem}.ritmo-de-agente select{width:auto;min-height:44px}.ritmo-de-agente button{min-height:44px}
 .esperan h2{color:var(--naranja)}.esperan ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:20px}.esperan li{display:flex;gap:12px;align-items:flex-start}.esperan li>div{flex:1;min-width:0}.esperan p{margin:0}.esperan .dice{margin:2px 0 10px;line-height:1.45}.esperan .botones .boton{min-height:44px;padding:9px 20px}.esperan ul+p{margin-top:16px}
 .nadie-espera{margin:0 0 16px;color:var(--tenue)}
@@ -454,7 +453,7 @@ main form.tres{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10
 /* Celular: la caja de escribir nunca queda bajo el menú; con el teclado abierto, el alto es para el chat. */
 @media (max-width:640px){.charla{min-height:0}}
 @media (max-width:640px) and (max-height:440px){body:has(.charla) nav,.charla .gente,.charla .llamados:not([open]),.charla .salas{display:none}main:has(.charla){padding-top:4px;padding-bottom:4px}.charla{height:calc(100dvh - 10px - env(safe-area-inset-top,0px))}}
-@media (min-width:641px) and (max-height:520px){.cabecera{padding-top:8px;padding-bottom:6px}main:has(.charla){padding-top:0;padding-bottom:6px}.charla{height:calc(100dvh - 66px);min-height:0;gap:5px}.charla .gente{display:none}.llamados[open]{max-height:60dvh}}
+@media (min-width:641px) and (max-height:520px){.cabecera{padding-top:8px;padding-bottom:6px}main:has(.charla){padding-top:0;padding-bottom:6px}.charla{height:calc(100dvh - 90px);min-height:0;gap:5px}.charla .gente{display:none}.llamados[open]{max-height:60dvh}}
 /* Sin desenfoque disponible, o si la persona pide menos transparencia: superficies sólidas, mismo orden visual. */
 /* En el celular baja la hoja (main), no el documento. Con el documento quieto, la barra no depende de cómo el iPhone recoloca
    lo fijo al cerrar el teclado o al esconder sus propios botones: ahí iOS 26 la dejaba a media pantalla. Es la misma forma
@@ -474,14 +473,40 @@ main:not(:has(.charla)){padding-top:calc(14px + env(safe-area-inset-top,0px))}
 /* El chat también empieza DEBAJO de la hora y la señal del teléfono: sin esto las salas quedaban tapadas y no se podían
    tocar (la cabecera, que antes dejaba ese hueco, ya no ocupa lugar). El alto de .charla descuenta lo mismo. */
 main:has(.charla){padding-top:calc(4px + env(safe-area-inset-top,0px))}
-body:has(nav)>main:not(:has(.charla)){height:var(--alto);overflow-y:auto;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;scroll-timeline:--pagina block;scroll-padding-bottom:calc(76px + var(--pie))}}
+body:has(nav)>main:not(:has(.charla)){height:var(--alto);overflow-y:auto;overscroll-behavior-y:none;-webkit-overflow-scrolling:touch;scroll-timeline:--pagina block;scroll-padding-bottom:calc(76px + var(--pie))}}
 /* En el celular no va el nombre arriba: la pantalla es para el contenido. */
 @media (max-width:640px){.marca{display:none}}
-/* El vidrio de la barra del celular: un tinte muy leve, un filo fino de luz y el lente en las orillas. Nada de colores. */
-@media (max-width:640px){
+/* LA BARRA EN PANTALLA ANCHA: la misma del celular (alto, vidrio, cápsula que viaja, naranja la marcada, se achica al bajar).
+   Lo único distinto: va arriba, trae más pestañas y, si caben, sus nombres. Sin el nombre «Chatman» al lado, como allá. */
+@media (min-width:641px){
+.cabecera:has(nav){justify-content:center;pointer-events:none;max-width:none}.cabecera:has(nav) .marca,.solo-celular{display:none}
+.cabecera{padding:14px 20px}
+nav{flex:none;height:60px;padding:0 10px;border-radius:30px;pointer-events:auto;transform-origin:50% 50%;box-shadow:none}
+nav ul{gap:12px;height:100%;padding:0 5px}nav li{height:100%}
+nav :is(a,button){position:relative;height:100%;gap:8px;padding:0 9px;border-radius:0;font-size:.94rem;font-weight:500;color:var(--tinta)}
+nav :is(a,button) .icono{width:24px;height:24px;transition:transform .14s}
+nav :is(a,button):active .icono{transform:scale(.86)}
+nav :is(a,button):is([aria-current=page],.rama){color:var(--naranja);background:none;box-shadow:none;font-weight:500}
+nav:has([aria-current=page]) .rama{color:var(--tinta)}
+nav:has([aria-current=page]) .rama .pastilla{display:none}
+nav:has([aria-current=page]) .rama:is(:hover,:active)::before{background-color:var(--toque)}
+.persona{width:38px;height:38px;margin:0 1px 0 8px}
+/* El logo de la casa (la burbuja con cachitos) lleva a Inicio; la foto, a los ajustes: se marca cuando uno está ahí. */
+nav ul+.persona,nav .logo{flex:none}nav .logo{display:block;width:44px;height:44px;margin:0 8px 0 0;padding:2px}nav .logo::before{content:none}nav .logo img{display:block;width:40px;height:40px}
+nav:has(.solo-celular :is([aria-current=page],.rama)):not(:has(li:not(.solo-celular) [aria-current=page])) .persona{outline:2px solid var(--naranja);outline-offset:3px}
+}
+@media (min-width:641px) and (forced-colors:active){nav{border:1px solid CanvasText}nav [aria-current=page]{forced-color-adjust:none;color:Highlight}}
+/* Entre teléfono y computadora no caben los nombres: solo iconos, como en el celular. */
+@media (min-width:641px) and (max-width:1100px){nav ul{gap:14px}nav :is(a,button){width:52px;padding:0;justify-content:center}nav :is(a,button) .icono{width:28px;height:28px}
+nav :is(a,button)>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}}
+/* El vidrio de la barra: un filo fino de luz, el lente en las orillas y un tinte que protege los iconos en el centro y se aclara
+   hacia arriba y abajo: ahí es donde se ve el agua. Nada de colores. */
+nav{--vidrio:linear-gradient(var(--tinte-orilla),var(--tinte) 34%,var(--tinte) 66%,var(--tinte-orilla))}
+@media all{
 nav::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;box-shadow:var(--filo)}
-@supports ${SABE_DOBLAR}{nav::before{inset:0;clip-path:none;border-radius:inherit;background:var(--tinte);backdrop-filter:url(#lente) blur(.7px) saturate(150%)}}
-@supports not (${SABE_DOBLAR}){nav{background:var(--tinte);-webkit-backdrop-filter:blur(14px) saturate(160%);backdrop-filter:blur(14px) saturate(160%);box-shadow:none}}
+/* Un solo vidrio: si la barra también desenfocara, su ::before no vería la página sino la barra, y el lente no doblaría nada. */
+@supports ${SABE_DOBLAR}{nav{background:none;-webkit-backdrop-filter:none;backdrop-filter:none}nav::before{content:"";position:absolute;z-index:-1;pointer-events:none;inset:0;clip-path:none;border-radius:inherit;background:var(--vidrio);backdrop-filter:url(#lente) blur(.4px) saturate(150%)}}
+@supports not (${SABE_DOBLAR}){nav{background:var(--vidrio);-webkit-backdrop-filter:blur(14px) saturate(160%);backdrop-filter:blur(14px) saturate(160%);box-shadow:none}}
 }
 /* Como la barra de iOS 26: al BAJAR se achica un poco (a 0.85, desde su centro), se queda así aunque la página pare, y al SUBIR
    vuelve. Sin JavaScript: --p sigue los píxeles bajados; --q lo persigue con un instante de atraso; su diferencia (--v) dice
@@ -495,7 +520,7 @@ nav::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-ev
 @property --m{syntax:"<number>";inherits:true;initial-value:0}
 @property --e{syntax:"<number>";inherits:true;initial-value:0}
 .ritmo{display:contents}
-@supports (animation-timeline:scroll()) and (timeline-scope:--a){@media (max-width:640px) and (prefers-reduced-motion:no-preference){
+@supports (animation-timeline:scroll()) and (timeline-scope:--a){@media (min-width:641px){html{scroll-timeline:--pagina block}.ritmo{flex:none}}@media (prefers-reduced-motion:no-preference){
 .ritmo{display:block}.reflejo-marco{display:contents}
 .cabecera,.reflejo-marco{animation:medir linear both;animation-timeline:--pagina;animation-range:0px 400000px}
 .ritmo-a{--q:var(--p);transition:--q .1s linear}
@@ -506,6 +531,8 @@ nav,.reflejo{transform:scale(calc(1 - .16*var(--e)));transition:transform .34s c
 nav>*,.reflejo>*{--p:0;--q:0;--v:0;--m:0;--baja:0}
 body:has(.charla) :is(.cabecera,.reflejo-marco){animation:none}body:has(.charla) nav{transform:none}}}
 @keyframes medir{to{--p:400000}}
+/* Al llegar arriba (o abajo) el iPhone estira la página como goma, y la copia, que sigue el desplazamiento, se queda en cero: el
+   reflejo se veía «pausado». Por eso la hoja lleva overscroll-behavior-y:none (arriba, en main): lo que se mueve, se refleja. */
 /* Safari no ondula lo de atrás, pero sí una capa propia: dentro de la píldora va una copia de la página que baja al mismo
    ritmo que ella (scroll() la mueve, sin JavaScript) y a esa copia se le pone el filtro. Fuera de la píldora no se toca nada. */
 @supports (animation-timeline:scroll()) and (timeline-scope:--a) and (not (${SABE_DOBLAR})){@media (max-width:640px){
@@ -525,6 +552,10 @@ body:has(>main details[open]:not([data-abierto]),>main details[data-abierto]:not
 .reflejo-hoja .cabecera{display:none}
 .reflejo-hoja main{height:auto!important}
 .reflejo-hoja *{position:static!important;transform:none!important;filter:none!important;opacity:1!important;overflow:visible!important;isolation:auto!important;animation:none!important;transition:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;clip-path:none!important;will-change:auto!important;box-shadow:none!important;text-shadow:none!important}
+/* Lo de arriba no alcanza a ::before ni ::after: el pulso de «Aquí ahora» se dibujaba en medio de la barra y, como no para, obligaba a
+   rehacer el lente en cada cuadro. El reflejo se quedaba atrás al bajar. */
+.reflejo-hoja *::before,.reflejo-hoja *::after{animation:none!important;transition:none!important}
+.reflejo-hoja .presentes a::before{display:none!important}
 /* Los botones ocultos de una opción van sueltos en la página; quietos aquí ocuparían lugar. */
 .reflejo-hoja :is(.opciones,.miniaturas) input{display:none!important}
 /* Lo que la página recorta (una foto redonda, un registro con tope de alto) aquí se saldría de su caja: no se dibuja. */
@@ -637,7 +668,7 @@ a.hilo{padding:12px 0}a.hilo:has(>.hilo-texto){display:flex;gap:12px}a.hilo>.ava
 /* Cuántas cosas esperan por ti, en la pestaña de Inicio. */
 .por-ti{position:absolute;top:9px;left:calc(50% + 5px);min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:var(--boton);color:var(--sobre-naranja);font-size:11px;font-weight:700;line-height:18px;text-align:center;font-style:normal}
 .por-ti.solo-preguntas{background:var(--agua)}
-@media (min-width:641px){.por-ti{position:static}}
+@media (min-width:1101px){.por-ti{position:static}}
 [aria-current=true]>span.cuenta{color:inherit;background:rgba(127,127,127,.28)}
 /* INICIO Y APROBACIONES (tanda 2): la pregunta manda; qué pasa y si tiene vuelta, a la vista */
 .propuesta h3.pregunta{font-size:1.16rem;font-weight:650;line-height:1.35;margin:2px 0 12px}.consecuencias{margin:12px 0 4px;display:grid;grid-template-columns:6.2em minmax(0,1fr);gap:8px 12px;align-items:baseline}.consecuencias dt{font-size:.84rem;line-height:1.35;color:var(--tenue)}.consecuencias dd{margin:0;line-height:1.45;overflow-wrap:anywhere}
@@ -658,8 +689,132 @@ main{padding-left:16px;padding-right:16px}
 .casilla input[type=checkbox]{width:24px;height:24px}
 .entrada{margin-bottom:16px}
 }
+/* EL TABLERO DE INICIO, el mismo en todos lados (la persona dueña: «me gusta cómo se ve en el escritorio, pero en versión móvil no
+   lo veo tan atractivo»). Aquí, como va en el celular; en pantalla ancha solo cambian los tamaños (más abajo). */
+.pulso{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px 0 18px}
+.pulso a{display:block;padding:12px 12px 11px;border-radius:var(--r-burbuja);background:var(--toque);color:var(--tenue);transition:transform .18s,background .18s}
+.pulso a:hover{text-decoration:none;background:var(--pestana)}
+.pulso strong{display:block;font-size:1.5rem;line-height:1.1;font-weight:650;letter-spacing:-.03em;color:var(--tinta);white-space:nowrap}.pulso span{display:block;font-size:.78rem;line-height:1.3;margin-top:2px}
+.pulso .llama strong{color:var(--naranja)}
+.movimiento>.tenue{margin:0}.negocios-en-fila{gap:16px;margin-top:12px}
+.movimiento figure{flex:1;min-width:0;margin:0;display:flex;flex-direction:column}.movimiento .barras{margin-top:auto}.movimiento figcaption{display:flex;flex-direction:column;flex:1;margin-bottom:8px;font-size:.8rem;line-height:1.35;color:var(--tenue)}.movimiento figcaption a{color:var(--tinta)}.movimiento b{color:var(--tinta);font-size:1.05rem}
+.barras{height:64px;align-items:flex-end;gap:2px;margin-top:8px;border-bottom:1px solid var(--linea)}
+.dia-de-barra{position:relative;flex:1;height:100%;display:flex;align-items:flex-end;justify-content:center}
+.dia-de-barra i{display:block;width:100%;max-width:24px;min-height:0;border-radius:4px 4px 0 0;background:var(--dibujo);transform-origin:50% 100%}
+.dia-de-barra:hover i{background:var(--agua)}
+/* El número de cada día sale al pasar el ratón: en el celular no hay ratón, y ahí se salía de la pantalla. */
+.dia-de-barra em{display:none}
+.eje{display:flex;justify-content:space-between;margin:4px 0 0;font-size:.78rem;color:var(--apagado)}
+/* Todos a la vista, en renglones: una fila que se desliza cortaba los aros por arriba y escondía al último agente. */
+.presentes{list-style:none;margin:0 0 4px;padding:10px 0 0;display:grid;grid-template-columns:repeat(auto-fill,minmax(66px,1fr));gap:14px 4px}.presentes li{min-width:0}
+.presentes a{display:flex;flex-direction:column;align-items:center;gap:3px;text-align:center;color:var(--tinta)}.presentes a:hover{text-decoration:none}
+.presentes .avatar{width:50px;height:50px;font-size:.95rem;margin-bottom:4px}.presentes strong{font-size:.8rem;line-height:1.25;overflow-wrap:anywhere}.presentes small{font-size:.78rem;line-height:1.3;color:var(--tenue)}
+.presentes li:not(.aqui,.hoy) .avatar{opacity:.45;filter:grayscale(1)}
+/* Escuchar y copiar, al pie de cada mensaje. Ocupan su lugar desde el principio: al encenderlos el guion, nada salta. */
+.al-pie{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:2px}.al-pie .pie{margin:0 0 0 auto}
+.hacer{display:flex;margin-left:-9px;visibility:hidden}.con-guion .hacer{visibility:visible}
+.hacer button{display:grid;place-items:center;width:38px;height:34px;min-height:0;padding:0;border:0;border-radius:12px;background:none;box-shadow:none;color:var(--tenue);cursor:pointer}
+.hacer button:active{background:var(--toque)}.hacer .icono{grid-area:1/1;width:19px;height:19px}
+.oir .icono+.icono,.copiar .icono+.icono,.copiar[data-estado=listo] .icono,.oir[data-estado=suena] .icono{visibility:hidden}
+.copiar[data-estado=listo] .icono+.icono,.oir[data-estado=suena] .icono+.icono{visibility:visible}
+.hacer .oir:not([data-estado=quieto]),.hacer .copiar[data-estado=listo]{color:var(--agua)}
+.oir[data-estado=carga] .icono{animation:preparando .7s ease-in-out 40 alternate}@keyframes preparando{to{opacity:.25}}
+.sonando .burbuja{background:color-mix(in srgb,var(--agua) 12%,var(--fondo))}.nota-voz{margin:6px 0 4px;font-size:.82rem;color:var(--tenue)}
+.voces{list-style:none;margin:14px 0;padding:0}.voces li{display:flex;align-items:center;gap:14px;padding:10px 0;border-top:1px solid var(--linea)}.voces li>span{width:112px;flex:none}.voces strong,.voces small{display:block}.voces small{color:var(--tenue);line-height:1.3}.voces audio{flex:1;min-width:0;height:44px}
+.tu-equipo h3{margin:22px 0 2px;font-size:.95rem}.semana{width:100%;table-layout:fixed;border-collapse:collapse;margin:0;font-size:.8rem}.semana :is(th,td){padding:0;height:38px;border:0;text-align:center;vertical-align:middle;background:none}.semana thead th{height:26px;font-weight:500;color:var(--tenue);font-size:.78rem}.semana th:first-child{width:29%;text-align:left;font-weight:600;color:var(--tinta);line-height:1.2;padding-right:6px;overflow-wrap:anywhere}.semana thead th:first-child{color:var(--tenue);font-weight:500}
+.semana td{line-height:0}.semana :is(b,i){vertical-align:middle}.semana b{display:inline-flex;align-items:center;justify-content:center;border-radius:50%;background:var(--dibujo);color:var(--sobre-dibujo);font-size:.74rem;font-weight:700;line-height:1}.semana .t1{width:20px;height:20px}.semana .t2{width:25px;height:25px}.semana .t3{width:30px;height:30px}.semana .t4{width:34px;height:34px}
+.semana i{display:inline-block;width:5px;height:5px;border-radius:50%;background:var(--linea)}.semana .leyo{width:13px;height:13px;background:none;border:2px solid var(--dibujo)}.tu-equipo>.tenue{margin:6px 0 0;font-size:.82rem}
+.lo-ultimo ol{list-style:none;margin:0;padding:0}.lo-ultimo li a{display:block;padding:10px 0;color:var(--tinta);line-height:1.35}.lo-ultimo li+li{border-top:1px solid var(--linea)}.lo-ultimo li a:hover{text-decoration:none;color:var(--agua)}.lo-ultimo li span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}.lo-ultimo small{color:var(--tenue)}.lo-ultimo>p{margin:10px 0 0}
+.lo-ultimo li:nth-child(n+5){display:none}
+/* COMPARAR: todo a la vista, sin elegir ni aplicar nada. */
+.quien-tiene{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px;margin:12px 0 4px}
+.quien-tiene>div{padding:14px 16px;border-radius:var(--r-burbuja);background:var(--toque)}.quien-tiene strong{display:block}.quien-tiene p{margin:4px 0 0;font-size:.85rem;line-height:1.45;color:var(--tenue)}.quien-tiene b{color:var(--tinta)}
+.matriz .codigo{display:block;font-size:.78rem;color:var(--tenue)}
+/* Con hasta tres negocios, la tabla entra entera en el celular: no hay que deslizarla. */
+@media (max-width:640px){.matriz.cabe{table-layout:fixed;width:100%;min-width:0}.matriz.cabe :is(th,td){padding:10px 6px 10px 0;overflow-wrap:anywhere;font-size:.8rem;line-height:1.35}.matriz.cabe tbody th{font-size:.86rem}.matriz.cabe thead th:first-child{width:37%}.matriz.cabe .chip{font-size:.72rem;padding:0;white-space:normal}.matriz.cabe .codigo{font-size:.68rem}}
+.areas h3{margin:0 0 4px;font-size:.95rem}.areas h3 span{font-weight:400;color:var(--tenue)}.areas section+section{margin-top:22px}.areas ul{list-style:none;margin:0;padding:0;columns:150px;column-gap:clamp(18px,3vw,48px);font-size:.9rem;line-height:1.35}.areas li{border-top:1px solid var(--linea);break-inside:avoid}.areas li a{display:block;padding:9px 0;color:var(--tinta)}.areas small{display:block;color:var(--tenue)}.areas small.alerta{color:var(--naranja)}
+.sin-respuesta{margin:6px 0 0;font-size:.82rem}
+/* ESCRITORIO (2026-12-24). El dueño: «que se utilice toda la pantalla, absolutamente toda». La hoja va de lado a lado, Inicio es
+   un tablero de dos columnas y el chat, tres: salas y agentes, la conversación, y de qué se habla. Lo que solo existe aquí
+   lleva .solo-escritorio: en el celular ni se dibuja. */
+.negocios-en-fila,.barras{display:flex}
+@media (min-width:1101px){
+.solo-escritorio{display:block}
+.cabecera:has(nav){padding:14px 24px}
+/* La barra no: mide lo que piden sus pestañas y va centrada (el dueño: «puede salir más angosto»). */
+main{max-width:none;padding:18px clamp(28px,2.6vw,64px) 48px}
+main:has(>.tarjeta.angosta:only-child){max-width:1120px}
+:is(.entrada,.explicacion,main>p){max-width:86ch}
+:is(.nuevo,.perfil,.apilado,.tarjeta>form,.adjuntar){max-width:900px}
+/* Inicio */
+.tablero-de-inicio{display:grid;grid-template-columns:minmax(0,1fr) clamp(340px,27vw,520px);gap:0 clamp(36px,3.4vw,72px);align-items:start}
+.tablero-de-inicio>:is(h1,.pulso,.palabras,.leyenda){grid-column:1/-1}
+.tablero-de-inicio :is(.lo-principal,.al-lado)>:first-child{border-top:0}
+.pulso{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:1fr;gap:12px;margin:10px 0 22px}
+.pulso a{padding:16px 20px}.pulso a:hover{transform:translateY(-3px)}
+.pulso strong{font-size:2.1rem}.pulso span{font-size:.92rem}
+.negocios-en-fila{gap:clamp(24px,2.4vw,48px);margin-top:14px}
+.movimiento figcaption{flex-direction:row;gap:2px 12px;align-items:baseline;font-size:.92rem}.movimiento figcaption a{margin-right:auto}.movimiento b{font-size:1.15rem}
+.movimiento figcaption{flex-wrap:wrap;flex:none}.barras{height:112px}
+.dia-de-barra em{display:block;position:absolute;bottom:calc(100% + 4px);left:50%;transform:translateX(-50%);padding:4px 10px;border-radius:12px;background:var(--tinta);color:var(--fondo);font-size:.8rem;font-style:normal;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .12s}.dia-de-barra:hover em{opacity:1}.areas ul{columns:260px}
+.presentes{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:18px 8px;margin:0 0 8px;padding:10px 0 0}
+.presentes .avatar{width:58px;height:58px;font-size:1.05rem;margin-bottom:6px}.presentes strong{font-size:.88rem}
+.lo-ultimo li:nth-child(n+5){display:block}
+/* Las listas largas, en dos columnas: a lo ancho, una fila sola deja la vista perdida entre el nombre y su estado. */
+main>.franja{max-width:none}.en-columnas,.hilos,.filas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 clamp(36px,3.4vw,72px);align-items:start}
+.al-lado .ver-mas{display:none}
+/* Chat */
+main:has(.charla){padding:4px clamp(20px,1.8vw,40px) 16px}
+.charla{display:grid;grid-template-columns:250px minmax(0,1fr);gap:0 clamp(24px,2vw,44px);max-width:none;height:calc(100dvh - 108px)}
+.charla .lado{display:block}
+.charla :is(.lado,.de-que){min-height:0;overflow-y:auto;scrollbar-width:none;padding:6px 0}
+.charla :is(.lado,.de-que) h2{margin:0 0 6px;padding:0 14px;font-size:.85rem;font-weight:600;color:var(--tenue)}.charla .gente+h2,.charla .salas+h2{margin-top:22px}
+.charla .salas{flex-direction:column;gap:2px;margin:0;padding:0;overflow:visible}
+.charla .salas .boton{justify-content:flex-start;width:100%;padding:8px 14px;border-radius:12px;background:none;color:var(--tinta);font-weight:500}.charla .salas .boton:hover{background:var(--toque);opacity:1}
+.charla .salas .boton[aria-current=true]{background:var(--pestana);color:var(--naranja);font-weight:500}
+.charla .gente.chica{flex-direction:column;gap:2px;margin:0;padding:0;overflow:visible}
+.gente.chica :is(a,button){width:100%;flex-direction:row;justify-content:flex-start;gap:12px;padding:7px 12px;border-radius:12px;font-size:.92rem;text-align:left;color:var(--tinta)}.gente.chica :is(a,button):hover{background:var(--toque)}.gente.chica :is(a,button)[aria-current]{background:var(--pestana)}
+.gente.chica .avatar{width:34px;height:34px}.gente.chica .avatar.cerca{outline-width:2px;outline-offset:2px}
+.charla .centro{display:flex;flex-direction:column;gap:8px;min-width:0;min-height:0}
+.charla .ventana{background:none;border-radius:0;padding:0 14px 0 0}
+.charla .turno{max-width:min(860px,88%)}
+.charla .de-que{display:none}
+}
+@media (min-width:1360px){.charla{grid-template-columns:250px minmax(0,1fr) clamp(270px,20vw,360px)}.charla .de-que{display:block}}
+.de-que ul{list-style:none;margin:0;padding:0}.de-que li :is(a,button){display:block;width:100%;text-align:left;padding:9px 14px;border-radius:12px;color:var(--tinta);line-height:1.35;font-size:.92rem}.de-que li :is(a,button):hover{background:var(--toque);text-decoration:none}.de-que li span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}.de-que small{color:var(--tenue)}.de-que>p{padding:0 14px}
+.b1{height:5%}.b2{height:10%}.b3{height:15%}.b4{height:20%}.b5{height:25%}.b6{height:30%}.b7{height:35%}.b8{height:40%}.b9{height:45%}.b10{height:50%}.b11{height:55%}.b12{height:60%}.b13{height:65%}.b14{height:70%}.b15{height:75%}.b16{height:80%}.b17{height:85%}.b18{height:90%}.b19{height:95%}.b20{height:100%}
+/* VIDA (2026-12-24). El dueño: «todo está muerto, todo está estático». Se mueve lo que está vivo: el agente que está aquí ahora
+   respira y su aro late; el que vino hoy flota; lo que llega entra. Solo transform y opacity (los mueve la tarjeta gráfica) y
+   nada retrasa la página: lo escrito se lee desde el primer cuadro. Quien pide menos movimiento no recibe nada de esto. */
+@media (prefers-reduced-motion:no-preference){
+@keyframes flotar{50%{transform:translateY(-5px)}}
+@keyframes saludar{0%,100%{transform:none}25%{transform:translateY(-6px) rotate(-7deg)}60%{transform:translateY(-3px) rotate(6deg)}}
+@keyframes latir{from{transform:scale(.92);opacity:.75}to{transform:scale(1.32);opacity:0}}
+@keyframes crecer{from{transform:scaleY(0)}}
+@keyframes llegar{from{transform:translateY(12px) scale(.97)}}
+@keyframes llamar{50%{transform:scale(1.18)}}
+.gente li,.gente :is(a,button),.presentes a{--turno:0s}
+:is(.gente :is(a,button),.presentes li):nth-child(3n+2){--turno:-1.3s}:is(.gente :is(a,button),.presentes li):nth-child(3n){--turno:-2.4s}
+.presentes :is(.aqui,.hoy) .avatar,.gente .avatar.cerca{animation:flotar 3.8s ease-in-out var(--turno,0s) infinite}
+.presentes .aqui a,.gente :is(a,button):has(.avatar.cerca){position:relative}
+.presentes .aqui a::before{content:"";position:absolute;top:0;left:calc(50% - 29px);width:58px;height:58px;border-radius:50%;background:var(--dibujo);opacity:0;z-index:-1;animation:latir 2.4s ease-out var(--turno,0s) infinite}.presentes .aqui{isolation:isolate}
+/* En el celular se mueven unos 20 segundos por visita y descansan: sin fin, gastan batería y rehacen la barra cuando pasan debajo. */
+@media (max-width:640px){.presentes :is(.aqui,.hoy) .avatar,.gente .avatar.cerca{animation-iteration-count:5}.presentes .aqui a::before{animation-iteration-count:8}}
+:is(.gente :is(a,button),.presentes a,.turno):hover .avatar{animation:saludar .6s ease-in-out}
+.barras i{animation:crecer .5s cubic-bezier(.2,.8,.3,1) backwards}
+.charla .conversacion>.turno:nth-last-child(-n+3) .burbuja{animation:llegar .34s cubic-bezier(.2,.9,.3,1.2)}
+.por-ti{animation:llamar 2.2s ease-in-out 3}
+nav .logo:hover img{animation:saludar .6s ease-in-out}
+/* En pantalla ancha, arriba del todo no hay página detrás de la barra que reflejar: una luz lenta cruza el agua. En el celular
+   no va, porque ahí siempre hay página detrás y gastaría batería. */
+@keyframes cruzar{from,35%{transform:translateX(-100%)}to{transform:translateX(350%)}}
+@media (min-width:641px){.destello{display:block;position:absolute;inset:0;z-index:-1;border-radius:999px;overflow:hidden;pointer-events:none}.destello::before{content:"";position:absolute;inset:0 auto 0 0;width:30%;background:linear-gradient(100deg,transparent,var(--destello),transparent);animation:cruzar 11s ease-in-out infinite}}
+}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){nav,.marca{background:var(--solido)}}
-@media (prefers-reduced-transparency:reduce){nav,.marca{background:var(--solido);-webkit-backdrop-filter:none;backdrop-filter:none}nav::before,.marca::after,.reflejo{display:none}}
+/* La barra lisa la pide cada persona en Ajustes, para ese aparato. No se le hace caso a «prefers-reduced-transparency»: Windows lo
+   enciende para toda la máquina por ahorro o rendimiento, y a quien quería el agua se le apagaba sin decirle por qué. */
+html[data-barra="lisa"] :is(nav,.marca){background:var(--solido);-webkit-backdrop-filter:none;backdrop-filter:none}
+html[data-barra="lisa"] :is(.reflejo,.destello),html[data-barra="lisa"] nav::before,html[data-barra="lisa"] .marca::after{display:none}
 `;
 
 /**

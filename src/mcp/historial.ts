@@ -2,6 +2,7 @@
 import { Rechazo } from "../chat";
 import { fechaCorta, hastaDonde, limitesDelDia, MAX_ARCHIVOS } from "../historial";
 import { CLASES_DE_CAMBIO, enlaceDe, ES_UNION, lector, SIN_LEER, type CambioDeRepo, type ClaseDeCambio } from "../repos";
+import { repartir, type Rama } from "../ramas";
 import { entero, hace, NOTA, sistemaValido, texto, type Args, type DepsMcp, type Herramienta } from "./base";
 
 const CORTO = 12;
@@ -145,6 +146,40 @@ export const HERRAMIENTAS_DE_HISTORIAL: Herramienta[] = [
         ...(c.archivos === ES_UNION ? { sobre_los_archivos: "Es una unión de ramas: lo suyo está en los cambios que juntó." } : c.archivos === SIN_LEER ? { sobre_los_archivos: "Todavía no se ha leído qué archivos tocó. Míralo en el enlace." } : {}),
         ...(archivos.length > MAX_ARCHIVOS_A_LA_VEZ ? { hay_mas_archivos: `Tocó ${c.archivos}; aquí van ${MAX_ARCHIVOS_A_LA_VEZ}. El resto, en el enlace.` } : {}),
         ...(c.archivos >= MAX_ARCHIVOS ? { lista_incompleta: `GitHub enseña hasta ${MAX_ARCHIVOS} archivos por cambio: puede haber más.` } : {}),
+      };
+    },
+  },
+  {
+    nombre: "ver_ramas", para: "todos", requeridos: [],
+    propiedades: {
+      sistema: { type: "string", description: "De cuál. Sin él, el tuyo.", sistemas: true },
+      ver: { type: "string", description: "sin_unir (por defecto): las que tienen trabajo que no está en la principal. todas: también las ya unidas, las descartadas y las copias guardadas.", enum: ["sin_unir", "todas"] },
+    },
+    descripcion: "LAS RAMAS DE UN REPOSITORIO: cuáles esperan unirse, cuáles tienen trabajo suelto, cuáles se quedaron quietas, cuáles ya entraron a la principal, y a qué versiones estables se puede volver. Úsala antes de abrir una rama (puede que alguien ya esté en eso) y antes de borrar una. Para lo que hay en vivo hoy, ver_versiones.",
+    hacer: async (a, q, d) => {
+      const sistema = texto(a, "sistema") || !q.sistema ? sistemaValido(a, "sistema", d) : q.sistema;
+      const ver = texto(a, "ver") || "sin_unir";
+      if (ver !== "sin_unir" && ver !== "todas") throw new Rechazo("«ver» es una de: sin_unir, todas.");
+      const s = d.sistemas.find((x) => x.id === sistema);
+      if (!s?.repo) throw new Rechazo("Ese sistema no tiene repositorio puesto. Lo pone la persona dueña en Ajustes › Negocios.");
+      const [[r], salidas] = await Promise.all([d.ramas.de([sistema]), d.ramas.salidas(sistema)]);
+      if (!r.leido) return { nota: NOTA, sistema, ojo: "Todavía no se han leído sus ramas: se leen solas cada hora. Vuelve a preguntar después." };
+      const ahora = d.ahora();
+      const g = repartir(r.ramas, ahora);
+      const una = (x: Rama): Record<string, unknown> => ({
+        rama: x.nombre, texto_del_repositorio: x.titulo, ultimo_cambio: x.cuando, hace: hace(x.cuando, ahora), commit: x.sha.slice(0, CORTO), ...(x.autor ? { firmo: x.autor } : {}),
+        ...(x.propuesta ? { propuesta: `#${x.propuesta} de GitHub${x.dentro ? " (de otra rama que la lleva dentro)" : ""}` } : {}), ...(x.borrador ? { en_borrador: true } : {}), ...(x.pruebas ? { pruebas: x.pruebas } : {}),
+        ...(x.choca ? { choca_con_la_principal: true } : {}), ...(x.archivos >= 0 ? { archivos_distintos: x.archivos >= 300 ? "300 o más" : x.archivos, solo_documentos: !!x.notas } : {}),
+      });
+      return {
+        nota: NOTA, sistema, principal: r.principal, leido: hace(r.leido, ahora),
+        esperan_unirse: [...g.esperan, ...g.robot].map(una), con_trabajo_sin_unir: g.sinUnir.map(una), quietas: g.quietas.map(una),
+        ...(g.porMirar.length ? { falta_mirar: `${g.porMirar.length} ramas todavía no se han mirado: ${g.porMirar.map((x) => x.nombre).slice(0, 20).join(", ")}` } : {}),
+        ...(ver === "todas" ? { ya_unidas: g.unidas.map((x) => ({ rama: x.nombre, ...(x.propuesta ? { entro_con: `#${x.propuesta} de GitHub` } : {}) })), cerradas_sin_unir: g.cerradas.map(una), copias_guardadas: g.guardadas.map(una) } : { ya_unidas: g.unidas.length, cerradas_sin_unir: g.cerradas.length, copias_guardadas: g.guardadas.length }),
+        estables: r.estables.filter((e) => e.propia).map((e) => ({ nombre: e.nombre, fecha: e.fecha, commit: e.commit_ref, texto_del_repositorio: e.que_trae })),
+        ...(r.estables.some((e) => !e.propia) ? { estables_ajenas: `${r.estables.filter((e) => !e.propia).map((e) => e.nombre).join(", ")}: su código no está en este repositorio (vinieron en la copia de la que nació). No sirven para volver aquí.` } : {}),
+        en_produccion: salidas.map((x) => ({ commit: x.commit.slice(0, CORTO), texto_del_repositorio: x.titulo || "(no está en la rama principal)", desde: x.desde, ...(x.hasta ? { hasta: x.hasta } : { es_la_de_ahora: true }) })),
+        ojo: "Chatman solo mira: no une ni borra. Borrar una rama o volver a una versión anterior lo decide la persona dueña; volver puede perder datos que la versión vieja no conoce.",
       };
     },
   },

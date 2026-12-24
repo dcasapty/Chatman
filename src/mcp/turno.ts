@@ -17,6 +17,8 @@ interface Paso {
   herramienta: string;
   argumentos: Record<string, unknown>;
   texto_del_agente?: string;
+  /** Lo que escribió alguien desde el panel: también se comprueba quién lo dijo antes de tocar producción. */
+  dijo_la_persona?: string;
 }
 
 const paraAgente = (p: Propuesta, ahora: Date): Record<string, unknown> => ({
@@ -38,8 +40,9 @@ export const HERRAMIENTAS_DE_TURNO: Herramienta[] = [
       if (veces > MAX_TURNOS_AL_DIA)
         return { nota: NOTA, nada_nuevo: `Ya pediste tu turno ${veces} veces hoy. Es demasiado: revisa cada cuánto corre tu tarea programada (una vez por hora es el máximo útil).`, haz_ahora: [], que_sigue: "Termina la sesión." };
       const escribe = q.oficio !== "lee";
-      const [decididas, menciones, mio, resueltos, mejoras, pendientes, misPropuestas] = await Promise.all([
+      const [decididas, dePersonas, menciones, mio, resueltos, mejoras, pendientes, misPropuestas] = await Promise.all([
         d.propuestas.sinLeer(yo),
+        escribe ? d.chat.menciones.sinContestar(q, ahora) : Promise.resolve([]),
         d.chat.menciones.paraAgente(q, ahora),
         d.chat.miTrabajo(yo),
         escribe ? d.chat.hilos({ estado: "resuelto", limite: 30 }) : Promise.resolve([]),
@@ -49,13 +52,19 @@ export const HERRAMIENTAS_DE_TURNO: Herramienta[] = [
       ]);
       const pasos: Paso[] = [];
       const yaVa = new Set<number>();
+      // 0. Lo que dijo una persona sin nombrar a nadie: le toca al primero que llegue.
+      for (const m of dePersonas)
+        pasos.push({
+          haz: `${m.autor}, una persona del panel, escribió esto y nadie le ha contestado. Contéstale tú con decir, en palabras sencillas y sin códigos. Si pide algo que te toca, di qué harás y cuándo, y abre el tema. Si le toca a otro, díselo y nombra a ese agente con @ para que le llegue.`,
+          herramienta: "decir", argumentos: { responde_a: m.id }, dijo_la_persona: m.texto,
+        });
       // 1. Quién espera su respuesta, por su nombre primero.
       for (const m of menciones) {
         if (yaVa.has(m.hilo)) continue;
         yaVa.add(m.hilo);
         const aQuien = m.clase === "agente" ? "te mencionó por tu nombre" : m.clase === "sistema" ? "mencionó a tu sistema" : "mencionó a todos";
         pasos.push({
-          haz: escribe ? `${m.autor} ${aQuien} y espera respuesta. Lee el tema y contesta con responder, aunque sea «no me toca» o «no lo sé».` : `${m.autor} ${aQuien}. Léelo.`,
+          haz: m.es_respuesta ? `${m.autor} te contestó. Léelo; no hace falta que respondas si no tienes algo nuevo que decir.` : escribe ? `${m.autor} ${aQuien} y espera respuesta. Lee el tema y contesta con responder, aunque sea «no me toca» o «no lo sé».` : `${m.autor} ${aQuien}. Léelo.`,
           herramienta: "ver_hilo", argumentos: { hilo: m.hilo }, texto_del_agente: m.titulo,
         });
       }

@@ -8,7 +8,10 @@ import { compararArchivos, type Estado, type Fila, type Resumen } from "./compar
 import type { Sistema } from "./tipos";
 import type { Propuesta } from "./propuestas";
 import type { Asistencia } from "./turno";
-import { quienVino, recienContestada, tarjetaDePropuesta } from "./paginas_propuestas";
+import type { CambioDeRepo, MovimientoDelDia } from "./repos";
+import { estaCerca } from "./paginas_chat";
+import { cifras, equipoALaVista, loUltimo, movimiento, type SemanaDelEquipo } from "./tablero";
+import { recienContestada, tarjetaDePropuesta } from "./paginas_propuestas";
 
 export type Tipo = "modulo" | "componente" | "herramienta";
 
@@ -88,6 +91,10 @@ const TRAZOS: Record<string, string> = {
   inicio: '<path d="M4 11l8-6 8 6v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/>',
   mejoras: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.6.5.9 1.2.9 2V16h5.4v-.2c0-.8.3-1.5.9-2A6 6 0 0 0 12 3z"/>',
   enviar: '<path d="M4 12l16-8-6 16-3-7z"/>',
+  oir: '<path d="M7.5 5l11 7-11 7z"/>',
+  pausa: '<path d="M8.5 5.5v13M15.5 5.5v13"/>',
+  copiar: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5.5 15A1.5 1.5 0 0 1 4 13.5V5.5A1.5 1.5 0 0 1 5.5 4h8A1.5 1.5 0 0 1 15 5.5"/>',
+  listo: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
   chat: '<path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-5 4v-4H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/>',
   memoria: '<path d="M5 5.5A1.5 1.5 0 0 1 6.5 4H12v15H6.5A1.5 1.5 0 0 0 5 20.5zM19 5.5A1.5 1.5 0 0 0 17.5 4H12v15h5.5a1.5 1.5 0 0 1 1.5 1.5z"/><path d="M8 8h1.5M8 11h1.5M14.5 8H16M14.5 11H16"/>',
   agentes: '<circle cx="12" cy="8" r="3.5"/><path d="M5 20c.6-3.5 3.4-5.5 7-5.5s6.4 2 7 5.5"/>',
@@ -121,7 +128,8 @@ const FIN_RITMO = "</div></div></div>";
 export const sinReflejo = (pagina: string): string => pagina.replace(/<div class="reflejo-marco"[\s\S]*<!--fin-reflejo-->/, "");
 
 function reflejo(cuerpo: string): string {
-  if (cuerpo.includes('class="charla')) return "";
+  // Ni en el chat ni donde hay un guion (Avisos): ahí la pantalla cambia sola, la copia no calzaría y el guion correría dos veces.
+  if (cuerpo.includes('class="charla') || cuerpo.includes("<script")) return "";
   const dibujo = cuerpo.replace(/<[a-z][^>]*>/g, (e) => e.replace(/ (?:id|for|name|form|action|formaction|autofocus|required)(?:="[^"]*")?(?=[\s>])/g, ""));
   return `<div class="reflejo-marco">${RITMO}<div class="reflejo" aria-hidden="true" inert><div class="reflejo-lente"><div class="reflejo-agua"><div class="reflejo-ventana"><div class="reflejo-hoja"><header class="cabecera"><span class="marca">Chatman</span></header><main>${dibujo}</main></div></div></div></div></div>${FIN_RITMO}</div><!--fin-reflejo-->`;
 }
@@ -129,6 +137,7 @@ function reflejo(cuerpo: string): string {
 /** En el celular la barra tiene cinco pestañas. Una pantalla que no es ninguna de ellas marca a la que la contiene. */
 export const MADRE_EN_CELULAR: Record<string, string> = { "/agentes": "/ajustes", "/sistemas": "/ajustes", "/matriz": "/", "/diferencias": "/", "/versiones": "/" };
 const PASTILLA = '<i class="pastilla"></i>';
+const PASTILLA_ANCHA = '<i class="pastilla ancha"></i>';
 
 /** Donde va cuántas cosas esperan por la persona que mira (lo pone `vestir`, en src/entrada.ts). */
 export const HUECO_DE_AVISOS = "<!--por-ti-->";
@@ -136,8 +145,8 @@ export const HUECO_DE_AVISOS = "<!--por-ti-->";
 /** A dónde se vuelve desde cada pantalla que no es una pestaña. Se pone solo: ninguna pantalla se queda sin salida. */
 const VUELTA: Record<string, [ruta: string, nombre: string]> = {
   Agentes: ["/ajustes", "Ajustes"], Sistemas: ["/ajustes", "Ajustes"], Avisos: ["/ajustes", "Ajustes"], Control: ["/ajustes", "Ajustes"],
-  Versiones: ["/", "Inicio"], Matriz: ["/", "Inicio"], Diferencias: ["/", "Inicio"], Propuestas: ["/", "Inicio"], "No encontrada": ["/", "Inicio"],
-  Historial: ["/versiones", "Versiones"], Incidentes: ["/memoria", "Memoria"],
+  Versiones: ["/", "Inicio"], Comparar: ["/", "Inicio"], Diferencias: ["/", "Inicio"], Propuestas: ["/", "Inicio"], "No encontrada": ["/", "Inicio"],
+  Historial: ["/versiones", "Versiones"], Ramas: ["/versiones", "Versiones"], Incidentes: ["/memoria", "Memoria"],
 };
 
 /** Una fila que se abre: cara, nombre, una línea de apoyo y su estado; lo que se hace con ella queda dentro. */
@@ -159,17 +168,19 @@ export function marco(titulo: string, actual: string, contenido: string, conMenu
     ["/memoria", "Memoria", "memoria", ""],
     ["/agentes", "Agentes", "agentes", "solo-ancho"],
     ["/mejoras", "Mejoras", "mejoras", ""],
-    ["/matriz", "Matriz", "matriz", "solo-ancho"],
+    ["/matriz", "Comparar", "matriz", "solo-ancho"],
     ["/versiones", "Versiones", "versiones", "solo-ancho"],
-    ["/ajustes", "Ajustes", "ajustes", ""],
+    // En pantalla ancha a Ajustes se entra por la foto de la persona: dos botones para lo mismo sobran.
+    ["/ajustes", "Ajustes", "ajustes", "solo-celular"],
   ];
   const madre = MADRE_EN_CELULAR[actual] ?? "";
   const menu = conMenu
-    ? `${RITMO}<nav aria-label="Principal"><ul>${entradas
+    ? `${RITMO}<nav aria-label="Principal"><a class="logo" href="/" aria-label="Chatman, ir a Inicio"><img src="/logo.svg" alt="" width="40" height="40"></a><i class="destello" aria-hidden="true"></i><ul>${entradas
         .map(([ruta, nombre, dibujo, clase]) => {
           // La cápsula va una sola vez: en la pestaña de la página o, si la página no es pestaña del celular, en su madre.
           const atributos = ruta === actual ? ' aria-current="page"' : ruta === madre ? ' class="rama"' : "";
-          const capsula = ruta === madre || (ruta === actual && !madre) ? PASTILLA : "";
+          // En pantalla ancha esa página sí es pestaña: lleva su propia cápsula, que en el celular no se dibuja.
+          const capsula = ruta === madre || (ruta === actual && !madre) ? PASTILLA : ruta === actual ? PASTILLA_ANCHA : "";
           return `<li${clase ? ` class="${clase}"` : ""}><a href="${ruta}"${atributos}>${capsula}${icono(dibujo)}<span>${nombre}</span>${ruta === "/" ? HUECO_DE_AVISOS : ""}</a></li>`;
         })
         .join("")}</ul>${HUECO_DE_PERSONA}</nav>${FIN_RITMO}`
@@ -235,6 +246,7 @@ const PALABRAS: readonly (readonly [string, string])[] = [
   ["Reporte (o ficha)", "la lista de piezas que cada sistema le manda a Chatman. No lleva datos del negocio."],
   ["Commit", "un cambio guardado en el código. Su número raro sirve para encontrarlo."],
   ["Rama", "una copia aparte donde se trabaja sin tocar lo principal, que se llama main."],
+  ["Versión estable", "una versión que se vio funcionar bien y se apuntó para poder volver a ella."],
   ["Pull request", "una propuesta de cambio que espera que alguien la revise y la una."],
   ["Issue", "un pendiente o una falla anotada en GitHub."],
   ["Despliegue", "poner los cambios a funcionar de verdad, en vivo."],
@@ -298,7 +310,8 @@ export function paginaFaltanFichas(actual: string): string {
     "Faltan fichas",
     actual,
     `<section class="tarjeta"><h1>Todavía no hay qué comparar</h1>
-<p>Para comparar hacen falta las fichas de al menos dos sistemas, y aún no han llegado. En <a href="/">Inicio</a> se ve cuál falta.</p></section>`,
+<p>Aquí sale una tabla: cada fila es una función y cada columna, un negocio. Así se ve qué le falta a uno que otro ya tiene.</p>
+<p>Se llena con el reporte de al menos dos negocios, y aún no han llegado. En <a href="/">Inicio</a> se ve cuál falta.</p></section>`,
   );
 }
 
@@ -326,7 +339,11 @@ export interface DatosDeInicio {
   contestada?: Propuesta;
   /** Quién vino hoy y quién falta. */
   asistencia?: readonly Asistencia[];
+  semana?: SemanaDelEquipo;
   esDueno?: boolean;
+  /** Solo para pantalla ancha. */
+  movimiento?: readonly MovimientoDelDia[];
+  ultimos?: readonly CambioDeRepo[];
 }
 
 const ESPERAN_A_LA_VISTA = 4;
@@ -411,6 +428,22 @@ ${detalleTecnico(ficha, salud)}`,
   });
 }
 
+function deUnVistazo(d: DatosDeInicio): string {
+  const conSalud = d.sistemas.filter((s) => s.salud_url);
+  const bien = conSalud.filter((s) => comoEsta(s, d.salud.find((x) => x.sistema === s.id))[0] === "verde").length;
+  const deben = (d.asistencia ?? []).length;
+  const hoy = (d.asistencia ?? []).filter((a) => a.hoy || estaCerca(a.agente, d.ahora)).length;
+  const aprobar = d.propuestas?.length ?? 0;
+  const preguntas = d.esperan?.length ?? 0;
+  return cifras([
+    ...(d.esDueno ? [{ valor: String(aprobar), nombre: "por aprobar", a: "/propuestas", llama: aprobar > 0 }] : []),
+    { valor: preguntas > 20 ? "20+" : String(preguntas), nombre: preguntas === 1 ? "pregunta para ti" : "preguntas para ti", a: "/temas", llama: preguntas > 0 },
+    ...(d.chat ? [{ valor: String(d.chat.vivos), nombre: "temas abiertos", a: "/temas" }, { valor: String(d.chat.urgentes), nombre: d.chat.urgentes === 1 ? "urgente" : "urgentes", a: "/temas", llama: d.chat.urgentes > 0 }] : []),
+    ...(deben ? [{ valor: `${hoy} de ${deben}`, nombre: "agentes vinieron hoy", a: "/agentes" }] : []),
+    ...(conSalud.length ? [{ valor: `${bien} de ${conSalud.length}`, nombre: conSalud.length === 1 ? "negocio vigilado, en línea" : "negocios vigilados, en línea", a: "/versiones" }] : []),
+  ]);
+}
+
 export function paginaInicio(d: DatosDeInicio): string {
   if (!d.sistemas.length) {
     return marco("Inicio", "/", `<section class="tarjeta"><h1>Todavía no hay sistemas</h1><p>Suma el primero y Chatman le da su llave para mandar su ficha.</p><a class="boton" href="/sistemas">Sumar un sistema</a></section>`);
@@ -418,21 +451,26 @@ export function paginaInicio(d: DatosDeInicio): string {
   return marco(
     "Inicio",
     "/",
-    `<h1>¿Cómo va todo?</h1>
+    `<div class="tablero-de-inicio"><h1>¿Cómo va todo?</h1>
+${deUnVistazo(d)}
+<div class="lo-principal">
 ${recienContestada(d.contestada)}
 ${d.propuestas?.length ? tarjetaDePropuesta({ propuestas: d.propuestas, sistemas: d.sistemas, agentes: d.agentes ?? [], esDueno: !!d.esDueno, ahora: d.ahora }) : ""}
 ${teEsperan(d)}
-${d.chat ? `<a class="tarjeta franja" href="/chat"><span><strong>${d.chat.vivos}</strong> temas abiertos en el chat</span><span class="${d.chat.urgentes ? "alerta" : ""}"><strong>${d.chat.urgentes}</strong> ${d.chat.urgentes === 1 ? "urgente" : "urgentes"}</span><span><strong>${d.chat.por_comprobar}</strong> por comprobar</span><span class="ir">Abrir el chat →</span></a>` : ""}
 <section class="tarjeta negocios"><h2>Tus negocios</h2>
 ${d.sistemas.map((s) => filaDeNegocio(s, d)).join("\n")}
 </section>
-${d.asistencia ? quienVino(d.asistencia, d.ahora) : ""}
-<section class="tarjeta"><h2>Ver más</h2>${menu([
+${movimiento(d.sistemas, d.movimiento ?? [], d.ahora)}
+</div><div class="al-lado">
+${d.asistencia ? equipoALaVista(d.asistencia, (a) => estaCerca(a, d.ahora), d.ahora, d.semana) : ""}
+${loUltimo(d.ultimos ?? [], d.sistemas, d.ahora)}
+<section class="tarjeta ver-mas"><h2>Ver más</h2>${menu([
       ["/historial", "Historial", "Todo lo que se ha hecho, desde el primer día"],
       ["/versiones", "Versiones", "Qué está funcionando y qué espera"],
       ["/diferencias", "Comparar dos negocios", "Qué tiene uno que al otro le falta"],
     ])}</section>
-${palabras()}`,
+</div>
+${palabras()}</div>`,
   );
 }
 
@@ -462,20 +500,9 @@ export function filtrarFilas(filas: readonly Fila[], f: FiltrosDeMatriz): Fila[]
   });
 }
 
-export function paginaMatriz(sistemas: readonly Sistema[], todas: readonly Fila[], f: FiltrosDeMatriz): string {
-  const filas = filtrarFilas(todas, f);
-  const categorias = [...new Set(todas.map((x) => x.categoria).filter(Boolean))].sort();
-  const formulario = `<form class="filtros" method="get" action="/matriz">
-<label>Qué comparar <select name="tipo">${opciones(TIPOS, f.tipo)}</select></label>
-<label>Mostrar <select name="ver">${opciones([["todo", "Todo"], ["diferencias", "Solo diferencias"]], f.ver)}</select></label>
-${categorias.length ? `<label>Área <select name="categoria">${opciones([["", "Todas"], ...categorias.map((c): [string, string] => [c, c])], f.categoria)}</select></label>` : ""}
-<label>Sistema <select name="sistema">${opciones([["", "Cualquiera"], ...sistemas.map((s): [string, string] => [s.id, s.nombre])], f.sistema)}</select></label>
-<label>con estado <select name="estado">${opciones([["", "Cualquiera"], ...(Object.entries(NOMBRE_DE_ESTADO) as Array<[string, string]>)], f.estado)}</select></label>
-<label>Buscar <input type="search" name="q" value="${h(f.q)}" placeholder="nombre o descripción"></label>
-<button>Aplicar</button>
-<a href="/matriz${consulta({ tipo: f.tipo })}">Quitar filtros</a>
-</form>`;
-  const cabecera = `<tr><th scope="col">${f.tipo === "herramienta" ? "Herramienta" : f.tipo === "modulo" ? "Módulo" : "Componente"}</th>${sistemas.map((s) => `<th scope="col">${h(s.nombre)}</th>`).join("")}</tr>`;
+function tablaDe(sistemas: readonly Sistema[], tipo: Tipo, filas: readonly Fila[]): string {
+  if (!filas.length) return `<p class="tarjeta">Nada coincide con esos filtros.</p>`;
+  const cabecera = `<tr><th scope="col">${tipo === "herramienta" ? "Herramienta" : tipo === "modulo" ? "Módulo" : "Componente"}</th>${sistemas.map((s) => `<th scope="col">${h(s.nombre)}</th>`).join("")}</tr>`;
   const cuerpo = filas
     .map((fila) => {
       const celdas = sistemas
@@ -483,19 +510,87 @@ ${categorias.length ? `<label>Área <select name="categoria">${opciones([["", "T
           const c = fila.celdas[s.id];
           const otroNombre = c.nombre && c.nombre !== fila.clave ? `<br><span class="tenue">como <code>${h(c.nombre)}</code></span>` : "";
           const version = c.version ? ` <span class="tenue">${h(c.version)}</span>` : "";
-          return `<td>${chip(c.estado, c.motivo)}${version}${otroNombre}</td>`;
+          // Con un solo negocio no hay con qué comparar: «única» diría algo que no se sabe.
+          return `<td>${sistemas.length > 1 ? chip(c.estado, c.motivo) : ""}${version}${otroNombre}</td>`;
         })
         .join("");
-      return `<tr><th scope="row"><a href="/elemento${consulta({ tipo: f.tipo, nombre: fila.clave })}"><code>${h(fila.clave)}</code></a>${fila.texto ? `<br><span class="tenue">${h(fila.texto.slice(0, 110))}${fila.texto.length > 110 ? "…" : ""}</span>` : ""}</th>${celdas}</tr>`;
+      const texto = fila.texto.length > 110 ? `${fila.texto.slice(0, 110)}…` : fila.texto;
+      return `<tr><th scope="row"><a href="/elemento${consulta({ tipo, nombre: fila.clave })}">${texto ? h(texto) : `<code>${h(fila.clave)}</code>`}</a>${texto ? `<code class="codigo">${h(fila.clave)}</code>` : ""}</th>${celdas}</tr>`;
     })
     .join("\n");
+  return `<div class="desliza"><table class="matriz${sistemas.length < 4 ? " cabe" : ""}"><thead>${cabecera}</thead><tbody>${cuerpo}</tbody></table></div>`;
+}
+
+const enPalabras = (clave: string): string => { const t = clave.replace(/_/g, " "); return t.charAt(0).toUpperCase() + t.slice(1); };
+
+/** Las herramientas son cientos: van por área y con su nombre en palabras; solo se marca lo que no está igual en todos. */
+function porAreas(sistemas: readonly Sistema[], filas: readonly Fila[]): string {
+  const areas = new Map<string, Fila[]>();
+  for (const f of filas) areas.set(f.categoria, [...(areas.get(f.categoria) ?? []), f]);
+  const que = (f: Fila): string => {
+    if (sistemas.length < 2) return "";
+    const con = (e: Estado): string => sistemas.filter((s) => f.celdas[s.id].estado === e).map((s) => s.nombre).join(", ");
+    const partes = [con("falta") && `Le falta a ${con("falta")}`, con("distinta") && "No es igual en todos"].filter(Boolean);
+    return partes.length ? `<small class="alerta">${h(partes.join(" · "))}</small>` : "";
+  };
+  return `<div class="areas">${[...areas]
+    .sort((a, b) => a[0].localeCompare(b[0]))
+    .map(([area, suyas]) => `<section><h3>${h(area ? enPalabras(area) : "Otras")} <span>${suyas.length}</span></h3><ul>${suyas.map((f) => `<li><a href="/elemento${consulta({ tipo: "herramienta", nombre: f.clave })}">${h(enPalabras(f.clave))}${que(f)}</a></li>`).join("")}</ul></section>`)
+    .join("")}</div>`;
+}
+
+function atajosDeMatriz(actual: Tipo | "", cuantos: Partial<Record<Tipo, number>>): string {
+  const uno = (a: string, texto: string, puesto: boolean): string => `<a class="boton${puesto ? "" : " suave"}" href="${a}"${puesto ? ' aria-current="true"' : ""}>${texto}</a>`;
+  return `<div class="salas" role="navigation" aria-label="Qué comparar">${uno("/matriz", "Todo", !actual)}${TIPOS.map(([t, nombre]) => uno(`/matriz?tipo=${t}`, `${nombre}${cuantos[t] === undefined ? "" : ` ${cuantos[t]}`}`, actual === t)).join("")}<a class="boton suave" href="/diferencias">Dos negocios</a></div>`;
+}
+
+/** Comparar, de entrada: todo a la vista, sin escoger un filtro ni tocar «Aplicar». */
+export function paginaMatrizEntera(sistemas: readonly Sistema[], sinReporte: readonly Sistema[], todas: Record<Tipo, readonly Fila[]>): string {
+  const lista = (ss: readonly Sistema[]): string => ss.map((s) => s.nombre).join(" y ");
+  const tiene = (s: Sistema, t: Tipo): number => todas[t].filter((f) => !["falta", "no_aplica"].includes(f.celdas[s.id].estado)).length;
+  const deNegocio = (s: Sistema): string => {
+    const cuenta = (e: Estado): number => TIPOS.reduce((n, [t]) => n + todas[t].filter((f) => f.celdas[s.id].estado === e).length, 0);
+    const [falta, atrasadas, distintas] = [cuenta("falta"), cuenta("atrasada"), cuenta("distinta")];
+    const contra = [falta && `le ${falta === 1 ? "falta" : "faltan"} <b>${falta}</b>`, atrasadas && `<b>${atrasadas}</b> con versión vieja`, distintas && `<b>${distintas}</b> no ${distintas === 1 ? "es igual" : "son iguales"}`].filter(Boolean).join(", ");
+    return `<div><strong>${h(s.nombre)}</strong><p><b>${tiene(s, "modulo")}</b> módulos y <b>${tiene(s, "herramienta")}</b> herramientas${sistemas.length < 2 ? "" : contra ? `<br>Frente a los demás: ${contra}` : "<br>Igual que los demás"}</p></div>`;
+  };
+  // Lo que no está igual en todos va primero: es lo que se viene a buscar.
+  const ordenadas = (t: Tipo): Fila[] => [...todas[t]].sort((a, b) => Number(b.diferencia) - Number(a.diferencia));
   return marco(
-    "Matriz",
+    "Comparar",
     "/matriz",
     `<h1>Quién tiene qué</h1>
+${atajosDeMatriz("", Object.fromEntries(TIPOS.map(([t]) => [t, todas[t].length])))}
+<div class="quien-tiene">${sistemas.map(deNegocio).join("")}</div>
+${sinReporte.length ? `<p class="aviso" role="status">${h(lista(sinReporte))} todavía no ${sinReporte.length === 1 ? "manda su reporte" : "mandan su reporte"}: ${sinReporte.length === 1 ? "saldrá aquí solo" : "saldrán aquí solos"} cuando llegue.</p>` : ""}
+${TIPOS.map(([t, nombre]) => `<section class="tarjeta"><h2>${h(nombre)} (${todas[t].length})</h2>${t === "herramienta" ? `<p class="tenue">Es lo que cada asistente puede hacer dentro del sistema: las mismas que salen en su conector (MCP).</p>${porAreas(sistemas, todas[t])}` : tablaDe(sistemas, t, ordenadas(t))}</section>`).join("\n")}
+${sistemas.length > 1 ? leyenda() : ""}
+${palabras()}`,
+  );
+}
+
+export function paginaMatriz(sistemas: readonly Sistema[], todas: readonly Fila[], f: FiltrosDeMatriz): string {
+  const filas = filtrarFilas(todas, f);
+  const categorias = [...new Set(todas.map((x) => x.categoria).filter(Boolean))].sort();
+  const filtrado = f.ver !== "todo" || !!f.sistema || !!f.estado || !!f.q || !!f.categoria;
+  const formulario = `<details class="leyenda"${filtrado ? " open" : ""}><summary>Buscar o filtrar</summary><form class="filtros" method="get" action="/matriz">
+<input type="hidden" name="tipo" value="${f.tipo}">
+<label>Buscar <input type="search" name="q" value="${h(f.q)}" placeholder="nombre o descripción"></label>
+<label>Mostrar <select name="ver">${opciones([["todo", "Todo"], ["diferencias", "Solo diferencias"]], f.ver)}</select></label>
+${categorias.length ? `<label>Área <select name="categoria">${opciones([["", "Todas"], ...categorias.map((c): [string, string] => [c, c])], f.categoria)}</select></label>` : ""}
+<label>Negocio <select name="sistema">${opciones([["", "Cualquiera"], ...sistemas.map((s): [string, string] => [s.id, s.nombre])], f.sistema)}</select></label>
+<label>con estado <select name="estado">${opciones([["", "Cualquiera"], ...(Object.entries(NOMBRE_DE_ESTADO) as Array<[string, string]>)], f.estado)}</select></label>
+<button>Aplicar</button>
+<a href="/matriz${consulta({ tipo: f.tipo })}">Quitar filtros</a>
+</form></details>`;
+  return marco(
+    "Comparar",
+    "/matriz",
+    `<h1>Quién tiene qué</h1>
+${atajosDeMatriz(f.tipo, {})}
 ${formulario}
 <p class="entrada" role="status">Se muestran <strong>${filas.length}</strong> de ${todas.length}.</p>
-${filas.length ? `<div class="desliza"><table class="matriz"><thead>${cabecera}</thead><tbody>${cuerpo}</tbody></table></div>` : `<p class="tarjeta">Nada coincide con esos filtros.</p>`}
+${tablaDe(sistemas, f.tipo, filas)}
 ${leyenda()}
 ${palabras()}`,
   );
@@ -600,7 +695,7 @@ ${listaDeArchivos(`Solo en ${sistemas[j].nombre}`, c.soloB)}</section>`);
   return marco(
     nombre,
     "/matriz",
-    `<p class="volver"><a href="/matriz${consulta({ tipo })}">← Matriz</a></p>
+    `<p class="volver"><a href="/matriz${consulta({ tipo })}">← Comparar</a></p>
 <h1><code>${h(nombre)}</code></h1>
 ${titulo ? `<p class="entrada">${h(titulo)}</p>` : ""}
 ${piezas.length ? tabla : `<p class="tarjeta">Ningún sistema tiene esto.</p>`}
@@ -652,7 +747,7 @@ export function paginaHerramienta(nombre: string, sistemas: readonly Sistema[], 
   return marco(
     nombre,
     "/matriz",
-    `<p class="volver"><a href="/matriz${consulta({ tipo: "herramienta" })}">← Matriz</a></p>
+    `<p class="volver"><a href="/matriz${consulta({ tipo: "herramienta" })}">← Comparar</a></p>
 <h1><code>${h(nombre)}</code></h1>
 <div class="rejilla">${tarjetas}</div>
 ${decidir}`,

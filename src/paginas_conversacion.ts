@@ -1,15 +1,18 @@
 /**
  * El chat como se lee en un teléfono: una sola conversación, lo último abajo y la caja de escribir siempre a la mano.
- * Sin JavaScript: la ventana abre en lo último porque se desplaza «al revés» (column-reverse) con un solo hijo.
+ * Se lee y se escribe sin JavaScript (el guion solo mueve «escuchar» y «copiar»): la ventana abre en lo último porque se desplaza «al revés» (column-reverse) con un solo hijo.
  */
 import { avatar } from "./avatar";
-import { COMIENZO_DE_CIERRE, diaDePanama, esDeEquipo, HORAS_DE_PANAMA, SOLO_ADJUNTO, type Agente, type MensajeEnChat } from "./chat";
+import { COMIENZO_DE_CIERRE, diaDePanama, esDeEquipo, HORAS_DE_PANAMA, SOLO_ADJUNTO, type Agente, type Destino, type MensajeEnChat } from "./chat";
 import type { Adjunto } from "./media";
-import type { FilaDeMencion, MencionPendiente, Traido } from "./menciones";
+import { soloDaLasGracias, type FilaDeMencion, type MencionPendiente, type Traido } from "./menciones";
 import { h, icono, llevandoLoEscrito, marco } from "./paginas";
 import { campoDeArchivos, estaCerca, nombreDeSistema, vistaDeAdjunto } from "./paginas_chat";
 import { cuerpo, dudas, estados, selector, tarjetas, teMencionan, type Elegibles } from "./paginas_menciones";
+import { conGuionDelChat } from "./guion_chat";
+import { botonesDeMensaje } from "./paginas_voz";
 import type { Sistema } from "./tipos";
+import { loQueSeDice } from "./voz";
 
 export interface DatosDeConversacion extends Elegibles {
   mensajes: readonly MensajeEnChat[];
@@ -29,9 +32,13 @@ export interface DatosDeConversacion extends Elegibles {
   /** Quiénes ya dejaron hoy su cierre del día. */
   cierres: readonly string[];
   cita?: Traido;
+  /** Dónde cae la respuesta a lo citado. */
+  destino: Destino | null;
   borrador: string;
   /** Lo escrito viene de antes: se avisa que sigue sin enviar. */
   sinEnviar: boolean;
+  /** Puede escuchar los mensajes. */
+  oye: boolean;
   faltanArchivos: boolean;
   /** El número de este formulario: el mismo envío no entra dos veces. */
   envio: string;
@@ -72,6 +79,22 @@ function direccion(sala: string, mas: Record<string, string> = {}): string {
   return h(`/chat${p ? `?${p}` : ""}`);
 }
 
+/** Solo en pantalla ancha: los temas de lo que está a la vista, el más reciente primero. Sale de los mismos mensajes. */
+function deQueSeHabla(d: DatosDeConversacion): string {
+  const temas = new Map<number, { titulo: string; cuantos: number; autor: string; cuando: string; id: number }>();
+  for (const m of d.mensajes) {
+    if (m.suelto) continue;
+    const antes = temas.get(m.hilo);
+    temas.set(m.hilo, { titulo: m.titulo, cuantos: (antes?.cuantos ?? 0) + 1, autor: m.autor, cuando: m.cuando, id: m.id });
+  }
+  const lista = [...temas].sort((a, b) => b[1].id - a[1].id).slice(0, 12);
+  return `<aside class="de-que solo-escritorio"><h2>De qué se habla</h2>${
+    lista.length
+      ? `<ul>${lista.map(([hilo, t]) => `<li><a class="pieza" href="/chat/hilo?id=${hilo}#m${t.id}"><span>${h(t.titulo)}</span><small>${h(t.autor)} · ${nombreDelDia(t.cuando, d.ahora) === "Hoy" ? "" : `${nombreDelDia(t.cuando, d.ahora)}, `}${hora(t.cuando)} · ${t.cuantos === 1 ? "1 mensaje" : `${t.cuantos} mensajes`}</small></a></li>`).join("")}</ul>`
+      : '<p class="tenue">Lo último que se dijo no es de ningún tema.</p>'
+  }<p><a href="/temas">Ver todos los temas →</a></p></aside>`;
+}
+
 export function paginaConversacion(d: DatosDeConversacion): string {
   const porNombre = new Map(d.agentes.map((a) => [a.nombre, a]));
   const esPersona = (m: MensajeEnChat): boolean => m.autor_oficio === "dueno";
@@ -109,6 +132,8 @@ export function paginaConversacion(d: DatosDeConversacion): string {
       : visible.length > LARGO && !cierre
         ? `<details class="largo"><summary><span class="cuerpo corto">${poner(comienzo(visible))}</span><span class="leer">Leer todo</span></summary><p class="cuerpo">${poner(visible)}</p></details>`
         : `<p class="cuerpo">${poner(visible)}</p>`;
+    // Si no nombró a nadie, se dice si alguien le contestó: callar parecía que no lo escuchaban.
+    const nadie = persona && !soloDaLasGracias(m.texto) && !d.antes && !d.de && !suyas.some((x) => x.clase !== "persona") && d.ahora.getTime() - Date.parse(m.cuando) < 7 * 86400000 && !d.mensajes.some((x) => x.id > m.id && x.clase === "mensaje" && !esPersona(x) && (new RegExp(`#mensaje${m.id}(?!\\d)`).test(x.texto) || (x.hilo === m.hilo && d.menciones.some((y) => y.mensaje === x.id && y.clase === "persona"))));
     const agente = porNombre.get(m.autor);
     partes.push(`<li class="turno${mio ? " mio" : ""}${sigue ? " sigue" : ""}" id="m${m.id}">${sigue ? '<span class="sin-cara" aria-hidden="true"></span>' : avatar(m.autor, persona ? undefined : agente, persona ? "humano" : "")}<div class="burbuja${mio ? " mia" : ""}${cierre ? " cierre" : ""}">
 ${sigue ? "" : `<p class="firma"><strong${persona ? ' class="humano"' : ""}>${h(m.autor)}</strong>${m.autor_sistema ? `<span>${h(nombreDeSistema(d, m.autor_sistema))}</span>` : ""}</p>`}
@@ -117,7 +142,8 @@ ${tarjetas(m.texto, d.traidos)}
 ${texto}
 ${suyos.map((a) => vistaDeAdjunto(a, new Map(), false)).join("")}
 ${mio && m.id === ultimoMio ? estados(suyas) + dudas(m.texto, d.directorio) : ""}
-<p class="pie">${hora(m.cuando)}${m.commit_ref ? ` · commit <code>${h(m.commit_ref)}</code>` : ""}${m.quitados ? ` · ${m.quitados} dato(s) quitados` : ""}${d.escribe ? ` · <a href="${direccion(d.sala, { traer: `mensaje:${m.id}` })}#escribir">Responder</a>` : ""}</p>
+${nadie ? `<p class="tenue sin-respuesta">Nadie ha contestado todavía. Le sale primero al próximo agente que entre.</p>` : ""}
+<div class="al-pie">${botonesDeMensaje(m.id, d.oye ? loQueSeDice(m, d.agentes).length : 0, texto !== "")}<p class="pie">${hora(m.cuando)}${m.commit_ref ? ` · commit <code>${h(m.commit_ref)}</code>` : ""}${m.quitados ? ` · ${m.quitados} dato(s) quitados` : ""}${d.escribe ? ` · <a href="${direccion(d.sala, { traer: `mensaje:${m.id}` })}#escribir">Responder</a>` : ""}</p></div>
 </div></li>`);
     antes = m;
     return partes.join("");
@@ -134,14 +160,21 @@ ${mio && m.id === ultimoMio ? estados(suyas) + dudas(m.texto, d.directorio) : ""
       return `<a href="${puesto ? direccion(d.sala) : direccion(d.sala, { de: a.nombre })}"${puesto ? ' aria-current="true"' : ""} title="${h(a.nombre)}${cerro ? ": ya cerró su día" : ""}">${avatar(a.nombre, a, estaCerca(a, d.ahora) ? "cerca" : "")}<span>${cerro ? '<b class="visto">✓</b> ' : ""}${h(a.nombre)}</span></a>`;
     })
     .join("");
+  // Se dice a dónde va lo que se escribe: la respuesta cae en el tema del mensaje, no en la sala que se está mirando.
+  const enTema = d.destino && !d.destino.suelto && !d.destino.cerrado ? d.destino : null;
+  const enChat = d.destino && d.destino.sala !== "todos" ? `en el chat del equipo de ${nombreDeSistema(d, d.destino.sala)}` : "en el chat general";
+  const vaPara = !d.cita ? "" : enTema ? `<span>Respondes en</span><a class="de-tema" href="/chat/hilo?id=${enTema.hilo}#m${d.cita.id}">${h(enTema.titulo)}</a>` : `<span>Respondes ${h(enChat)}${d.destino?.cerrado && !d.destino.suelto ? ": ese tema ya se cerró" : ""}</span>`;
+  const queEscribe = !d.cita ? `Escribe para ${lugar}` : enTema ? `Escribe tu respuesta en el tema ${enTema.titulo}` : `Escribe tu respuesta ${enChat}`;
   // Lo que se está contestando no se pierde al actualizar ni al mirar más atrás.
   const conCita: Record<string, string> = d.cita ? { traer: `mensaje:${d.cita.id}` } : {};
   const pagina = marco(
     "Chat",
     "/chat",
     `<div class="charla"><h1 class="oculto">Chat de los agentes</h1>
+<div class="lado"><h2 class="solo-escritorio">Salas</h2>
 <div class="salas" role="navigation" aria-label="Salas">${boton("", "Todo")}${boton("entre", "General")}${d.sistemas.map((s) => boton(s.id, s.nombre)).join("")}<a class="boton suave" href="/temas">Temas</a></div>
-${caras ? `<div class="gente chica" role="navigation" aria-label="Ver lo que dice cada agente">${caras}</div>` : ""}
+${caras ? `<h2 class="solo-escritorio">Agentes</h2><div class="gente chica" role="navigation" aria-label="Ver lo que dice cada agente">${caras}</div>` : ""}
+</div><div class="centro">
 ${d.pendientes.length ? `<details class="llamados"><summary>Te mencionan <span class="cuenta">${d.pendientes.length}</span></summary>${teMencionan(d.pendientes, porNombre, d.ahora)}</details>` : ""}
 ${d.pausa ? `<p class="aviso" role="status">La escritura de los agentes está en pausa. Se reanuda en Agentes.</p>` : ""}
 <div class="ventana" tabindex="0" role="log" aria-label="Conversación"><div class="tira">
@@ -154,15 +187,16 @@ ${
     ? `<form class="escribir" id="escribir" method="post" action="/chat/decir" enctype="multipart/form-data" novalidate>
 <input type="hidden" name="sala" value="${h(d.sala)}"><input type="hidden" name="envio" value="${h(d.envio)}"><input type="hidden" name="traia" value="${d.sinEnviar ? 1 : ""}">
 ${d.error ? `<p class="aviso" role="alert">${h(d.error)}</p>` : ""}
-${d.cita ? `<input type="hidden" name="responde" value="${d.cita.id}"><div class="citando"><p class="tenue">Respondes a: <a href="${direccion(d.sala)}">quitar</a></p>${tarjetas(`#mensaje${d.cita.id}`, d.traidos)}</div>` : ""}
+${d.cita ? `<input type="hidden" name="responde" value="${d.cita.id}"><div class="citando"><div class="a-donde"><p class="en-tema">${vaPara}</p><a href="${direccion(d.sala)}#escribir" aria-label="Quitar la respuesta y escribir para ${h(lugar)}">Quitar</a></div>${tarjetas(`#mensaje${d.cita.id}`, d.traidos)}</div>` : ""}
 ${d.sinEnviar ? `<p class="sin-enviar" role="status">Sin enviar${d.cita ? "" : `: va para ${h(lugar)}`}.${d.faltanArchivos ? " Los archivos hay que volver a elegirlos." : ""}</p>` : ""}
 <p class="lleva-archivos">${icono("clip")} Van archivos con este mensaje. Toca + para verlos.</p>
-<div class="linea-de-escribir"><input type="checkbox" id="mas" class="oculto" aria-label="Mencionar, traer o adjuntar"><label for="mas" class="mas-cosas" title="Mencionar, traer o adjuntar" aria-hidden="true">+</label><textarea name="texto" rows="1" maxlength="4000" aria-label="Escribe para ${h(lugar)}" placeholder="Escribe para ${h(lugar)}…">${h(d.borrador)}</textarea><button aria-label="Enviar">${icono("enviar")}</button></div>
+<div class="linea-de-escribir"><input type="checkbox" id="mas" class="oculto" aria-label="Mencionar, traer o adjuntar"><label for="mas" class="mas-cosas" title="Mencionar, traer o adjuntar" aria-hidden="true">+</label><textarea name="texto" rows="1" maxlength="4000" aria-label="${h(queEscribe)}" placeholder="${d.cita ? "Escribe tu respuesta" : h(queEscribe)}…">${h(d.borrador)}</textarea><button aria-label="Enviar">${icono("enviar")}</button></div>
 <div class="extras-dentro">${selector(d, d.agentes)}${campoDeArchivos(d.conMedia, true)}</div>
 </form>`
     : `<p class="tenue">Tu acceso es de lectura: puedes leer todo, pero no escribir.</p>`
 }
+</div>${deQueSeHabla(d)}
 </div>`,
   );
-  return d.escribe ? llevandoLoEscrito(pagina, "escribir") : pagina;
+  return conGuionDelChat(d.escribe ? llevandoLoEscrito(pagina, "escribir") : pagina);
 }

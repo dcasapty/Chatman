@@ -2,7 +2,7 @@
 import { type Persona } from "./paginas_ajustes";
 import { EntradaFallida, GALLETA_GOOGLE, GALLETA_GOOGLE_BORRADA, idaAGoogle, vueltaDeGoogle, type Cara } from "./usuarios";
 import { HUECO_DE_AVISOS, HUECO_DE_PERSONA, paginaEntrando, paginaEntrar, paginaNoEncontrada, h, llevandoLoEscrito, sinReflejo } from "./paginas";
-import { crearSesion, GALLETA, galletaDeSesion, iguales, leerGalleta, leerSesion, type Sesion } from "./sesion";
+import { crearSesion, GALLETA, galletaDeSesion, iguales, leerGalleta, leerSesion, quiereBarraLisa, type Sesion } from "./sesion";
 import { MAX_INTENTOS, VENTANA_INTENTOS_MS, type Deps, html, redirigir, SEGURIDAD } from "./http";
 
 export function origenDe(peticion: Request): string {
@@ -66,9 +66,14 @@ export async function entrarConGoogle(ruta: string, url: URL, peticion: Request,
     return rechazar(error.message, 401);
   }
   let usuario = await deps.usuarios.porCorreo(identidad.correo);
-  if (!usuario && deps.duenoCorreo && identidad.correo === deps.duenoCorreo.trim().toLowerCase()) usuario = await deps.usuarios.primerDueno(identidad.correo, identidad.nombre, ahora);
+  const declarado = !!deps.duenoCorreo && identidad.correo === deps.duenoCorreo.trim().toLowerCase();
+  if (!usuario && declarado) usuario = await deps.usuarios.primerDueno(identidad.correo, identidad.nombre, ahora);
+  // Se le dice con qué cuenta entró: muchas personas tienen varias y Google no lo deja a la vista. Es su propio correo.
+  const conQue = `Entraste a Google como ${identidad.correo}.`;
+  // Esto solo lo lee quien demostró tener el correo declarado como dueño.
+  if (!usuario && declarado) return rechazar(`${conQue} Es el correo declarado como dueño, pero la cuenta principal ya se creó con otro correo. Entra con la clave (Entrada de emergencia) e invítate en Ajustes.`, 403);
   // El mismo mensaje para «no invitado» y «sin acceso»: no se le cuenta a un extraño quién está en la lista.
-  if (!usuario || !usuario.activo) return rechazar("Ese correo no está invitado a este panel. Pídele a la persona dueña que te invite.", 403);
+  if (!usuario || !usuario.activo) return rechazar(`${conQue} Ese correo no está invitado a este panel. Si tienes otra cuenta de Google, prueba con esa; si no, pídele a la persona dueña que te invite.`, 403);
   await deps.usuarios.marcarIngreso(usuario.id, ahora);
   const sesion = await crearSesion(clave, { uid: usuario.id, ver: usuario.sesiones }, ahora.getTime());
   const cabeceras = new Headers({ "Content-Type": "text/html; charset=utf-8", ...SEGURIDAD });
@@ -137,6 +142,7 @@ const fotoDe = (c: Cara): string => `<img src="/personas/foto?id=${c.id}&amp;v=$
 /** Pone en la página el tema de la persona, su cara en el menú, cuántas cosas esperan por ella y las fotos de las personas. */
 export async function vestir(respuesta: Response, yo: Persona, peticion: Request, porTi: PorTi = NADA, caras: readonly Cara[] = []): Promise<Response> {
   if (!(respuesta.headers.get("Content-Type") ?? "").startsWith("text/html")) return respuesta;
+  const lisa = quiereBarraLisa(peticion.headers.get("Cookie"));
   const mia = caras.find((c) => c.id === yo.id);
   const inicial = h([...yo.nombre][0]?.toUpperCase() ?? "?") + (mia ? fotoDe(mia) : "");
   const porNombre = new Map(caras.map((c) => [h(c.nombre), c]));
@@ -144,7 +150,8 @@ export async function vestir(respuesta: Response, yo: Persona, peticion: Request
     // Las caras de las personas salen con sus iniciales (src/avatar.ts); aquí, en un solo sitio, se les pone su foto.
     .replace(/(<span class="avatar humano[^"]*" title="([^"]*)"[^>]*>[^<]*)(?=<\/span>)/g, (todo, _abre, nombre: string) => (porNombre.has(nombre) ? todo + fotoDe(porNombre.get(nombre)!) : todo))
     // Con función: así un nombre con signos como «$» no se interpreta como una orden de reemplazo.
-    .replace('<html lang="es" data-tema="auto">', () => `<html lang="es" data-tema="${h(yo.tema)}">`)
+    .replace('<html lang="es" data-tema="auto">', () => `<html lang="es" data-tema="${h(yo.tema)}"${lisa ? ' data-barra="lisa"' : ""}>`)
+    .replace('name="barra_lisa" value="1"', (casilla) => (lisa ? `${casilla} checked` : casilla))
     .replace(HUECO_DE_AVISOS, () => numerito(porTi))
     .replace(HUECO_DE_PERSONA, (_, donde: number, todo: string) => {
       const enlace = `<a class="persona" href="/ajustes" title="${h(yo.nombre)}" aria-label="Tus ajustes, ${h(yo.nombre)}">${inicial}</a>`;

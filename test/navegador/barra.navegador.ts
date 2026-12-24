@@ -15,7 +15,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { chromium, webkit, type Browser, type BrowserContext, type Page } from "playwright";
 import { ESTILOS, RUTA_ESTILOS } from "../../src/estilos";
 import { depsDePrueba } from "../datos";
-import { asentar, bajarAlFinal, compararCopia, inicioDeLaHoja, medir, medirChat, pestanas, ponerEn, recorrer, renglonesDeTema, ritmo, transicionTerminada, vigilarAnchoAlCargar,
+import { aDondeVa, acabado, asentar, bajarAlFinal, compararCopia, inicioDeLaHoja, medir, medirChat, mensajeDeTituloLargo, pestanas, piezasCortadas, ponerEn, recorrer, renglonesDeTema, ritmo, transicionTerminada, vigilarAnchoAlCargar,
   vigilarTransicion, yaBajo, type Caja } from "./en_pagina";
 import { sembrar, servirPanel, type Panel } from "./servidor";
 
@@ -34,12 +34,14 @@ const BARRA: Caja = { x: 22, y: ALTO - 22 - 60, ancho: 346, alto: 60 };
 const CHICA = 0.84;
 
 const PESTANAS: Array<[ruta: string, nombre: string]> = [["/", "Inicio"], ["/chat", "Chat"], ["/memoria", "Memoria"], ["/mejoras", "Mejoras"], ["/ajustes", "Ajustes"]];
-const OTRAS = ["/agentes", "/matriz", "/versiones", "/sistemas", "/historial", "/temas", "/diferencias", "/incidentes", "/control", "/avisos", "/chat/hilo?id=1", "/memoria/leccion?id=1", "/elemento?tipo=modulo&nombre=mod_comun_00"];
+const OTRAS = ["/agentes", "/matriz", "/versiones", "/sistemas", "/historial", "/ramas", "/temas", "/diferencias", "/incidentes", "/control", "/avisos", "/chat/hilo?id=1", "/memoria/leccion?id=1", "/elemento?tipo=modulo&nombre=mod_comun_00"];
 const TODAS = [...PESTANAS.map(([ruta]) => ruta), ...OTRAS];
 /** En el chat nada pasa por debajo de la barra: no lleva copia, no baja la hoja y la barra no se achica. */
 const CON_CHARLA = ["/chat"];
+/** Sin la copia detrás de la barra: el chat, y Avisos porque lleva un guion (correría dos veces). Ahí queda el vidrio. */
+const SIN_COPIA = [...CON_CHARLA, "/avisos"];
 /** Pantallas largas con los datos sembrados: aquí sí hay qué bajar. */
-const LARGAS = ["/", "/memoria", "/mejoras", "/ajustes", "/agentes", "/matriz", "/versiones", "/temas", "/chat/hilo?id=1"];
+const LARGAS = ["/", "/memoria", "/mejoras", "/ajustes", "/agentes", "/matriz", "/versiones", "/ramas", "/temas", "/chat/hilo?id=1"];
 // Las que caben enteras: no hay nada que bajar, y la copia es más baja que la pantalla.
 const CORTAS = ["/sistemas", "/propuestas"];
 
@@ -146,14 +148,14 @@ describe.each(CAMINOS)("la barra del celular (camino de %s)", (camino) => {
       expect(m.marcaALaVista, `${donde}: en el celular no va el nombre arriba`).toBe(false);
       expect(m.animacionesSinFin, `${donde}: hay una animación sin fin`).toBe(0);
       expect([...new Set(m.nombresDeTransicion)].sort(), `${donde}: nombres de transición repetidos`).toEqual([...m.nombresDeTransicion].sort());
-      if (camino === "iphone" && !CON_CHARLA.includes(ruta)) {
+      if (camino === "iphone" && !SIN_COPIA.includes(ruta)) {
         // El agua es una capa aparte con la copia de la página: mismo sitio y mismo tamaño que la barra.
         // Margen: en reposo `--e` vale 0 o .001 (src/estilos.ts, .ritmo-c), y la barra y el agua no siempre caen en el mismo.
         // Son 346 × .16 × .001 = 0,055 puntos, que nadie ve; con 0,05 la prueba dependía de la suerte.
         cajaCerca(m.agua, m.barra!, `el agua en ${donde}`, 0.06);
         expect(m.fondoDeLaBarra, `${donde}: con la copia, la barra no desenfoca el fondo`).toBe("none");
       } else if (camino === "iphone") {
-        expect(m.hayCopia, `${donde}: el chat no lleva copia`).toBe(false);
+        expect(m.hayCopia, `${donde}: aquí no va la copia`).toBe(false);
         expect(m.fondoDeLaBarra, donde).toContain("blur(");
       } else {
         // A quien no es un iPhone no se le manda la copia (sexta vuelta), y Chromium dobla el fondo con el lente.
@@ -360,6 +362,11 @@ describe.each(CAMINOS)("la barra del celular (camino de %s)", (camino) => {
     expect(durante.lista.map((x) => [fina(x.caja), fina(x.icono), x.marcada, x.color])).toEqual(antes.lista.map((x) => [fina(x.caja), fina(x.icono), x.marcada, x.color]));
     expect(durante.capsulas.map(fina)).toEqual(antes.capsulas.map(fina));
     expect(durante.lista.filter((x) => x.toque !== "rgba(0, 0, 0, 0)").map((x) => x.nombre)).toEqual(["Memoria"]);
+    // La sombra del toque nunca se monta sobre la cápsula de la marcada, ni siquiera en la pestaña de al lado.
+    const [capsula] = antes.capsulas;
+    const alLado = antes.lista[1].cajaDelToque;
+    expect(alLado.ancho).toBeGreaterThanOrEqual(44);
+    expect(alLado.x, "la sombra del toque se monta sobre la cápsula de al lado").toBeGreaterThan(capsula.x + capsula.ancho);
     // La pestaña marcada ya tiene su cápsula: no se enciende otra encima.
     await barra.getByRole("link", { name: pestana("Inicio") }).hover();
     await expect.poll(async () => (await pagina.evaluate(pestanas)).lista[2].toque, { timeout: 5000 }).toBe("rgba(0, 0, 0, 0)");
@@ -434,6 +441,23 @@ describe.each(CAMINOS)("la barra del celular (camino de %s)", (camino) => {
     }
   });
 
+  it("al responder en el chat, dónde cae la respuesta cabe en un renglón y «Quitar» se toca con el dedo", async () => {
+    const pagina = await abrir({ camino });
+    await ir(pagina, "/chat");
+    const largo = await pagina.evaluate(mensajeDeTituloLargo);
+    await ir(pagina, `/chat?traer=mensaje:${largo}`);
+    const m = await pagina.evaluate(aDondeVa);
+    expect(m.cortado, "el título de la prueba tiene que ser más largo que el renglón").toBe(true);
+    expect(m.alto).toBeLessThanOrEqual(46);
+    expect(m.quitar.alto).toBeGreaterThanOrEqual(44);
+    expect(m.quitar.ancho).toBeGreaterThanOrEqual(44);
+    expect(m.quitar.derecha).toBeLessThanOrEqual(ANCHO);
+    expect(m.ancho).toBeLessThanOrEqual(ANCHO);
+    // Quitar deja la caja de siempre.
+    await pagina.locator(".a-donde > :last-child").click();
+    await pagina.waitForSelector(".a-donde", { state: "detached" });
+  });
+
   it("con el teclado abierto en el chat, la barra se quita y el alto es para escribir", async () => {
     const pagina = await abrir({ camino, alto: 400 });
     await ir(pagina, "/chat");
@@ -446,7 +470,7 @@ describe.each(CAMINOS)("la barra del celular (camino de %s)", (camino) => {
 describe.runIf(CAMINOS.includes("iphone"))("el agua del iPhone: la copia de la página dentro de la píldora", () => {
   it("calza con la página en todas las pantallas, a varias alturas, con la barra entera y achicada", async () => {
     const pagina = await abrir({ camino: "iphone" });
-    for (const ruta of [...LARGAS, "/historial", "/diferencias", "/control", "/avisos", ...CORTAS]) {
+    for (const ruta of [...LARGAS, "/historial", "/diferencias", "/control", ...CORTAS]) {
       await ir(pagina, ruta);
       let comparadas = 0;
       // Arriba, a media página (la barra se va achicando), al final, y de vuelta hacia arriba (la barra va creciendo).
@@ -464,6 +488,7 @@ describe.runIf(CAMINOS.includes("iphone"))("el agua del iPhone: la copia de la p
         expect(c!.peor, `${donde}: la copia no calza en ${c!.donde}`).toBeLessThanOrEqual(c!.enMarcha ? 2.5 : 1);
         // Las tres trampas de Safari: el filtro va sobre la capa del agua, a medio tamaño, y adentro no hay capas.
         expect(c!.conCapa, `${donde}: hay capas propias dentro de la copia`).toBe(0);
+        expect(c!.sueltos, `${donde}: algo se mueve o va suelto dentro de la copia`).toEqual([]);
         expect(c!.filtro, donde).toContain("#lente-tercio");
         expect(c!.hayLente, `${donde}: falta el filtro #lente-tercio en la página`).toBe(true);
         expect(c!.inerte, `${donde}: la copia tiene que ser solo dibujo`).toBe(true);
@@ -471,6 +496,13 @@ describe.runIf(CAMINOS.includes("iphone"))("el agua del iPhone: la copia de la p
       }
       if (!CORTAS.includes(ruta)) expect(comparadas, `${ruta}: nada pasó por detrás de la barra, la prueba no midió nada`).toBeGreaterThan(5);
     }
+  });
+
+  it("en Inicio el equipo entero se ve sin deslizar y ningún aro sale cortado", async () => {
+    const pagina = await abrir({ camino: "iphone" });
+    await ir(pagina, "/");
+    expect(await pagina.locator("body>main .presentes .avatar.cerca").count(), "nadie está «Aquí ahora»: la prueba no mide el aro").toBeGreaterThan(0);
+    expect(await pagina.evaluate(piezasCortadas, "body>main .presentes .avatar")).toEqual([]);
   });
 
   it("si alguien abre o cierra un desplegable, se quita el agua y queda el vidrio", async () => {
@@ -488,34 +520,134 @@ describe.runIf(CAMINOS.includes("iphone"))("el agua del iPhone: la copia de la p
   });
 });
 
+describe("el lente, mirado en los puntos de la pantalla", () => {
+  /** Cuánto cambia cada renglón de la barra entre dos capturas, en el tramo donde no hay iconos. */
+  const cambioPorRenglon = async (pagina: Page, con: Buffer, sin: Buffer): Promise<number[]> =>
+    pagina.evaluate(async (dos: string[]) => {
+      const g = globalThis as any;
+      const puntos = [];
+      for (const b64 of dos) {
+        const mapa = await g.createImageBitmap(new g.Blob([g.Uint8Array.from(g.atob(b64), (c: string) => c.charCodeAt(0))], { type: "image/png" }));
+        const lienzo = new g.OffscreenCanvas(mapa.width, mapa.height).getContext("2d");
+        lienzo.drawImage(mapa, 0, 0);
+        puntos.push(lienzo.getImageData(0, 0, mapa.width, mapa.height));
+      }
+      const [a, b] = puntos;
+      return Array.from({ length: a.height }, (_, y) => {
+        let suma = 0;
+        for (let i = y * a.width * 4; i < (y + 1) * a.width * 4; i += 4) suma += Math.abs(a.data[i + 1] - b.data[i + 1]);
+        return suma / a.width;
+      });
+    }, [con.toString("base64"), sin.toString("base64")]);
+
+  it.skipIf(MOTOR !== "chromium").each([[390, 844], [1440, 800]])("a %i de ancho dobla las orillas y deja quieto el centro", async (ancho, alto) => {
+    const pagina = await abrir({ ancho, alto, menosMovimiento: true });
+    await ir(pagina, "/memoria");
+    // Renglones de luz detrás de la barra: si el lente trabaja, en las orillas caen en otro sitio.
+    await pagina.evaluate(() => {
+      const d = (globalThis as any).document;
+      const rayas = d.createElement("div");
+      rayas.style.cssText = "position:fixed;inset:0;z-index:1;pointer-events:none;background:repeating-linear-gradient(#fff 0 4px,#000 4px 9px)";
+      d.body.append(rayas);
+      for (const e of d.querySelectorAll("nav>*")) e.style.visibility = "hidden";
+      for (const e of d.querySelectorAll("nav>* *")) e.style.visibility = "hidden";
+    });
+    const { barra } = await pagina.evaluate(medir);
+    const clip = { x: Math.round(barra!.x + barra!.ancho * 0.4), y: Math.round(barra!.y), width: 40, height: 60 };
+    const con = await pagina.screenshot({ clip });
+    await pagina.evaluate(() => {
+      const d = (globalThis as any).document;
+      for (const m of d.querySelectorAll("#lente feDisplacementMap")) m.setAttribute("scale", "0");
+    });
+    const sin = await pagina.screenshot({ clip });
+    const cambio = await cambioPorRenglon(pagina, con, sin);
+    const media = (de: number, a: number): number => cambio.slice(de, a).reduce((x, y) => x + y, 0) / (a - de);
+    expect(media(1, 12), `arriba no se dobla: ${cambio.map(Math.round)}`).toBeGreaterThan(20);
+    expect(media(48, 59), `abajo no se dobla: ${cambio.map(Math.round)}`).toBeGreaterThan(20);
+    expect(media(27, 33), `el centro se mueve: ${cambio.map(Math.round)}`).toBeLessThan(3);
+  });
+});
+
 describe("en pantalla ancha", () => {
-  it("la barra va arriba, dentro de la cabecera, con los nombres a la vista y sin achicarse", async () => {
+  const TODAS = ["Inicio", "Chat", "Memoria", "Agentes", "Mejoras", "Comparar", "Versiones"];
+
+  it("es la misma barra del celular: alto, vidrio, naranja y una sola cápsula; va arriba y con las siete pestañas", async () => {
+    const chica = await abrir();
+    await ir(chica, "/memoria");
+    const elCelular = await chica.evaluate(acabado);
+    for (const [ancho, conNombres] of [[1440, true], [1280, true], [1024, false], [768, false]] as const) {
+      const pagina = await abrir({ ancho, alto: 800 });
+      const lugares: number[][] = [];
+      // /agentes y /versiones no son pestañas en el celular; aquí sí, y la cápsula va en ellas y no en su madre.
+      for (const [ruta, nombre] of [["/memoria", "Memoria"], ["/agentes", "Agentes"], ["/versiones", "Versiones"]] as const) {
+        await ir(pagina, ruta);
+        const donde = `${ruta} a ${ancho}`;
+        const m = await pagina.evaluate(medir);
+        expect(await pagina.evaluate(acabado), `${donde}: el acabado no es el del celular`).toEqual(elCelular);
+        expect(m.barra!.y, donde).toBeLessThan(40);
+        cerca(m.barra!.alto, BARRA.alto, 0.05, `${donde}: el alto`);
+        if (ancho > 1100) expect(m.barra!.ancho, `${donde}: mide lo que piden sus pestañas, no toda la pantalla`).toBeLessThan(ancho * 0.88);
+        cerca(m.barra!.x + m.barra!.ancho / 2, ancho / 2, 8, `${donde}: centrada`);
+        expect(m.barra!.x, donde).toBeGreaterThanOrEqual(10);
+        expect(m.sobraDeAncho, donde).toBeLessThanOrEqual(0);
+        expect(m.hayCopia, donde).toBe(false);
+        lugares.push([m.barra!.x, m.barra!.ancho]);
+        const p = await pagina.evaluate(pestanas);
+        expect(p.lista.map((x) => x.nombre), donde).toEqual(TODAS);
+        expect(p.lista.filter((x) => x.color === p.naranja).map((x) => x.nombre), `${donde}: la naranja`).toEqual([nombre]);
+        expect(p.capsulas, `${donde}: una sola cápsula`).toHaveLength(1);
+        const caja = p.lista.find((x) => x.nombre === nombre)!.caja;
+        cajaCerca(p.capsulas[0], { x: caja.x - 5, y: caja.y + 6, ancho: caja.ancho + 10, alto: caja.alto - 12 }, `la cápsula en ${donde}`, 0.3);
+        for (const x of p.lista) {
+          if (conNombres) expect(x.nombreALaVista.ancho, `${donde}: «${x.nombre}» no se lee`).toBeGreaterThan(20);
+          else expect(x.nombreALaVista.ancho, `${donde}: «${x.nombre}» se ve`).toBeLessThanOrEqual(1);
+          expect(Math.min(x.caja.ancho, x.caja.alto), `${donde}: «${x.nombre}» es muy chica`).toBeGreaterThanOrEqual(44);
+        }
+      }
+      for (const lugar of lugares) for (const k of [0, 1]) cerca(lugar[k], lugares[0][k], 0.6, `la barra a ${ancho} se mueve al cambiar de página`);
+    }
+  });
+
+  it("con la transparencia de Windows apagada, el agua sigue; solo se quita si la persona lo pide", async () => {
+    const pagina = await abrir({ ancho: 1280, alto: 800 });
+    if (MOTOR === "chromium") {
+      const cdp = await pagina.context().newCDPSession(pagina);
+      await cdp.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-transparency", value: "reduce" }] });
+    }
+    await ir(pagina, "/memoria");
+    const como = () =>
+      pagina.evaluate(() => {
+        const g = globalThis as any;
+        const barra = g.document.querySelector("nav");
+        return { ajuste: g.matchMedia("(prefers-reduced-transparency:reduce)").matches as boolean, fondo: g.getComputedStyle(barra).backgroundColor as string, capa: g.getComputedStyle(barra, "::before").display as string };
+      });
+    if (MOTOR === "chromium") expect(await como()).toEqual({ ajuste: true, fondo: "rgba(0, 0, 0, 0)", capa: "block" });
+    await pagina.evaluate(() => (globalThis as any).document.documentElement.setAttribute("data-barra", "lisa"));
+    const lisa = await como();
+    expect(lisa.capa).toBe("none");
+    expect(lisa.fondo).toBe("rgb(32, 33, 35)");
+  });
+
+  it("al bajar se achica como en el celular, y al subir vuelve", async () => {
     const pagina = await abrir({ ancho: 1280, alto: 800 });
     await ir(pagina, "/memoria");
-    const m = await pagina.evaluate(medir);
-    expect(m.posicion).not.toBe("fixed");
-    expect(m.transform).toBe("none");
-    expect(m.barra!.y).toBeLessThan(40);
-    expect(m.barra!.y + m.barra!.alto).toBeLessThan(110);
-    expect(m.marcaALaVista).toBe(true);
-    expect(m.hayCopia).toBe(false);
-    expect(m.sobraDeAncho).toBeLessThanOrEqual(0);
-    expect(m.documentoBaja, "en pantalla ancha baja el documento, como siempre").toBeGreaterThan(300);
-    const p = await pagina.evaluate(pestanas);
-    expect(p.lista.map((x) => x.nombre)).toEqual(["Inicio", "Chat", "Memoria", "Agentes", "Mejoras", "Matriz", "Versiones", "Ajustes"]);
-    expect(p.lista.filter((x) => x.marcada).map((x) => x.nombre)).toEqual(["Memoria"]);
-    expect(p.capsulas).toHaveLength(0);
-    for (const x of p.lista) {
-      expect(x.nombreALaVista.ancho, `«${x.nombre}» no se lee`).toBeGreaterThan(20);
-      expect(x.caja.y + x.caja.alto, `«${x.nombre}» se salió de la fila`).toBeLessThan(110);
+    const ancho = (await pagina.evaluate(medir)).barra!.ancho;
+    const llegaA = (meta: number) =>
+      pagina.waitForFunction((x) => Math.abs((globalThis as any).document.querySelector("nav").getBoundingClientRect().width - x) < 0.5, meta, { timeout: 8000 });
+    await pagina.mouse.move(640, 500);
+    for (let i = 0; i < 6; i++) await pagina.mouse.wheel(0, 90);
+    await llegaA(ancho * CHICA);
+    for (let i = 0; i < 3; i++) await pagina.mouse.wheel(0, -90);
+    await llegaA(ancho);
+  });
+
+  it("en el chat acostado o en tableta, la caja de escribir queda entera a la vista", async () => {
+    for (const [ancho, alto] of [[1280, 800], [768, 1024], [844, 390]] as const) {
+      const pagina = await abrir({ ancho, alto });
+      await ir(pagina, "/chat");
+      const abajo = await pagina.evaluate(() => (globalThis as any).document.querySelector("main textarea").getBoundingClientRect().bottom as number);
+      expect(abajo, `${ancho}×${alto}`).toBeLessThanOrEqual(alto);
     }
-    // Al bajar, la barra no cambia de tamaño.
-    const ancho = m.barra!.ancho;
-    await pagina.mouse.wheel(0, 600);
-    await pagina.waitForFunction(yaBajo, { quien: "documento" as const, minimo: 300 });
-    const abajo = await pagina.evaluate(medir);
-    expect(abajo.barra!.ancho).toBe(ancho);
-    expect(abajo.transform).toBe("none");
   });
 });
 
@@ -530,5 +662,60 @@ describe("la hoja de estilos", () => {
     expect(panel.pedidos.filter((p) => p.startsWith("GET /estilos.css")).length - antes, "la hoja se pidió más de una vez en cuatro páginas").toBe(1);
     // Sin la huella (o con una vieja) no se guarda para siempre: tras un despliegue nadie se queda con el diseño viejo.
     for (const vieja of ["/estilos.css", "/estilos.css?v=vieja"]) expect((await fetch(`${panel.url}${vieja}`)).headers.get("Cache-Control")).toBe("public, max-age=300");
+  });
+});
+
+/** Un sonido de verdad y muy corto: silencio en WAV (el navegador lo reconoce por dentro, no por el nombre). */
+function silencio(segundos: number): Buffer {
+  const n = Math.round(8000 * segundos), b = Buffer.alloc(44 + n, 128);
+  b.write("RIFF", 0); b.writeUInt32LE(36 + n, 4); b.write("WAVEfmt ", 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22);
+  b.writeUInt32LE(8000, 24); b.writeUInt32LE(8000, 28); b.writeUInt16LE(1, 32); b.writeUInt16LE(8, 34); b.write("data", 36); b.writeUInt32LE(n, 40);
+  return b;
+}
+
+describe.skipIf(MOTOR === "webkit")("escuchar y copiar en el chat", () => {
+  it("al terminar uno sigue el de abajo, hasta que se pausa; y copiar se lleva el texto", async () => {
+    const page = await abrir();
+    const pedidos: string[] = [];
+    let cupo = true, cortos: (string | null)[] = [];
+    await page.route("**/chat/voz*", async (ruta) => {
+      const u = new URL(ruta.request().url());
+      pedidos.push(`${u.searchParams.get("m")}/${u.searchParams.get("p")}`);
+      await (cupo ? ruta.fulfill({ status: 200, contentType: "audio/mpeg", body: silencio(cortos.includes(u.searchParams.get("m")) ? 0.4 : 30) }) : ruta.fulfill({ status: 503, contentType: "text/plain; charset=utf-8", body: "Por hoy se acabó." }));
+    });
+    await page.goto(`${panel.url}/chat`);
+    const oir = page.locator("body > main button.oir");
+    const total = await oir.count();
+    expect(total).toBeGreaterThan(6);
+    const ids = await oir.evaluateAll((todos) => todos.map((b) => b.getAttribute("value")));
+    // Al abrir se preparan los tres últimos: al tocar uno suena sin pedir nada.
+    await expect.poll(() => [...pedidos].sort()).toEqual(ids.slice(-3).map((id) => `${id}/0`).sort());
+    await oir.last().click();
+    await expect.poll(() => oir.last().getAttribute("data-estado")).toBe("suena");
+    expect(pedidos).toHaveLength(3);
+    await oir.last().click();
+    const uno = total - 5;
+    cortos = ids.slice(uno, uno + 2);
+    await oir.nth(uno).click();
+    // Dos cortos pasan solos; el tercero dura y se puede pausar.
+    await expect.poll(() => oir.nth(uno + 2).getAttribute("data-estado"), { timeout: 8000 }).toBe("suena");
+    // Cada uno se pidió una sola vez: ni el que se adelantó ni el preparado se hacen dos veces.
+    expect(pedidos.slice(3, 5)).toEqual(expect.arrayContaining([`${ids[uno]}/0`]));
+    expect(new Set(pedidos).size).toBe(pedidos.length);
+    expect(await page.locator("li.sonando").count()).toBe(1);
+    await oir.nth(uno + 2).click();
+    await expect.poll(() => oir.nth(uno + 2).getAttribute("data-estado")).toBe("pausa");
+    await page.waitForTimeout(400);
+    expect(await oir.nth(uno + 3).getAttribute("data-estado")).toBe("quieto");
+    // Si no sale, el porqué queda debajo de ese mensaje.
+    cupo = false;
+    await oir.nth(uno - 1).click();
+    await expect.poll(() => page.locator(".nota-voz").textContent()).toBe("Por hoy se acabó.");
+    // Copiar.
+    await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+    const copiar = page.locator("body > main button.copiar").last();
+    await copiar.click();
+    await expect.poll(() => copiar.getAttribute("data-estado")).toBe("listo");
+    expect(await page.evaluate("navigator.clipboard.readText()")).toBe((await page.locator("body > main .burbuja .cuerpo").last().textContent())!.trim());
   });
 });

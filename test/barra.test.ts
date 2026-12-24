@@ -15,7 +15,7 @@ const regla = (selector: string, empieza = ""): string => {
 it("en el celular baja la hoja, no el documento: así el iPhone no deja la barra a media pantalla", () => {
   expect(ESTILOS).toContain("html:has(nav):not(:has(.charla)),html:has(nav):not(:has(.charla)) body{height:100%;min-height:var(--alto);overflow:hidden}");
   const hoja = regla("body:has(nav)>main:not(:has(.charla))");
-  for (const pieza of ["height:var(--alto)", "overflow-y:auto", "overscroll-behavior-y:contain", "scroll-timeline:--pagina block"]) expect(hoja).toContain(pieza);
+  for (const pieza of ["height:var(--alto)", "overflow-y:auto", "overscroll-behavior-y:none", "scroll-timeline:--pagina block"]) expect(hoja).toContain(pieza);
   expect(ESTILOS).toContain("html:has(nav):not(:has(.charla)) body{timeline-scope:--pagina}");
   // Nada sigue al documento: quedaría quieto, porque el documento ya no baja.
   expect(ESTILOS).not.toContain("scroll(root");
@@ -98,7 +98,6 @@ it("al cambiar de pestaña solo viaja la cápsula, y el toque se nota al instant
   const pagina = marco("Prueba", "/memoria", "<p>hola</p>");
   expect(pagina.match(/<i class="pastilla"><\/i>/g)).toHaveLength(1);
   expect(pagina).toContain('<a href="/memoria" aria-current="page"><i class="pastilla"></i><svg');
-  expect(ESTILOS).toContain("\n.reflejo,.pastilla{display:none}");
   // Duodécima vuelta: NADA más entra en la transición. Con la página (root) y la barra dentro, la página nueva tardaba más
   // del doble en dibujarse y la barra, que en ese rato es una foto, se tragaba los toques.
   expect(ESTILOS).toContain("\n:root{view-transition-name:none}");
@@ -120,7 +119,7 @@ it("una pantalla que no es pestaña del celular marca a su pestaña madre, y la 
     // En pantalla ancha sigue marcada la suya: ahí sí está a la vista.
     const enLaBarraAncha = ["/agentes", "/matriz", "/versiones"].includes(ruta);
     expect(pagina.match(/aria-current="page"/g) ?? [], ruta).toHaveLength(enLaBarraAncha ? 1 : 0);
-    if (enLaBarraAncha) expect(pagina, ruta).toContain(`<a href="${ruta}" aria-current="page"><svg`);
+    if (enLaBarraAncha) expect(pagina, ruta).toContain(`<a href="${ruta}" aria-current="page"><i class="pastilla ancha"></i><svg`);
     expect(["/", "/chat", "/memoria", "/mejoras", "/ajustes"]).toContain(madre);
   }
   // Con los enlaces vueltos botones (pantallas donde se escribe) la marca de la madre se conserva.
@@ -145,8 +144,9 @@ it("la barra tiene sus cinco pestañas, una sola marcada, y va en todas las pant
     const barra = pagina.slice(pagina.indexOf("<nav"), pagina.indexOf("</nav>"));
     expect(barra.match(/aria-current="page"/g), ruta).toHaveLength(1);
     expect(barra).toMatch(new RegExp(`<a href="${ruta}" aria-current="page">.*?<span>${nombre}</span>`));
-    // En celular se ven cinco; las demás llevan «solo-ancho».
-    expect(barra.match(/<li>/g)).toHaveLength(5);
+    // En celular se ven cinco; las demás llevan «solo-ancho». Ajustes va solo ahí: en pantalla ancha se entra por la foto.
+    expect(barra.match(/<li(?: class="solo-celular")?>/g)).toHaveLength(5);
+    expect(barra).toContain('<li class="solo-celular"><a href="/ajustes"');
   }
   expect(marco("Entrar", "", "<p>hola</p>", false)).not.toContain("<nav");
 });

@@ -58,7 +58,7 @@ export class Decisiones {
     const a = g.principal(nombre.trim());
     const b = g.principal(otro.trim());
     if (!g.sistemas.has(a)) throw new Rechazo(`Ningún sistema tiene «${nombre.slice(0, 80)}».`);
-    if (!g.sistemas.has(b)) throw new Rechazo(`Ningún sistema tiene «${otro.slice(0, 80)}». Escríbelo tal como sale en la Matriz.`);
+    if (!g.sistemas.has(b)) throw new Rechazo(`Ningún sistema tiene «${otro.slice(0, 80)}». Escríbelo tal como sale en Comparar.`);
     if (a === b) throw new Rechazo("Ya cuentan como la misma.");
     const los_dos = [...g.sistemas.get(a)!].filter((s) => g.sistemas.get(b)!.has(s));
     if (los_dos.length) throw new Rechazo("Hay un sistema que tiene las dos a la vez, así que son cosas distintas.");

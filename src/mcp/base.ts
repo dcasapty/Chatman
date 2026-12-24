@@ -10,6 +10,7 @@ import type { Propuestas } from "../propuestas";
 import type { Mejoras } from "../mejoras";
 import type { Repos } from "../repos";
 import type { Historial } from "../historial";
+import type { Ramas } from "../ramas";
 import { esDeEquipo, Rechazo, type Agente, type Chat, type Hilo, type Mensaje, type Quien } from "../chat";
 import type { Almacen } from "../almacen";
 import { claveDe, codigoDe, referencias, type FilaDeMencion, type Reconocido, type Traido } from "../menciones";
@@ -53,6 +54,7 @@ export interface DepsMcp {
   propuestas: Propuestas;
   repos: Repos;
   historial: Historial;
+  ramas: Ramas;
   /** Para pedir a GitHub la explicación de un cambio en el momento. */
   traer: typeof fetch;
   llaveGithub?: string;

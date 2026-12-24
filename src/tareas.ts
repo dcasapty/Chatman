@@ -1,17 +1,30 @@
 /** Lo que corre solo: la revisión de cada hora (limpieza, salud, avisos) y la lista de sistemas al día. */
 import { horaEnPunto } from "./base_rapida";
 import type { Almacen } from "./almacen";
-import { candidatos } from "./avisos";
+import { avisoDeMensajes, candidatos, JUNTAR_MENSAJES_MS } from "./avisos";
+import { porTodos } from "./push";
 import { armarVersiones } from "./versiones";
 import { leerSalud, sinRespuesta } from "./salud";
 import { CON_LLAVE, SIN_LLAVE, type Topes } from "./historial";
 import { ErrorDeGithub, lector, traerRepo } from "./repos";
+import { RAMAS_POR_LECTURA } from "./ramas";
 import { PLAZO_SALUD_MS, type Deps } from "./http";
 
 /** Lee el registro de sistemas una vez y deja en `sistemas` los activos. */
 export async function alDia(deps: Deps): Promise<Deps> {
   await deps.registro.cargar(deps.ahora());
   return { ...deps, sistemas: deps.registro.activos };
+}
+
+/** Los mensajes de más de este rato ya no son novedad: no se avisan. */
+const MENSAJE_NUEVO_MS = 2 * 3600000;
+
+/** Un aviso por todo lo escrito desde el anterior, y no antes de unos minutos. Lo que ya sale como urgente o mención no se repite. */
+async function mensajesNuevos(deps: Deps, yaAvisados: ReadonlySet<number>, ahora: Date): Promise<ReturnType<typeof avisoDeMensajes>> {
+  const { hasta, cuando } = await deps.avisos.ultimoDeMensajes();
+  if (cuando && ahora.getTime() - Date.parse(cuando) < JUNTAR_MENSAJES_MS) return null;
+  const desde = ahora.getTime() - MENSAJE_NUEVO_MS;
+  return avisoDeMensajes((await deps.chat.recientes(hasta)).filter((m) => Date.parse(m.cuando) >= desde && !yaAvisados.has(m.hilo)));
 }
 
 /**
@@ -33,8 +46,11 @@ export async function revisarAvisos(deps: Deps, origen: string, rapido = false):
   const [propuestas, asistencia] = await Promise.all([deps.propuestas.enEspera(ahora), rapido ? Promise.resolve([]) : deps.turnos.asistencia(agentes, ahora)]);
   const ausentes = asistencia.filter((a) => a.falta).map((a) => ({ id: a.agente.id, nombre: a.agente.nombre, dias: a.falta }));
   const lista = candidatos({ sistemas: deps.sistemas, hilos, salud, versiones, conexiones, agentes: rapido ? agentes.map((a) => ({ ...a, vence: "" })) : agentes, respaldos, menciones, propuestas, ausentes, ahora });
+  const delChat = await mensajesNuevos(deps, new Set([...hilos.filter((h) => h.gravedad === "urgente").map((h) => h.id), ...menciones.map((m) => m.hilo)]), ahora);
+  if (delChat) lista.push(delChat);
   const nuevos = await deps.avisos.anotar(lista, ahora);
-  const envio = await deps.avisos.mandar(deps.avisador, origen || deps.origenPublico || "", ahora);
+  const publico = origen || deps.origenPublico || "";
+  const envio = await deps.avisos.mandar(porTodos(deps.avisador, await deps.push.avisador(deps.traer, publico, ahora)), publico, ahora);
   return { nuevos, enviados: envio.enviados, fallidos: envio.fallidos };
 }
 
@@ -56,7 +72,20 @@ export async function tareasDeCadaHora(base: Deps): Promise<void> {
     console.error("chatman: los avisos fallaron", error instanceof Error ? error.message : error);
   }
   // Lo más largo, de último: si se queda sin tiempo, todo lo demás ya quedó hecho y la próxima hora sigue desde donde iba.
+  await revisarRamas(deps);
   await cargarHistorial(deps);
+}
+
+/** Las ramas de cada repositorio. Uno que falle no frena a los demás ni borra lo que ya se sabía. */
+export async function revisarRamas(deps: Deps): Promise<void> {
+  for (const s of deps.registro.activos.filter((x) => x.repo)) {
+    try {
+      await deps.ramas.leer(s.id, s.repo, lector(s.repo, deps.traer, deps.llaveGithub), deps.llaveGithub ? RAMAS_POR_LECTURA.con : RAMAS_POR_LECTURA.sin, deps.ahora());
+    } catch (error) {
+      if (error instanceof ErrorDeGithub) await deps.repos.fallo(s.id, s.repo, error.message);
+      else console.error("chatman: las ramas fallaron", s.id, error instanceof Error ? error.message : error);
+    }
+  }
 }
 
 /** Un sistema tras otro, no a la vez: GitHub frena a quien pide demasiado en un minuto. */

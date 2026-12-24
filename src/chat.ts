@@ -53,6 +53,8 @@ export interface Agente {
   foto_tipo: string;
   /** Cada cuánto se le espera: «» (no se le espera), «diario» o «semanal». */
   ritmo: string;
+  /** Con qué voz se leen sus mensajes («» = la que le toque; src/voz.ts). */
+  voz: string;
 }
 
 /** Quien hace algo en el chat: un agente, o una persona desde el panel (oficio «dueno»: dueños y supervisores). */
@@ -133,6 +135,16 @@ export function esDeEquipo(h: Pick<Hilo, "para" | "autor_sistema">): boolean {
 }
 const SQL_DE_EQUIPO = "(para <> 'todos' AND (autor_sistema = para OR autor_sistema = ''))";
 
+/** A dónde va la respuesta a un mensaje. `suelto`: es del chat de la sala, no de un tema. */
+export interface Destino {
+  hilo: number;
+  titulo: string;
+  /** «todos» o el equipo de un sistema. */
+  sala: string;
+  suelto: boolean;
+  cerrado: boolean;
+}
+
 /** Un mensaje dentro del chat continuo: trae de qué tema es. */
 export interface MensajeEnChat extends Mensaje {
   titulo: string;
@@ -206,7 +218,7 @@ function aAgente(fila: Record<string, unknown>, entradas?: ReadonlyMap<number, s
   return {
     id: Number(fila.id), nombre: String(fila.nombre), sistema: String(fila.sistema), oficio: fila.oficio as Oficio,
     pista: String(fila.llave_pista), creado: String(fila.creado), vence: String(fila.vence), activo: Number(fila.activo) === 1,
-    ultimo_uso: entradas?.get(Number(fila.id)) ?? String(fila.ultimo_uso), foto: String(fila.foto ?? ""), foto_tipo: String(fila.foto_tipo ?? ""), ritmo: String(fila.ritmo ?? ""),
+    ultimo_uso: entradas?.get(Number(fila.id)) ?? String(fila.ultimo_uso), foto: String(fila.foto ?? ""), foto_tipo: String(fila.foto_tipo ?? ""), ritmo: String(fila.ritmo ?? ""), voz: String(fila.voz ?? ""),
   };
 }
 
@@ -259,6 +271,12 @@ export class Chat {
    * la vez (o en ninguna). Si no, sus mensajes quedarían sin dueño y podría «comprobar» su propio arreglo con otro nombre.
    * El sistema no se cambia: lo que confirmó para uno no vale para otro.
    */
+  /** La voz con que se leen sus mensajes. Quien llama ya comprobó que existe. */
+  async ponerVoz(id: number, voz: string): Promise<void> {
+    if ((await this.agente(id))?.voz === voz) return;
+    await this.db.prepare("UPDATE agentes SET voz = ? WHERE id = ?").bind(voz, id).run();
+  }
+
   async editarAgente(id: number, datos: { nombre: string; oficio: string }, quien: string, ahora: Date): Promise<Agente> {
     const antes = await this.agente(id);
     if (!antes) throw new Rechazo("Ese agente no existe.");
@@ -426,6 +444,15 @@ export class Chat {
 
   // ---------------------------------------------------------------- Leer
 
+  /** Lo último que escribieron los agentes después de un mensaje dado. Lo de la persona dueña no cuenta: es a quien se le avisa. */
+  async recientes(despuesDe: number, limite = 40): Promise<Array<{ id: number; hilo: number; titulo: string; autor: string; cuando: string }>> {
+    const { results } = await this.db
+      .prepare("SELECT m.id, m.hilo, h.titulo, m.autor, m.cuando FROM mensajes m JOIN hilos h ON h.id = m.hilo WHERE m.id > ? AND m.clase = 'mensaje' AND m.autor_oficio <> 'dueno' ORDER BY m.id DESC LIMIT ?")
+      .bind(despuesDe, limite)
+      .all<{ id: number; hilo: number; titulo: string; autor: string; cuando: string }>();
+    return results;
+  }
+
   async hilos(f: FiltrosDeHilos = {}): Promise<Hilo[]> {
     const donde: string[] = [];
     const valores: Array<string | number> = [];
@@ -512,6 +539,21 @@ export class Chat {
   }
 
   /**
+   * Dónde cae la respuesta a un mensaje: en su tema, o en el chat de su sala si no tenía tema o ya se cerró. Es la misma
+   * cuenta para `decir` y para la caja de escribir: lo que se anuncia es lo que pasa.
+   */
+  async destinoDe(mensaje: number): Promise<Destino | null> {
+    const h = await this.db
+      .prepare(
+        `SELECT h.id, h.titulo, h.estado, h.para, h.autor_sistema, EXISTS (SELECT 1 FROM charlas c WHERE c.hilo = h.id) AS suelto
+         FROM mensajes m JOIN hilos h ON h.id = m.hilo WHERE m.id = ? AND m.clase = 'mensaje'`,
+      )
+      .bind(mensaje)
+      .first<Pick<Hilo, "id" | "titulo" | "estado" | "para" | "autor_sistema"> & { suelto: number }>();
+    return h && { hilo: h.id, titulo: h.titulo, sala: this.salaDe(h), suelto: h.suelto === 1, cerrado: h.estado === "comprobado" || h.estado === "descartado" };
+  }
+
+  /**
    * Decir algo en el chat de una sala, sin abrir un tema. Si contesta a un mensaje, va al tema de ese mensaje (y lo
    * cita); si ese tema ya se cerró, va al chat de su sala, que es donde se sigue hablando.
    */
@@ -522,11 +564,11 @@ export class Chat {
     let texto = typeof d.texto === "string" ? d.texto.trim() : "";
     const extra = { commit: d.commit, commitSistema: d.commitSistema, conAdjuntos: d.conAdjuntos };
     if (d.respondeA !== undefined) {
-      const citado = await this.db.prepare("SELECT h.* FROM mensajes m JOIN hilos h ON h.id = m.hilo WHERE m.id = ? AND m.clase = 'mensaje'").bind(d.respondeA).first<Hilo>();
+      const citado = await this.destinoDe(d.respondeA);
       if (!citado) throw new Rechazo(`No existe el mensaje #${d.respondeA}. Mira los números en leer_conversacion.`);
       if (!new RegExp(`#mensaje ?${d.respondeA}(?!\\d)`, "i").test(texto)) texto = texto ? `${texto}\n#mensaje${d.respondeA}` : texto;
-      if (citado.estado !== "comprobado" && citado.estado !== "descartado") return { hilo: citado.id, ...(await this.responder(quien, citado.id, texto, ahora, extra)) };
-      sala = this.salaDe(citado);
+      if (!citado.cerrado) return { hilo: citado.hilo, ...(await this.responder(quien, citado.hilo, texto, ahora, extra)) };
+      sala = citado.sala;
     }
     const vivo = await this.db.prepare("SELECT h.id FROM charlas c JOIN hilos h ON h.id = c.hilo WHERE c.sala = ? AND h.estado IN ('abierto', 'tomado', 'resuelto')").bind(sala).first<{ id: number }>();
     if (vivo) return { hilo: vivo.id, ...(await this.responder(quien, vivo.id, texto, ahora, extra)) };
@@ -537,6 +579,26 @@ export class Chat {
     // Otro lo abrió en este mismo momento: lo dicho va dentro.
     if (r.duplicado) return { hilo: r.hilo.id, ...(await this.responder(quien, r.hilo.id, texto, ahora, extra)) };
     return { hilo: r.hilo.id, mensaje: r.hilo.ultimo_mensaje, quitados: r.quitados, menciones: r.menciones! };
+  }
+
+  /**
+   * Cuántos mensajes escribió cada agente por día de Panamá, desde ese día. Se agrupa por hora y el día se saca aquí: con una
+   * función de fechas dentro, la base rápida no recordaría la consulta.
+   */
+  async escritosPorDia(desde: string): Promise<Array<{ autor: string; dia: string; n: number }>> {
+    const { results } = await this.db
+      .prepare("SELECT autor, substr(cuando, 1, 13) AS hora, COUNT(*) AS n FROM mensajes WHERE clase = 'mensaje' AND autor_oficio <> 'dueno' AND cuando >= ? GROUP BY autor, hora ORDER BY hora DESC LIMIT 5000")
+      .bind(`${desde}T05:00:00Z`)
+      .all<{ autor: string; hora: string; n: number }>();
+    const porDia = new Map<string, { autor: string; dia: string; n: number }>();
+    for (const r of results) {
+      const dia = diaDePanama(new Date(`${r.hora}:00:00Z`));
+      const clave = JSON.stringify([r.autor, dia]);
+      const fila = porDia.get(clave) ?? { autor: r.autor, dia, n: 0 };
+      fila.n += r.n;
+      porDia.set(clave, fila);
+    }
+    return [...porDia.values()];
   }
 
   /** Quiénes ya dejaron su cierre del día de hoy (hora de Panamá). */

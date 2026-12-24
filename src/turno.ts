@@ -43,6 +43,8 @@ export interface VisitasLeidas {
   hoy: string;
   ultimas: ReadonlyArray<{ agente_id: number; dia: string; ultima: string }>;
   deHoy: ReadonlyArray<{ agente_id: number; veces: number }>;
+  /** Los días de esta semana en que vino cada uno, hoy incluido. */
+  semana: ReadonlyArray<{ agente_id: number; dia: string; veces: number }>;
 }
 
 /** Junta los agentes con sus visitas. No toca la base: así Inicio lee las dos cosas a la vez. */
@@ -87,14 +89,15 @@ export class Turnos {
     await this.db.prepare("INSERT INTO eventos_agente (agente, que, cuando) VALUES (?, ?, ?)").bind(antes.nombre, `${quien.slice(0, 60)} cambió cada cuánto se le espera: «${NOMBRE_DE_RITMO[ritmo as Ritmo]}».`, ahora.toISOString()).run();
   }
 
-  /** Lo que hay anotado: la última visita de cada agente y las de hoy. Las dos lecturas van a la vez. */
+  /** Lo que hay anotado: la última visita de cada agente y las de los últimos siete días. Las dos lecturas van a la vez. */
   async leer(ahora: Date): Promise<VisitasLeidas> {
     const hoy = diaDePanama(ahora);
-    const [ultimas, deHoy] = await Promise.all([
+    const desde = diaDePanama(new Date(ahora.getTime() - 6 * 86400000));
+    const [ultimas, semana] = await Promise.all([
       this.db.prepare("SELECT agente_id, MAX(dia) AS dia, MAX(ultima) AS ultima FROM visitas GROUP BY agente_id LIMIT 500").all<{ agente_id: number; dia: string; ultima: string }>(),
-      this.db.prepare("SELECT agente_id, veces FROM visitas WHERE dia = ? LIMIT 500").bind(hoy).all<{ agente_id: number; veces: number }>(),
+      this.db.prepare("SELECT agente_id, dia, veces FROM visitas WHERE dia >= ? ORDER BY dia DESC LIMIT 2000").bind(desde).all<{ agente_id: number; dia: string; veces: number }>(),
     ]);
-    return { hoy, ultimas: ultimas.results, deHoy: deHoy.results };
+    return { hoy, ultimas: ultimas.results, semana: semana.results, deHoy: semana.results.filter((v) => v.dia === hoy) };
   }
 
   /** Quién vino hoy, quién no, y quién falta según su ritmo. Solo los agentes activos. */

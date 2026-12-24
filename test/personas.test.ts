@@ -439,6 +439,37 @@ describe("la persona dueña pasa de la clave a Google", () => {
     expect(await d.usuarios.nombreDeClave()).toBe("Dueño");
   });
 
+  it("si no lo deja entrar, dice con qué cuenta entró y por qué", async () => {
+    const d = depsDePrueba({ google: GOOGLE, duenoCorreo: CORREO });
+    expect(await (await entrarConGoogle(d, "otra-cuenta@negocio.example")).text()).toContain("Entraste a Google como otra-cuenta@negocio.example.");
+    // La cuenta principal ya nació con otro correo: se lo dice solo a quien tiene el correo declarado hoy.
+    expect((await entrarConGoogle(d, CORREO)).status).toBe(200);
+    const despues = { ...d, duenoCorreo: "nuevo@negocio.example" };
+    const suya = await entrarConGoogle(despues, "nuevo@negocio.example");
+    expect(suya.status).toBe(403);
+    expect(await suya.text()).toContain("ya se creó con otro correo");
+    expect(await (await entrarConGoogle(despues, "extrano@otro.example")).text()).not.toContain("cuenta principal");
+  });
+
+  it("aunque ya haya invitado a otra persona como dueño, entra ella con su perfil, y la otra se queda igual", async () => {
+    const d = depsDePrueba({ google: GOOGLE, duenoCorreo: CORREO });
+    await enviar(d, await conClave(d), "/ajustes/perfil", { nombre: "Caro Ejemplo", tema: "auto" }, [["yo.png", PNG]]);
+    await d.usuarios.invitar({ correo: "socia@negocio.example", nombre: "Socia", rol: "dueno" }, AHORA);
+    expect((await entrarConGoogle(d, CORREO)).status).toBe(200);
+    const u = (await d.usuarios.porCorreo(CORREO))!;
+    expect(u).toMatchObject({ nombre: "Caro Ejemplo", rol: "dueno", activo: true });
+    expect((await d.usuarios.caras()).map((c) => c.id)).toEqual([u.id]);
+    expect(await d.usuarios.porCorreo("socia@negocio.example")).toMatchObject({ nombre: "Socia", rol: "dueno", activo: true });
+  });
+
+  it("si a la persona declarada se le quitó el acceso, no vuelve a entrar por ser la declarada", async () => {
+    const d = depsDePrueba({ google: GOOGLE, duenoCorreo: CORREO });
+    await entrarConGoogle(d, CORREO);
+    await d.usuarios.invitar({ correo: "socia@negocio.example", nombre: "Socia", rol: "dueno" }, AHORA);
+    await d.usuarios.cambiar((await d.usuarios.porCorreo(CORREO))!.id, { activo: false });
+    expect((await entrarConGoogle(d, CORREO)).status).toBe(403);
+  });
+
   it("otro correo no se lleva el perfil", async () => {
     const d = depsDePrueba({ google: GOOGLE, duenoCorreo: CORREO });
     await enviar(d, await conClave(d), "/ajustes/perfil", { nombre: "Caro Ejemplo", tema: "auto" }, [["yo.png", PNG]]);

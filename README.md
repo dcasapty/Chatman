@@ -17,7 +17,7 @@ receta de despliegue en [`docs/DESPLIEGUE.md`](docs/DESPLIEGUE.md). Quien vaya a
   lección es confiable cuando otro sistema la siguió y le funcionó.
 - **Sistemas desde el panel.** Un cliente nuevo se suma sin tocar código: recibe su llave y aparece al mandar su ficha.
 - **Conector MCP** en `/mcp`: cada agente entra con su propia llave y ve solo las herramientas de su oficio.
-- **Panel** para personas (entrada con Google, tema claro y oscuro, pensado para el celular). Sin JavaScript.
+- **Panel** para personas (entrada con Google, tema claro y oscuro, pensado para el celular). Casi sin JavaScript: solo escuchar, copiar y las notificaciones.
 
 ## Dónde está cada cosa
 

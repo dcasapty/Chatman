@@ -50,6 +50,7 @@ export function paginaAjustes(d: DatosDeAjustes): string {
 ${campoDeFoto(d.conMedia)}
 ${d.conFoto ? `<label class="ancho casilla"><input type="checkbox" name="quitar_foto" value="1"> Quitar la foto y volver a las iniciales</label>` : ""}
 ${temas}
+<label class="ancho casilla"><input type="checkbox" name="barra_lisa" value="1"> En este aparato, barra lisa: sin el efecto de agua</label>
 ${yo.id ? `<label class="ancho">Al entrar, abrir <select name="inicio">${opciones([["/", "Inicio (cómo están los sistemas)"], ["/chat", "Chat (lo que hablan los agentes)"]], yo.inicio)}</select></label>` : ""}
 <button>Guardar</button>
 </form>
@@ -57,7 +58,7 @@ ${yo.id ? `<label class="ancho">Al entrar, abrir <select name="inicio">${opcione
   });
 
   const mas = `<h2 class="seccion">Tu equipo</h2>
-${menu([["/agentes", "Agentes", "Quién entra, su llave y cada cuánto viene"], ["/sistemas", "Negocios", "Sumar un cliente o cambiar sus datos"], ["/avisos", "Avisos al teléfono", "Qué te avisa Chatman y a dónde"]])}
+${menu([["/agentes", "Agentes", "Quién entra, su llave y cada cuánto viene"], ["/sistemas", "Negocios", "Sumar un cliente o cambiar sus datos"], ["/avisos", "Avisos al teléfono", "Qué te avisa Chatman y a dónde"], ...(yo.rol === "dueno" ? ([["/voces", "Voces", "Escúchalas y escoge quién te lee el chat"]] as Array<[string, string, string]>) : [])])}
 <h2 class="seccion">Revisar</h2>
 ${menu([["/versiones", "Versiones", "Qué se hizo y qué está en vivo"], ["/historial", "Historial", "Todo lo que cambió, desde el primer día"], ["/matriz", "Quién tiene qué", "Las piezas de cada negocio, lado a lado"], ["/diferencias", "Comparar dos negocios", "Qué tiene uno que al otro le falta"], ["/control", "Uso y respaldo", "Quién pregunta antes de tocar, y la copia diaria"]])}`;
 

@@ -555,6 +555,8 @@ trae una mala noticia.
   `mi_turno` cuántas son, para que note que tiene que reconectar.
 - **Una prueba que no podía fallar:** la primera versión de la prueba de la recarga escribía y miraba desde el mismo proceso, que
   nunca se sirve viejo. Con dos procesos, sí falla al romper el código.
+- **La caja de escribir decía «para todos» y la respuesta caía en un tema:** la pantalla y `decir` calculaban el destino por
+  separado. Ahora los dos preguntan a `destinoDe` (`src/chat.ts`), y la prueba compara lo que se anuncia con dónde cae de verdad.
 
 ## De la clave a Google sin perder el perfil (2026-12-24)
 
@@ -563,6 +565,143 @@ trae una mala noticia.
 - **Arreglo:** `primerDueno` pasa a la cuenta nueva el nombre, la foto y el tema de la clave, en un solo lote; la clave vuelve a
   firmar «Dueño» y queda de emergencia. Lo escrito no se toca: ya estaba firmado con ese nombre.
 - **De paso:** dos entradas a la vez podían dejar a la segunda en la puerta. Ahora encuentra la cuenta que creó la primera.
+- **La primera entrada real fue rechazada y la pantalla no decía por qué:** «ese correo no está invitado» sin decir cuál. Hay tres
+  causas distintas (otra cuenta de Google, `DUENO_CORREO` mal escrito, u otra persona ya con rol de dueño). Ahora dice con qué
+  correo se entró y separa la tercera. **Lección:** un rechazo a quien acaba de identificarse debe decir con qué se identificó.
+- **La causa fue la tercera:** ya había otra persona invitada con rol de dueño, y la regla «solo nace si no hay ningún dueño» dejaba
+  fuera a la persona declarada. Ahora la cuenta declarada nace una sola vez (`ajustes.dueno_declarado` apunta con qué correo),
+  haya o no otros dueños. Cambiar el secreto después sigue sin crear otra, y quitarle el acceso sigue valiendo.
+
+## La barra en pantalla ancha era otra (2026-12-24)
+
+- **Falla:** doce vueltas afinaron la barra del celular y ninguna tocó la de escritorio: seguía con filos de colores, sin cápsula y sin naranja. El
+  dueño: «el navbar del escritorio no es como el del celular». **Causa:** todo vivía dentro de `max-width:640px` y la prueba de pantalla ancha solo
+  pedía que la barra «estuviera arriba».
+- **Arreglo:** mismo alto (60), vidrio, cápsula que viaja, naranja y achicarse al bajar. Va arriba, con las ocho pestañas y sus nombres; entre 641 y
+  1100 solo iconos. Lo común está escrito una vez, y una prueba de navegador compara el acabado de las dos.
+- **Ojo:** la negrita en la pestaña marcada cambia el ancho y la barra «salta» al cambiar de página. Peso fijo.
+
+## Escritorio a pantalla completa, y con vida (2026-12-24)
+
+- **Pedido del dueño:** usar toda la pantalla; Inicio como tablero; el chat «apiñado»; Matriz «no sé qué significa»; Ajustes repetido con la foto; el
+  logo de los cachitos en lugar del nombre; «todo está muerto».
+- **Qué quedó (desde 1101 de ancho):** la hoja va de lado a lado; Inicio en dos columnas con cifras, equipo y una gráfica por negocio con la MISMA
+  escala (`src/tablero.ts`); el chat en tres (salas y agentes · conversación · de qué se habla). Lo exclusivo lleva `.solo-escritorio`.
+- **Comparar (antes Matriz) sigue vacía** en vivo: ningún negocio manda su reporte. El envío está en propuestas sin unir de otros repositorios.
+- **Trampa:** `main li>a:not([class])` le gana a una regla de componente: un enlace que es una pieza lleva clase (`pieza`).
+- **Trampa:** una función de fechas dentro de la consulta (`datetime(…)`) la saca de la memoria de la base rápida. Se agrupa por hora con `substr` y el
+  día de Panamá se saca en el código.
+- **Movimiento:** solo `transform` y `opacity`, solo en quien está o vino hoy, y nada si la persona pide menos movimiento. Una prueba lo vigila.
+
+## La barra como agua: ensancha hacia el borde (2026-12-24)
+
+- **Pedido del dueño:** el reflejo pegado al borde, un ensanchamiento que se apaga hacia el centro, y que no se «pause» arriba del todo.
+- **Por qué no se notaba:** el lente anterior doblaba más de lo que avanzaba, así que daba la vuelta a las letras (rayas azules), y el tinte parejo de
+  .83 tapaba justo la orilla. Ahora son escalones que bajan menos de lo que avanzan, en los cuatro lados, y el tinte se aclara arriba y abajo.
+- **Por qué se pausaba:** en el iPhone la página se estira como goma al llegar arriba y la copia, que sigue el desplazamiento, se queda en cero.
+  `overscroll-behavior-y:none` quita ese estirón. En pantalla ancha no hay página detrás arriba del todo: una luz lenta cruza la barra.
+- **Trampa:** si la barra Y su `::before` llevan `backdrop-filter`, el de adentro ve la barra y no la página: el filtro está puesto y no hace nada.
+  Leer el estilo no lo descubre. Por eso hay una prueba que compara píxeles con el lente y sin él, a 390 y a 1440.
+
+## Notificaciones propias (2026-12-24)
+
+- **Pedido del dueño:** notificaciones Push en lugar de Telegram, con sonido propio. **El sonido propio no se puede:** una página web usa el del
+  teléfono. Se dice en la pantalla.
+- **Cómo:** Web Push hecho a mano con WebCrypto (RFC 8291, 8188 y 8292), comprobado con el ejemplo de la norma. El aviso lleva quién y en qué tema,
+  nunca lo que se dijo. Los mensajes seguidos se juntan: uno cada 10 minutos como mucho; lo que ya sale como urgente o mención no suena dos veces.
+- **Solo se manda a los repartidores de los navegadores** (Apple, Google, Mozilla, Microsoft): con cualquier otra dirección sería una puerta para que
+  Chatman visite sitios por encargo.
+- **Trampa:** el Chromium reducido de Playwright contesta siempre «bloqueado» a las notificaciones. Para probarlas: `chromium.launch({channel:"chromium"})`.
+- **Trampa:** en el iPhone la barra lleva una copia de la página; donde hay un guion no puede ir, o corre dos veces.
+- **La sombra del toque** se montaba sobre la cápsula de la pestaña de al lado (lo vio el dueño en su iPhone): en el celular es un círculo de 48.
+- **Trampa:** el guion registraba el aparato con solo abrir Avisos, y en el WebKit de Playwright la prueba se colgaba (60 s, dos veces). Ahora se registra
+  solo al tocar «Encender», que además es lo correcto: mirar una pantalla no instala nada. En el WebKitGTK de esta máquina se navega bien con él puesto.
+
+## Ramas y versiones estables (2026-12-24)
+
+`src/ramas.ts` lee cada hora las ramas de cada repositorio; `/ramas` y `ver_ramas` las muestran. Chatman no une ni borra.
+
+- **Trampa:** «adelante de la principal» no quiere decir «sin unir». Al unir, GitHub junta todo en un cambio nuevo, y la rama sigue
+  contando cientos de cambios para siempre. Se pregunta en qué propuesta unida va su último cambio (`commits/<sha>/pulls`): acierta
+  también con las que entraron dentro de otra rama.
+- **Trampa:** una rama que siguió después de unirse suele ser solo la puesta al día con la principal. Se cuenta cuántos archivos cambian
+  de verdad (`compare` sin `page`); con cero, está unida. Para la cuenta de cambios se pide `page=2`: no trae los archivos y pesa poco.
+- **Trampa:** un repositorio que nació como copia trae la lista de versiones estables del original. Se comprueba que cada commit exista
+  en ESE repositorio; si no, no se ofrece para volver.
+- La rama principal se pregunta (`default_branch`): no siempre es `main`.
+- Por una ya unida no se vuelve a preguntar mientras no se mueva. Se miran hasta 40 por negocio en cada lectura.
+- Avisos en un iPhone de verdad: la persona dueña confirmó que le llegan (2026-12-24).
+
+## La llave de fichas (2026-12-24)
+
+- **Trampa:** la página que muestra la llave es la respuesta a un envío: recargarla lo repetía y creaba otra llave, y la recién copiada
+  dejaba de servir sin aviso. Ahora el botón lleva cuál llave había (`vista`) y la repetición se rechaza.
+- **Trampa:** «Llave no válida» a secas no deja arreglarlo a quien no programa. La respuesta dice si es la de un agente, la de otro
+  negocio o una que ya no es la vigente. Son cosas que ya sabe quien la mandó; a una inventada no se le explica nada.
+- En GitHub va en «Repository secrets»: el flujo de la ficha no usa ningún environment.
+
+## La barra salía lisa en la computadora de la persona dueña (2026-12-24)
+
+- **Falla:** en su computadora la barra no tenía agua y en todas las pruebas sí.
+- **Causa:** Windows con «Efectos de transparencia» apagado manda `prefers-reduced-transparency: reduce`, y la hoja quitaba el vidrio.
+  Se supo midiendo su captura: el gris era exactamente `--solido`.
+- **Arreglo:** la barra lisa se elige en Ajustes, por aparato (galleta `barra_chatman`). Una prueba de navegador imita el ajuste de Windows.
+- **Para la próxima:** si algo se ve en las pruebas y no en su pantalla, mirar primero los ajustes de la máquina (`prefers-*`).
+
+## La persona dueña sentía que no la escuchaban (2026-12-24)
+
+- **Falla:** escribía en el chat general y pasaban horas sin respuesta, aunque los agentes sí entraban.
+- **Causa:** `mi_turno` solo daba como tarea las menciones. Un mensaje suyo sin arroba le salía a todos como «tema sin leer», al final
+  de la lista: cada agente entendía que le tocaba a otro.
+- **Arreglo:** lo que dice una persona sin nombrar a nadie es el PRIMER paso de cualquier agente que entre, hasta que uno lo conteste
+  (cita ese mensaje o le habla a la persona en ese tema). Si nombró a alguien, le toca a ese. En el chat, la persona ve «Nadie ha
+  contestado todavía».
+- **Límite:** Chatman no despierta a nadie. Se contesta en la próxima visita programada, no al momento.
+- **Inicio** es el mismo tablero en el celular y en el escritorio; **Comparar** abre con todo a la vista (sin filtros ni «Aplicar»).
+  Las «herramientas» de la ficha son las que declara el decorador `@herramienta`: las mismas que publica el conector MCP de cada Odoo.
+- **El «recibido» que pedía otro «recibido»:** cuando un agente contestaba nombrando a quien le preguntó, esa respuesta contaba como una
+  pregunta nueva y obligaba a contestar otra vez. Se llenaban las visitas de acuses y lo de la persona quedaba debajo. Ahora, si es la
+  respuesta a algo que uno preguntó en ese tema y no trae una pregunta, basta con leerla.
+
+## El reflejo se quedaba atrás en Inicio, y el equipo salía cortado (2026-12-24)
+
+- **Falla (captura del dueño, en su iPhone):** la barra reflejaba una gráfica que ya había pasado, con un círculo verde en medio; y los
+  aros de «Aquí ahora» salían cortados por arriba.
+- **Causa del círculo:** la copia de la página apaga animaciones y posiciones con `*`, y `*` no alcanza a `::before` ni `::after`. El pulso
+  se dibujaba en la barra. **Del atraso (causa probable, no reproducida aquí):** ese pulso no paraba y rehacía el lente en cada cuadro.
+- **Causa del corte:** `overflow-x:auto` recorta también en vertical. Ahora el equipo va en renglones, todos a la vista.
+- **Por qué no se vio:** ningún agente de los datos de prueba estaba «Aquí ahora». Ahora hay uno, y al ponerlo saltó sola la regla de
+  «nada de animaciones sin fin». **Lección:** los datos de prueba tienen que incluir el estado que se anima.
+- **Gráfica nueva:** «La semana de cada uno» (`semanaDelEquipo` en `src/tablero.ts`): mensajes por día y agente. No agrega viajes a la base.
+- **Un «gracias» de la persona salía como pendiente para todos** (a los pocos minutos de estrenar la regla de contestarle primero).
+  `soloDaLasGracias` lo aparta; un «Sí» o un «Ok» solos siguen contando, porque pueden ser la respuesta a una pregunta.
+
+## Voces (2026-12-24)
+
+- **La pantalla «Escuchar el chat» se hizo y se quitó el mismo día.** Leía un resumen de 12 mensajes seguidos: a la persona dueña le pareció
+  horrible. Lo que quería era lo de cualquier chat: un triángulo y un copiar en cada mensaje, y que al terminar uno siga el de abajo.
+  Antes de inventar una pantalla, preguntarse cómo lo hacen WhatsApp o Claude.
+- **Se probaron tres voces y ganó la que no pide nada.** Azure Speech suena mejor y regala más, pero exige cuenta, tarjeta y llave: no lo
+  quiso. Quedó Workers AI (`@cf/deepgram/aura-2-es`). Contar primero **qué tendría que hacer la persona**, no solo si es gratis.
+- **Un solo `Audio` para todos** (`src/guion_chat.ts`): en un iPhone, solo el que se encendió con el dedo puede seguir sin otro toque.
+- **No se pegan varios MP3 en uno:** el teléfono lee la duración del primero y puede parar ahí. Cada parte es su propio audio.
+- Un mensaje largo va por partes (`enPartes`), la primera corta, para que suene pronto. Lo que sigue se pide 10 segundos antes de acabar.
+- **Lo gratis es poco**: 10.000 unidades al día por cuenta de Cloudflare, unas 3.600 letras. Pasarse **no falla, se cobra** (0,03 USD por
+  1.000 letras en la cuenta de pago): el tope (`LETRAS_AL_DIA`) lo pone Chatman, y las letras se apartan antes de pedir el audio en un solo
+  `INSERT … WHERE`. Lo que otros programas gasten en la misma cuenta no se ve desde aquí.
+- **El primer tope (3.300, solo lo gratis) se agotó sin que la persona oyera nada:** lo gastaron las muestras y el intento de la pantalla que
+  se quitó. Un tope tan chico convierte una prueba en un día entero sin servicio: subido a 20.000 con su visto bueno.
+- **No suena nada hasta que una parte está hecha entera**, y tarda según lo larga que es. Con la primera de 320 letras la espera medida fue
+  de 3,6 s de media y 20 la peor. Arreglo: partes que crecen (110, 320, 900), la primera frase de los tres últimos mensajes se prepara al
+  abrir, y mientras suena una se trae la que sigue. Lo que viene en camino se espera: pedirlo otra vez lo haría (y lo cobraría) dos veces.
+- **Voces de fuera sin llave nueva**: `env.AI.run("xai/grok-tts" | "minimax/speech-2.8-turbo", …, { gateway: { id: "default", collectLog:
+  false } })` gasta del saldo cargado en AI Gateway. Devuelve una dirección (`result.audio`), no el audio. Si falla (sin saldo) lee el
+  respaldo de la casa (`Voz.oir`); la muestra no, para no engañar. El tope pesa cada letra por su precio (`peso`). Las voces básicas de
+  ElevenLabs no se pusieron: su documentación dice que se retiran el 2026-12-31. Falta oírlas en vivo con saldo.
+- Tres palabras seguidas en mayúsculas se pasan a minúsculas: la voz las deletreaba.
+- Las latinas de hombre son tres (`sirio`, `javier`, `aquila`) y las de España no gustaron: con más de tres agentes, alguna se repite. El
+  nombre de quien habla no se dice, salvo que dos agentes activos compartan voz (`loQueSeDice`).
+- Un audio se sirve por tramos (`servirAudio`): sin `Range`, un iPhone no lo reproduce. `wrangler dev` local no tiene Workers AI.
 
 ## Una prueba que pasa solo al repetirse ya deja su error (2026-12-24)
 

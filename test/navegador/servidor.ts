@@ -38,7 +38,9 @@ export async function sembrar(deps: Deps): Promise<void> {
     const respuesta = await atender(enviarFicha(deps, sistema, ficha(sistema, modulosDe(sistema), herramientasDe(sistema))), deps);
     if (respuesta.status !== 200) throw new Error(`la ficha de ${sistema} no entró (${respuesta.status}): ${await respuesta.text()}`);
   }
-  await deps.chat.crearAgente({ nombre: ANA.nombre, sistema: "alfa", oficio: "programa" }, AHORA);
+  // Una está «Aquí ahora»: su cara respira y su aro late, que es lo que se colaba en la copia de la barra.
+  const ana = await deps.chat.crearAgente({ nombre: ANA.nombre, sistema: "alfa", oficio: "programa" }, AHORA);
+  await deps.chat.anotarUso(ana.agente, AHORA);
   await deps.chat.crearAgente({ nombre: BETO.nombre, sistema: "beta", oficio: "programa" }, AHORA);
   await deps.chat.crearAgente({ nombre: "Ope de Beta", sistema: "beta", oficio: "opera" }, AHORA);
   // Cada agente es una fila de 56 px: con tres, la pantalla cabía entera y la prueba de la barra no medía nada.
@@ -62,6 +64,19 @@ export async function sembrar(deps: Deps): Promise<void> {
       despues(i),
     );
   }
+  // Las ramas de un repositorio de mentira: con ellas la pantalla de Ramas es larga como en la vida real.
+  await deps.registro.cargar(AHORA);
+  const alfa = deps.registro.activos.find((x) => x.id === "alfa")!;
+  await deps.registro.editar("alfa", { nombre: alfa.nombre, salud_url: alfa.salud_url, repo: "cuenta/alfa" }, "Dueño", AHORA);
+  const sha = (n: number): string => n.toString(16).padStart(40, "e");
+  await deps.ramas.leer("alfa", "cuenta/alfa", async (ruta) => {
+    const n = parseInt(/e(\w{1,2})(?:[/?&]|$)/.exec(ruta.replace(/e{4,}/g, "e"))?.[1] ?? "0", 16);
+    if (!ruta) return { dato: { default_branch: "main" }, sigue: false };
+    if (ruta.startsWith("branches")) return { dato: Array.from({ length: 24 }, (_, i) => ({ name: i ? `tarea/numero-${i}` : "main", commit: { sha: sha(i + 1) } })), sigue: false };
+    if (ruta.startsWith("commits?")) return { dato: [{ sha: sha(n), parents: [], commit: { message: `Un arreglo que todavía no entra (${n})`, committer: { date: despues(-n * 900).toISOString() } } }], sigue: false };
+    if (ruta.startsWith("compare/")) return { dato: { ahead_by: 2, files: [{ filename: "src/a.ts" }] }, sigue: false };
+    return { dato: [], sigue: false };
+  }, 40, AHORA);
   // Lo que espera por la persona dueña: es lo primero de Inicio, y con esto la pantalla es larga como en la vida real.
   for (let i = 0; i < 3; i++) {
     await deps.propuestas.proponer(
