@@ -689,5 +689,6 @@ trae una mala noticia.
 - Sin JavaScript: varias frases van en un solo MP3, pegadas una tras otra. Un audio se sirve por tramos (`servirAudio`): sin `Range`, un
   iPhone no lo reproduce.
 - Los agentes hablan con voz de hombre salvo que se escoja otra. Las latinas de hombre son tres (`sirio`, `javier`,
-  `aquila`); con dos de España (`nestor`, `alvaro`) alcanza para que ninguna se repita. Cada mensaje empieza con el nombre de quien habla.
+  `aquila`); con dos de España (`nestor`, `alvaro`) alcanza para que ninguna se repita. El nombre de quien habla no se
+  dice, salvo que dos agentes activos compartan voz (`loQueSeDice`).
 - `wrangler dev` local no tiene Workers AI: las capturas se hacen con la voz sin conectar o con datos de mentira.

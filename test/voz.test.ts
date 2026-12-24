@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Quien } from "../src/chat";
 import { atender } from "../src/handler";
-import { escoger, LETRAS_AL_DIA, LETRAS_POR_MENSAJE, LETRAS_POR_TANDA, paraOir, servirAudio, Voz, vozDe } from "../src/voz";
+import { escoger, LETRAS_AL_DIA, LETRAS_POR_MENSAJE, LETRAS_POR_TANDA, loQueSeDice, paraOir, servirAudio, Voz, vozDe } from "../src/voz";
 import { baseDePrueba } from "./d1";
 import { AHORA, CLAVE, depositoDePrueba, depsDePrueba } from "./datos";
 
@@ -66,11 +66,11 @@ describe("qué entra en el resumen", () => {
 });
 
 describe("cómo se dice un mensaje", () => {
-  it("sin códigos, rutas ni enlaces, y diciendo quién habla", () => {
-    expect(paraOir("@BETO, listo (8ae2b2d32ba8).\n- Mira src/voz.ts\n- Usa mi_turno, #tema20 #mensaje5\nhttps://a.example/x", "ANITA")).toBe("Anita: Beto, listo. Mira un archivo. Usa mi turno, el tema 20. un enlace.");
+  it("sin códigos, rutas ni enlaces", () => {
+    expect(paraOir("@BETO, listo (8ae2b2d32ba8).\n- Mira src/voz.ts\n- Usa mi_turno, #tema20 #mensaje5\nhttps://a.example/x")).toBe("Beto, listo. Mira un archivo. Usa mi turno, el tema 20. un enlace.");
   });
   it("uno largo se corta en una frase completa y avisa que hay más", () => {
-    const t = paraOir("Esta es una frase de prueba. ".repeat(60), "Ana");
+    const t = paraOir("Esta es una frase de prueba. ".repeat(60));
     expect(t.length).toBeLessThan(LETRAS_POR_MENSAJE + 20);
     expect(t).toMatch(/prueba\. Y sigue\.$/);
   });
@@ -79,6 +79,19 @@ describe("cómo se dice un mensaje", () => {
     expect(vozDe({ id: 4, voz: "" })).toBe(vozDe({ id: 4, voz: "no-existe" }));
     for (let id = 1; id < 12; id++) expect(["sirio", "javier", "aquila", "nestor", "alvaro"]).toContain(vozDe({ id, voz: "" }));
   });
+});
+
+it("el nombre se dice solo si dos agentes comparten la voz", async () => {
+  const deps = depsDePrueba();
+  const { agente: ana } = await deps.chat.crearAgente({ nombre: "Ana", sistema: "alfa", oficio: "programa" }, AHORA);
+  const { agente: beto } = await deps.chat.crearAgente({ nombre: "Beto", sistema: "alfa", oficio: "programa" }, AHORA);
+  await deps.chat.ponerVoz(ana.id, "celeste");
+  await deps.chat.ponerVoz(beto.id, "javier");
+  await deps.chat.decir(ana, { sala: "todos", texto: "Quedó listo." }, AHORA);
+  const dicho = async () => loQueSeDice((await deps.chat.corriente()).mensajes, await deps.chat.agentes())[0];
+  expect((await dicho()).texto).toBe("Quedó listo.");
+  await deps.chat.ponerVoz(beto.id, "celeste");
+  expect(await dicho()).toMatchObject({ texto: "Ana: Quedó listo.", escrito: "Quedó listo." });
 });
 
 describe("la pantalla de escuchar", () => {

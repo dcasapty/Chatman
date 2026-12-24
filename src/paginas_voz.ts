@@ -22,7 +22,7 @@ ${d.disponible ? `<p class="entrada">Toca ▶ para oírlas. Para cambiar la de u
 
 export interface DatosDeEscuchar {
   disponible: boolean;
-  dichos: ReadonlyArray<Dicho & { id: number; autor: string }>;
+  dichos: ReadonlyArray<Dicho & { id: number; autor: string; escrito: string }>;
   agentes: readonly Agente[];
   /** Cuáles van dirigidos a quien escucha. */
   paraTi: ReadonlySet<number>;
@@ -44,6 +44,6 @@ export function paginaEscuchar(d: DatosDeEscuchar): string {
 <form method="post" action="/escuchar/oido"><input type="hidden" name="hasta" value="${d.hasta}"><button${d.cabe ? "" : ' class="suave"'}>Ya los oí</button></form>
 ${d.quedan ? `<p class="tenue">Hay ${d.hayMas ? `más de ${d.quedan} mensajes que no caben` : d.quedan === 1 ? "otro mensaje que no cabe" : `otros ${d.quedan} mensajes que no caben`} en este resumen: ${d.quedan === 1 && !d.hayMas ? "está" : "están"} en el <a href="/chat">chat</a>.</p>` : ""}
 <h2>Lo que vas a oír</h2>
-<ol class="se-oye">${d.dichos.map((x) => `<li>${avatar(x.autor, de.get(x.autor), "")}<div><strong>${h(x.autor)}</strong><small>${d.paraTi.has(x.id) ? "Para ti · " : ""}${h(VOCES[x.voz].nombre)}</small><p>${h(x.texto.slice(x.texto.indexOf(": ") + 2))}</p></div></li>`).join("")}</ol>`;
+<ol class="se-oye">${d.dichos.map((x) => `<li>${avatar(x.autor, de.get(x.autor), "")}<div><strong>${h(x.autor)}</strong><small>${d.paraTi.has(x.id) ? "Para ti · " : ""}${h(VOCES[x.voz].nombre)}</small><p>${h(x.escrito)}</p></div></li>`).join("")}</ol>`;
   return marco("Escuchar", "/chat", `<p class="volver"><a href="/chat">← Chat</a></p><h1>Escuchar el chat</h1>\n${cuerpo}`);
 }

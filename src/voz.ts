@@ -44,7 +44,7 @@ export const fraseDeMuestra = (v: NombreDeVoz): string => `Hola, soy ${VOCES[v].
 const hablado = (nombre: string): string => nombre.replace(/D´CASA/gi, "De Casa").replace(/C´BRIAN/gi, "Claude Brian").replace(/\p{Lu}{4,}/gu, (p) => p[0] + p.slice(1).toLowerCase());
 
 /** Un mensaje como se dice, no como se escribe: sin códigos, enlaces ni rutas. Uno largo se corta en una frase y lo dice. */
-export function paraOir(texto: string, autor: string): string {
+export function paraOir(texto: string): string {
   const limpio = hablado(texto)
     .replace(/https?:\/\/\S+/g, "un enlace")
     .replace(/#(?:mensaje|captura|leccion) ?\d+/gi, "")
@@ -58,10 +58,10 @@ export function paraOir(texto: string, autor: string): string {
     .replace(/\s+([.,;:])/g, "$1")
     .replace(/\s{2,}/g, " ")
     .trim();
-  if (limpio.length <= LETRAS_POR_MENSAJE) return `${hablado(autor)}: ${limpio}`;
+  if (limpio.length <= LETRAS_POR_MENSAJE) return limpio;
   const trozo = limpio.slice(0, LETRAS_POR_MENSAJE);
   const fin = Math.max(trozo.lastIndexOf(". "), trozo.lastIndexOf("? "), trozo.lastIndexOf("! "));
-  return `${hablado(autor)}: ${fin > LETRAS_POR_MENSAJE / 3 ? trozo.slice(0, fin + 1) : `${trozo.slice(0, trozo.lastIndexOf(" "))}…`} Y sigue.`;
+  return `${fin > LETRAS_POR_MENSAJE / 3 ? trozo.slice(0, fin + 1) : `${trozo.slice(0, trozo.lastIndexOf(" "))}…`} Y sigue.`;
 }
 
 export interface Dicho {
@@ -69,10 +69,21 @@ export interface Dicho {
   texto: string;
 }
 
-/** Lo que se lee de una lista de mensajes: solo lo que escribieron los agentes, cada uno con su voz. */
-export function loQueSeDice(mensajes: readonly MensajeEnChat[], agentes: readonly Agente[]): Array<Dicho & { id: number; autor: string }> {
+/**
+ * Lo que se lee de una lista de mensajes: solo lo que escribieron los agentes, cada uno con su voz. El nombre no se dice, porque la voz
+ * ya dice quién es (pedido de la persona dueña); solo se dice si otro agente activo habla con la misma. `escrito` es lo que se ve.
+ */
+export function loQueSeDice(mensajes: readonly MensajeEnChat[], agentes: readonly Agente[]): Array<Dicho & { id: number; autor: string; escrito: string }> {
   const de = new Map(agentes.map((a) => [a.nombre, a]));
-  return mensajes.filter((m) => m.clase === "mensaje" && m.autor_oficio !== "dueno").map((m) => ({ id: m.id, autor: m.autor, voz: vozDe(de.get(m.autor)), texto: paraOir(m.texto, m.autor) }));
+  const compartida = (nombre: string, voz: NombreDeVoz): boolean => agentes.some((a) => a.activo && a.nombre !== nombre && vozDe(a) === voz);
+  return mensajes
+    .filter((m) => m.clase === "mensaje" && m.autor_oficio !== "dueno")
+    .map((m) => {
+      const voz = vozDe(de.get(m.autor));
+      const escrito = paraOir(m.texto);
+      return { id: m.id, autor: m.autor, voz, escrito, texto: compartida(m.autor, voz) ? `${hablado(m.autor)}: ${escrito}` : escrito };
+    })
+    .filter((d) => d.escrito);
 }
 
 /** Lo que cabe en una tanda: primero lo que va para quien escucha, después lo más nuevo. Se lee en el orden en que se escribió. */
