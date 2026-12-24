@@ -291,6 +291,20 @@ export function inicioDeLaHoja() {
   return document.querySelector("body>main").firstElementChild.getBoundingClientRect().top as number;
 }
 
+/** Cada «en tal tema» del chat: cuánto mide de alto, si el título se cortó con «…» y cuánto se sale de su burbuja. */
+export function renglonesDeTema() {
+  return [...document.querySelectorAll(".charla .en-tema")].map((p: any) => {
+    const titulo = p.querySelector(".de-tema");
+    return {
+      texto: p.textContent as string,
+      alto: p.getBoundingClientRect().height as number,
+      renglon: parseFloat(getComputedStyle(p).lineHeight),
+      cortado: !!titulo && titulo.scrollWidth > titulo.clientWidth,
+      sobra: (p.getBoundingClientRect().right - p.closest(".burbuja").getBoundingClientRect().right) as number,
+    };
+  });
+}
+
 /** Lo que la barra hereda del ritmo: `--p` sigue los píxeles bajados; debajo de la barra la herencia se corta. */
 export function ritmo() {
   const nav = document.querySelector("nav");

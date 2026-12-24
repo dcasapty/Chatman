@@ -415,7 +415,9 @@ main:has(.charla){padding-top:8px;padding-bottom:14px}
 .dia{align-self:center;margin:8px 0}.dia span{display:inline-block;padding:4px 14px;border-radius:999px;background:var(--liquido);color:var(--tenue);font-size:.78rem;font-weight:600}
 .charla .turno{max-width:min(660px,94%);gap:8px}.charla .turno.sigue{margin-top:-6px}.charla .turno .burbuja{padding:10px 15px 8px}.sin-cara{flex:none;width:36px}
 .charla .turno.sigue .burbuja{border-radius:22px}.charla .cuerpo{line-height:1.45}.charla .pie{margin-top:4px;font-size:.74rem;text-align:right}
-.en-tema{font-size:.78rem;color:var(--tenue)}.de-tema{color:var(--tenue);text-decoration:underline;text-decoration-color:var(--apagado);text-underline-offset:3px}
+/* El tema, en un renglón: el título que no cabe termina en «…» (entero, al abrirlo). */
+.en-tema{display:flex;gap:4px;min-width:0;font-size:.78rem;color:var(--tenue)}.en-tema span{flex:none}.en-tema .de-tema{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.de-tema{color:var(--tenue);text-decoration:underline;text-decoration-color:var(--apagado);text-underline-offset:3px}
 .firma strong.humano{color:var(--naranja);background:none}
 .largo summary{width:auto;list-style:none;color:var(--tinta);padding:0}.largo summary::-webkit-details-marker{display:none}.largo .corto{display:block}.leer{display:inline-block;margin-top:4px;color:var(--agua);font-weight:600;font-size:.85rem}
 .largo[open] summary{display:none}

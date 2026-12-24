@@ -496,3 +496,13 @@ desplegable, «Detalle técnico». **La trampa:** ahí adentro iban también `ba
 puede contestar «ok» y tener la base sin actualizar. Quedan a la vista en palabras sencillas («su última actualización
 quedó a medias»), con las mismas dos señales que usa `src/avisos.ts`. Antes de plegar un dato, preguntar si alguna vez
 trae una mala noticia.
+## El tema repetido se comía el chat del celular (2026-12-24)
+
+- **Falla:** en 390 de ancho cabían dos mensajes y medio. Cada mensaje de un tema repetía el título entero, y en tres
+  renglones: «en» quedaba solo arriba, porque el título es un botón que no se partía junto al texto.
+- **Arreglo:** el tema se dice cuando CAMBIA, en un renglón que termina en «…» (`.en-tema` es una fila; el título encoge con
+  `min-width:0`). Con los datos de prueba la misma conversación mide 18 % menos.
+- **Lo que casi se escapa:** al decirlo solo cuando cambia, un mensaje del chat general que sigue a uno de un tema parecía de
+  ese tema. Volver al chat también se dice («en el chat general»).
+- **Al revisar una captura:** poner títulos largos y mensajes de varios agentes seguidos en el mismo tema; con títulos cortos
+  esto no se veía.

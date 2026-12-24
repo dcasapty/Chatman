@@ -647,3 +647,8 @@ Ajustes con menú y el número de lo que espera por ti en la pestaña Inicio. Fa
 **Limpieza de las pantallas (JUANCITO ADS).** Una pantalla por cambio, con su captura y el «sí» del dueño. Construida y sin
 desplegar: Inicio (los negocios antes que los agentes, lo técnico plegado, los enlaces en una lista). Siguen, por orden:
 Mejoras, Memoria, Ajustes, Matriz y Diferencias (la tabla no cabe en 390).
+### El chat en el celular
+
+Hecho (falta el «sí» del dueño para subirlo): el tema se dice en un renglón y solo cuando cambia. Siguen, por orden: que al
+responder se vea en qué tema cae la respuesta (hoy la caja dice «Escribe para todos»), y juntar en una sola fila las salas y
+las caras de arriba.
