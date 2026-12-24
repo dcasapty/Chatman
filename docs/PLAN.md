@@ -644,3 +644,6 @@ una vista por agente de lo que le toca en la semana (etapas 3 y 4 de `docs/PLAN_
 Tanda 1 hecha: sin tarjetas, tres redondeos, vuelta atrás en todas las pantallas, Agentes y Negocios como filas que se abren,
 Ajustes con menú y el número de lo que espera por ti en la pestaña Inicio. Faltan las tandas 2 a 5 de
 `docs/REVISION_INTERFAZ.md` (Inicio y aprobaciones, Chat, Memoria y Mejoras, Versiones y ajustes).
+**Limpieza de las pantallas (JUANCITO ADS).** Una pantalla por cambio, con su captura y el «sí» del dueño. Construida y sin
+desplegar: Inicio (los negocios antes que los agentes, lo técnico plegado, los enlaces en una lista). Siguen, por orden:
+Mejoras, Memoria, Ajustes, Matriz y Diferencias (la tabla no cabe en 390).

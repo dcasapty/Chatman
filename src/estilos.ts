@@ -224,6 +224,7 @@ details+details{margin-top:22px}
 .leyenda{margin-top:10px}
 .leyenda ul{list-style:none;padding:0;margin:10px 0;color:var(--tenue)}
 .leyenda li{margin:7px 0}
+.ver-mas{list-style:none;margin:0;padding:0}.ver-mas li{padding:9px 0}
 dl{display:grid;grid-template-columns:max-content 1fr;gap:6px 14px;margin:12px 0 0}
 dt{color:var(--tenue)}dd{margin:0}
 

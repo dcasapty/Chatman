@@ -489,3 +489,10 @@ Falta leer las medidas «VISTO» (el faro) cuando el dueño vuelva a usar la app
   enteras: la prueba exigía pantallas largas; hay más agentes sembrados y un grupo `CORTAS`. (3) Una regla que llega después
   pierde igual si la otra es más específica (`:is(a,button).boton`): se cambió el número en su sitio.
 - **Un medidor también se prueba:** el de contraste dio 0 fallas; antes de creerle se puso un gris malo y marcó 60.
+## Limpiar Inicio sin esconder una falla (2026-12-24)
+
+Fase 1, limpieza en el celular. Lo que solo le sirve a quien programa (commit, versión, archivos de prueba) pasó a un
+desplegable, «Detalle técnico». **La trampa:** ahí adentro iban también `base_al_dia` y `humo`, que son fallas: un sistema
+puede contestar «ok» y tener la base sin actualizar. Quedan a la vista en palabras sencillas («su última actualización
+quedó a medias»), con las mismas dos señales que usa `src/avisos.ts`. Antes de plegar un dato, preguntar si alguna vez
+trae una mala noticia.

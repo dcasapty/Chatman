@@ -209,6 +209,20 @@ describe("las pantallas", () => {
     expect(texto).toContain("/matriz?tipo=modulo&amp;sistema=beta&amp;estado=falta");
   });
 
+  it("Inicio: lo de quien programa va plegado, y primero los negocios y después los agentes", async () => {
+    const deps = depsDePrueba();
+    await cargar(deps);
+    await deps.chat.crearAgente({ nombre: "Ana de Alfa", sistema: "alfa", oficio: "programa" }, AHORA);
+    const { texto: pagina } = await ver(deps, "/", await galleta(deps));
+    const aLaVista = pagina.replace(/<details[\s\S]*?<\/details>/g, "");
+    expect(pagina).toContain("archivos de prueba");
+    expect(pagina).toContain("commit <code>");
+    for (const tecnica of ["archivos de prueba", "commit", "herramientas ·", "dirección de salud", "pedido su turno"]) expect(aLaVista, tecnica).not.toContain(tecnica);
+    expect(aLaVista.indexOf("<h2>Alfa</h2>")).toBeGreaterThan(0);
+    expect(aLaVista.indexOf("Hoy no ha venido")).toBeGreaterThan(aLaVista.indexOf("<h2>Alfa</h2>"));
+    for (const ruta of ["/historial", "/versiones", "/matriz", "/diferencias", "/sistemas"]) expect(aLaVista).toContain(`<li><a href="${ruta}">`);
+  });
+
   it("escapa los nombres que vienen de fuera", async () => {
     const deps = depsDePrueba();
     const { texto } = await ver(deps, "/", await galleta(deps));
@@ -304,6 +318,15 @@ describe("la salud en vivo", () => {
     const { texto } = await ver(deps, "/", await galleta(deps));
     expect(texto).toContain("responde bien");
     expect(texto).toContain("abc12345");
+  });
+
+  it.each([[{ base_al_dia: false, humo: "ok" }], [{ base_al_dia: true, humo: "falló" }]])("una actualización a medias se dice a la vista en Inicio, no dentro del desplegable: %j", async (detalle) => {
+    const deps = depsDePrueba({ traer: async () => new Response(JSON.stringify({ borde: "ok", odoo: "ok", detalle: JSON.stringify({ version: "abc12345def", ...detalle }) })) });
+    await revisarSalud(deps);
+    const { texto } = await ver(deps, "/", await galleta(deps));
+    const aLaVista = texto.replace(/<details[\s\S]*?<\/details>/g, "");
+    expect(aLaVista).toContain("quedó a medias");
+    expect(aLaVista).not.toContain("responde bien");
   });
 
   it("si el sistema no contesta, queda anotado y no revienta", async () => {
