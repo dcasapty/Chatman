@@ -222,6 +222,9 @@ describe("los agentes", () => {
       { que: "GET /chat", modo: "base", veces: 1, ms_medio: 410, ms_peor: 410, viajes_medio: 4, recien_despierto: 1 },
     ]);
     expect(r.por_lugar.map((l) => l.lugar)).toEqual(["AAA", "BBB"]);
+    // La salud lo trae también, para quien todavía no tiene la herramienta nueva en su lista.
+    const salud = (await usar(ana.llave, "estado_de_salud")) as { velocidad_de_chatman: { por_pantalla: unknown[] } };
+    expect(salud.velocidad_de_chatman.por_pantalla).toHaveLength(2);
     // Las medidas de más de una semana se van; las demás se quedan.
     await deps.almacen.podarVelocidad(hace(60 * 24 * 7));
     const todo = (await usar(ana.llave, "ver_velocidad", { horas: 168 })) as { por_pantalla: Array<{ veces: number }> };

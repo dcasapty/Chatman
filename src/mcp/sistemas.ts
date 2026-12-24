@@ -151,8 +151,15 @@ export const HERRAMIENTAS_DE_SISTEMAS: Herramienta[] = [
   },
   {
     nombre: "estado_de_salud", para: "todos", propiedades: {}, requeridos: [],
-    descripcion: "La salud en vivo de cada sistema (la lee Chatman cada hora): si responde, su versión y si su base está al día. Mira «revisada»: puede tener hasta una hora.",
-    hacer: async (_a, _q, d) => ({ salud: (await d.almacen.salud()).map((s) => ({ sistema: s.sistema, estado: s.estado, version: s.version, base_al_dia: s.base_al_dia, humo: s.humo, revisada: hace(s.cuando, d.ahora()) })) }),
+    descripcion: "La salud en vivo de cada sistema (la lee Chatman cada hora): si responde, su versión y si su base está al día. Mira «revisada»: puede tener hasta una hora. Trae también qué tan rápido respondió Chatman en las últimas seis horas.",
+    hacer: async (_a, _q, d) => {
+      // También la de Chatman mismo: qué tan rápido respondió en las últimas seis horas (lo mismo que ver_velocidad).
+      const [salud, velocidad] = await Promise.all([d.almacen.salud(), d.almacen.velocidad(new Date(horaEnPunto(d.ahora()) - 6 * 3600000).toISOString())]);
+      return {
+        salud: salud.map((s) => ({ sistema: s.sistema, estado: s.estado, version: s.version, base_al_dia: s.base_al_dia, humo: s.humo, revisada: hace(s.cuando, d.ahora()) })),
+        velocidad_de_chatman: { horas: 6, ...velocidad, como_leerlo: "Milésimas de segundo en el servidor, por pantalla. «memoria»: sin esperar a la base. «recien_despierto»: el programa no recordaba nada." },
+      };
+    },
   },
   {
     nombre: "ver_velocidad", para: "todos", propiedades: { horas: { type: "integer", description: "Cuántas horas hacia atrás (1 a 168). Por defecto 24." } }, requeridos: [],
