@@ -368,3 +368,44 @@ mudar la base. Lo que se encontró al contar de verdad (cada lote es un viaje; `
   había nada que ahorrar); `quien_soy` y `mi_turno` contestan bien con un agente real, y el Historial quedó completo en
   los tres sistemas. Las pantallas de dentro no se pudieron medir desde fuera (piden la clave del dueño): su número de
   viajes sale de las pruebas y del motor local, no de su teléfono.
+
+## «Sigue lento»: responder de memoria (2026-12-24)
+
+Con la base ya en un viaje por pantalla, el dueño dijo «sigue lento». Esta vez se midió lo que siente el teléfono, del
+toque al primer dibujo, en un navegador con la red imitada (60 ms de ida y vuelta, 110 ms por viaje a la base):
+
+| Qué | Del toque al dibujo |
+|---|---|
+| Una pestaña ya vista, esperando un viaje | unos 450 ms |
+| Una pestaña sin ver en ese proceso (3 o 4 viajes) | 700 ms o más |
+| Con «responder de memoria» | unos 200 ms (lo que tarda la red) |
+
+- **Por qué un viaje seguía siendo mucho:** al toque se le suman la red del teléfono, el viaje a la base y el dibujo. Y
+  un proceso recién despierto no recordaba nada: el primer toque en CADA pestaña costaba lo de antes.
+- **Responder de memoria** (`visita(true)` en `src/base_rapida.ts`, `seMiraDeMemoria` y `conCola` en `src/handler.ts`):
+  al MIRAR una pantalla del panel se arma la página con lo recordado y se manda ya; a la vez sale un viaje corto que
+  trae los sellos. La página se deja abierta por el final: si nada cambió se cierra tal cual; si algo cambió se le agrega
+  la orden de recargarse sola (si la comprobación tardó menos de 400 ms) y un aviso «Hay novedades · Actualizar». Lo
+  viejo dura en pantalla lo que tarda un viaje.
+- **Cuándo NO se responde de memoria:** al escribir (toda acción va a la base), a los agentes (`/mcp`), a quien acaba de
+  escribir (galleta `recien`, 5 segundos: cubre que la página siguiente caiga en otro proceso), a quien recarga a
+  propósito, en la pantalla de permiso de una aplicación y durante 3 segundos después de encontrar algo viejo.
+- **Lo que se acepta a cambio:** quien fue quitado del panel puede ver UNA página más (de lo que ya podía ver) en un
+  proceso que aún no se enteró; no puede escribir nada. Se anota aquí porque toca quién puede mirar.
+- **Las cinco pestañas quedan listas** (`despues`): tras cada respuesta, en segundo plano, se pone al día en memoria lo
+  que piden Inicio, Chat, Memoria, Mejoras y Ajustes. Sus guiones se guardan en la tabla `guiones` (migración 0020): un
+  proceso recién despierto los trae y, con ver una pantalla, las otras ya no esperan.
+- **Trampa de las pruebas:** con la base de prueba sin demora, la comprobación vuelve antes de que la página termine y
+  nada llega a servirse viejo. `test/viajes.test.ts` pone 4 ms de demora, y dos procesos sobre la misma base
+  (`depsDePrueba(cambios, cruda)`), para probar el caso de verdad.
+- **Medir en vivo sin adivinar:** tabla `medidas_de_velocidad` y la herramienta `ver_velocidad`: por pantalla, cuánto
+  tardó el servidor, cuántos viajes, si fue de memoria y si el proceso venía recién despierto, y qué centro de datos
+  atendió. No mide el dibujo en el teléfono.
+- **Queda:** salir del Chat son dos idas al servidor (guardar lo escrito y abrir la otra pantalla): unos 300 ms.
+
+## Una prueba de la barra falló en GitHub sin que nada cambiara (2026-12-24)
+
+El envío que solo tocaba documentos salió en rojo: con el motor de Safari, «la copia no calza» por 1,0 y 1,6 px con la
+barra al 87 %, o sea a mitad de su cambio de tamaño. Con la barra quieta la copia calza al píxel; mientras cambia (dos
+décimas de segundo), en una máquina lenta la barra y la copia se miden en instantes que no coinciden, aunque se congele
+el movimiento. La prueba ahora exige 1 px con la barra quieta y admite 2,5 px solo mientras cambia de tamaño.

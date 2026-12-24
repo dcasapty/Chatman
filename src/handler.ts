@@ -3,8 +3,8 @@
 import { atenderMcp } from "./mcp";
 import { autorizar, GALLETA_PEDIDO_BORRADA, oauthPublico, pedidoPendiente } from "./puerta_http";
 import { ESTILOS, RUTA_ESTILOS } from "./estilos";
-import { ICONO_SVG, MANIFIESTO, paginaNoEncontrada, paginaSinConfigurar } from "./paginas";
-import { GALLETA_BORRADA } from "./sesion";
+import { h, ICONO_SVG, llevandoLoEscrito, MANIFIESTO, paginaNoEncontrada, paginaSinConfigurar } from "./paginas";
+import { GALLETA_BORRADA, type Sesion } from "./sesion";
 import { MIN_SECRETO_SESION, type Deps, html, json, redirigir } from "./http";
 import { ingestaDeContexto, ingesta } from "./ingesta_http";
 import { entrar, entrarConGoogle, vieneDelPanel, personaDe, personaDeSesion, sesionDe, vestir } from "./entrada";
@@ -29,10 +29,84 @@ async function mcp(peticion: Request, url: URL, base: Deps): Promise<Response> {
   return respuesta;
 }
 
+/** Las pantallas del menú: las que se dejan listas en memoria después de cada respuesta. */
+const PESTANAS = ["/", "/chat", "/memoria", "/mejoras", "/ajustes"];
+/** Quien acaba de escribir algo no recibe la página siguiente de memoria: la recibe leída de la base. */
+const GALLETA_RECIEN = "recien=1; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=5";
+/** Si comprobar tarda más que esto, la página no se recarga sola: la persona ya pudo empezar a escribir. */
+const MAX_MS_PARA_RECARGAR_SOLA = 400;
+
+/**
+ * Mirar una pantalla del panel se contesta de memoria, sin esperar a la base, y se comprueba mientras viaja la página
+ * (`conCola`). No vale para quien acaba de escribir, para quien recarga a propósito ni para lo que no es una página.
+ */
+function seMiraDeMemoria(peticion: Request, ruta: string): boolean {
+  if (peticion.method !== "GET" || ruta === "/oauth/autorizar") return false;
+  if (!(peticion.headers.get("Accept") ?? "").includes("text/html")) return false;
+  if (/(^|;\s*)recien=1/.test(peticion.headers.get("Cookie") ?? "")) return false;
+  return !/no-cache|max-age=0/.test(peticion.headers.get("Cache-Control") ?? "");
+}
+
+/**
+ * Manda la página ya armada y deja abierto el final. Cuando llega la comprobación de la base: si nada de lo mostrado
+ * había cambiado, se cierra tal cual; si algo cambió, se agrega al final un aviso y, si fue rápido, la orden de
+ * recargarse sola. Así lo viejo dura en pantalla lo que tarda un viaje, y nunca se queda sin corregir.
+ */
+function conCola(respuesta: Response, comprobar: () => Promise<boolean>, url: URL): Response {
+  const cabeceras = new Headers(respuesta.headers);
+  cabeceras.delete("Content-Length");
+  const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>();
+  const salida = writable.getWriter();
+  const letras = new TextEncoder();
+  const empezo = Date.now();
+  void (async () => {
+    try {
+      const texto = await respuesta.text();
+      const corte = texto.lastIndexOf("</body>");
+      if (corte < 0) {
+        await salida.write(letras.encode(texto));
+        return;
+      }
+      await salida.write(letras.encode(texto.slice(0, corte)));
+      const viejo = await comprobar().catch(() => false);
+      await salida.write(letras.encode((viejo ? colaDeNovedad(texto, url, Date.now() - empezo) : "") + texto.slice(corte)));
+    } catch {
+      // Quien leía se fue: no hay a quién avisar.
+    } finally {
+      await salida.close().catch(() => undefined);
+    }
+  })();
+  return new Response(readable, { status: respuesta.status, headers: cabeceras });
+}
+
+function colaDeNovedad(pagina: string, url: URL, tardo: number): string {
+  const enlace = `<p class="novedad" role="status"><a href="${h(url.pathname + url.search)}">Hay novedades · Actualizar</a></p>`;
+  // Donde se escribe, el aviso se lleva lo escrito, igual que los demás enlaces de esa pantalla.
+  const formulario = /<form class="[^"]*" id="(escribir|responder)"/.exec(pagina)?.[1];
+  return (tardo <= MAX_MS_PARA_RECARGAR_SOLA ? '<meta http-equiv="refresh" content="0">' : "") + (formulario ? llevandoLoEscrito(enlace, formulario) : enlace);
+}
+
+/** Lo que se hace con la respuesta del panel antes de entregarla. */
+async function alSalir(peticion: Request, base: Deps, url: URL, sesion: Sesion, respuesta: Response): Promise<Response> {
+  if (peticion.method !== "GET") {
+    if (!base.escribio?.()) return respuesta;
+    const marcada = new Response(respuesta.body, respuesta);
+    marcada.headers.append("Set-Cookie", GALLETA_RECIEN);
+    return marcada;
+  }
+  if (respuesta.status !== 200 || !(respuesta.headers.get("Content-Type") ?? "").startsWith("text/html")) return respuesta;
+  // Después de responder: las pantallas del menú quedan al día en memoria, para que el siguiente toque no espere.
+  const tarea = base.despues?.(String(sesion.uid), PESTANAS.map((p) => `GET ${p} ${sesion.uid}`)).catch(() => undefined);
+  if (tarea) {
+    if (base.luego) base.luego(tarea);
+    else await tarea;
+  }
+  return base.deMemoria?.() && base.comprobar ? conCola(respuesta, base.comprobar, url) : respuesta;
+}
+
 export async function atender(peticion: Request, base: Deps): Promise<Response> {
   const url = new URL(peticion.url);
   const ruta = url.pathname;
-  base.visita?.();
   // Los estilos y el icono no necesitan la base.
   const sinBase = ruta === "/estilos.css" || ruta === "/icono.svg" || ruta === "/robots.txt" || ruta === "/manifiesto.webmanifest";
   // En el panel, la persona y los sistemas se leen a la vez: cada viaje seguido a la base es una espera más al cambiar de página.
@@ -41,6 +115,12 @@ export async function atender(peticion: Request, base: Deps): Promise<Response> 
   // Primero la firma de la sesión, que no va a la base. Con ella buena, salen a la vez (en un solo viaje) la persona,
   // los sistemas y todo lo que esta misma pantalla leyó la última vez.
   const sesion = delPanel ? await sesionDe(peticion, base, secreto) : null;
+  base.visita?.(!!sesion && seMiraDeMemoria(peticion, ruta));
+  const respuesta = await porDentro(peticion, base, url, ruta, sinBase, delPanel, sesion);
+  return sesion ? alSalir(peticion, base, url, sesion, respuesta) : respuesta;
+}
+
+async function porDentro(peticion: Request, base: Deps, url: URL, ruta: string, sinBase: boolean, delPanel: boolean, sesion: Sesion | null): Promise<Response> {
   if (sesion) base.repetir?.(`${peticion.method} ${ruta}${url.search} ${sesion.uid}`);
   const quien = delPanel ? personaDeSesion(sesion, base) : null;
   quien?.catch(() => undefined);

@@ -16,6 +16,13 @@
  *    última vez de la tabla que cambia. Así lo que el código lee justo después de escribir ya está fresco, sin otra
  *    espera. Va en un lote aparte: la escritura sale tal cual y una sola vez, pase lo que pase con esas lecturas.
  *
+ * 6. RESPONDE DE MEMORIA cuando se le pide (`visita(true)`, solo al MIRAR una pantalla del panel): sirve lo recordado
+ *    sin esperar a la base, con los últimos sellos que este proceso conoce, y a la vez sale un viaje corto que trae los
+ *    sellos frescos. `comprobar()` dice después si algo de lo servido ya había cambiado; quien responde lo usa para
+ *    corregir la página que ya mandó (src/handler.ts). Lo viejo dura, como mucho, lo que tarda ese viaje.
+ * 7. GUARDA los guiones de las pantallas principales en la base (`despues`): un proceso recién despierto los trae y
+ *    deja listas todas esas pantallas en segundo plano, después de responder la primera.
+ *
  * No depende de Cloudflare: recibe una base con la forma de D1 y se prueba con `node:sqlite`.
  *
  * Reglas que la mantienen honesta:
@@ -31,6 +38,13 @@ export interface Despensa {
   bytes: number;
   /** Por pantalla (o herramienta): las lecturas que pidió la última vez. */
   guiones: Map<string, Paso[]>;
+  /** Los últimos sellos que este proceso vio. Solo para responder de memoria: siempre se comprueban después. */
+  sellos: Map<string, string> | null;
+  /** Tras encontrar algo viejo, un rato sin responder de memoria: la página que se corrige sola llega exacta. */
+  estrictoHasta: number;
+  /** De qué personas ya se trajeron los guiones guardados, y cómo está guardado cada uno. */
+  cargados: Set<string>;
+  guardados: Map<string, string>;
 }
 
 interface Paso {
@@ -53,7 +67,7 @@ interface Entrada {
  */
 export const horaEnPunto = (ahora: Date): number => Math.floor(ahora.getTime() / 3600000) * 3600000;
 
-export const nuevaDespensa = (): Despensa => ({ entradas: new Map(), bytes: 0, guiones: new Map() });
+export const nuevaDespensa = (): Despensa => ({ entradas: new Map(), bytes: 0, guiones: new Map(), sellos: null, estrictoHasta: 0, cargados: new Set(), guardados: new Map() });
 
 export const MAX_EDAD_MS = 5 * 60 * 1000;
 /** Cuánto se confía en los sellos traídos: un trabajo largo (la revisión de cada hora) los vuelve a pedir cada poco. */
@@ -72,6 +86,11 @@ export const MAX_POR_LOTE = 40;
 const TODO = "*";
 
 const LEER_MARCAS = "SELECT tabla, n FROM marcas LIMIT 1000";
+const LEER_GUIONES = "SELECT clave, pasos FROM guiones WHERE grupo = ? LIMIT 20";
+const GUARDAR_GUION = "INSERT INTO guiones (clave, grupo, pasos) VALUES (?, ?, ?) ON CONFLICT (clave) DO UPDATE SET grupo = excluded.grupo, pasos = excluded.pasos";
+const MAX_LETRAS_DE_GUION = 200000;
+/** Tras encontrar algo viejo, cuánto se deja de responder de memoria. */
+const PAUSA_TRAS_LO_VIEJO_MS = 3000;
 const SUBIR_MARCA = "INSERT INTO marcas (tabla, n) VALUES (?, ?) ON CONFLICT (tabla) DO UPDATE SET n = excluded.n";
 
 interface Lectura {
@@ -196,17 +215,123 @@ class Capa {
   private apuntadas = new Set<string>();
   /** Lo que esta misma pantalla leyó la vez anterior: lo que puede acompañar a una escritura. */
   private previo: Paso[] = [];
+  /** Respondiendo de memoria: los sellos de lo que se sirvió sin comprobar, y el viaje que los comprueba. */
+  private fiada = false;
+  private servidas: Array<Array<[string, string]>> = [];
+  private verificacion: Promise<boolean> | null = null;
+  escribio = false;
+  deMemoria = false;
+  /** Ya se respondió: lo que viaje desde aquí no frena a nadie (para quien cuenta los viajes). */
+  private yaRespondio = false;
+
+  private avisar(viaje: Array<{ sql: string; motivo: string }>): void {
+    this.espia?.(this.yaRespondio ? viaje.map((v) => ({ sql: v.sql, motivo: "después de responder" })) : viaje);
+  }
 
   constructor(readonly db: BaseCruda, private readonly despensa: Despensa, private readonly reloj: () => number, private readonly espia?: Espia) {}
 
-  /** Empieza otra visita: lo recordado se vuelve a comprobar contra los sellos de la base. */
-  visita(): void {
+  /**
+   * Empieza otra visita: lo recordado se vuelve a comprobar contra los sellos de la base.
+   * Con `fiarse`, se responde de memoria (con los últimos sellos vistos) mientras un viaje los comprueba: ver `comprobar`.
+   */
+  visita(fiarse = false): void {
     this.sellos = null;
     this.validando = null;
     this.propias.clear();
     this.guion = null;
     this.apuntadas.clear();
     this.previo = [];
+    this.fiada = false;
+    this.servidas = [];
+    this.verificacion = null;
+    this.escribio = false;
+    this.deMemoria = false;
+    this.yaRespondio = false;
+    const d = this.despensa;
+    if (fiarse && d.sellos && this.reloj() >= d.estrictoHasta) {
+      this.sellos = new Map(d.sellos);
+      this.selladoEn = this.reloj();
+      this.fiada = true;
+      this.deMemoria = true;
+      this.verificacion = this.verificar();
+    }
+  }
+
+  /** El viaje que comprueba lo servido de memoria. Devuelve si algo de eso ya había cambiado. */
+  private async verificar(): Promise<boolean> {
+    const salida = ++this.salidas;
+    const ordenAlSalir = this.orden;
+    this.avisar([{ sql: LEER_MARCAS, motivo: "comprobación" }]);
+    const frescos = new Map<string, string>();
+    try {
+      const r = await this.db.batch([this.db.prepare(LEER_MARCAS)]);
+      for (const f of (r[0].results ?? []) as Array<{ tabla: string; n: string }>) frescos.set(String(f.tabla), String(f.n));
+    } catch {
+      // Sin poder comprobar no se da nada más por bueno: lo que siga se lee de la base.
+      this.sellos = null;
+      this.fiada = false;
+      return false;
+    }
+    const viejo = this.servidas.some((sellos) => sellos.some(([palabra, sello]) => (frescos.get(palabra) ?? "") !== sello));
+    this.aplicar(frescos, salida, ordenAlSalir);
+    if (viejo) this.despensa.estrictoHasta = this.reloj() + PAUSA_TRAS_LO_VIEJO_MS;
+    return viejo;
+  }
+
+  /** Si se respondió de memoria: ¿algo de lo servido ya había cambiado? (Espera al viaje que lo comprueba.) */
+  comprobar(): Promise<boolean> {
+    return this.verificacion ?? Promise.resolve(false);
+  }
+
+  /**
+   * Para después de responder. Trae (una vez por proceso y persona) los guiones guardados, deja en memoria lo que piden
+   * las pantallas `claves` (solo viaja lo que falte o haya cambiado) y guarda los guiones de esas pantallas si cambiaron.
+   */
+  async despues(grupo: string, claves: string[]): Promise<void> {
+    this.yaRespondio = true;
+    await this.verificacion?.catch(() => false);
+    const d = this.despensa;
+    if (!d.cargados.has(grupo)) {
+      d.cargados.add(grupo);
+      try {
+        this.avisar([{ sql: LEER_GUIONES, motivo: "guiones guardados" }]);
+        const r = await this.db.prepare(LEER_GUIONES).bind(grupo).all();
+        for (const f of (r.results ?? []) as Array<{ clave: string; pasos: string }>) {
+          d.guardados.set(f.clave, f.pasos);
+          if (d.guiones.has(f.clave)) continue;
+          try {
+            const pasos = JSON.parse(f.pasos) as Paso[];
+            if (Array.isArray(pasos)) d.guiones.set(f.clave, pasos.filter((x) => typeof x?.sql === "string" && Array.isArray(x.valores)).slice(0, MAX_PASOS));
+          } catch {
+            // Un guion ilegible no se usa: la pantalla lo vuelve a apuntar.
+          }
+        }
+      } catch {
+        d.cargados.delete(grupo);
+      }
+    }
+    const lecturas: Promise<unknown>[] = [];
+    const vistas = new Set<string>();
+    for (const clave of claves) {
+      for (const paso of d.guiones.get(clave) ?? []) {
+        const a = analizar(paso.sql);
+        const k = `${paso.sql}\u0000${JSON.stringify(paso.valores)}`;
+        if (!a.lee || !a.recordable || vistas.has(k)) continue;
+        vistas.add(k);
+        lecturas.push(this.leer(new Sentencia(this, paso.sql, paso.valores), a, true).catch(() => undefined));
+      }
+    }
+    await Promise.all(lecturas);
+    const cambios: Sentencia[] = [];
+    for (const clave of claves) {
+      const guion = d.guiones.get(clave);
+      if (!guion?.length) continue;
+      const texto = JSON.stringify(guion);
+      if (texto.length > MAX_LETRAS_DE_GUION || d.guardados.get(clave) === texto) continue;
+      d.guardados.set(clave, texto);
+      cambios.push(new Sentencia(this, GUARDAR_GUION, [clave, grupo, texto]));
+    }
+    if (cambios.length) await this.escribir(cambios).catch(() => undefined);
   }
 
   /**
@@ -259,6 +384,7 @@ class Capa {
             // Se vuelve a poner al final: lo que más se usa es lo último que se tira.
             this.despensa.entradas.delete(clave);
             this.despensa.entradas.set(clave, e);
+            if (this.fiada) this.servidas.push(e.sellos);
             return Promise.resolve(copia(e.filas));
           }
         } else if (this.validando) {
@@ -306,7 +432,7 @@ class Capa {
     const unicas = [...grupos.values()];
     const salida = ++this.salidas;
     const ordenAlSalir = this.orden;
-    this.espia?.(unicas.map((g) => ({ sql: g[0].sentencia.sql, motivo: g[0].motivo })));
+    this.avisar(unicas.map((g) => ({ sql: g[0].sentencia.sql, motivo: g[0].motivo })));
     let resultados: ResultadoD1[];
     try {
       resultados = await this.db.batch([this.db.prepare(LEER_MARCAS), ...unicas.map((g) => g[0].sentencia.cruda())]);
@@ -343,6 +469,9 @@ class Capa {
     for (const [tabla, p] of this.propias) if (p.orden > ordenAlSalir) frescos.set(tabla, p.sello);
     this.sellos = frescos;
     this.selladoEn = this.reloj();
+    // Desde aquí la visita ya tiene sellos traídos de la base: lo que lea es exacto.
+    this.fiada = false;
+    this.despensa.sellos = new Map(frescos);
   }
 
   private guardar(clave: string, filas: unknown[], palabras: string[], frescos: Map<string, string>, ahora: number): void {
@@ -385,7 +514,8 @@ class Capa {
       if (!a.lee) tablas.add(a.tabla);
     }
     const crudas = sentencias.map((s) => s.cruda());
-    this.espia?.(sentencias.map((s) => ({ sql: s.sql, motivo: tablas.size ? "escritura" : "lote de lecturas" })));
+    if (tablas.size) this.escribio = true;
+    this.avisar(sentencias.map((s) => ({ sql: s.sql, motivo: tablas.size ? "escritura" : "lote de lecturas" })));
     if (!tablas.size) return this.db.batch(crudas);
     const sello = crypto.randomUUID();
     const escritura = this.db.batch([...crudas, ...[...tablas].map((t) => this.db.prepare(SUBIR_MARCA).bind(t, sello))]);
@@ -394,7 +524,7 @@ class Capa {
     if (compania.length) {
       const salida = ++this.salidas;
       const ordenAlSalir = this.orden;
-      this.espia?.(compania.map((c) => ({ sql: c.sentencia.sql, motivo: "compañía" })));
+      this.avisar(compania.map((c) => ({ sql: c.sentencia.sql, motivo: "compañía" })));
       acompanada = this.db
         .batch([this.db.prepare(LEER_MARCAS), ...compania.map((c) => c.sentencia.cruda())])
         .then((r) => {
@@ -411,6 +541,7 @@ class Capa {
     for (const t of tablas) {
       this.propias.set(t, { sello, orden });
       this.sellos?.set(t, sello);
+      this.despensa.sellos?.set(t, sello);
     }
     if (acompanada) await acompanada;
     return todos.slice(0, sentencias.length);
@@ -433,7 +564,15 @@ class Capa {
   }
 }
 
-export type BaseRapida = D1Database & { visita(): void; repetir(clave: string): void };
+export type BaseRapida = D1Database & {
+  visita(fiarse?: boolean): void;
+  repetir(clave: string): void;
+  comprobar(): Promise<boolean>;
+  despues(grupo: string, claves: string[]): Promise<void>;
+  /** ¿Esta visita escribió algo? ¿Se respondió de memoria? */
+  escribio(): boolean;
+  deMemoria(): boolean;
+};
 
 /** Envuelve una base con forma de D1. `despensa` es la memoria compartida; `reloj`, para las pruebas. */
 export function baseRapida(db: D1Database, despensa: Despensa, reloj: () => number = Date.now, espia?: Espia): BaseRapida {
@@ -448,8 +587,12 @@ export function baseRapida(db: D1Database, despensa: Despensa, reloj: () => numb
       capa.visita();
       return r;
     },
-    visita: () => capa.visita(),
+    visita: (fiarse?: boolean) => capa.visita(fiarse),
     repetir: (clave: string) => capa.repetir(clave),
+    comprobar: () => capa.comprobar(),
+    despues: (grupo: string, claves: string[]) => capa.despues(grupo, claves),
+    escribio: () => capa.escribio,
+    deMemoria: () => capa.deMemoria,
   };
   return envuelta as unknown as BaseRapida;
 }

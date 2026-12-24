@@ -332,4 +332,49 @@ export class Almacen {
       this.db.prepare("INSERT INTO intentos (origen, cuando) VALUES (?, ?)").bind(origen, cuando),
     ]);
   }
+
+  /** Apunta cuánto tardaron unas respuestas (lo junta src/index.ts y lo manda de a varias, después de responder). */
+  async anotarVelocidad(medidas: MedidaDeVelocidad[]): Promise<void> {
+    if (!medidas.length) return;
+    const poner = this.db.prepare("INSERT INTO medidas_de_velocidad (cuando, que, ms, viajes, recordadas, modo, lugar) VALUES (?, ?, ?, ?, ?, ?, ?)");
+    await this.db.batch(medidas.slice(0, 40).map((m) => poner.bind(m.cuando, m.que.slice(0, 80), m.ms, m.viajes, m.recordadas, m.modo, m.lugar.slice(0, 12))));
+  }
+
+  /** La velocidad medida desde `desde`: por pantalla y por centro de datos. */
+  async velocidad(desde: string): Promise<{ por_pantalla: ResumenDeVelocidad[]; por_lugar: Array<{ lugar: string; veces: number; ms_medio: number }> }> {
+    const [pantallas, lugares] = await Promise.all([
+      this.db.prepare("SELECT que, modo, COUNT(*) AS veces, CAST(AVG(ms) AS INTEGER) AS ms_medio, MAX(ms) AS ms_peor, ROUND(AVG(viajes), 1) AS viajes_medio, SUM(CASE WHEN recordadas = 0 THEN 1 ELSE 0 END) AS recien_despierto FROM medidas_de_velocidad WHERE cuando >= ? GROUP BY que, modo ORDER BY veces DESC LIMIT 80").bind(desde).all<ResumenDeVelocidad>(),
+      this.db.prepare("SELECT lugar, COUNT(*) AS veces, CAST(AVG(ms) AS INTEGER) AS ms_medio FROM medidas_de_velocidad WHERE cuando >= ? GROUP BY lugar ORDER BY veces DESC LIMIT 12").bind(desde).all<{ lugar: string; veces: number; ms_medio: number }>(),
+    ]);
+    return { por_pantalla: pantallas.results, por_lugar: lugares.results };
+  }
+
+  /** Las medidas viejas se van (se mira primero si hay alguna: no se escribe en vano). */
+  async podarVelocidad(antes: string): Promise<void> {
+    const vieja = await this.db.prepare("SELECT cuando FROM medidas_de_velocidad ORDER BY id LIMIT 1").first<{ cuando: string }>();
+    if (vieja && vieja.cuando < antes) await this.db.prepare("DELETE FROM medidas_de_velocidad WHERE cuando < ?").bind(antes).run();
+  }
+}
+
+export interface MedidaDeVelocidad {
+  cuando: string;
+  /** El método y la ruta, sin lo que va tras el «?» y con los números tapados. */
+  que: string;
+  ms: number;
+  viajes: number;
+  /** Cuánto tenía recordado el proceso al llegar: 0 es recién despierto. */
+  recordadas: number;
+  /** «memoria» (se respondió sin esperar a la base) o «base». */
+  modo: string;
+  lugar: string;
+}
+
+export interface ResumenDeVelocidad {
+  que: string;
+  modo: string;
+  veces: number;
+  ms_medio: number;
+  ms_peor: number;
+  viajes_medio: number;
+  recien_despierto: number;
 }

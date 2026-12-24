@@ -22,6 +22,8 @@ export const TABLAS_SIN_COPIA: Record<string, string> = {
   borradores: "es lo que alguien está escribiendo", envios: "caduca en un día",
   avisos: "ya salieron", respaldos: "es la lista de esto mismo",
   marcas: "son sellos de un rato: se rehacen solos con la primera escritura",
+  guiones: "son apuntes de la base rápida: cada pantalla los vuelve a escribir sola",
+  medidas_de_velocidad: "son medidas de unos días: no hacen falta para volver a arrancar",
   oauth_clientes: "se vuelve a conectar", oauth_conexiones: "se vuelve a aprobar", oauth_codigos: "caduca en minutos", oauth_fichas: "caduca en una hora",
 };
 export const RESPALDO_VERSION = 1;

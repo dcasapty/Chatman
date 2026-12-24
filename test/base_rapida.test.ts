@@ -351,3 +351,129 @@ describe("se adelanta y acompaña", () => {
     expect(await cruda.prepare("SELECT COUNT(*) AS n FROM ajustes").first<{ n: number }>()).toEqual({ n: 0 });
   });
 });
+
+describe("responde de memoria y lo comprueba después", () => {
+  const sinLoDeAlLado = (viajes: Array<Array<{ motivo: string }>>) => viajes.filter((v) => !v.every((x) => x.motivo === "comprobación" || x.motivo === "después de responder"));
+
+  it("un proceso que todavía no vio la base no se fía de nada", async () => {
+    const { capa } = escenario();
+    const a = capa();
+    a.db.visita(true);
+    expect(a.db.deMemoria()).toBe(false);
+    expect(await a.db.comprobar()).toBe(false);
+  });
+
+  it("lo ya visto se sirve sin esperar a la base, y la comprobación dice que no cambió nada", async () => {
+    const { capa } = escenario();
+    const a = capa();
+    await poner(a.db, "uno", "1");
+    await leerDespues(a.db, "uno");
+    a.viajes.length = 0;
+    a.db.visita(true);
+    expect(a.db.deMemoria()).toBe(true);
+    expect(await leerDespues(a.db, "uno")).toBe("1");
+    expect(sinLoDeAlLado(a.viajes)).toHaveLength(0);
+    expect(await a.db.comprobar()).toBe(false);
+    expect(a.viajes.map((v) => v[0].motivo)).toEqual(["comprobación"]);
+  });
+
+  it("si otro proceso escribió, lo servido era viejo: la comprobación lo dice y la visita siguiente llega exacta", async () => {
+    const { capa, cruda, reloj } = escenario();
+    const a = capa();
+    // Como en vivo, la base de este proceso tarda en contestar: la página sale antes de que vuelva la comprobación.
+    const lenta = { ...cruda, prepare: (sql: string) => cruda.prepare(sql), batch: async (l: D1PreparedStatement[]) => (await new Promise((listo) => setTimeout(listo, 5)), cruda.batch(l)) } as unknown as D1Database;
+    const b = { db: baseRapida(lenta, nuevaDespensa(), () => reloj.t) };
+    await poner(a.db, "uno", "1");
+    await leerDespues(b.db, "uno");
+    await poner(a.db, "uno", "2");
+    b.db.visita(true);
+    expect(await leerDespues(b.db, "uno")).toBe("1");
+    expect(await b.db.comprobar()).toBe(true);
+    // En la misma visita, lo que se lea después de comprobar ya es exacto.
+    expect(await leerDespues(b.db, "uno")).toBe("2");
+    // Y durante un momento no se responde de memoria: la página que se recarga sola llega leída de la base.
+    b.db.visita(true);
+    expect(b.db.deMemoria()).toBe(false);
+    expect(await leerDespues(b.db, "uno")).toBe("2");
+    reloj.t += 5000;
+    b.db.visita(true);
+    expect(b.db.deMemoria()).toBe(true);
+    expect(await leerDespues(b.db, "uno")).toBe("2");
+    expect(await b.db.comprobar()).toBe(false);
+  });
+
+  it("lo que escribió este mismo proceso nunca se sirve viejo, ni de memoria", async () => {
+    const { capa } = escenario();
+    const despensa = nuevaDespensa();
+    const a = capa(despensa);
+    const b = capa(despensa);
+    await poner(a.db, "uno", "1");
+    await leerDespues(b.db, "uno");
+    await poner(a.db, "uno", "2");
+    b.db.visita(true);
+    expect(await leerDespues(b.db, "uno")).toBe("2");
+    expect(await b.db.comprobar()).toBe(false);
+  });
+
+  it("si la base no contesta a la comprobación, no se da nada más por bueno", async () => {
+    const { capa, cruda } = escenario();
+    const rota = { caida: false };
+    const frente = { ...cruda, prepare: (sql: string) => cruda.prepare(sql), batch: (l: D1PreparedStatement[]) => (rota.caida ? Promise.reject(new Error("sin base")) : cruda.batch(l)) } as unknown as D1Database;
+    const db = baseRapida(frente, nuevaDespensa(), () => 0);
+    void capa;
+    await poner(db, "uno", "1");
+    await leerDespues(db, "uno");
+    rota.caida = true;
+    db.visita(true);
+    expect(await leerDespues(db, "uno")).toBe("1");
+    expect(await db.comprobar()).toBe(false);
+    // Vuelve la base, con un cambio hecho por fuera: como ya no se fía de nada, lo lee de ella.
+    rota.caida = false;
+    await cruda.prepare("UPDATE ajustes SET valor = 'por fuera' WHERE clave = 'uno'").run();
+    expect((await leer(db, "uno"))?.valor).toBe("por fuera");
+  });
+
+  it("los guiones de las pantallas se guardan, y un proceso recién despierto deja listas todas con ver una", async () => {
+    const { capa } = escenario();
+    const a = capa();
+    await poner(a.db, "uno", "1");
+    await poner(a.db, "dos", "2");
+    const pantalla = async (c: ReturnType<typeof capa>, clave: string, lee: string, fiarse = false) => {
+      c.db.visita(fiarse);
+      c.db.repetir(clave);
+      const valor = await leerDespues(c.db, lee);
+      await c.db.despues("7", ["GET / 7", "GET /chat 7"]);
+      return valor;
+    };
+    await pantalla(a, "GET / 7", "uno");
+    await pantalla(a, "GET /chat 7", "dos");
+    // Otro proceso, recién despierto: ve una sola pantalla...
+    const b = capa();
+    expect(await pantalla(b, "GET / 7", "uno")).toBe("1");
+    // ...y la otra ya está lista sin haberla abierto nunca aquí.
+    b.viajes.length = 0;
+    expect(await pantalla(b, "GET /chat 7", "dos", true)).toBe("2");
+    expect(sinLoDeAlLado(b.viajes)).toHaveLength(0);
+    // Lo de otra persona no se trae ni se mezcla.
+    const c = capa();
+    c.db.visita();
+    await c.db.despues("8", ["GET / 8"]);
+    c.viajes.length = 0;
+    c.db.visita(true);
+    c.db.repetir("GET / 8");
+    await leerDespues(c.db, "uno");
+    expect(sinLoDeAlLado(c.viajes).length).toBeGreaterThan(0);
+  });
+
+  it("un guion guardado que no se entiende no rompe nada", async () => {
+    const { capa, cruda } = escenario();
+    await cruda.prepare("INSERT INTO guiones (clave, grupo, pasos) VALUES ('GET / 7', '7', 'esto no es una lista'), ('GET /chat 7', '7', '[{\"sql\":\"SELECT no_existe FROM nada\",\"valores\":[]},{\"sql\":\"DELETE FROM ajustes\",\"valores\":[]}]')").run();
+    const a = capa();
+    await poner(a.db, "uno", "1");
+    a.db.visita();
+    await a.db.despues("7", ["GET / 7", "GET /chat 7"]);
+    // Ni se cayó, ni corrió lo que no era una lectura.
+    expect(await leerDespues(a.db, "uno")).toBe("1");
+  });
+});
+

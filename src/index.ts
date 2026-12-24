@@ -1,7 +1,7 @@
 /** Entrada de Cloudflare: arma las dependencias con lo que da el entorno y llama al enrutador. */
 import { baseRapida, nuevaDespensa } from "./base_rapida";
 import { Borradores } from "./borradores";
-import { Almacen } from "./almacen";
+import { Almacen, type MedidaDeVelocidad } from "./almacen";
 import { Memoria } from "./memoria";
 import { Chat } from "./chat";
 import { Media, type Deposito } from "./media";
@@ -140,6 +140,22 @@ function contando(db: D1Database, cuenta: { consultas: number }): D1Database {
   });
 }
 
+/** Las medidas de velocidad esperan aquí y se guardan de a varias, después de responder: medir no frena a nadie. */
+const MEDIDAS: MedidaDeVelocidad[] = [];
+let ultimaGuardada = 0;
+const SIN_MEDIR = /^\/(estilos\.css|icono\.svg|robots\.txt|manifiesto\.webmanifest|__salud)$/;
+
+function medir(peticion: Request, env: Env, ctx: ExecutionContext, m: Pick<MedidaDeVelocidad, "ms" | "viajes" | "recordadas" | "modo">): void {
+  const ruta = new URL(peticion.url).pathname;
+  if (SIN_MEDIR.test(ruta)) return;
+  const lugar = String((peticion as Request & { cf?: { colo?: unknown } }).cf?.colo ?? "");
+  MEDIDAS.push({ ...m, cuando: new Date().toISOString(), que: `${peticion.method} ${ruta.replace(/\d+/g, "N")}`, lugar });
+  if (MEDIDAS.length < 8 && Date.now() - ultimaGuardada < 20000) return;
+  ultimaGuardada = Date.now();
+  const tanda = MEDIDAS.splice(0);
+  ctx.waitUntil(new Almacen(baseRapida(env.DB, DESPENSA)).anotarVelocidad(tanda).catch(() => undefined));
+}
+
 export default {
   async fetch(peticion: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     try {
@@ -150,10 +166,20 @@ export default {
       const t0 = Date.now();
       // De abajo arriba: la base de verdad, el contador de viajes y la capa que junta, recuerda y sella.
       const rapida = baseRapida(contando(env.DB, cuenta), DESPENSA);
-      const respuesta = await atender(peticion, { ...deps({ ...env, DB: rapida }), visita: () => rapida.visita(), repetir: (clave) => rapida.repetir(clave), luego: (tarea) => ctx.waitUntil(tarea) });
+      const respuesta = await atender(peticion, {
+        ...deps({ ...env, DB: rapida }),
+        visita: (fiarse) => rapida.visita(fiarse),
+        repetir: (clave) => rapida.repetir(clave),
+        comprobar: () => rapida.comprobar(),
+        despues: (grupo, claves) => rapida.despues(grupo, claves),
+        escribio: () => rapida.escribio(),
+        deMemoria: () => rapida.deMemoria(),
+        luego: (tarea) => ctx.waitUntil(tarea),
+      });
       const cabeceras = new Headers(respuesta.headers);
       // Cuánto tardó, cuántos viajes hizo a la base y cuánto tenía recordado al llegar (0 = el programa recién despertó).
-      cabeceras.set("Server-Timing", `total;dur=${Date.now() - t0}, base;desc="${cuenta.consultas} viajes", memoria;desc="${recordadas} recordadas"`);
+      cabeceras.set("Server-Timing", `total;dur=${Date.now() - t0}, base;desc="${cuenta.consultas} viajes", memoria;desc="${recordadas} recordadas${rapida.deMemoria() ? ", de memoria" : ""}"`);
+      medir(peticion, env, ctx, { ms: Date.now() - t0, viajes: cuenta.consultas, recordadas, modo: rapida.deMemoria() ? "memoria" : "base" });
       return new Response(respuesta.body, { status: respuesta.status, statusText: respuesta.statusText, headers: cabeceras });
     } catch (error) {
       console.error("chatman: error sin atender", error instanceof Error ? error.stack : error);
@@ -162,5 +188,7 @@ export default {
   },
   async scheduled(_evento: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
     ctx.waitUntil(tareasDeCadaHora(deps({ ...env, DB: baseRapida(env.DB, DESPENSA) })));
+    // Las medidas de velocidad se guardan una semana.
+    ctx.waitUntil(new Almacen(baseRapida(env.DB, DESPENSA)).podarVelocidad(new Date(Date.now() - 7 * 86400000).toISOString()).catch(() => undefined));
   },
 } satisfies ExportedHandler<Env>;

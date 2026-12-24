@@ -80,13 +80,18 @@ export function depositoDePrueba(): Deposito & { objetos: Map<string, Uint8Array
 /** Para las pruebas que cuentan viajes: `espia.ver` recibe cada viaje a la base. */
 export const espia: { ver?: Espia } = {};
 
-export function depsDePrueba(cambios: Partial<Deps> = {}): Deps {
+/** `cruda`: la base de verdad. Dos juegos de piezas sobre la misma base hacen de dos procesos, cada uno con su memoria. */
+export function depsDePrueba(cambios: Partial<Deps> = {}, cruda: D1Database = baseDePrueba()): Deps {
   // Como en vivo: la base va detrás de la capa que junta, recuerda y sella (src/base_rapida.ts).
-  const base = baseRapida(baseDePrueba(), nuevaDespensa(), Date.now, (viaje) => espia.ver?.(viaje));
+  const base = baseRapida(cruda, nuevaDespensa(), Date.now, (viaje) => espia.ver?.(viaje));
   const registro = new Sistemas(base, SISTEMAS);
   return {
-    visita: () => base.visita(),
+    visita: (fiarse) => base.visita(fiarse),
     repetir: (clave) => base.repetir(clave),
+    comprobar: () => base.comprobar(),
+    despues: (grupo, claves) => base.despues(grupo, claves),
+    escribio: () => base.escribio(),
+    deMemoria: () => base.deMemoria(),
     almacen: new Almacen(base),
     registro,
     puerta: new Puerta(base),

@@ -1,3 +1,4 @@
+import { horaEnPunto } from "../base_rapida";
 /** Las herramientas de comparación: qué tiene cada sistema, en qué versión y cómo está su salud. */
 import { Rechazo } from "../chat";
 import { armarMatriz, resumir, type Fila } from "../comparar";
@@ -152,5 +153,19 @@ export const HERRAMIENTAS_DE_SISTEMAS: Herramienta[] = [
     nombre: "estado_de_salud", para: "todos", propiedades: {}, requeridos: [],
     descripcion: "La salud en vivo de cada sistema (la lee Chatman cada hora): si responde, su versión y si su base está al día. Mira «revisada»: puede tener hasta una hora.",
     hacer: async (_a, _q, d) => ({ salud: (await d.almacen.salud()).map((s) => ({ sistema: s.sistema, estado: s.estado, version: s.version, base_al_dia: s.base_al_dia, humo: s.humo, revisada: hace(s.cuando, d.ahora()) })) }),
+  },
+  {
+    nombre: "ver_velocidad", para: "todos", propiedades: { horas: { type: "integer", description: "Cuántas horas hacia atrás (1 a 168). Por defecto 24." } }, requeridos: [],
+    descripcion: "Qué tan rápido responde Chatman, medido en el servidor: por pantalla, cuántas milésimas tardó, cuántos viajes hizo a la base y cuántas veces el programa venía recién despierto. Úsala antes de decir que algo es lento o de intentar acelerarlo; no mide lo que tarda el teléfono en dibujar.",
+    hacer: async (a, _q, d) => {
+      const horas = Math.min(168, Math.max(1, Math.trunc(Number(a.horas) || 24)));
+      const medido = await d.almacen.velocidad(new Date(horaEnPunto(d.ahora()) - horas * 3600000).toISOString());
+      return {
+        horas,
+        ...medido,
+        como_leerlo: "«memoria»: se respondió sin esperar a la base. «base»: se esperó a la base; cada viaje son unas 80 milésimas o más. «recien_despierto»: veces que el programa no recordaba nada (la visita más lenta).",
+        que_sigue: medido.por_pantalla.length ? "Si una pantalla sale casi siempre en «base» o recién despierta, dilo en la Sala Chatman con estos números." : "Todavía no hay medidas en ese rato.",
+      };
+    },
   },
 ];

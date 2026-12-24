@@ -418,7 +418,10 @@ describe.runIf(CAMINOS.includes("iphone"))("el agua del iPhone: la copia de la p
         // Todo lo que cambie de alto descuadra la copia: fotos sin alto fijo, botones ocultos, desplegables.
         expect(c!.piezasEnCopia, `${donde}: la copia no tiene las mismas piezas`).toBe(c!.piezasEnPagina);
         cerca(c!.altoDeLaCopia, c!.altoDeLaPagina, 1, `${donde}: el alto de la copia`);
-        expect(c!.peor, `${donde}: la copia no calza en ${c!.donde}`).toBeLessThanOrEqual(1);
+        // Con la barra quieta, al píxel. Mientras cambia de tamaño (dos décimas de segundo) el motor de Safari mide la
+        // barra y la copia en instantes que no siempre coinciden, aun congelando el movimiento: en una máquina lenta se
+        // vio hasta 1,6 px de diferencia sin que nada estuviera mal. Ahí se admite un poco más.
+        expect(c!.peor, `${donde}: la copia no calza en ${c!.donde}`).toBeLessThanOrEqual(c!.enMarcha ? 2.5 : 1);
         // Las tres trampas de Safari: el filtro va sobre la capa del agua, a medio tamaño, y adentro no hay capas.
         expect(c!.conCapa, `${donde}: hay capas propias dentro de la copia`).toBe(0);
         expect(c!.filtro, donde).toContain("#lente-tercio");

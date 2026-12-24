@@ -623,3 +623,18 @@ Queda, por orden:
 2. **La primera visita tras un rato sin uso** sigue costando tres viajes o más (Inicio 3, un tema 7, Versiones 6): se
    puede bajar ordenando esas pantallas para que pidan todo a la vez.
 3. **Mandar primero el marco de la página** (la barra) y después el contenido, si aún se siente la espera.
+
+## Velocidad, segunda parte: responder de memoria (2026-12-24)
+
+Hecho: al mirar una pantalla, Chatman contesta con lo recordado sin esperar a la base y se corrige solo si algo cambió;
+las cinco pestañas quedan listas tras cada respuesta; la velocidad se mide en vivo (`ver_velocidad`). El detalle está en
+`docs/CONTEXTO_AGENTICO.md`. Sigue pendiente, con el «sí» del dueño, mudar la base cerca de quien la usa.
+
+## El equipo de agentes y la fase 1 (2026-12-24)
+
+El dueño pidió que todos los agentes mejoren Chatman coordinados, cada uno con su papel, su horario y su relevo. El plan
+vive en el chat de Chatman (no en este repositorio, que es público): papeles, horarios, cómo se trabaja el código y una
+sala fija por sistema y otra de la plataforma. La fase 1 es Chatman en el celular: limpio, cómodo y rápido.
+
+Lo que eso pide al código, por orden: salas de verdad en el panel, una pantalla «Cómo vamos» con gráficas sencillas, y
+una vista por agente de lo que le toca en la semana (etapas 3 y 4 de `docs/PLAN_SINERGIA.md`).

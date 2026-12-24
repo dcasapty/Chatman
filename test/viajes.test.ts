@@ -1,42 +1,52 @@
 /**
- * Cuántos viajes a la base cuesta cada cosa. En vivo cada viaje seguido son unos 80 ms de espera (más desde Panamá),
- * así que esto es lo que la persona siente al cambiar de pestaña y lo que tarda cada llamada de un agente.
+ * Cuánto espera la persona (o el agente) a la base antes de recibir su respuesta. En vivo cada viaje seguido son unos
+ * 80 ms o más, y eso es lo que se siente al cambiar de pestaña.
  * Antes de `src/base_rapida.ts`: Inicio 3, un tema del chat 7, mi_turno 8, responder 13.
  *
- * Se mide como en vivo: el reloj avanza entre una visita y otra, y lo que se hace después de responder va aparte.
+ * Se mide como en vivo: el reloj avanza entre una visita y otra, y lo que se hace después de responder (o al lado, sin
+ * frenar la respuesta) no cuenta como espera.
  */
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { atender } from "../src/handler";
 import { AHORA, CLAVE, depsDePrueba, enviarFicha, espia, ficha, herramienta, modulo } from "./datos";
+import { baseDePrueba, medidor } from "./d1";
+
+// Como en vivo, ir a la base tarda: así una página armada de memoria sale antes de que vuelva la comprobación.
+beforeAll(() => void (medidor.demora = 4));
+afterAll(() => void (medidor.demora = 0));
 
 const BASE = "https://chatman.example";
-const TELEFONO = { "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X)" };
+const TELEFONO = { "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X)", Accept: "text/html,application/xhtml+xml" };
+/** Viajes que salen al lado de la respuesta y no la frenan. */
+const AL_LADO = new Set(["compañía", "comprobación", "después de responder"]);
 
 async function escenario() {
   const reloj = { t: AHORA.getTime() };
   const despues: Promise<unknown>[] = [];
-  const deps = depsDePrueba({ ahora: () => new Date(reloj.t), luego: (tarea) => void despues.push(tarea) });
+  const cruda = baseDePrueba();
+  const deps = depsDePrueba({ ahora: () => new Date(reloj.t), luego: (tarea) => void despues.push(tarea) }, cruda);
+  /** Otro proceso sobre la misma base, con su propia memoria: en vivo hay varios, y un agente puede caer en cualquiera. */
+  const otroProceso = depsDePrueba({ ahora: () => new Date(reloj.t) }, cruda);
   /** Deja terminar lo que se hace después de responder, y pasa medio minuto. */
   const asentar = async () => {
     await Promise.all(despues.splice(0));
     reloj.t += 30000;
   };
-  /** Cuenta los viajes a la base mientras corre `hacer` (incluye lo que se lanza para después de responder). */
+  /** Cuenta los viajes a la base que frenan la respuesta de `hacer`. Lo de después se deja terminar sin contarlo. */
   const viajes = async (hacer: () => Promise<unknown>): Promise<number> => {
     await asentar();
     let n = 0;
-    // La compañía de una escritura sale a su lado, a la vez: no es otra espera, así que no se cuenta.
-    espia.ver = (v) => void (v.every((x) => x.motivo === "compañía") || n++);
+    espia.ver = (v) => void (v.every((x) => AL_LADO.has(x.motivo)) || n++);
     try {
       await hacer();
-      await Promise.all(despues.splice(0));
     } finally {
       espia.ver = undefined;
     }
+    await Promise.all(despues.splice(0));
     return n;
   };
-  const usar = async (llave: string, name: string, args: Record<string, unknown> = {}) => {
-    const r = await atender(new Request(`${BASE}/mcp`, { method: "POST", headers: { Authorization: `Bearer ${llave}`, "Content-Type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }) }), deps);
+  const usar = async (llave: string, name: string, args: Record<string, unknown> = {}, donde = deps) => {
+    const r = await atender(new Request(`${BASE}/mcp`, { method: "POST", headers: { Authorization: `Bearer ${llave}`, "Content-Type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }) }), donde);
     const { result } = (await r.json()) as { result: { content: Array<{ text: string }>; isError?: boolean } };
     expect(result.isError, `${name}: ${result.content[0].text}`).toBeFalsy();
     return JSON.parse(result.content[0].text) as Record<string, unknown>;
@@ -48,37 +58,103 @@ async function escenario() {
   await usar(beto.llave, "responder", { hilo: 1, texto: "Sí, hay que partirlo en trozos." });
   const entrada = await atender(new Request(`${BASE}/entrar`, { method: "POST", headers: { Origin: BASE, "Content-Type": "application/x-www-form-urlencoded" }, body: `clave=${CLAVE}` }), deps);
   const galleta = entrada.headers.getSetCookie().map((g) => g.split(";")[0]).join("; ");
-  const ver = (ruta: string) =>
-    viajes(async () => {
-      const r = await atender(new Request(BASE + ruta, { headers: { Cookie: galleta, ...TELEFONO } }), deps);
+  /** Mira una pantalla como el teléfono. Devuelve lo que esperó a la base y la página que llegó. */
+  const mirar = async (ruta: string, extra: Record<string, string> = {}) => {
+    let pagina = "";
+    const espero = await viajes(async () => {
+      const r = await atender(new Request(BASE + ruta, { headers: { ...TELEFONO, ...extra, Cookie: [galleta, extra.Cookie].filter(Boolean).join("; ") } }), deps);
       expect(r.status, ruta).toBe(200);
-      await r.text();
+      pagina = await r.text();
     });
-  const decir = async (texto: string): Promise<{ alEnviar: number; alVolver: number }> => {
+    return { espero, pagina };
+  };
+  const ver = async (ruta: string) => (await mirar(ruta)).espero;
+  const decir = async (texto: string) => {
     const f = new FormData();
     f.append("texto", texto);
     f.append("envio", crypto.randomUUID());
     let vuelta = "/chat";
+    let recien = "";
     const alEnviar = await viajes(async () => {
       const r = await atender(new Request(`${BASE}/chat/decir`, { method: "POST", headers: { Cookie: galleta, Origin: BASE, ...TELEFONO }, body: f }), deps);
       expect(r.status).toBe(303);
       vuelta = r.headers.get("Location") ?? vuelta;
+      recien = r.headers.getSetCookie().map((g) => g.split(";")[0]).find((g) => g.startsWith("recien=")) ?? "";
     });
-    return { alEnviar, alVolver: await ver(vuelta) };
+    const alVolver = await mirar(vuelta, recien ? { Cookie: recien } : {});
+    return { alEnviar, alVolver: alVolver.espero, recien, pagina: alVolver.pagina };
   };
-  return { deps, ana, beto, usar, ver, decir, viajes };
+  return { deps, otroProceso, ana, beto, usar, ver, mirar, decir, viajes };
 }
 
 const PANTALLAS = ["/", "/chat", "/memoria", "/mejoras", "/ajustes", "/chat/hilo?id=1", "/temas", "/versiones", "/historial", "/agentes", "/propuestas", "/matriz", "/diferencias", "/sistemas", "/control", "/avisos", "/incidentes"];
 
 describe("el panel", () => {
-  it("volver a una pantalla ya vista cuesta UN viaje, haya cambiado algo o no", async () => {
-    const { ver, usar, beto } = await escenario();
+  it("volver a una pantalla ya vista no espera a la base", async () => {
+    const { ver } = await escenario();
     for (const ruta of PANTALLAS) await ver(ruta);
-    for (const ruta of PANTALLAS) expect(await ver(ruta), `${ruta}, sin cambios`).toBe(1);
-    // Un agente escribe en el chat: la siguiente visita trae lo nuevo, y sigue siendo un viaje.
-    await usar(beto.llave, "responder", { hilo: 1, texto: "Otra cosa: revisa el tamaño máximo." });
-    for (const ruta of PANTALLAS) expect(await ver(ruta), `${ruta}, tras escribir un agente`).toBeLessThanOrEqual(ruta === "/temas" ? 2 : 1);
+    for (const ruta of PANTALLAS) expect(await ver(ruta), ruta).toBe(0);
+  });
+
+  it("con ver UNA pantalla, las cinco del menú quedan listas: el primer toque en cada pestaña tampoco espera", async () => {
+    const { ver } = await escenario();
+    // La primera vuelta enseña qué lee cada pestaña (en vivo eso queda guardado en la base para el proceso siguiente).
+    for (const ruta of ["/", "/chat", "/memoria", "/mejoras", "/ajustes"]) await ver(ruta);
+    await ver("/historial");
+    for (const ruta of ["/chat", "/memoria", "/mejoras", "/ajustes", "/"]) expect(await ver(ruta), ruta).toBe(0);
+  });
+
+  it("si un agente escribió, la página llega al instante y se corrige sola: nunca se queda lo viejo", async () => {
+    const { mirar, usar, beto, otroProceso } = await escenario();
+    await mirar("/chat");
+    await mirar("/chat");
+    // El agente cae en otro proceso: el que atiende al teléfono no se entera hasta que pregunta a la base.
+    await usar(beto.llave, "decir", { texto: "Aviso nuevo de Beto para todos." }, otroProceso);
+    const primera = await mirar("/chat");
+    expect(primera.espero).toBe(0);
+    expect(primera.pagina).not.toContain("Aviso nuevo de Beto");
+    // La cola de la página: se recarga sola y, por si no, deja el aviso a la vista (aquí, llevándose lo escrito).
+    expect(primera.pagina).toContain('<meta http-equiv="refresh" content="0">');
+    expect(primera.pagina).toMatch(/class="ir novedad"|class="novedad"/);
+    expect(primera.pagina).toContain("Hay novedades");
+    expect(primera.pagina.trimEnd().endsWith("</html>")).toBe(true);
+    // La recarga llega leída de la base, con lo nuevo y sin aviso.
+    const segunda = await mirar("/chat");
+    expect(segunda.espero).toBeLessThanOrEqual(1);
+    expect(segunda.pagina).toContain("Aviso nuevo de Beto");
+    expect(segunda.pagina).not.toContain("Hay novedades");
+    expect(segunda.pagina).not.toContain('http-equiv="refresh"');
+  });
+
+  it("si el agente escribió en el mismo proceso, la página ya llega con lo nuevo", async () => {
+    const { mirar, usar, beto } = await escenario();
+    await mirar("/chat");
+    await usar(beto.llave, "decir", { texto: "Aviso de Beto, mismo proceso." });
+    const pagina = await mirar("/chat");
+    expect(pagina.pagina).toContain("Aviso de Beto, mismo proceso.");
+    expect(pagina.pagina).not.toContain("Hay novedades");
+    // Un viaje por lo que cambió y otro por lo que depende de eso (qué mensajes son los nuevos).
+    expect(pagina.espero).toBeLessThanOrEqual(2);
+  });
+
+  it("sin novedades, la página no trae aviso ni se recarga", async () => {
+    const { mirar } = await escenario();
+    await mirar("/");
+    const otra = await mirar("/");
+    expect(otra.espero).toBe(0);
+    expect(otra.pagina).not.toContain("Hay novedades");
+    expect(otra.pagina).not.toContain('http-equiv="refresh"');
+  });
+
+  it("quien recarga a propósito recibe la página leída de la base", async () => {
+    const { mirar, usar, beto, otroProceso } = await escenario();
+    await mirar("/chat");
+    await mirar("/chat");
+    await usar(beto.llave, "decir", { texto: "Otro aviso de Beto." }, otroProceso);
+    const recargada = await mirar("/chat", { "Cache-Control": "max-age=0" });
+    expect(recargada.pagina).toContain("Otro aviso de Beto");
+    expect(recargada.pagina).not.toContain("Hay novedades");
+    expect(recargada.espero).toBeLessThanOrEqual(1);
   });
 
   it("la primera vez (el programa recién despierto) no pasa de lo que costaba antes", async () => {
@@ -86,37 +162,69 @@ describe("el panel", () => {
     for (const ruta of ["/", "/chat", "/memoria", "/mejoras", "/ajustes"]) expect(await ver(ruta), ruta).toBeLessThanOrEqual(3);
   });
 
-  it("escribir en el chat: tres viajes para enviar y uno para volver a verlo", async () => {
+  it("escribir en el chat: tres viajes para enviar, y al volver se ve lo enviado, leído de la base", async () => {
     const { ver, decir } = await escenario();
     await ver("/chat");
     // El primer mensaje abre la conversación y el segundo la encuentra: desde el tercero ya es lo de todos los días.
     await decir("Hola a todos, primera.");
     await decir("Segunda cosa que digo.");
     const tercero = await decir("Tercera y última.");
-    expect(tercero).toEqual({ alEnviar: 3, alVolver: 1 });
+    expect(tercero.recien, "quien escribe queda marcado un momento").toBe("recien=1");
+    expect(tercero.alEnviar).toBeLessThanOrEqual(3);
+    expect(tercero.alVolver).toBeLessThanOrEqual(1);
+    expect(tercero.pagina).toContain("Tercera y última.");
+    expect(tercero.pagina).not.toContain("Hay novedades");
   });
 });
 
 describe("los agentes", () => {
-  it("cada llamada repetida cuesta uno o dos viajes antes de responder, y no más de tres contando lo de después", async () => {
+  it("cada llamada repetida espera uno o dos viajes", async () => {
     const { usar, viajes, ana } = await escenario();
     const TOPES: Array<[string, Record<string, unknown>, number]> = [
-      ["quien_soy", {}, 2],
-      ["mis_pendientes", {}, 2],
-      ["leer_chat", {}, 2],
-      ["ver_versiones", {}, 2],
-      ["mi_turno", {}, 3],
-      ["ver_hilo", { hilo: 1 }, 3],
+      ["quien_soy", {}, 1],
+      ["mis_pendientes", {}, 1],
+      ["leer_chat", {}, 1],
+      ["ver_versiones", {}, 1],
+      ["mi_turno", {}, 2],
+      ["ver_hilo", { hilo: 1 }, 2],
     ];
     for (const [nombre, args] of TOPES) await usar(ana.llave, nombre, args);
     for (const [nombre, args, tope] of TOPES) expect(await viajes(() => usar(ana.llave, nombre, args)), nombre).toBeLessThanOrEqual(tope);
   });
 
-  it("responder: aunque el texto cambie, se reconoce la llamada y no pasa de tres viajes", async () => {
+  it("responder: aunque el texto cambie, se reconoce la llamada y no pasa de dos viajes", async () => {
     const { usar, viajes, ana, beto } = await escenario();
     // Se turnan, para no chocar con el tope de mensajes seguidos.
     await usar(ana.llave, "responder", { hilo: 1, texto: "Primera respuesta de Ana." });
     await usar(beto.llave, "responder", { hilo: 1, texto: "Contesta Beto." });
-    expect(await viajes(() => usar(ana.llave, "responder", { hilo: 1, texto: "Segunda de Ana, con otro texto distinto." }))).toBeLessThanOrEqual(3);
+    expect(await viajes(() => usar(ana.llave, "responder", { hilo: 1, texto: "Segunda de Ana, con otro texto distinto." }))).toBeLessThanOrEqual(2);
+  });
+
+  it("lo que escribe un agente lo lee él mismo enseguida: a los agentes no se les responde de memoria", async () => {
+    const { usar, ana } = await escenario();
+    await usar(ana.llave, "leer_conversacion", {});
+    await usar(ana.llave, "decir", { texto: "Esto lo acabo de decir yo, Ana." });
+    expect(JSON.stringify(await usar(ana.llave, "leer_conversacion", {}))).toContain("Esto lo acabo de decir yo, Ana.");
+  });
+
+  it("ver_velocidad cuenta lo medido, por pantalla y por lugar", async () => {
+    const { usar, ana, deps } = await escenario();
+    const hace = (min: number) => new Date(AHORA.getTime() - min * 60000).toISOString();
+    await deps.almacen.anotarVelocidad([
+      { cuando: hace(5), que: "GET /chat", ms: 40, viajes: 0, recordadas: 120, modo: "memoria", lugar: "AAA" },
+      { cuando: hace(4), que: "GET /chat", ms: 60, viajes: 0, recordadas: 130, modo: "memoria", lugar: "AAA" },
+      { cuando: hace(3), que: "GET /chat", ms: 410, viajes: 4, recordadas: 0, modo: "base", lugar: "BBB" },
+      { cuando: hace(60 * 24 * 9), que: "GET /", ms: 900, viajes: 7, recordadas: 0, modo: "base", lugar: "BBB" },
+    ]);
+    const r = (await usar(ana.llave, "ver_velocidad", { horas: 2 })) as { por_pantalla: Array<Record<string, unknown>>; por_lugar: Array<Record<string, unknown>> };
+    expect(r.por_pantalla).toEqual([
+      { que: "GET /chat", modo: "memoria", veces: 2, ms_medio: 50, ms_peor: 60, viajes_medio: 0, recien_despierto: 0 },
+      { que: "GET /chat", modo: "base", veces: 1, ms_medio: 410, ms_peor: 410, viajes_medio: 4, recien_despierto: 1 },
+    ]);
+    expect(r.por_lugar.map((l) => l.lugar)).toEqual(["AAA", "BBB"]);
+    // Las medidas de más de una semana se van; las demás se quedan.
+    await deps.almacen.podarVelocidad(hace(60 * 24 * 7));
+    const todo = (await usar(ana.llave, "ver_velocidad", { horas: 168 })) as { por_pantalla: Array<{ veces: number }> };
+    expect(todo.por_pantalla.reduce((n, p) => n + p.veces, 0)).toBe(3);
   });
 });

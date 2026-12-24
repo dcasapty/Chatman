@@ -174,6 +174,8 @@ export async function compararCopia(altura: number | "fin") {
     altoDeLaCopia: copia.offsetHeight as number,
     bajado: hoja.scrollTop as number,
     escala: escala as number,
+    /** Cuántos cambios de tamaño iban en marcha (y se congelaron) al medir. */
+    enMarcha: enMarcha.length as number,
     conCapa,
     filtro: getComputedStyle(agua.querySelector(".reflejo-agua")).filter as string,
     hayLente: !!document.querySelector("#lente-tercio"),

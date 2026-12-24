@@ -37,7 +37,9 @@ Antes de programar: `README.md` (dónde está cada cosa), `docs/COMUNICACION.md`
     código, o el plazo se cuenta desde `horaEnPunto`), **no se escribe en vano** (antes de un `UPDATE` o `DELETE` que
     casi nunca cambia nada, se mira si hay algo que cambiar) y **nadie escribe en la base por fuera de la capa** (un
     disparador nuevo o un guion que escriba a mano tiene que cambiar el sello en `marcas`). `test/viajes.test.ts` pone
-    tope a los viajes de cada pantalla y de cada herramienta.
+    tope a los viajes de cada pantalla y de cada herramienta. Mirar una pantalla se contesta de memoria y se comprueba
+    después (`conCola` en `src/handler.ts`); **escribir, y todo lo de los agentes, va siempre a la base**. Antes de
+    decir que algo es lento: `ver_velocidad`.
 
 ## Cómo sumar una herramienta al conector
 

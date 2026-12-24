@@ -438,6 +438,7 @@ main:has(.charla){padding-top:8px;padding-bottom:14px}
 .extras-dentro{display:none}.escribir:has(#mas:checked) .extras-dentro{display:flex;flex-direction:column;gap:12px;max-height:44dvh;overflow-y:auto;padding:10px 4px}
 .lleva-archivos{display:none;margin:0 6px;color:var(--agua);font-size:.85rem;font-weight:600}.escribir:has(input[type=file]:valid) .lleva-archivos{display:block}
 .palabras dl{margin:14px 0 0;display:grid;gap:12px}.palabras dt{font-weight:600}.palabras dd{margin:0;color:var(--tenue)}
+.novedad{position:fixed;top:calc(env(safe-area-inset-top,0px) + 12px);left:50%;transform:translateX(-50%);z-index:70;margin:0}.novedad :is(a,button){display:inline-block;padding:10px 18px;border:0;border-radius:999px;background:var(--naranja);color:#161718;font:inherit;font-size:.9rem;font-weight:700;text-decoration:none;white-space:nowrap;cursor:pointer}
 .sin-enviar{margin:0 6px;color:var(--naranja);font-size:.85rem;font-weight:600}
 .rescatado textarea{min-height:140px}
 .propuesta h3{margin:10px 0 4px;font-size:1.12rem;line-height:1.3;text-transform:none;letter-spacing:0;color:var(--tinta)}.propuesta .pregunta{font-weight:600;line-height:1.4;margin:6px 0}.propuesta .ficha{display:flex;gap:10px;align-items:center}.propuesta .ficha p{margin:0}.propuesta .etiquetas{margin:10px 0 0}

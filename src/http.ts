@@ -60,7 +60,12 @@ export interface Deps {
   llaveIngesta: (sistema: string) => string | undefined;
   ahora: () => Date;
   /** Avisa a la base rápida de que empieza otra visita: lo recordado se vuelve a comprobar (src/base_rapida.ts). */
-  visita?: () => void;
+  visita?: (fiarse?: boolean) => void;
+  /** Si se respondió de memoria: ¿algo de lo servido ya había cambiado? Y lo que la base rápida hace después de responder. */
+  comprobar?: () => Promise<boolean>;
+  despues?: (grupo: string, claves: string[]) => Promise<void>;
+  escribio?: () => boolean;
+  deMemoria?: () => boolean;
   /** Le dice a la base rápida qué pantalla es, para que adelante lo que esa pantalla leyó la última vez. */
   repetir?: (clave: string) => void;
   version: string;
