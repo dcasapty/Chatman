@@ -103,6 +103,7 @@ it("nada corre la copia de su sitio: las fotos tienen alto fijo y los botones oc
 });
 
 it("la página pide la hoja por su versión: un despliegue no deja a nadie con el diseño viejo", () => {
+  expect(ESTILOS, "el agua no depende de un ajuste de la máquina").not.toMatch(/@media[^{]*prefers-reduced-transparency/);
   expect(RUTA_ESTILOS).toMatch(/^\/estilos\.css\?v=[a-z0-9]+$/);
   expect(marco("Prueba", "/", "")).toContain(`href="${RUTA_ESTILOS}"`);
 });

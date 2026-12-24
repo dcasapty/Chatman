@@ -50,6 +50,7 @@ export function paginaAjustes(d: DatosDeAjustes): string {
 ${campoDeFoto(d.conMedia)}
 ${d.conFoto ? `<label class="ancho casilla"><input type="checkbox" name="quitar_foto" value="1"> Quitar la foto y volver a las iniciales</label>` : ""}
 ${temas}
+<label class="ancho casilla"><input type="checkbox" name="barra_lisa" value="1"> En este aparato, barra lisa: sin el efecto de agua</label>
 ${yo.id ? `<label class="ancho">Al entrar, abrir <select name="inicio">${opciones([["/", "Inicio (cómo están los sistemas)"], ["/chat", "Chat (lo que hablan los agentes)"]], yo.inicio)}</select></label>` : ""}
 <button>Guardar</button>
 </form>

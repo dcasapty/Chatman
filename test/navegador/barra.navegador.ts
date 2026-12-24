@@ -583,6 +583,26 @@ describe("en pantalla ancha", () => {
     }
   });
 
+  it("con la transparencia de Windows apagada, el agua sigue; solo se quita si la persona lo pide", async () => {
+    const pagina = await abrir({ ancho: 1280, alto: 800 });
+    if (MOTOR === "chromium") {
+      const cdp = await pagina.context().newCDPSession(pagina);
+      await cdp.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-transparency", value: "reduce" }] });
+    }
+    await ir(pagina, "/memoria");
+    const como = () =>
+      pagina.evaluate(() => {
+        const g = globalThis as any;
+        const barra = g.document.querySelector("nav");
+        return { ajuste: g.matchMedia("(prefers-reduced-transparency:reduce)").matches as boolean, fondo: g.getComputedStyle(barra).backgroundColor as string, capa: g.getComputedStyle(barra, "::before").display as string };
+      });
+    if (MOTOR === "chromium") expect(await como()).toEqual({ ajuste: true, fondo: "rgba(0, 0, 0, 0)", capa: "block" });
+    await pagina.evaluate(() => (globalThis as any).document.documentElement.setAttribute("data-barra", "lisa"));
+    const lisa = await como();
+    expect(lisa.capa).toBe("none");
+    expect(lisa.fondo).toBe("rgb(32, 33, 35)");
+  });
+
   it("al bajar se achica como en el celular, y al subir vuelve", async () => {
     const pagina = await abrir({ ancho: 1280, alto: 800 });
     await ir(pagina, "/memoria");

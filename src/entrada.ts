@@ -2,7 +2,7 @@
 import { type Persona } from "./paginas_ajustes";
 import { EntradaFallida, GALLETA_GOOGLE, GALLETA_GOOGLE_BORRADA, idaAGoogle, vueltaDeGoogle, type Cara } from "./usuarios";
 import { HUECO_DE_AVISOS, HUECO_DE_PERSONA, paginaEntrando, paginaEntrar, paginaNoEncontrada, h, llevandoLoEscrito, sinReflejo } from "./paginas";
-import { crearSesion, GALLETA, galletaDeSesion, iguales, leerGalleta, leerSesion, type Sesion } from "./sesion";
+import { crearSesion, GALLETA, galletaDeSesion, iguales, leerGalleta, leerSesion, quiereBarraLisa, type Sesion } from "./sesion";
 import { MAX_INTENTOS, VENTANA_INTENTOS_MS, type Deps, html, redirigir, SEGURIDAD } from "./http";
 
 export function origenDe(peticion: Request): string {
@@ -142,6 +142,7 @@ const fotoDe = (c: Cara): string => `<img src="/personas/foto?id=${c.id}&amp;v=$
 /** Pone en la página el tema de la persona, su cara en el menú, cuántas cosas esperan por ella y las fotos de las personas. */
 export async function vestir(respuesta: Response, yo: Persona, peticion: Request, porTi: PorTi = NADA, caras: readonly Cara[] = []): Promise<Response> {
   if (!(respuesta.headers.get("Content-Type") ?? "").startsWith("text/html")) return respuesta;
+  const lisa = quiereBarraLisa(peticion.headers.get("Cookie"));
   const mia = caras.find((c) => c.id === yo.id);
   const inicial = h([...yo.nombre][0]?.toUpperCase() ?? "?") + (mia ? fotoDe(mia) : "");
   const porNombre = new Map(caras.map((c) => [h(c.nombre), c]));
@@ -149,7 +150,8 @@ export async function vestir(respuesta: Response, yo: Persona, peticion: Request
     // Las caras de las personas salen con sus iniciales (src/avatar.ts); aquí, en un solo sitio, se les pone su foto.
     .replace(/(<span class="avatar humano[^"]*" title="([^"]*)"[^>]*>[^<]*)(?=<\/span>)/g, (todo, _abre, nombre: string) => (porNombre.has(nombre) ? todo + fotoDe(porNombre.get(nombre)!) : todo))
     // Con función: así un nombre con signos como «$» no se interpreta como una orden de reemplazo.
-    .replace('<html lang="es" data-tema="auto">', () => `<html lang="es" data-tema="${h(yo.tema)}">`)
+    .replace('<html lang="es" data-tema="auto">', () => `<html lang="es" data-tema="${h(yo.tema)}"${lisa ? ' data-barra="lisa"' : ""}>`)
+    .replace('name="barra_lisa" value="1"', (casilla) => (lisa ? `${casilla} checked` : casilla))
     .replace(HUECO_DE_AVISOS, () => numerito(porTi))
     .replace(HUECO_DE_PERSONA, (_, donde: number, todo: string) => {
       const enlace = `<a class="persona" href="/ajustes" title="${h(yo.nombre)}" aria-label="Tus ajustes, ${h(yo.nombre)}">${inicial}</a>`;

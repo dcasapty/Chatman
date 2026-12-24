@@ -8,6 +8,7 @@ import { paginaNoEncontrada } from "./paginas";
 import { lugarDe, rutaPropia } from "./borradores";
 import { MAX_BYTES_ENVIO, type Deps, esTipo, html, redirigir } from "./http";
 import { nombreDeAparato, porTodos } from "./push";
+import { galletaDeBarra } from "./sesion";
 import { elemento, verAvisos, verEditarAgente, puedeEscribir, verChat, verMejoras, verTemas, verVersiones, verHilo, verAjustes, verAgentes, verSistemas, verLeccion, verPropuestas } from "./pantallas";
 
 export interface Subido {
@@ -80,7 +81,7 @@ export async function escribir(ruta: string, url: URL, peticion: Request, deps: 
           throw error;
         }
       }
-      return redirigir("/ajustes?guardado=1");
+      return redirigir("/ajustes?guardado=1", { "Set-Cookie": galletaDeBarra(c.barra_lisa === "1") });
     }
     if (ruta === "/memoria/retirar") {
       if (yo.rol !== "dueno") throw new Rechazo("Retirar una lección lo hace solo quien tiene rol de dueño.");

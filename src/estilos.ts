@@ -770,7 +770,10 @@ nav .logo:hover img{animation:saludar .6s ease-in-out}
 @media (min-width:641px){.destello{display:block;position:absolute;inset:0;z-index:-1;border-radius:999px;overflow:hidden;pointer-events:none}.destello::before{content:"";position:absolute;inset:0 auto 0 0;width:30%;background:linear-gradient(100deg,transparent,var(--destello),transparent);animation:cruzar 11s ease-in-out infinite}}
 }
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){nav,.marca{background:var(--solido)}}
-@media (prefers-reduced-transparency:reduce){nav,.marca{background:var(--solido);-webkit-backdrop-filter:none;backdrop-filter:none}nav::before,.marca::after,.reflejo{display:none}}
+/* La barra lisa la pide cada persona en Ajustes, para ese aparato. No se le hace caso a «prefers-reduced-transparency»: Windows lo
+   enciende para toda la máquina por ahorro o rendimiento, y a quien quería el agua se le apagaba sin decirle por qué. */
+html[data-barra="lisa"] :is(nav,.marca){background:var(--solido);-webkit-backdrop-filter:none;backdrop-filter:none}
+html[data-barra="lisa"] :is(.reflejo,.destello),html[data-barra="lisa"] nav::before,html[data-barra="lisa"] .marca::after{display:none}
 `;
 
 /**

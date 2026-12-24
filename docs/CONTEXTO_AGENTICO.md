@@ -637,3 +637,11 @@ trae una mala noticia.
 - **Trampa:** «Llave no válida» a secas no deja arreglarlo a quien no programa. La respuesta dice si es la de un agente, la de otro
   negocio o una que ya no es la vigente. Son cosas que ya sabe quien la mandó; a una inventada no se le explica nada.
 - En GitHub va en «Repository secrets»: el flujo de la ficha no usa ningún environment.
+
+## La barra salía lisa en la computadora de la persona dueña (2026-12-24)
+
+- **Falla:** en su computadora la barra no tenía agua y en todas las pruebas sí.
+- **Causa:** Windows con «Efectos de transparencia» apagado manda `prefers-reduced-transparency: reduce`, y la hoja quitaba el vidrio.
+  Se supo midiendo su captura: el gris era exactamente `--solido`.
+- **Arreglo:** la barra lisa se elige en Ajustes, por aparato (galleta `barra_chatman`). Una prueba de navegador imita el ajuste de Windows.
+- **Para la próxima:** si algo se ve en las pruebas y no en su pantalla, mirar primero los ajustes de la máquina (`prefers-*`).

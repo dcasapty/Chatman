@@ -65,6 +65,11 @@ export function leerGalleta(cabecera: string | null, nombre: string): string | u
   return undefined;
 }
 
+/** Barra lisa o con agua: es de cada aparato (la computadora puede ir lisa y el teléfono no), así que vive en él y no en la base. */
+const GALLETA_BARRA = "barra_chatman";
+export const quiereBarraLisa = (cabecera: string | null): boolean => leerGalleta(cabecera, GALLETA_BARRA) === "lisa";
+export const galletaDeBarra = (lisa: boolean): string => `${GALLETA_BARRA}=${lisa ? "lisa" : ""}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${lisa ? 31_536_000 : 0}`;
+
 export function galletaDeSesion(valor: string): string {
   return `${GALLETA}=${valor}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${GUARDADA_SEGUNDOS}`;
 }
