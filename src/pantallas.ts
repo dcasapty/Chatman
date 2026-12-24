@@ -414,7 +414,7 @@ export async function verVozDeMensaje(url: URL, deps: Deps, yo: Persona, peticio
   const [{ mensajes }, agentes] = await Promise.all([deps.chat.corriente({ despuesDe: id - 1, limite: 1 }), deps.chat.agentes()]);
   const dicho = mensajes[0]?.id === id ? loQueSeDice(mensajes[0], agentes)[parte] : undefined;
   if (!dicho) return html(paginaNoEncontrada(), 404);
-  const audio = await deps.voz.clip(dicho, deps.ahora());
+  const audio = await deps.voz.oir(dicho, deps.ahora());
   if (audio) return servirAudio(audio, peticion);
   return (await deps.voz.sinCupo(dicho, deps.ahora())) ? sinAudio("Se llegó al tope de voz de hoy. Vuelve a las 7 de la noche, hora de Panamá.") : sinAudio();
 }

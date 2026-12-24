@@ -1,5 +1,6 @@
 /**
- * Leer el chat en voz alta, con las voces de Workers AI: corren en Cloudflare, donde ya vive Chatman, y no guardan lo que leen.
+ * Leer el chat en voz alta. Las voces de la casa (Workers AI) corren en Cloudflare, donde ya vive Chatman. Las de fuera (Grok, MiniMax) se
+ * piden por la misma cuenta y gastan del saldo que la persona dueña haya cargado: sin llave nueva. Lo que se lee con ellas pasa por esa marca.
  * Reglas:
  *  - Tope por día, aprobado por la persona dueña: las letras se apartan ANTES de pedir el audio, con condición, y se devuelven si no salió.
  *  - Solo se lee el mensaje que alguien toca (y los de abajo, si no lo para). Por adelantado va nada más la primera frase, que es corta, de
@@ -9,7 +10,21 @@
 import { SOLO_ADJUNTO, type Agente, type MensajeEnChat } from "./chat";
 import type { Deposito } from "./media";
 
-const MODELO_DE_VOZ = "@cf/deepgram/aura-2-es";
+type Motor = "casa" | "grok" | "minimax";
+/** `peso`: cuánto cuesta una letra frente a una de la casa (0,03 USD las mil). Así el tope del día vale lo mismo con cualquier voz. */
+const MOTORES: Record<Motor, { modelo: string; peso: number; pedir: (text: string, voz: string) => Record<string, unknown> }> = {
+  casa: { modelo: "@cf/deepgram/aura-2-es", peso: 1, pedir: (text, speaker) => ({ text, speaker, encoding: "mp3" }) },
+  grok: { modelo: "xai/grok-tts", peso: 0.5, pedir: (text, voice_id) => ({ text, voice_id, language: "es-MX" }) },
+  minimax: { modelo: "minimax/speech-2.8-turbo", peso: 2, pedir: (text, voice_id) => ({ text, voice_id, speed: 1, volume: 1, pitch: 0, format: "mp3" }) },
+};
+interface FichaDeVoz {
+  nombre: string;
+  acento: string;
+  /** Las de fuera: quién la hace, cómo se llama allá y qué voz de la casa habla en su lugar si no sale (por ejemplo, sin saldo). */
+  fuera?: { motor: Exclude<Motor, "casa">; id: string; respaldo: "celeste" | "sirio" | "javier" | "aquila" };
+}
+const grok = (nombre: string, acento: string, id: string, respaldo: "celeste" | "sirio" | "javier" | "aquila"): FichaDeVoz => ({ nombre, acento, fuera: { motor: "grok", id, respaldo } });
+const minimax = (nombre: string, acento: string, id: string, respaldo: "celeste" | "sirio" | "javier" | "aquila"): FichaDeVoz => ({ nombre, acento, fuera: { motor: "minimax", id: `Spanish_${id}`, respaldo } });
 /** Solo latinas: las de España no le gustaron a la persona dueña. */
 export const VOCES = {
   celeste: { nombre: "Celeste", acento: "Colombia" },
@@ -18,8 +33,25 @@ export const VOCES = {
   sirio: { nombre: "Sirio", acento: "México" },
   javier: { nombre: "Javier", acento: "México" },
   aquila: { nombre: "Aquila", acento: "Latina" },
-} as const;
+  "grok-rex": grok("Rex", "seguro", "rex", "javier"),
+  "grok-leo": grok("Leo", "con autoridad", "leo", "sirio"),
+  "grok-sal": grok("Sal", "equilibrado", "sal", "aquila"),
+  "grok-ara": grok("Ara", "cálida", "ara", "celeste"),
+  "grok-eve": grok("Eve", "con energía", "eve", "celeste"),
+  mateo: minimax("Mateo", "pensativo", "ThoughtfulMan", "javier"),
+  ruben: minimax("Rubén", "alegre", "Jovialman", "sirio"),
+  elias: minimax("Elías", "narrador", "Narrator", "aquila"),
+  tomas: minimax("Tomás", "mentor tranquilo", "Steadymentor", "javier"),
+  chente: minimax("Chente", "comediante", "Comedian", "sirio"),
+  gael: minimax("Gael", "voz grave", "Deep-tonedMan", "aquila"),
+  abril: minimax("Abril", "serena", "SereneWoman", "celeste"),
+  renata: minimax("Renata", "segura", "ConfidentWoman", "celeste"),
+} satisfies Record<string, FichaDeVoz>;
 export type NombreDeVoz = keyof typeof VOCES;
+const ficha = (v: NombreDeVoz): FichaDeVoz => VOCES[v];
+export const MARCAS = { grok: "Grok", minimax: "MiniMax" } as const;
+/** La marca que hace la voz; «»: es de la casa. */
+export const marcaDe = (v: NombreDeVoz): string => (ficha(v).fuera ? MARCAS[ficha(v).fuera!.motor] : "");
 export const NOMBRES_DE_VOZ = Object.keys(VOCES) as NombreDeVoz[];
 export const esVoz = (v: unknown): v is NombreDeVoz => typeof v === "string" && Object.hasOwn(VOCES, v);
 /** Las que se reparten solas a un agente nuevo: de hombre, como pidió la persona dueña. Las demás se escogen al editarlo. */
@@ -41,7 +73,18 @@ const MAS_LARGA = PARTES[2];
 
 /** Lo mínimo que hace falta de Workers AI (así las pruebas usan una de mentira). */
 export interface Locutor {
-  run(modelo: string, pedido: { text: string; speaker: string; encoding: "mp3" }): Promise<unknown>;
+  run(modelo: string, pedido: Record<string, unknown>, opciones?: { gateway: { id: string; collectLog: boolean } }): Promise<unknown>;
+}
+
+/** El audio que devolvió el modelo: los de la casa lo dan tal cual; los de fuera, una dirección donde recogerlo. */
+async function bytesDe(salida: unknown): Promise<Uint8Array> {
+  const s = salida as { audio?: unknown; result?: { audio?: unknown } } | null;
+  const donde = s?.result?.audio ?? s?.audio;
+  if (typeof donde !== "string") return new Uint8Array(await new Response(salida as BodyInit).arrayBuffer());
+  if (!donde.startsWith("https://")) throw new Error("no dio una dirección");
+  const r = await fetch(donde);
+  if (!r.ok) throw new Error(`no se pudo recoger (${r.status})`);
+  return new Uint8Array(await r.arrayBuffer());
 }
 
 export const fraseDeMuestra = (v: NombreDeVoz): string => `Hola, soy ${VOCES[v].nombre}. Así te leería el chat: ya quedó listo el arreglo, y pasaron todas las pruebas.`;
@@ -58,7 +101,7 @@ export function paraOir(texto: string): string {
     .replace(/#tema ?(\d+)/gi, "el tema $1")
     .replace(/\b(?:[\w.-]+\/)+[\w.-]+\.\w{1,5}\b/g, "un archivo")
     .replace(/\(?\b(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}\b\)?/g, "")
-    .replace(/[`*@«»#]/g, "")
+    .replace(/[`*@«»#[\]<>]/g, "")
     .replace(/(\w)_(?=\w)/g, "$1 ")
     .replace(/^\s*(?:[-•]|\d+[.)])\s+/gm, "")
     .split("\n").map((l) => l.trim()).filter(Boolean).map((l) => (/[.:;,!?…]$/.test(l) ? l : `${l}.`)).join(" ")
@@ -113,6 +156,8 @@ export function loQueSeDice(m: Pick<MensajeEnChat, "clase" | "autor" | "autor_of
   return enPartes(compartida ? `${hablado(m.autor)}: ${texto}` : texto).map((t) => ({ voz, texto: t }));
 }
 
+/** Lo que cuenta para el tope: letras de la casa, o su equivalente en precio. */
+const letrasDe = (d: Dicho): number => Math.ceil(d.texto.length * MOTORES[ficha(d.voz).fuera?.motor ?? "casa"].peso);
 const claveDe = async (d: Dicho): Promise<string> => `voz/3/${d.voz}/${await huella(d.texto)}.mp3`;
 const huella = async (t: string): Promise<string> => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)))].slice(0, 16).map((x) => x.toString(16).padStart(2, "0")).join("");
 
@@ -135,7 +180,14 @@ export class Voz {
   /** ¿Esto pasaría del tope de hoy? Lo ya hecho no gasta. */
   async sinCupo(d: Dicho, ahora: Date): Promise<boolean> {
     if (await this.deposito?.get(await claveDe(d))) return false;
-    return (await this.gastado(ahora)) + d.texto.length > LETRAS_AL_DIA;
+    return (await this.gastado(ahora)) + letrasDe(d) > LETRAS_AL_DIA;
+  }
+
+  /** Como `clip`, pero si una voz de fuera no sale, lo lee su respaldo de la casa: un mensaje no se queda mudo por falta de saldo. */
+  async oir(d: Dicho, ahora: Date): Promise<Uint8Array | null> {
+    const audio = await this.clip(d, ahora);
+    const respaldo = ficha(d.voz).fuera?.respaldo;
+    return audio ?? (respaldo ? this.clip({ ...d, voz: respaldo }, ahora) : null);
   }
 
   /** El audio de una frase. `null`: no salió o se llegó al tope (no queda nada guardado ni gastado). */
@@ -145,7 +197,9 @@ export class Voz {
     const guardado = await this.deposito.get(clave);
     if (guardado) return new Uint8Array(await guardado.arrayBuffer());
     const dia = ahora.toISOString().slice(0, 10);
-    const n = d.texto.length;
+    const n = letrasDe(d);
+    const { fuera } = ficha(d.voz);
+    const motor = MOTORES[fuera?.motor ?? "casa"];
     const cabe = await this.db
       .prepare("INSERT INTO voz_gasto (dia, letras) SELECT ?1, ?2 WHERE ?2 <= ?3 ON CONFLICT (dia) DO UPDATE SET letras = letras + ?2 WHERE letras + ?2 <= ?3 RETURNING letras")
       .bind(dia, n, LETRAS_AL_DIA)
@@ -153,8 +207,9 @@ export class Voz {
     if (!cabe) return null;
     let audio: Uint8Array | null = null;
     try {
-      const salida = await this.locutor.run(MODELO_DE_VOZ, { text: d.texto, speaker: d.voz, encoding: "mp3" });
-      audio = new Uint8Array(await new Response(salida as BodyInit).arrayBuffer());
+      // `collectLog: false`: el paso por Cloudflare no guarda copia de lo que se lee.
+      const pedido = motor.pedir(d.texto, fuera?.id ?? d.voz);
+      audio = await bytesDe(await (fuera ? this.locutor.run(motor.modelo, pedido, { gateway: { id: "default", collectLog: false } }) : this.locutor.run(motor.modelo, pedido)));
     } catch (error) {
       console.error("La voz no salió", error instanceof Error ? error.message.slice(0, 120) : "");
     }

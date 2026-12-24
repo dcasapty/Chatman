@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SOLO_ADJUNTO, type MensajeEnChat } from "../src/chat";
 import { GUION_DEL_CHAT, RUTA_DEL_GUION } from "../src/guion_chat";
 import { atender } from "../src/handler";
@@ -54,6 +54,48 @@ describe("lo que se gasta", () => {
     await db.prepare("UPDATE voz_gasto SET letras = ?").bind(LETRAS_AL_DIA).run();
     expect([await voz.sinCupo(uno, AHORA), await voz.sinCupo(dos, AHORA)]).toEqual([false, true]);
     expect(await voz.clip(uno, AHORA)).not.toBeNull();
+  });
+});
+
+describe("las voces de fuera", () => {
+  const pedidos: unknown[][] = [];
+  const locutor = (falla = false) => ({
+    run: async (...p: unknown[]) => {
+      pedidos.push(p);
+      if (String(p[0]).startsWith("@cf/")) return audio();
+      if (falla) throw new Error("sin saldo");
+      return { state: "Completed", result: { audio: "https://audio.example/a.mp3" } };
+    },
+  });
+  beforeEach(() => {
+    pedidos.length = 0;
+    vi.stubGlobal("fetch", async () => new Response(audio(3000) as BodyInit));
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("se piden en español, sin dejar copia en el camino, y cuentan según lo que cuestan", async () => {
+    const voz = new Voz(baseDePrueba(), depositoDePrueba(), locutor());
+    expect(await voz.oir({ voz: "grok-rex", texto: "Hola a todos." }, AHORA)).toHaveLength(3000);
+    expect(pedidos).toEqual([["xai/grok-tts", { text: "Hola a todos.", voice_id: "rex", language: "es-MX" }, { gateway: { id: "default", collectLog: false } }]]);
+    expect(await voz.gastado(AHORA)).toBe(7);
+    await voz.oir({ voz: "chente", texto: "Hola a todos." }, AHORA);
+    expect(pedidos[1].slice(0, 2)).toEqual(["minimax/speech-2.8-turbo", expect.objectContaining({ voice_id: "Spanish_Comedian", format: "mp3" })]);
+    expect(await voz.gastado(AHORA)).toBe(7 + 26);
+  });
+
+  it("sin saldo, el mensaje lo lee su respaldo; la muestra no engaña y se queda callada", async () => {
+    const voz = new Voz(baseDePrueba(), depositoDePrueba(), locutor(true));
+    const d = { voz: "grok-ara", texto: "Hola a todos." } as const;
+    expect(await voz.clip(d, AHORA)).toBeNull();
+    expect(await voz.gastado(AHORA)).toBe(0);
+    expect(await voz.oir(d, AHORA)).toHaveLength(2000);
+    expect(pedidos.at(-1)?.[1]).toMatchObject({ speaker: "celeste" });
+    expect(await voz.gastado(AHORA)).toBe(13);
+  });
+
+  it("solo se recoge de una dirección segura", async () => {
+    const voz = new Voz(baseDePrueba(), depositoDePrueba(), { run: async () => ({ result: { audio: "http://audio.example/a.mp3" } }) });
+    expect(await voz.clip({ voz: "grok-leo", texto: "Hola." }, AHORA)).toBeNull();
   });
 });
 

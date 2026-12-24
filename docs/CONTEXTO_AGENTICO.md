@@ -694,6 +694,10 @@ trae una mala noticia.
 - **No suena nada hasta que una parte está hecha entera**, y tarda según lo larga que es. Con la primera de 320 letras la espera medida fue
   de 3,6 s de media y 20 la peor. Arreglo: partes que crecen (110, 320, 900), la primera frase de los tres últimos mensajes se prepara al
   abrir, y mientras suena una se trae la que sigue. Lo que viene en camino se espera: pedirlo otra vez lo haría (y lo cobraría) dos veces.
+- **Voces de fuera sin llave nueva**: `env.AI.run("xai/grok-tts" | "minimax/speech-2.8-turbo", …, { gateway: { id: "default", collectLog:
+  false } })` gasta del saldo cargado en AI Gateway. Devuelve una dirección (`result.audio`), no el audio. Si falla (sin saldo) lee el
+  respaldo de la casa (`Voz.oir`); la muestra no, para no engañar. El tope pesa cada letra por su precio (`peso`). Las voces básicas de
+  ElevenLabs no se pusieron: su documentación dice que se retiran el 2026-12-31. Falta oírlas en vivo con saldo.
 - Tres palabras seguidas en mayúsculas se pasan a minúsculas: la voz las deletreaba.
 - Las latinas de hombre son tres (`sirio`, `javier`, `aquila`) y las de España no gustaron: con más de tres agentes, alguna se repite. El
   nombre de quien habla no se dice, salvo que dos agentes activos compartan voz (`loQueSeDice`).
