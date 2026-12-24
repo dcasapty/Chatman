@@ -1,5 +1,7 @@
 /** Las pantallas del chat y de los agentes. Pensadas primero para el celular: una columna, letra grande, botones cómodos. */
-import { NOMBRES_DE_VOZ, VOCES, vozDe } from "./voz";
+import { conGuionDelChat } from "./guion_chat";
+import { botonesDeMensaje } from "./paginas_voz";
+import { loQueSeDice, NOMBRES_DE_VOZ, VOCES, vozDe } from "./voz";
 import { juzgarCommit, marcaDeCommit, type CommitConocido } from "./commits";
 import { avatar, campoDeFoto } from "./avatar";
 import type { FilaDeMencion, MencionPendiente, Traido } from "./menciones";
@@ -212,6 +214,8 @@ ${d.escribe ? formularioNuevo(d.sistemas, d.conMedia, d.sistemas.some((s) => s.i
 }
 
 export interface DatosDeHilo extends Elegibles {
+  /** Puede escuchar los mensajes. */
+  oye: boolean;
   menciones: readonly FilaDeMencion[];
   traidos: ReadonlyMap<string, Traido>;
   /** Lo que se está citando al responder. */
@@ -269,7 +273,7 @@ export function paginaHilo(d: DatosDeHilo): string {
 ${m.texto === SOLO_ADJUNTO && suyos.length ? "" : `<p class="cuerpo">${cuerpo(m.texto, suyas, d.traidos)}</p>`}
 ${tarjetas(m.texto, d.traidos)}
 ${suyos.map((a) => vistaDeAdjunto(a, d.textos, d.escribe)).join("")}
-<p class="pie">${haceCuanto(m.cuando, d.ahora)}${m.commit_ref ? ` · commit <code>${h(m.commit_ref)}</code>${marca(d, m.commit_ref, m.autor_sistema)}` : ""}${m.quitados ? ` · ${m.quitados} dato(s) quitados` : ""} · #mensaje${m.id}${d.escribe && !cerrado ? ` · <a href="/chat/hilo?id=${hilo.id}&amp;traer=mensaje:${m.id}#responder">Citar</a>` : ""}</p>
+<div class="al-pie">${botonesDeMensaje(m.id, d.oye ? loQueSeDice(m, d.agentes).length : 0, m.texto !== SOLO_ADJUNTO)}<p class="pie">${haceCuanto(m.cuando, d.ahora)}${m.commit_ref ? ` · commit <code>${h(m.commit_ref)}</code>${marca(d, m.commit_ref, m.autor_sistema)}` : ""}${m.quitados ? ` · ${m.quitados} dato(s) quitados` : ""} · #mensaje${m.id}${d.escribe && !cerrado ? ` · <a href="/chat/hilo?id=${hilo.id}&amp;traer=mensaje:${m.id}#responder">Citar</a>` : ""}</p></div>
 ${estados(suyas)}
 ${mio && m.id === ultimoMio ? dudas(m.texto, d.directorio) : ""}
 ${viejo ? `<p class="ojo">Ojo: ${h(nombreDeSistema(d, m.autor_sistema))} cambió después de este mensaje. Puede estar viejo.</p>` : ""}
@@ -309,7 +313,7 @@ ${campoDeArchivos(d.conMedia)}
 <div class="botones">${acciones.join("")}</div>
 </form>`}`,
   );
-  return escribiendo ? llevandoLoEscrito(pagina, "responder") : pagina;
+  return conGuionDelChat(escribiendo ? llevandoLoEscrito(pagina, "responder") : pagina);
 }
 
 export interface DatosDeAgentes {

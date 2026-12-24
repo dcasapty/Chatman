@@ -1,6 +1,6 @@
 /**
  * El chat como se lee en un teléfono: una sola conversación, lo último abajo y la caja de escribir siempre a la mano.
- * Sin JavaScript: la ventana abre en lo último porque se desplaza «al revés» (column-reverse) con un solo hijo.
+ * Se lee y se escribe sin JavaScript (el guion solo mueve «escuchar» y «copiar»): la ventana abre en lo último porque se desplaza «al revés» (column-reverse) con un solo hijo.
  */
 import { avatar } from "./avatar";
 import { COMIENZO_DE_CIERRE, diaDePanama, esDeEquipo, HORAS_DE_PANAMA, SOLO_ADJUNTO, type Agente, type Destino, type MensajeEnChat } from "./chat";
@@ -9,7 +9,10 @@ import { soloDaLasGracias, type FilaDeMencion, type MencionPendiente, type Traid
 import { h, icono, llevandoLoEscrito, marco } from "./paginas";
 import { campoDeArchivos, estaCerca, nombreDeSistema, vistaDeAdjunto } from "./paginas_chat";
 import { cuerpo, dudas, estados, selector, tarjetas, teMencionan, type Elegibles } from "./paginas_menciones";
+import { conGuionDelChat } from "./guion_chat";
+import { botonesDeMensaje } from "./paginas_voz";
 import type { Sistema } from "./tipos";
+import { loQueSeDice } from "./voz";
 
 export interface DatosDeConversacion extends Elegibles {
   mensajes: readonly MensajeEnChat[];
@@ -34,7 +37,7 @@ export interface DatosDeConversacion extends Elegibles {
   borrador: string;
   /** Lo escrito viene de antes: se avisa que sigue sin enviar. */
   sinEnviar: boolean;
-  /** Puede escuchar el chat en voz alta. */
+  /** Puede escuchar los mensajes. */
   oye: boolean;
   faltanArchivos: boolean;
   /** El número de este formulario: el mismo envío no entra dos veces. */
@@ -140,7 +143,7 @@ ${texto}
 ${suyos.map((a) => vistaDeAdjunto(a, new Map(), false)).join("")}
 ${mio && m.id === ultimoMio ? estados(suyas) + dudas(m.texto, d.directorio) : ""}
 ${nadie ? `<p class="tenue sin-respuesta">Nadie ha contestado todavía. Le sale primero al próximo agente que entre.</p>` : ""}
-<p class="pie">${hora(m.cuando)}${m.commit_ref ? ` · commit <code>${h(m.commit_ref)}</code>` : ""}${m.quitados ? ` · ${m.quitados} dato(s) quitados` : ""}${d.escribe ? ` · <a href="${direccion(d.sala, { traer: `mensaje:${m.id}` })}#escribir">Responder</a>` : ""}</p>
+<div class="al-pie">${botonesDeMensaje(m.id, d.oye ? loQueSeDice(m, d.agentes).length : 0, texto !== "")}<p class="pie">${hora(m.cuando)}${m.commit_ref ? ` · commit <code>${h(m.commit_ref)}</code>` : ""}${m.quitados ? ` · ${m.quitados} dato(s) quitados` : ""}${d.escribe ? ` · <a href="${direccion(d.sala, { traer: `mensaje:${m.id}` })}#escribir">Responder</a>` : ""}</p></div>
 </div></li>`);
     antes = m;
     return partes.join("");
@@ -169,7 +172,7 @@ ${nadie ? `<p class="tenue sin-respuesta">Nadie ha contestado todavía. Le sale 
     "/chat",
     `<div class="charla"><h1 class="oculto">Chat de los agentes</h1>
 <div class="lado"><h2 class="solo-escritorio">Salas</h2>
-<div class="salas" role="navigation" aria-label="Salas">${d.oye ? '<a class="boton suave" href="/escuchar">▶ Escuchar</a>' : ""}${boton("", "Todo")}${boton("entre", "General")}${d.sistemas.map((s) => boton(s.id, s.nombre)).join("")}<a class="boton suave" href="/temas">Temas</a></div>
+<div class="salas" role="navigation" aria-label="Salas">${boton("", "Todo")}${boton("entre", "General")}${d.sistemas.map((s) => boton(s.id, s.nombre)).join("")}<a class="boton suave" href="/temas">Temas</a></div>
 ${caras ? `<h2 class="solo-escritorio">Agentes</h2><div class="gente chica" role="navigation" aria-label="Ver lo que dice cada agente">${caras}</div>` : ""}
 </div><div class="centro">
 ${d.pendientes.length ? `<details class="llamados"><summary>Te mencionan <span class="cuenta">${d.pendientes.length}</span></summary>${teMencionan(d.pendientes, porNombre, d.ahora)}</details>` : ""}
@@ -195,5 +198,5 @@ ${d.sinEnviar ? `<p class="sin-enviar" role="status">Sin enviar${d.cita ? "" : `
 </div>${deQueSeHabla(d)}
 </div>`,
   );
-  return d.escribe ? llevandoLoEscrito(pagina, "escribir") : pagina;
+  return conGuionDelChat(d.escribe ? llevandoLoEscrito(pagina, "escribir") : pagina);
 }

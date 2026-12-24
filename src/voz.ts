@@ -2,10 +2,10 @@
  * Leer el chat en voz alta, con las voces de Workers AI: corren en Cloudflare, donde ya vive Chatman, y no guardan lo que leen.
  * Reglas:
  *  - Tope por día dentro de lo gratis: las letras se apartan ANTES de pedir el audio, con condición, y se devuelven si no salió.
- *  - Los agentes escriben mucho más de lo que cabe: se lee un resumen (`escoger`), primero lo que va para quien escucha.
+ *  - Solo se lee el mensaje que alguien toca (y los de abajo, si no lo para): nada se prepara por si acaso.
  *  - Cada audio se hace una sola vez y queda en R2: oírlo de nuevo no gasta.
  */
-import type { Agente, MensajeEnChat } from "./chat";
+import { SOLO_ADJUNTO, type Agente, type MensajeEnChat } from "./chat";
 import type { Deposito } from "./media";
 
 const MODELO_DE_VOZ = "@cf/deepgram/aura-2-es";
@@ -30,9 +30,9 @@ export const vozDe = (a: Pick<Agente, "id" | "voz"> | undefined): NombreDeVoz =>
 
 /** Cloudflare regala 10.000 unidades al día (unas 3.600 letras de estas voces). Se para antes. El día cambia a las 00:00 UTC. */
 export const LETRAS_AL_DIA = 3_300;
-export const LETRAS_POR_TANDA = 2_400;
-export const LETRAS_POR_MENSAJE = 260;
-export const MENSAJES_POR_TANDA = 12;
+/** Un mensaje largo va por partes: la primera corta, para que empiece a sonar enseguida. El modelo no acepta más de 2.000 letras. */
+const PRIMERA_PARTE = 320;
+const OTRAS_PARTES = 900;
 
 /** Lo mínimo que hace falta de Workers AI (así las pruebas usan una de mentira). */
 export interface Locutor {
@@ -41,11 +41,13 @@ export interface Locutor {
 
 export const fraseDeMuestra = (v: NombreDeVoz): string => `Hola, soy ${VOCES[v].nombre}. Así te leería el chat: ya quedó listo el arreglo, y pasaron todas las pruebas.`;
 
-const hablado = (nombre: string): string => nombre.replace(/D´CASA/gi, "De Casa").replace(/C´BRIAN/gi, "Claude Brian").replace(/\p{Lu}{4,}/gu, (p) => p[0] + p.slice(1).toLowerCase());
+/** Tres palabras seguidas o más en mayúsculas son un grito escrito, no siglas: la voz las deletrearía. */
+const sinGritos = (t: string): string => t.replace(/(?<!\p{L})\p{Lu}+(?:[\s,]+\p{Lu}+){2,}(?!\p{L})/gu, (p) => p[0] + p.slice(1).toLowerCase());
+const hablado = (nombre: string): string => sinGritos(nombre).replace(/D´CASA/gi, "De Casa").replace(/C´BRIAN/gi, "Claude Brian").replace(/\p{Lu}{4,}/gu, (p) => p[0] + p.slice(1).toLowerCase());
 
-/** Un mensaje como se dice, no como se escribe: sin códigos, enlaces ni rutas. Uno largo se corta en una frase y lo dice. */
+/** Un mensaje como se dice, no como se escribe: sin códigos, enlaces ni rutas. */
 export function paraOir(texto: string): string {
-  const limpio = hablado(texto)
+  return hablado(texto)
     .replace(/https?:\/\/\S+/g, "un enlace")
     .replace(/#(?:mensaje|captura|leccion) ?\d+/gi, "")
     .replace(/#tema ?(\d+)/gi, "el tema $1")
@@ -58,10 +60,30 @@ export function paraOir(texto: string): string {
     .replace(/\s+([.,;:])/g, "$1")
     .replace(/\s{2,}/g, " ")
     .trim();
-  if (limpio.length <= LETRAS_POR_MENSAJE) return limpio;
-  const trozo = limpio.slice(0, LETRAS_POR_MENSAJE);
-  const fin = Math.max(trozo.lastIndexOf(". "), trozo.lastIndexOf("? "), trozo.lastIndexOf("! "));
-  return `${fin > LETRAS_POR_MENSAJE / 3 ? trozo.slice(0, fin + 1) : `${trozo.slice(0, trozo.lastIndexOf(" "))}…`} Y sigue.`;
+}
+
+/** En partes que terminan en una frase completa; una frase larguísima se parte entre palabras. */
+export function enPartes(texto: string): string[] {
+  const partes: string[] = [];
+  let van = "";
+  const cerrar = (): void => {
+    if (van.trim()) partes.push(van.trim());
+    van = "";
+  };
+  for (const frase of texto.match(/[^.!?…]+[.!?…]*\s*|[.!?…]+\s*/g) ?? []) {
+    const cabe = (t: string): boolean => (van + t).trim().length <= (partes.length ? OTRAS_PARTES : PRIMERA_PARTE);
+    if (cabe(frase)) {
+      van += frase;
+      continue;
+    }
+    cerrar();
+    for (const palabra of frase.match(/\S+\s*/g) ?? []) {
+      if (!cabe(palabra)) cerrar();
+      van += palabra.slice(0, PRIMERA_PARTE);
+    }
+  }
+  cerrar();
+  return partes;
 }
 
 export interface Dicho {
@@ -70,33 +92,16 @@ export interface Dicho {
 }
 
 /**
- * Lo que se lee de una lista de mensajes: solo lo que escribieron los agentes, cada uno con su voz. El nombre no se dice, porque la voz
- * ya dice quién es (pedido de la persona dueña); solo se dice si otro agente activo habla con la misma. `escrito` es lo que se ve.
+ * Un mensaje, en las partes en que se lee, con la voz de quien lo escribió. Vacío: no hay nada que leer. El nombre no se dice, porque la
+ * voz ya dice quién es (pedido de la persona dueña); solo se dice si otro agente activo habla con la misma.
  */
-export function loQueSeDice(mensajes: readonly MensajeEnChat[], agentes: readonly Agente[]): Array<Dicho & { id: number; autor: string; escrito: string }> {
-  const de = new Map(agentes.map((a) => [a.nombre, a]));
-  const compartida = (nombre: string, voz: NombreDeVoz): boolean => agentes.some((a) => a.activo && a.nombre !== nombre && vozDe(a) === voz);
-  return mensajes
-    .filter((m) => m.clase === "mensaje" && m.autor_oficio !== "dueno")
-    .map((m) => {
-      const voz = vozDe(de.get(m.autor));
-      const escrito = paraOir(m.texto);
-      return { id: m.id, autor: m.autor, voz, escrito, texto: compartida(m.autor, voz) ? `${hablado(m.autor)}: ${escrito}` : escrito };
-    })
-    .filter((d) => d.escrito);
-}
-
-/** Lo que cabe en una tanda: primero lo que va para quien escucha, después lo más nuevo. Se lee en el orden en que se escribió. */
-export function escoger<T extends Dicho & { id: number }>(dichos: readonly T[], paraTi: ReadonlySet<number>): T[] {
-  const enOrden = [...dichos].sort((a, b) => Number(paraTi.has(b.id)) - Number(paraTi.has(a.id)) || b.id - a.id);
-  const van: T[] = [];
-  let letras = 0;
-  for (const d of enOrden) {
-    if (van.length >= MENSAJES_POR_TANDA || letras + d.texto.length > LETRAS_POR_TANDA) break;
-    van.push(d);
-    letras += d.texto.length;
-  }
-  return van.sort((a, b) => a.id - b.id);
+export function loQueSeDice(m: Pick<MensajeEnChat, "clase" | "autor" | "autor_oficio" | "texto">, agentes: readonly Agente[]): Dicho[] {
+  if (m.clase !== "mensaje" || m.autor_oficio === "dueno" || m.texto === SOLO_ADJUNTO) return [];
+  const voz = vozDe(agentes.find((a) => a.nombre === m.autor));
+  const texto = paraOir(m.texto);
+  if (!/[\p{L}\d]/u.test(texto)) return [];
+  const compartida = agentes.some((a) => a.activo && a.nombre !== m.autor && vozDe(a) === voz);
+  return enPartes(compartida ? `${hablado(m.autor)}: ${texto}` : texto).map((t) => ({ voz, texto: t }));
 }
 
 const claveDe = async (d: Dicho): Promise<string> => `voz/3/${d.voz}/${await huella(d.texto)}.mp3`;
@@ -118,22 +123,10 @@ export class Voz {
     return (await this.db.prepare("SELECT letras FROM voz_gasto WHERE dia = ?").bind(ahora.toISOString().slice(0, 10)).first<{ letras: number }>())?.letras ?? 0;
   }
 
-  async oidoHasta(persona: number): Promise<number | null> {
-    return (await this.db.prepare("SELECT mensaje FROM voz_oido WHERE persona = ?").bind(persona).first<{ mensaje: number }>())?.mensaje ?? null;
-  }
-
-  /** Nunca va para atrás: dos aparatos a la vez no hacen repetir lo ya oído. */
-  async marcarOido(persona: number, mensaje: number): Promise<void> {
-    if (!Number.isInteger(mensaje) || mensaje <= 0) return;
-    await this.db.prepare("INSERT INTO voz_oido (persona, mensaje) VALUES (?, ?) ON CONFLICT (persona) DO UPDATE SET mensaje = excluded.mensaje WHERE excluded.mensaje > voz_oido.mensaje").bind(persona, mensaje).run();
-  }
-
-  /** Cuántas letras costaría oír esto: lo ya hecho no cuesta. */
-  async porGastar(dichos: readonly Dicho[]): Promise<number> {
-    const { deposito } = this;
-    if (!deposito) return 0;
-    const costos = await Promise.all(dichos.map(async (d) => ((await deposito.get(await claveDe(d))) ? 0 : d.texto.length)));
-    return costos.reduce((n, x) => n + x, 0);
+  /** ¿Esto pasaría de lo gratis de hoy? Lo ya hecho no gasta. */
+  async sinCupo(d: Dicho, ahora: Date): Promise<boolean> {
+    if (await this.deposito?.get(await claveDe(d))) return false;
+    return (await this.gastado(ahora)) + d.texto.length > LETRAS_AL_DIA;
   }
 
   /** El audio de una frase. `null`: no salió o se acabó lo gratis (no queda nada guardado ni gastado). */
@@ -162,23 +155,6 @@ export class Voz {
     }
     await this.deposito.put(clave, audio, { httpMetadata: { contentType: "audio/mpeg" } });
     return audio;
-  }
-
-  /** Varias frases en un solo audio, una detrás de otra. O sale entero o no sale: un audio con huecos engañaría. */
-  async seguido(dichos: readonly Dicho[], ahora: Date): Promise<Uint8Array | null> {
-    if (!dichos.length) return null;
-    const partes: Uint8Array[] = [];
-    for (let i = 0; i < dichos.length; i += 4) {
-      const tanda = await Promise.all(dichos.slice(i, i + 4).map((d) => this.clip(d, ahora)));
-      for (const p of tanda) {
-        if (!p) return null;
-        partes.push(p);
-      }
-    }
-    const todo = new Uint8Array(partes.reduce((n, p) => n + p.length, 0));
-    let donde = 0;
-    for (const p of partes) (todo.set(p, donde), (donde += p.length));
-    return todo;
   }
 }
 

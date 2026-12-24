@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import type { Quien } from "../src/chat";
+import { SOLO_ADJUNTO, type MensajeEnChat } from "../src/chat";
+import { GUION_DEL_CHAT, RUTA_DEL_GUION } from "../src/guion_chat";
 import { atender } from "../src/handler";
-import { escoger, LETRAS_AL_DIA, LETRAS_POR_MENSAJE, LETRAS_POR_TANDA, loQueSeDice, paraOir, servirAudio, Voz, vozDe } from "../src/voz";
+import { enPartes, LETRAS_AL_DIA, loQueSeDice, paraOir, servirAudio, Voz, vozDe } from "../src/voz";
 import { baseDePrueba } from "./d1";
 import { AHORA, CLAVE, depositoDePrueba, depsDePrueba } from "./datos";
 
@@ -45,34 +46,32 @@ describe("lo que se gasta", () => {
     expect(await voz.clip({ voz: "sirio", texto: "Frase número cuatro." }, new Date(AHORA.getTime() + 86400000))).not.toBeNull();
   });
 
-  it("lo ya hecho no cuenta como gasto pendiente", async () => {
-    const voz = new Voz(baseDePrueba(), depositoDePrueba(), { run: async () => audio() });
+  it("sin cupo se sabe antes de gastar; lo ya hecho se puede oír igual", async () => {
+    const db = baseDePrueba();
+    const voz = new Voz(db, depositoDePrueba(), { run: async () => audio() });
     const [uno, dos] = [{ voz: "celeste", texto: "Hola a todos." }, { voz: "sirio", texto: "Adiós." }] as const;
     await voz.clip(uno, AHORA);
-    expect(await voz.porGastar([uno, dos])).toBe(dos.texto.length);
+    await db.prepare("UPDATE voz_gasto SET letras = ?").bind(LETRAS_AL_DIA).run();
+    expect([await voz.sinCupo(uno, AHORA), await voz.sinCupo(dos, AHORA)]).toEqual([false, true]);
+    expect(await voz.clip(uno, AHORA)).not.toBeNull();
   });
-});
-
-describe("qué entra en el resumen", () => {
-  const dicho = (id: number, largo = 200) => ({ id, voz: "celeste" as const, texto: "a".repeat(largo) });
-  it("lo que va para quien escucha entra aunque sea lo más viejo, y se lee en orden", () => {
-    const van = escoger(Array.from({ length: 40 }, (_, i) => dicho(i + 1)), new Set([2]));
-    expect(van[0].id).toBe(2);
-    expect(van.at(-1)!.id).toBe(40);
-    expect(van.map((x) => x.id)).toEqual([...van.map((x) => x.id)].sort((a, b) => a - b));
-    expect(van.reduce((n, x) => n + x.texto.length, 0)).toBeLessThanOrEqual(LETRAS_POR_TANDA);
-  });
-  it("una tanda cabe entera en lo de un día", () => expect(LETRAS_POR_TANDA).toBeLessThan(LETRAS_AL_DIA));
 });
 
 describe("cómo se dice un mensaje", () => {
   it("sin códigos, rutas ni enlaces", () => {
     expect(paraOir("@BETO, listo (8ae2b2d32ba8).\n- Mira src/voz.ts\n- Usa mi_turno, #tema20 #mensaje5\nhttps://a.example/x")).toBe("Beto, listo. Mira un archivo. Usa mi turno, el tema 20. un enlace.");
   });
-  it("uno largo se corta en una frase completa y avisa que hay más", () => {
-    const t = paraOir("Esta es una frase de prueba. ".repeat(60));
-    expect(t.length).toBeLessThan(LETRAS_POR_MENSAJE + 20);
-    expect(t).toMatch(/prueba\. Y sigue\.$/);
+  it("un grito escrito no se deletrea", () => {
+    expect(paraOir("ESCUCHAR EL CHAT EN VOZ ALTA, SE PUEDE. Usa el MCP.")).toBe("Escuchar el chat en voz alta, se puede. Usa el MCP.");
+  });
+  it("uno largo va entero, en partes: la primera corta y cada una en frase completa", () => {
+    const texto = "Esta es una frase de prueba. ".repeat(80).trim();
+    const partes = enPartes(texto);
+    expect(partes.join(" ")).toBe(texto);
+    expect(partes[0].length).toBeLessThanOrEqual(320);
+    for (const p of partes) expect(p.endsWith(".") && p.length <= 900).toBe(true);
+    const corrido = "palabra ".repeat(600).trim();
+    expect(enPartes(corrido).join(" ")).toBe(corrido);
   });
   it("cada agente tiene su voz, y sin escoger le toca siempre la misma", () => {
     expect(vozDe({ id: 4, voz: "celeste" })).toBe("celeste");
@@ -81,47 +80,62 @@ describe("cómo se dice un mensaje", () => {
   });
 });
 
-it("el nombre se dice solo si dos agentes comparten la voz", async () => {
+const mensaje = (texto: string, mas: Partial<MensajeEnChat> = {}) => ({ clase: "mensaje", autor: "Ana", autor_oficio: "programa", texto, ...mas }) as MensajeEnChat;
+
+it("el nombre se dice solo si dos agentes comparten la voz; lo que no tiene nada que decir no lleva botón", async () => {
   const deps = depsDePrueba();
   const { agente: ana } = await deps.chat.crearAgente({ nombre: "Ana", sistema: "alfa", oficio: "programa" }, AHORA);
   const { agente: beto } = await deps.chat.crearAgente({ nombre: "Beto", sistema: "alfa", oficio: "programa" }, AHORA);
   await deps.chat.ponerVoz(ana.id, "celeste");
   await deps.chat.ponerVoz(beto.id, "javier");
-  await deps.chat.decir(ana, { sala: "todos", texto: "Quedó listo." }, AHORA);
-  const dicho = async () => loQueSeDice((await deps.chat.corriente()).mensajes, await deps.chat.agentes())[0];
-  expect((await dicho()).texto).toBe("Quedó listo.");
+  expect(loQueSeDice(mensaje("Quedó listo."), await deps.chat.agentes())).toEqual([{ voz: "celeste", texto: "Quedó listo." }]);
   await deps.chat.ponerVoz(beto.id, "celeste");
-  expect(await dicho()).toMatchObject({ texto: "Ana: Quedó listo.", escrito: "Quedó listo." });
+  const agentes = await deps.chat.agentes();
+  expect(loQueSeDice(mensaje("Quedó listo."), agentes)).toEqual([{ voz: "celeste", texto: "Ana: Quedó listo." }]);
+  for (const nada of [mensaje(SOLO_ADJUNTO), mensaje("#mensaje5"), mensaje("Hola.", { autor_oficio: "dueno" }), mensaje("Hola.", { clase: "evento" })]) expect(loQueSeDice(nada, agentes)).toEqual([]);
 });
 
-describe("la pantalla de escuchar", () => {
-  it("lee lo de los agentes, no lo de la persona; y lo ya oído no vuelve", async () => {
-    const deps = depsDePrueba();
+describe("escuchar y copiar en cada mensaje", () => {
+  async function conChat(voz?: Voz) {
+    const deps = voz ? depsDePrueba({ voz }) : depsDePrueba();
     const { agente } = await deps.chat.crearAgente({ nombre: "Ana", sistema: "alfa", oficio: "programa" }, AHORA);
-    const persona: Quien = { nombre: "Dueño", sistema: "", oficio: "dueno" };
-    await deps.chat.decir(persona, { sala: "todos", texto: "Esto lo escribí yo." }, AHORA);
+    await deps.chat.decir({ nombre: "Dueño", sistema: "", oficio: "dueno" }, { sala: "todos", texto: "Esto lo escribí yo." }, AHORA);
     await deps.chat.decir(agente, { sala: "todos", texto: "Quedó listo el arreglo." }, AHORA);
-    const { ver, mandar } = await panel(deps);
-    expect(await (await ver("/chat")).text()).toContain('value="/escuchar"'); // en el chat, un enlace es un botón que guarda lo escrito
-    const html = await (await ver("/escuchar")).text();
-    expect(html).toContain("Quedó listo el arreglo.");
-    expect(html).not.toContain("Esto lo escribí yo.");
-    const src = /src="(\/escuchar\/audio[^"]+)"/.exec(html)![1].replace(/&amp;/g, "&");
-    const sonido = await ver(src);
-    expect([sonido.status, sonido.headers.get("Content-Type")]).toEqual([200, "audio/mpeg"]);
-    await mandar("/escuchar/oido", { hasta: /name="hasta" value="(\d+)"/.exec(html)![1] });
-    expect(await (await ver("/escuchar")).text()).toContain("Estás al día");
-    await mandar("/escuchar/oido", { hasta: "1" });
-    expect(await (await ver("/escuchar")).text()).toContain("Estás al día");
+    const { mensajes } = await deps.chat.corriente();
+    return { deps, ...(await panel(deps)), mio: mensajes[0].id, suyo: mensajes[1].id, hilo: mensajes[1].hilo };
+  }
+
+  it("en el chat y en un tema: copiar en todos, escuchar solo en los de los agentes", async () => {
+    const { ver, suyo, hilo } = await conChat();
+    for (const ruta of ["/chat", `/chat/hilo?id=${hilo}`]) {
+      const html = await (await ver(ruta)).text();
+      expect(html.match(/class="copiar"/g), ruta).toHaveLength(2);
+      expect(html.match(/class="oir" value="(\d+)" data-partes="1"/g), ruta).toEqual([`class="oir" value="${suyo}" data-partes="1"`]);
+    }
   });
 
-  it("muchos mensajes seguidos de la persona no tapan lo que falta por oír", async () => {
-    const deps = depsDePrueba();
-    const { agente } = await deps.chat.crearAgente({ nombre: "Ana", sistema: "alfa", oficio: "programa" }, AHORA);
-    await deps.voz.marcarOido(0, 1);
-    for (let i = 0; i < 15; i++) await deps.chat.decir({ nombre: "Dueño", sistema: "", oficio: "dueno" }, { sala: "todos", texto: `Mensaje propio ${i}.` }, new Date(AHORA.getTime() + i * 60000));
-    await deps.chat.decir(agente, { sala: "todos", texto: "Aquí estoy." }, new Date(AHORA.getTime() + 3600000));
-    expect(await (await (await panel(deps)).ver("/escuchar")).text()).toContain("Aquí estoy.");
+  it("se oye el mensaje pedido, y nada más que ese", async () => {
+    const { ver, mio, suyo } = await conChat();
+    const r = await ver(`/chat/voz?m=${suyo}&p=0`);
+    expect([r.status, r.headers.get("Content-Type")]).toEqual([200, "audio/mpeg"]);
+    for (const mal of [`m=${mio}`, `m=${suyo}&p=1`, `m=${suyo + 9}`, "m=x", ""]) expect((await ver(`/chat/voz?${mal}`)).status, mal).toBe(404);
+  });
+
+  it("al acabarse lo gratis se dice con palabras", async () => {
+    const { deps, ver, suyo } = await conChat();
+    const voz = deps.voz as unknown as { db: D1Database };
+    await voz.db.prepare("INSERT INTO voz_gasto (dia, letras) VALUES (?, ?)").bind(AHORA.toISOString().slice(0, 10), LETRAS_AL_DIA).run();
+    const r = await ver(`/chat/voz?m=${suyo}&p=0`);
+    expect(r.status).toBe(503);
+    expect(await r.text()).toContain("7 de la noche");
+  });
+
+  it("sin voces queda copiar; y la pantalla vieja de escuchar lleva al chat", async () => {
+    const { ver } = await conChat(new Voz(baseDePrueba(), depositoDePrueba(), undefined));
+    const html = await (await ver("/chat")).text();
+    expect(html).toContain('class="copiar"');
+    expect(html).not.toContain('class="oir"');
+    expect((await ver("/escuchar")).headers.get("Location")).toBe("/chat");
   });
 
   it("se cambia la voz de un agente al editarlo", async () => {
@@ -134,16 +148,18 @@ describe("la pantalla de escuchar", () => {
     expect((await deps.chat.agente(agente.id))!.voz).toBe("javier");
   });
 
-  it("sin voces se dice, y el chat no ofrece escuchar", async () => {
-    const deps = depsDePrueba({ voz: new Voz(baseDePrueba(), depositoDePrueba(), undefined) });
-    const { ver } = await panel(deps);
-    expect(await (await ver("/escuchar")).text()).toContain("no están disponibles");
-    expect(await (await ver("/chat")).text()).not.toContain('"/escuchar"');
-    expect((await ver("/escuchar/audio?ids=1")).status).toBe(503);
+  it("sin entrar no suena nada", async () => {
+    expect((await atender(new Request(`${BASE}/chat/voz?m=1&p=0`), depsDePrueba())).status).toBe(303);
   });
 
-  it("sin entrar no suena nada", async () => {
-    expect((await atender(new Request(`${BASE}/escuchar/audio?ids=1`), depsDePrueba())).status).toBe(303);
+  it("el guion es propio, va una sola vez y el teléfono lo guarda", async () => {
+    const { deps, ver } = await conChat();
+    const html = await (await ver("/chat")).text();
+    expect(html.match(/<script[^>]*>/g)).toEqual([`<script src="${RUTA_DEL_GUION}" defer>`]);
+    const r = await atender(new Request(`${BASE}${RUTA_DEL_GUION}`), deps);
+    expect(r.headers.get("Cache-Control")).toContain("immutable");
+    expect(() => new Function(GUION_DEL_CHAT)).not.toThrow();
+    expect(GUION_DEL_CHAT).not.toMatch(/https?:\/\/|innerHTML|eval/);
   });
 });
 

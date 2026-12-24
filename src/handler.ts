@@ -4,6 +4,7 @@ import { subir } from "./subida_http";
 import { atenderMcp } from "./mcp";
 import { autorizar, GALLETA_PEDIDO_BORRADA, oauthPublico, pedidoPendiente } from "./puerta_http";
 import { ESTILOS, RUTA_ESTILOS } from "./estilos";
+import { GUION_DEL_CHAT, RUTA_DEL_GUION } from "./guion_chat";
 import { ICONO_SVG, LOGO_SVG, ICONOS_PNG } from "./iconos";
 import { h, llevandoLoEscrito, MANIFIESTO, paginaNoEncontrada, paginaSinConfigurar } from "./paginas";
 import { GALLETA_BORRADA, type Sesion } from "./sesion";
@@ -11,7 +12,7 @@ import { MIN_SECRETO_SESION, type Deps, html, json, redirigir } from "./http";
 import { ingestaDeContexto, ingesta } from "./ingesta_http";
 import { entrar, entrarConGoogle, vieneDelPanel, personaDe, personaDeSesion, sesionDe, esperanPor, vestir } from "./entrada";
 import { GUION_DE_AVISOS, GUION_DEL_APARATO } from "./push";
-import { verMedia, verAudioDelChat, verMuestraDeVoz, pantalla } from "./pantallas";
+import { verMedia, verVozDeMensaje, verMuestraDeVoz, pantalla } from "./pantallas";
 import { escribir } from "./acciones";
 import { dondeEstaba, GALLETA_VOLVER_BORRADA, sinSesion } from "./sin_sesion";
 import { alDia, revisarAvisos } from "./tareas";
@@ -33,7 +34,7 @@ async function mcp(peticion: Request, url: URL, base: Deps): Promise<Response> {
 }
 
 /** Los dos únicos guiones de Chatman, y los dos son de las notificaciones (src/push.ts). */
-const GUIONES: Readonly<Record<string, string>> = { "/avisos.js": GUION_DE_AVISOS, "/aparato.js": GUION_DEL_APARATO };
+const GUIONES: Readonly<Record<string, string>> = { "/avisos.js": GUION_DE_AVISOS, "/aparato.js": GUION_DEL_APARATO, "/chat.js": GUION_DEL_CHAT };
 
 /** Las pantallas del menú: las que se dejan listas en memoria después de cada respuesta. */
 const PESTANAS = ["/", "/chat", "/memoria", "/mejoras", "/ajustes"];
@@ -165,7 +166,7 @@ async function porDentro(peticion: Request, base: Deps, url: URL, ruta: string, 
 
   if (ruta === "/icono.svg") return new Response(ICONO_SVG, { headers: { "Content-Type": "image/svg+xml", "Cache-Control": "public, max-age=86400", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'" } });
   if (ruta === "/logo.svg") return new Response(LOGO_SVG, { headers: { "Content-Type": "image/svg+xml", "Cache-Control": "public, max-age=86400", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'" } });
-  if (Object.hasOwn(GUIONES, ruta)) return new Response(GUIONES[ruta], { headers: { "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "no-cache", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'; img-src 'self'" } });
+  if (Object.hasOwn(GUIONES, ruta)) return new Response(GUIONES[ruta], { headers: { "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": `${url.pathname}${url.search}` === RUTA_DEL_GUION ? "public, max-age=31536000, immutable" : "no-cache", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'; img-src 'self'" } });
   if (Object.hasOwn(ICONOS_PNG, ruta)) return new Response(ICONOS_PNG[ruta](), { headers: { "Content-Type": "image/png", "Cache-Control": "public, max-age=86400", "X-Content-Type-Options": "nosniff" } });
   if (ruta === "/manifiesto.webmanifest") return new Response(MANIFIESTO, { headers: { "Content-Type": "application/manifest+json", "Cache-Control": "public, max-age=3600" } });
 
@@ -195,7 +196,7 @@ async function porDentro(peticion: Request, base: Deps, url: URL, ruta: string, 
   }
   if (peticion.method !== "GET" && peticion.method !== "HEAD") return html(paginaNoEncontrada(), 405);
   const archivo = /^\/media\/(\d{1,12})$/.exec(ruta);
-  if (ruta === "/escuchar/audio") return verAudioDelChat(url, deps, yo, peticion);
+  if (ruta === "/chat/voz") return verVozDeMensaje(url, deps, yo, peticion);
   if (ruta === "/voces/muestra") return verMuestraDeVoz(url, deps, yo, peticion);
   if (archivo) return verMedia(Number(archivo[1]), peticion, deps);
   // A la vez que la pantalla: así no cuesta una espera más. Si falla, la página sale igual, sin el número ni las fotos.

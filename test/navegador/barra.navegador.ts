@@ -664,3 +664,49 @@ describe("la hoja de estilos", () => {
     for (const vieja of ["/estilos.css", "/estilos.css?v=vieja"]) expect((await fetch(`${panel.url}${vieja}`)).headers.get("Cache-Control")).toBe("public, max-age=300");
   });
 });
+
+/** Un sonido de verdad y muy corto: silencio en WAV (el navegador lo reconoce por dentro, no por el nombre). */
+function silencio(segundos: number): Buffer {
+  const n = Math.round(8000 * segundos), b = Buffer.alloc(44 + n, 128);
+  b.write("RIFF", 0); b.writeUInt32LE(36 + n, 4); b.write("WAVEfmt ", 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22);
+  b.writeUInt32LE(8000, 24); b.writeUInt32LE(8000, 28); b.writeUInt16LE(1, 32); b.writeUInt16LE(8, 34); b.write("data", 36); b.writeUInt32LE(n, 40);
+  return b;
+}
+
+describe.skipIf(MOTOR === "webkit")("escuchar y copiar en el chat", () => {
+  it("al terminar uno sigue el de abajo, hasta que se pausa; y copiar se lleva el texto", async () => {
+    const page = await abrir();
+    const pedidos: string[] = [];
+    let cupo = true;
+    await page.route("**/chat/voz*", async (ruta) => {
+      const u = new URL(ruta.request().url());
+      if (ruta.request().resourceType() === "media") pedidos.push(u.searchParams.get("m")!);
+      await (cupo ? ruta.fulfill({ status: 200, contentType: "audio/mpeg", body: silencio(pedidos.length < 3 ? 0.4 : 30) }) : ruta.fulfill({ status: 503, contentType: "text/plain; charset=utf-8", body: "Por hoy se acabó." }));
+    });
+    await page.goto(`${panel.url}/chat`);
+    const oir = page.locator("body > main button.oir");
+    const total = await oir.count();
+    expect(total).toBeGreaterThan(6);
+    const ids = await oir.evaluateAll((todos) => todos.map((b) => b.getAttribute("value")));
+    const uno = total - 5;
+    await oir.nth(uno).click();
+    // Dos cortos pasan solos; el tercero dura y se puede pausar.
+    await expect.poll(() => oir.nth(uno + 2).getAttribute("data-estado"), { timeout: 8000 }).toBe("suena");
+    expect(pedidos.slice(0, 3)).toEqual(ids.slice(uno, uno + 3));
+    expect(await page.locator("li.sonando").count()).toBe(1);
+    await oir.nth(uno + 2).click();
+    await expect.poll(() => oir.nth(uno + 2).getAttribute("data-estado")).toBe("pausa");
+    await page.waitForTimeout(400);
+    expect(await oir.nth(uno + 3).getAttribute("data-estado")).toBe("quieto");
+    // Si no sale, el porqué queda debajo de ese mensaje.
+    cupo = false;
+    await oir.nth(uno + 3).click();
+    await expect.poll(() => page.locator(".nota-voz").textContent()).toBe("Por hoy se acabó.");
+    // Copiar.
+    await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+    const copiar = page.locator("body > main button.copiar").last();
+    await copiar.click();
+    await expect.poll(() => copiar.getAttribute("data-estado")).toBe("listo");
+    expect(await page.evaluate("navigator.clipboard.readText()")).toBe((await page.locator("body > main .burbuja .cuerpo").last().textContent())!.trim());
+  });
+});

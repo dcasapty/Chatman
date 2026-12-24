@@ -177,10 +177,10 @@ it("con dos canales basta con que uno entregue; si fallan los dos, se dice", asy
   await expect(porTodos(mal, mal)!("x")).rejects.toThrow("no salió");
 });
 
-it("el guion va solo en Avisos: ninguna otra pantalla lleva ni permite uno", async () => {
+it("los guiones van solo en Avisos y en el chat: ninguna otra pantalla lleva ni permite uno", async () => {
   const deps = depsDePrueba();
   const cookie = await conClave(deps);
-  for (const ruta of ["/", "/chat", "/memoria", "/mejoras", "/ajustes", "/agentes", "/versiones"]) {
+  for (const ruta of ["/", "/memoria", "/temas", "/mejoras", "/ajustes", "/agentes", "/versiones"]) {
     const r = await atender(new Request(`${BASE}${ruta}`, { headers: { Cookie: cookie } }), deps);
     expect(r.headers.get("Content-Security-Policy"), ruta).not.toContain("script-src");
     expect(await r.text(), ruta).not.toContain("<script");

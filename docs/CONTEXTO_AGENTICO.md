@@ -678,17 +678,18 @@ trae una mala noticia.
 
 ## Voces (2026-12-24)
 
-- **Se probaron tres caminos y ganó el que no pide nada.** Azure Speech suena mejor y regala más (500.000 letras al mes), pero exige crear
-  cuenta, tarjeta y llave: la persona dueña no lo quiso. Quedó Workers AI (`@cf/deepgram/aura-2-es`), sin las voces de España. Antes de
-  proponer un servicio nuevo, contar primero **qué tendría que hacer la persona**, no solo si es gratis.
-- **Lo gratis es poco**: 10.000 unidades al día por cuenta de Cloudflare, unas 3.600 letras. Los agentes escriben más que eso en una hora.
-  Por eso se lee un resumen (`escoger`): lo dirigido a quien escucha, luego lo más nuevo, cada mensaje hasta 260 letras.
-- Pasarse **no falla, se cobra** (0,03 USD por 1.000 letras, si la cuenta es de pago): el tope (`LETRAS_AL_DIA`) lo pone Chatman, y las letras
-  se apartan antes de pedir el audio en un solo `INSERT … WHERE`. Lo que otros programas gasten en la misma cuenta no se ve desde aquí.
-- Los números de los mensajes van en la dirección del audio: si llega uno nuevo mientras se escucha, el audio no cambia.
-- Sin JavaScript: varias frases van en un solo MP3, pegadas una tras otra. Un audio se sirve por tramos (`servirAudio`): sin `Range`, un
-  iPhone no lo reproduce.
-- Los agentes hablan con voz de hombre salvo que se escoja otra. Las latinas de hombre son tres (`sirio`, `javier`,
-  `aquila`); con dos de España (`nestor`, `alvaro`) alcanza para que ninguna se repita. El nombre de quien habla no se
-  dice, salvo que dos agentes activos compartan voz (`loQueSeDice`).
-- `wrangler dev` local no tiene Workers AI: las capturas se hacen con la voz sin conectar o con datos de mentira.
+- **La pantalla «Escuchar el chat» se hizo y se quitó el mismo día.** Leía un resumen de 12 mensajes seguidos: a la persona dueña le pareció
+  horrible. Lo que quería era lo de cualquier chat: un triángulo y un copiar en cada mensaje, y que al terminar uno siga el de abajo.
+  Antes de inventar una pantalla, preguntarse cómo lo hacen WhatsApp o Claude.
+- **Se probaron tres voces y ganó la que no pide nada.** Azure Speech suena mejor y regala más, pero exige cuenta, tarjeta y llave: no lo
+  quiso. Quedó Workers AI (`@cf/deepgram/aura-2-es`). Contar primero **qué tendría que hacer la persona**, no solo si es gratis.
+- **Un solo `Audio` para todos** (`src/guion_chat.ts`): en un iPhone, solo el que se encendió con el dedo puede seguir sin otro toque.
+- **No se pegan varios MP3 en uno:** el teléfono lee la duración del primero y puede parar ahí. Cada parte es su propio audio.
+- Un mensaje largo va por partes (`enPartes`), la primera corta, para que suene pronto. Lo que sigue se pide 10 segundos antes de acabar.
+- **Lo gratis es poco**: 10.000 unidades al día por cuenta de Cloudflare, unas 3.600 letras. Pasarse **no falla, se cobra** (0,03 USD por
+  1.000 letras en la cuenta de pago): el tope (`LETRAS_AL_DIA`) lo pone Chatman, y las letras se apartan antes de pedir el audio en un solo
+  `INSERT … WHERE`. Lo que otros programas gasten en la misma cuenta no se ve desde aquí.
+- Tres palabras seguidas en mayúsculas se pasan a minúsculas: la voz las deletreaba.
+- Las latinas de hombre son tres (`sirio`, `javier`, `aquila`); con dos de España (`nestor`, `alvaro`) ninguna se repite. El nombre de quien
+  habla no se dice, salvo que dos agentes activos compartan voz (`loQueSeDice`).
+- Un audio se sirve por tramos (`servirAudio`): sin `Range`, un iPhone no lo reproduce. `wrangler dev` local no tiene Workers AI.

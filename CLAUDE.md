@@ -27,8 +27,8 @@ Antes de programar: `README.md` (dónde está cada cosa), `docs/COMUNICACION.md`
 8. **Un cambio de estado se escribe con condición** (`UPDATE … WHERE` lo que se leyó, y se mira si entró): dos agentes
    pueden llegar a la vez.
 9. **Toda consulta lleva tope** (`LIMIT`) y toda lista en `IN (…)` pasa por `enTandas`.
-10. **El panel no usa JavaScript ni recursos de terceros.** Única excepción, pedida por el dueño (2026-12-24): los dos guiones
-    propios de las notificaciones (`src/push.ts`), y solo la pantalla de Avisos los permite. Estilo: gris oscuro, naranja y aguamarina, vidrio líquido,
+10. **El panel no usa JavaScript ni recursos de terceros.** Únicas excepciones, pedidas por el dueño (2026-12-24): el guion del chat
+    (`src/guion_chat.ts`: escuchar y copiar) y los dos de las notificaciones (`src/push.ts`). Cada uno, solo en su pantalla. Estilo: gris oscuro, naranja y aguamarina, vidrio líquido,
     sin bordes. Los colores salen de las variables de `src/estilos.ts`. En una pantalla donde se escribe, los enlaces pasan
     por `llevandoLoEscrito` (así no se pierde el texto).
 11. **Todo cambio lleva prueba.** Las migraciones no se editan después de subidas: se agrega otra. Una tabla nueva se

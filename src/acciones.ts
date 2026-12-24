@@ -248,11 +248,6 @@ export async function escribir(ruta: string, url: URL, peticion: Request, deps: 
       }
       return redirigir(`/agentes#agente-${id}`);
     }
-    if (ruta === "/escuchar/oido") {
-      if (yo.rol !== "dueno") return redirigir("/chat");
-      await deps.voz.marcarOido(yo.id, Number(c.hasta));
-      return redirigir("/escuchar");
-    }
     if (ruta === "/sistemas/nuevo") {
       const r = await deps.registro.crear({ nombre: c.nombre ?? "", id: c.id ?? "", salud_url: c.salud_url ?? "", repo: c.repo ?? "" }, yo.nombre, ahora);
       await leerYa(deps, r.sistema.id);

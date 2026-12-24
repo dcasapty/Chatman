@@ -23,8 +23,8 @@ import { paginaRamas } from "./paginas_ramas";
 import { armarVersiones, lineaDeTiempo } from "./versiones";
 import type { SistemaGuardado } from "./sistemas";
 import { diasDelTablero, diasDeLaSemana } from "./tablero";
-import { paginaEscuchar, paginaVoces } from "./paginas_voz";
-import { escoger, esVoz, fraseDeMuestra, LETRAS_AL_DIA, loQueSeDice, servirAudio } from "./voz";
+import { paginaVoces } from "./paginas_voz";
+import { esVoz, fraseDeMuestra, loQueSeDice, servirAudio } from "./voz";
 import { armarMatriz, compararArchivos, ESTADOS, resumir, sugerirAlias, type Estado, type Fila, type Resumen } from "./comparar";
 import { paginaDiferencias, paginaFaltanFichas, paginaHerramienta, paginaInicio, paginaMatriz, paginaMatrizEntera, paginaNoEncontrada, paginaPieza, seccionDecidir, TIPOS, type Tipo } from "./paginas";
 import { type Sistema } from "./tipos";
@@ -294,6 +294,7 @@ export async function verChat(url: URL, deps: Deps, yo: Persona, extra: { error?
       cita: destino && cita ? traidos.get(claveDe(cita)) : undefined, destino, borrador: extra.borrador ?? guardado?.texto ?? "", sinEnviar: guardado !== null, faltanArchivos: guardado?.archivos === 1, envio: crypto.randomUUID(), error: extra.error ?? "", pausa, yo: yo.nombre, escribe: puedeEscribir(yo), oye: yo.rol === "dueno" && deps.voz.disponible, conMedia: deps.media.disponible, ahora,
     }),
     extra.error ? 400 : 200,
+    CON_GUION,
   );
 }
 
@@ -347,8 +348,9 @@ export async function verHilo(id: number, deps: Deps, yo: Persona, extra: { erro
   );
   const guardado = extra.borrador === undefined ? await deps.borradores.leer(yo.id, `hilo:${id}`, deps.ahora()) : null;
   return html(
-    paginaHilo({ sinEnviar: guardado !== null, faltanArchivos: guardado?.archivos === 1, envio: crypto.randomUUID(), menciones, traidos, directorio, recientes, cita: cita && traidos.get(claveDe(cita)), borrador: extra.borrador ?? guardado?.texto ?? "", sistemas: deps.sistemas, archivados: archivados(deps), conocidos, ...dato, lecturas, agentes, commits, ahora: deps.ahora(), error, yo: yo.nombre, escribe: puedeEscribir(yo), conMedia: deps.media.disponible, adjuntos, textos }),
+    paginaHilo({ oye: yo.rol === "dueno" && deps.voz.disponible, sinEnviar: guardado !== null, faltanArchivos: guardado?.archivos === 1, envio: crypto.randomUUID(), menciones, traidos, directorio, recientes, cita: cita && traidos.get(claveDe(cita)), borrador: extra.borrador ?? guardado?.texto ?? "", sistemas: deps.sistemas, archivados: archivados(deps), conocidos, ...dato, lecturas, agentes, commits, ahora: deps.ahora(), error, yo: yo.nombre, escribe: puedeEscribir(yo), conMedia: deps.media.disponible, adjuntos, textos }),
     error ? 400 : 200,
+    CON_GUION,
   );
 }
 
@@ -398,31 +400,23 @@ export async function verMuestraDeVoz(url: URL, deps: Deps, yo: Persona, peticio
   return audio ? servirAudio(audio, peticion) : sinAudio();
 }
 
-const sinAudio = (): Response => new Response("La voz no salió. Prueba otra vez en un momento.", { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
+const sinAudio = (porque = "La voz no salió. Prueba otra vez en un momento."): Response => new Response(porque, { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
 
 async function verVoces(deps: Deps): Promise<Response> {
   const [agentes, gastado] = await Promise.all([deps.chat.agentes(), deps.voz.gastado(deps.ahora())]);
   return html(paginaVoces({ disponible: deps.voz.disponible, agentes, gastado }));
 }
 
-/** Un resumen de lo que no ha oído: primero lo que va para quien escucha, después lo más nuevo. */
-async function verEscuchar(deps: Deps, yo: Persona): Promise<Response> {
-  const [oido, agentes, gastado, menciones, { mensajes, hayMas }] = await Promise.all([deps.voz.oidoHasta(yo.id), deps.chat.agentes(), deps.voz.gastado(deps.ahora()), deps.chat.menciones.paraPersona(yo), deps.chat.corriente({ limite: 100 })]);
-  const nuevos = loQueSeDice(mensajes.filter((m) => m.id > (oido ?? 0)), agentes);
-  const paraTi = new Set(menciones.map((m) => m.mensaje));
-  const dichos = escoger(nuevos, paraTi);
-  const cabe = gastado + (await deps.voz.porGastar(dichos)) <= LETRAS_AL_DIA;
-  return html(paginaEscuchar({ disponible: deps.voz.disponible, dichos, agentes, paraTi, hasta: mensajes.at(-1)?.id ?? 0, quedan: nuevos.length - dichos.length, hayMas: hayMas && (mensajes[0]?.id ?? 0) > (oido ?? 0) + 1, cabe }));
-}
-
-/** El audio de ese resumen: los mismos mensajes, por su número. Cada frase ya hecha sale del depósito. */
-export async function verAudioDelChat(url: URL, deps: Deps, yo: Persona, peticion: Request): Promise<Response> {
-  const pedidos = url.searchParams.get("ids") ?? "";
-  if (yo.rol !== "dueno" || !/^\d{1,9}(,\d{1,9}){0,11}$/.test(pedidos)) return html(paginaNoEncontrada(), 404);
-  const ids = new Set(pedidos.split(",").map(Number));
-  const [{ mensajes }, agentes] = await Promise.all([deps.chat.corriente({ despuesDe: Math.min(...ids) - 1, limite: 100 }), deps.chat.agentes()]);
-  const audio = await deps.voz.seguido(loQueSeDice(mensajes.filter((m) => ids.has(m.id)), agentes), deps.ahora());
-  return audio ? servirAudio(audio, peticion) : sinAudio();
+/** Una parte de un mensaje, leída en voz alta. Si no se puede, el porqué va en palabras: el guion lo pone debajo del mensaje. */
+export async function verVozDeMensaje(url: URL, deps: Deps, yo: Persona, peticion: Request): Promise<Response> {
+  const [id, parte] = [Number(url.searchParams.get("m")), Number(url.searchParams.get("p") ?? 0)];
+  if (yo.rol !== "dueno" || !Number.isInteger(id) || id < 1) return html(paginaNoEncontrada(), 404);
+  const [{ mensajes }, agentes] = await Promise.all([deps.chat.corriente({ despuesDe: id - 1, limite: 1 }), deps.chat.agentes()]);
+  const dicho = mensajes[0]?.id === id ? loQueSeDice(mensajes[0], agentes)[parte] : undefined;
+  if (!dicho) return html(paginaNoEncontrada(), 404);
+  const audio = await deps.voz.clip(dicho, deps.ahora());
+  if (audio) return servirAudio(audio, peticion);
+  return (await deps.voz.sinCupo(dicho, deps.ahora())) ? sinAudio("Por hoy se acabó la voz gratis. Vuelve a las 7 de la noche, hora de Panamá.") : sinAudio();
 }
 
 export async function verAgentes(url: URL, deps: Deps, extra: { llave?: { nombre: string; llave: string }; error?: string } = {}, yo?: Persona): Promise<Response> {
@@ -514,7 +508,7 @@ export async function pantalla(ruta: string, url: URL, deps: Deps, yo: Persona):
   if (ruta === "/memoria/leccion") return verLeccion(Number(url.searchParams.get("id")), deps, yo);
   if (ruta === "/ajustes") return verAjustes(deps, yo, url.searchParams.has("guardado") ? { aviso: "Guardado. Así te ven ahora." } : {});
   if (ruta === "/voces") return yo.rol === "dueno" ? verVoces(deps) : redirigir("/ajustes");
-  if (ruta === "/escuchar") return yo.rol === "dueno" ? verEscuchar(deps, yo) : redirigir("/chat");
+  if (ruta === "/escuchar") return redirigir("/chat");
   if (ruta === "/avisos") return verAvisos(deps, yo, url.searchParams.has("encendido") ? { aviso: "Listo: este aparato ya recibe los avisos. Manda uno de prueba para oírlo." } : {});
   if (ruta === "/control") return verControl(deps);
   if (ruta === "/incidentes") return verIncidentes(url, deps);
