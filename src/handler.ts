@@ -189,6 +189,6 @@ async function porDentro(peticion: Request, base: Deps, url: URL, ruta: string, 
   const archivo = /^\/media\/(\d{1,12})$/.exec(ruta);
   if (archivo) return verMedia(Number(archivo[1]), peticion, deps);
   // A la vez que la pantalla: así no cuesta una espera más. Si falla, la página sale igual, sin el número ni las fotos.
-  const [respuesta, porTi, caras] = await Promise.all([pantalla(ruta, url, deps, yo), esperanPor(yo, deps).catch(() => 0), deps.usuarios.caras().catch(() => [])]);
+  const [respuesta, porTi, caras] = await Promise.all([pantalla(ruta, url, deps, yo), esperanPor(yo, deps).catch(() => undefined), deps.usuarios.caras().catch(() => [])]);
   return vestir(respuesta, yo, peticion, porTi, caras);
 }

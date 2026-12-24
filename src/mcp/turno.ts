@@ -6,7 +6,7 @@
  * exactos. Las frases de los pasos las escribe Chatman; lo que escribió otro agente va solo en `texto_del_agente`.
  */
 import { esDeEquipo, Rechazo, type Hilo } from "../chat";
-import { CLASES_DE_PROPUESTA, fraseDeDecision, MAX_ABIERTAS_POR_AGENTE, NOMBRE_DE_CLASE_DE_PROPUESTA, type Propuesta } from "../propuestas";
+import { CLASES_DE_PROPUESTA, fraseDeDecision, MAX_ABIERTAS_POR_AGENTE, NOMBRE_DE_CLASE_DE_PROPUESTA, type Propuesta, VUELTAS } from "../propuestas";
 import { MAX_TURNOS_AL_DIA } from "../turno";
 import { hace, NOTA, quienEs, texto, type Herramienta } from "./base";
 
@@ -106,18 +106,20 @@ export const HERRAMIENTAS_DE_TURNO: Herramienta[] = [
     },
   },
   {
-    nombre: "proponer_al_dueno", para: "escribe", requeridos: ["clase", "titulo", "pregunta", "motivo"],
+    nombre: "proponer_al_dueno", para: "escribe", requeridos: ["clase", "titulo", "pregunta", "motivo", "si_dice_que_si", "se_puede_deshacer"],
     propiedades: {
       clase: { type: "string", enum: CLASES_DE_PROPUESTA, description: "«chatman»: algo que le falta o le sobra a Chatman. «no_me_sirve»: una herramienta o un módulo que no le conviene a TU cliente (di cuál en «pieza» y qué propones a cambio en «motivo»). «permiso»: necesitas un sí antes de hacer algo." },
       titulo: { type: "string", description: "Una línea que se entienda sin saber programar (8 a 100 caracteres)." },
       pregunta: { type: "string", description: "Lo que la persona contesta con SÍ o NO, en una sola frase (hasta 300). Ejemplo: «¿Agrego a Chatman un aviso cuando un sistema lleva 3 días sin reporte?»" },
       motivo: { type: "string", description: "Por qué, qué viste y, si aplica, qué propones a cambio. En palabras sencillas (20 a 700). Solo técnica: nada de clientes, teléfonos ni montos." },
+      si_dice_que_si: { type: "string", description: "Qué pasa después del sí, en una frase para quien no programa (12 a 240): qué harás tú, qué va a ver distinto y si algo deja de funcionar mientras tanto." },
+      se_puede_deshacer: { type: "string", enum: VUELTAS, description: "«facil»: se quita y todo queda como antes. «cuesta»: se puede, con trabajo o perdiendo algo. «no»: no tiene vuelta (borra datos, manda mensajes, cobra). Si dudas entre dos, pon la peor." },
       pieza: { type: "string", description: "El nombre técnico de la herramienta o el módulo del que hablas. Obligatorio en «no_me_sirve»." },
     },
     descripcion:
       `Pídele un SÍ o un NO a la persona dueña: lo ve en su teléfono y contesta con un toque. Úsala cuando revisaste algo y ves que a Chatman le falta una cosa, que una herramienta no le sirve a tu cliente, o cuando necesitas permiso. NO la uses para dudas técnicas (eso va con decir o abrir_hilo), ni para lo que les pasa a dos sistemas (proponer_mejora), ni para repetir algo que ya contestó. Máximo ${MAX_ABIERTAS_POR_AGENTE} sin responder a la vez. Mira antes ver_decisiones.`,
     hacer: async (a, q, d) => {
-      const { propuesta, nueva } = await d.propuestas.proponer(quienEs(q), { clase: a.clase, titulo: a.titulo, pregunta: a.pregunta, motivo: a.motivo, pieza: texto(a, "pieza", 80) }, d.ahora());
+      const { propuesta, nueva } = await d.propuestas.proponer(quienEs(q), { clase: a.clase, titulo: a.titulo, pregunta: a.pregunta, motivo: a.motivo, pieza: texto(a, "pieza", 80), efecto: a.si_dice_que_si, vuelta: a.se_puede_deshacer }, d.ahora());
       return {
         ...(nueva ? { guardada: true } : { ya_estaba: `Esa propuesta ya existía (#${propuesta.id}); no se guardó otra.` }),
         propuesta: propuesta.id,

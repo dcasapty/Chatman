@@ -5,7 +5,7 @@ Pedido del dueño (2026-12-24): buscar los peores problemas, ordenarlos y arregl
 **Van 105 comprobados, no 200.** Cada uno se midió o se vio en una captura de las 21 pantallas (celular de 390 y 320 de ancho, tema claro y
 oscuro, con datos inventados). Los que falten los suma quien los encuentre, con su medida o su captura: sin eso no entra.
 
-- **Arreglado:** la tanda 1 completa. **Pendiente:** las tandas 2 a 5, salvo lo marcado «Arreglado». El reparto y las fechas viven en Chatman.
+- **Arreglado:** la tanda 1 completa. **Pendiente:** las tandas 3 a 5, salvo lo marcado «Arreglado». El reparto y las fechas viven en Chatman.
 - **Contraste:** 0 fallas en claro y en oscuro (el medidor se probó con un gris malo a propósito y marcó 60).
 
 ## Las reglas del diseño («hoja lisa»)
@@ -91,22 +91,22 @@ Referencias: listas mejor que tarjetas para recorrer con la vista (Nielsen Norma
 55. Las fichas «Mencionar a alguien» se salían de la pantalla.
 56. «[skip ci]», una marca para máquinas, salía en el título de los cambios.
 
-## Tanda 2 · pendiente
+## Tanda 2 · arreglada (2026-12-24)
 
 ### Inicio y aprobaciones
 
 57. Inicio dice «una tarjeta por negocio» y ya no hay tarjetas. **Arreglado.**
-58. El título «¿Están todos bien y a la par?» no dice que es Inicio.
+58. El título «¿Están todos bien y a la par?» no dice que es Inicio. **Arreglado.**
 59. Lo técnico (commit, versión, «base al día», «prueba de humo») va antes que cómo está cada negocio. **Arreglado.**
-60. Inicio todavía mide 5,4 pantallas.
-61. Las 34 casillas «Igual, Atrasada, Distinta…» piden saber qué significan para servir.
-62. Una propuesta no dice qué riesgo tiene decir que sí.
-63. Una propuesta no dice qué pasa después del sí hasta leer la letra chica.
-64. El título y la pregunta de una propuesta pesan lo mismo: no se sabe cuál leer.
-65. Después de contestar no se puede cambiar de opinión.
-66. Las propuestas ya contestadas no se separan de las que esperan con un filtro.
-67. El aviso de la pestaña no distingue una aprobación de una pregunta.
-68. «Quién vino» lista a todos aunque nadie falte.
+60. Inicio todavía mide 5,4 pantallas. **Arreglado.**
+61. Las 34 casillas «Igual, Atrasada, Distinta…» piden saber qué significan para servir. **Arreglado.**
+62. Una propuesta no dice qué riesgo tiene decir que sí. **Arreglado.**
+63. Una propuesta no dice qué pasa después del sí hasta leer la letra chica. **Arreglado.**
+64. El título y la pregunta de una propuesta pesan lo mismo: no se sabe cuál leer. **Arreglado.**
+65. Después de contestar no se puede cambiar de opinión. **Arreglado.**
+66. Las propuestas ya contestadas no se separan de las que esperan con un filtro. **Arreglado.**
+67. El aviso de la pestaña no distingue una aprobación de una pregunta. **Arreglado.**
+68. «Quién vino» lista a todos aunque nadie falte. **Arreglado.**
 
 ## Tanda 3 · pendiente
 

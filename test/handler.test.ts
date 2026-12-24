@@ -196,11 +196,11 @@ describe("la puerta del panel", () => {
 });
 
 describe("las pantallas", () => {
-  it("Inicio: una tarjeta por sistema, con lo que tiene y con quien no ha mandado ficha", async () => {
+  it("Inicio: una fila por negocio, con lo que tiene y con quien no ha mandado ficha", async () => {
     const deps = depsDePrueba();
     await cargar(deps);
     const { texto } = await ver(deps, "/", await galleta(deps));
-    expect(texto).toContain("<h2>Alfa</h2>");
+    expect(texto).toContain("<strong>Alfa</strong>");
     expect(texto).toContain("Módulos: tiene 3 de 3");
     expect(texto).toContain("Módulos: tiene 2 de 3");
     // Zeta no ha mandado ficha: no se compara (no «le falta todo»), y su tarjeta no trae cuentas.
@@ -214,13 +214,15 @@ describe("las pantallas", () => {
     await cargar(deps);
     await deps.chat.crearAgente({ nombre: "Ana de Alfa", sistema: "alfa", oficio: "programa" }, AHORA);
     const { texto: pagina } = await ver(deps, "/", await galleta(deps));
-    const aLaVista = pagina.replace(/<details[\s\S]*?<\/details>/g, "");
+    // A la vista queda la línea de cada fila; lo de dentro, no. Ninguna fila lleva otra adentro.
+    expect(pagina).not.toMatch(/<details(?:(?!<\/details>)[\s\S])*<details/);
+    const aLaVista = pagina.replace(/<\/summary>[\s\S]*?<\/details>/g, "");
     expect(pagina).toContain("archivos de prueba");
     expect(pagina).toContain("commit <code>");
     for (const tecnica of ["archivos de prueba", "commit", "herramientas ·", "dirección de salud", "pedido su turno"]) expect(aLaVista, tecnica).not.toContain(tecnica);
-    expect(aLaVista.indexOf("<h2>Alfa</h2>")).toBeGreaterThan(0);
-    expect(aLaVista.indexOf("Hoy no ha venido")).toBeGreaterThan(aLaVista.indexOf("<h2>Alfa</h2>"));
-    for (const ruta of ["/historial", "/versiones", "/matriz", "/diferencias", "/sistemas"]) expect(aLaVista).toContain(`<li><a href="${ruta}">`);
+    expect(aLaVista.indexOf("<strong>Alfa</strong>")).toBeGreaterThan(0);
+    expect(aLaVista.indexOf("Hoy no ha venido")).toBeGreaterThan(aLaVista.indexOf("<strong>Alfa</strong>"));
+    for (const ruta of ["/historial", "/versiones", "/diferencias"]) expect(aLaVista).toContain(`<li><a class="fila" href="${ruta}">`);
   });
 
   it("escapa los nombres que vienen de fuera", async () => {
@@ -324,7 +326,7 @@ describe("la salud en vivo", () => {
     const deps = depsDePrueba({ traer: async () => new Response(JSON.stringify({ borde: "ok", odoo: "ok", detalle: JSON.stringify({ version: "abc12345def", ...detalle }) })) });
     await revisarSalud(deps);
     const { texto } = await ver(deps, "/", await galleta(deps));
-    const aLaVista = texto.replace(/<details[\s\S]*?<\/details>/g, "");
+    const aLaVista = texto.replace(/<\/summary>[\s\S]*?<\/details>/g, "");
     expect(aLaVista).toContain("quedó a medias");
     expect(aLaVista).not.toContain("responde bien");
   });

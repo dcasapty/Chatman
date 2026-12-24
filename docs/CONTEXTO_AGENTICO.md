@@ -527,3 +527,16 @@ trae una mala noticia.
   creyó que medía antes de tiempo; con la barra quieta siguió igual. Causa: en reposo `--e` vale 0 o .001 (`.ritmo-c`), y la barra
   y su agua pueden quedar en valores distintos: 0,055 puntos, que no se ven. El margen era menor que esa milésima del propio
   diseño; ahora es 0,06. **Lección:** antes de culpar al tiempo, hacer la cuenta del número exacto que se repite.
+
+## Aprobar sin saber qué se aprueba (2026-12-24)
+
+- **Falla:** una propuesta mostraba título, pregunta y motivo con el mismo peso; no decía qué pasaba con el «sí» ni si tenía
+  vuelta, y un toque por error no se podía corregir.
+- **Arreglo:** `proponer_al_dueno` exige `si_dice_que_si` y `se_puede_deshacer` (`facil`, `cuesta`, `no`). La pregunta es lo
+  primero. Lo contestado se confirma arriba (`?contestada=`) y se cambia desde «Contestadas»: es el mismo `decidir`, partiendo de
+  la respuesta que la persona veía (`vista`), así una pantalla vieja no pisa nada. De «sí» a «no», al agente le llega que se detenga.
+- **Las propuestas anteriores no traen esos datos:** se dice «no lo explicó», no se inventa. Una fila recordada por la base rápida
+  puede no traer las columnas nuevas hasta la próxima escritura: los campos son opcionales.
+- **Inicio:** una fila por negocio y lo demás dentro (de 5,4 pantallas a unas 2 en el celular). **Un desplegable no lleva otro
+  adentro**, y lo que falla se dice en la línea de la fila, nunca dentro. Una prueba cuida las dos cosas.
+- **El número del menú** va naranja si hay algo por aprobar y aguamarina si solo hay preguntas; para quien no ve, lo dice con palabras.

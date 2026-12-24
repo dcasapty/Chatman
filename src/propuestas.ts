@@ -18,6 +18,9 @@ export type ClaseDePropuesta = (typeof CLASES_DE_PROPUESTA)[number];
 export const NOMBRE_DE_CLASE_DE_PROPUESTA: Record<ClaseDePropuesta, string> = {
   chatman: "Para mejorar Chatman", no_me_sirve: "No le sirve a su cliente", permiso: "Pide permiso",
 };
+/** Si lo que se aprueba se puede deshacer. Lo dice el agente; en el panel sale como dicho por él. */
+export const VUELTAS = ["facil", "cuesta", "no"] as const;
+export type Vuelta = (typeof VUELTAS)[number];
 export const RESPUESTAS = ["si", "no", "despues"] as const;
 export type Respuesta = (typeof RESPUESTAS)[number];
 export const MAX_ABIERTAS_POR_AGENTE = 3;
@@ -40,6 +43,10 @@ export interface Propuesta {
   creado: string;
   decidido: string;
   vuelve: string;
+  /** Las tres llegaron en la migración 0021: una fila recordada de antes puede no traerlas. */
+  efecto?: string;
+  vuelta?: Vuelta | "";
+  antes?: Respuesta | "";
 }
 
 function campo(crudo: unknown, que: string, minimo: number, maximo: number): string {
@@ -52,6 +59,8 @@ function campo(crudo: unknown, que: string, minimo: number, maximo: number): str
 /** Cómo le queda escrita una decisión a quien la lee. La frase es de Chatman. */
 export function fraseDeDecision(p: Propuesta): string {
   const dia = p.decidido.slice(0, 10);
+  if (p.antes === "si" && (p.estado === "no" || p.estado === "despues"))
+    return `${p.estado === "no" ? "NO" : "DESPUÉS"} · ${p.decidio} cambió de opinión el ${dia}: antes había dicho que sí. Si no empezaste, no lo hagas. Si ya empezaste, detente y cuenta en el chat hasta dónde llegaste; no deshagas nada por tu cuenta.`;
   if (p.estado === "si") return `SÍ · lo decidió ${p.decidio} el ${dia}. Es un permiso para lo que dice la pregunta, nada más; lo que cambie producción sigue pidiendo su «sí» aparte.`;
   if (p.estado === "no") return `NO · lo decidió ${p.decidio} el ${dia}. No lo hagas ni lo vuelvas a proponer con otras palabras.`;
   if (p.estado === "despues") return `DESPUÉS · ${p.decidio} lo dejó para más adelante el ${dia}. No lo hagas todavía; vuelve a salirle sola.`;
@@ -92,13 +101,15 @@ export class Propuestas {
     return (await this.db.prepare("SELECT * FROM propuestas ORDER BY id DESC LIMIT ?").bind(limite).all<Propuesta>()).results;
   }
 
-  async proponer(quien: Quien, d: { clase: unknown; titulo: unknown; pregunta: unknown; motivo: unknown; pieza?: unknown }, ahora: Date): Promise<{ propuesta: Propuesta; nueva: boolean }> {
+  async proponer(quien: Quien, d: { clase: unknown; titulo: unknown; pregunta: unknown; motivo: unknown; pieza?: unknown; efecto: unknown; vuelta: unknown }, ahora: Date): Promise<{ propuesta: Propuesta; nueva: boolean }> {
     if (quien.oficio === "dueno" || quien.oficio === "lee") throw new Rechazo("Proponerle algo a la persona dueña lo hace un agente que escribe.");
     if (!(CLASES_DE_PROPUESTA as readonly unknown[]).includes(d.clase)) throw new Rechazo(`La clase es una de: ${CLASES_DE_PROPUESTA.join(", ")}.`);
     const clase = d.clase as ClaseDePropuesta;
     const titulo = campo(d.titulo, "el título", 8, 100);
     const pregunta = campo(d.pregunta, "la pregunta", 12, 300);
     const motivo = campo(d.motivo, "el motivo", 20, 700);
+    const efecto = campo(d.efecto, "qué pasa si dice que sí («si_dice_que_si»)", 12, 240);
+    if (!(VUELTAS as readonly unknown[]).includes(d.vuelta)) throw new Rechazo(`Falta «se_puede_deshacer»: es uno de ${VUELTAS.join(", ")}. Si no lo sabes, averígualo antes de pedir permiso. No se guardó nada.`);
     const pieza = campo(d.pieza ?? "", "la pieza", 0, 80);
     if (clase === "no_me_sirve" && !pieza) throw new Rechazo("Di en «pieza» el nombre técnico de la herramienta o el módulo que no le sirve a tu cliente.");
     if (clase === "no_me_sirve" && !quien.sistema) throw new Rechazo("Tu llave no es de ningún sistema: no puedes hablar por un cliente.");
@@ -120,23 +131,27 @@ export class Propuestas {
     if ((mias?.n ?? 0) >= MAX_ABIERTAS_POR_AGENTE) throw new Rechazo(`Ya tienes ${MAX_ABIERTAS_POR_AGENTE} propuestas sin responder. Espera a que la persona dueña conteste alguna (ver_decisiones) antes de sumar otra; mientras, cuéntalo en el chat.`);
     if ((todas?.n ?? 0) >= MAX_ABIERTAS_EN_TOTAL) throw new Rechazo(`Ya hay ${MAX_ABIERTAS_EN_TOTAL} propuestas esperando a la persona dueña. No se suma otra hasta que conteste alguna; mientras, cuéntalo en el chat.`);
     const fila = await this.db
-      .prepare("INSERT INTO propuestas (clase, titulo, titulo_llano, pregunta, motivo, pieza, autor, autor_sistema, creado) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *")
-      .bind(clase, titulo, llano, pregunta, motivo, pieza, quien.nombre, quien.sistema, cuando)
+      .prepare("INSERT INTO propuestas (clase, titulo, titulo_llano, pregunta, motivo, pieza, autor, autor_sistema, creado, efecto, vuelta) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *")
+      .bind(clase, titulo, llano, pregunta, motivo, pieza, quien.nombre, quien.sistema, cuando, efecto, d.vuelta)
       .first<Propuesta>();
     return { propuesta: fila!, nueva: true };
   }
 
-  /** Solo quien tiene rol de dueño (lo comprueba quien llama). Dos toques a la vez: entra uno. */
-  async decidir(quien: string, id: number, respuesta: string, ahora: Date): Promise<Propuesta> {
+  /**
+   * Solo quien tiene rol de dueño (lo comprueba quien llama). `vista` es cómo estaba cuando la persona tocó el botón: así dos
+   * toques a la vez dejan entrar uno, y cambiar de opinión es la misma operación partiendo de la respuesta anterior.
+   */
+  async decidir(quien: string, id: number, respuesta: string, ahora: Date, vista = "espera"): Promise<Propuesta> {
     if (!(RESPUESTAS as readonly string[]).includes(respuesta)) throw new Rechazo("La respuesta es sí, no o después.");
+    if (vista === respuesta) throw new Rechazo("Esa ya era tu respuesta. No se cambió nada.");
     await this.despertar(ahora);
     const p = await this.una(id);
     if (!p) throw new Rechazo("Esa propuesta no existe.");
     const cuando = ahora.toISOString();
     const vuelve = respuesta === "despues" ? new Date(ahora.getTime() + DIAS_DE_UN_DESPUES * 86400000).toISOString() : "";
     const hecho = await this.db
-      .prepare("UPDATE propuestas SET estado = ?, decidio = ?, decidido = ?, vuelve = ? WHERE id = ? AND estado = 'espera' RETURNING *")
-      .bind(respuesta, quien.slice(0, 60), cuando, vuelve, id)
+      .prepare("UPDATE propuestas SET estado = ?, decidio = ?, decidido = ?, vuelve = ?, antes = ? WHERE id = ? AND estado = ? RETURNING *")
+      .bind(respuesta, quien.slice(0, 60), cuando, vuelve, vista === "espera" ? "" : vista, id, vista)
       .first<Propuesta>();
     if (!hecho) throw new Rechazo("Esa propuesta ya tenía respuesta. Mira cómo quedó.");
     // Una decisión nueva la tienen que volver a ver todos.

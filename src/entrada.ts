@@ -112,16 +112,30 @@ export async function personaDeSesion(sesion: Sesion | null, deps: Deps): Promis
   return { id: u.id, nombre: u.nombre, correo: u.correo, rol: u.rol, tema: u.tema, inicio: u.inicio };
 }
 
+/** Lo que espera por una persona. Aprobar algo y contestar una pregunta no pesan igual: el número del menú los distingue. */
+export interface PorTi {
+  propuestas: number;
+  preguntas: number;
+}
+const NADA: PorTi = { propuestas: 0, preguntas: 0 };
+
+function numerito({ propuestas, preguntas }: PorTi): string {
+  const total = propuestas + preguntas;
+  if (!total) return "";
+  const dicho = [propuestas ? `${propuestas} por aprobar` : "", preguntas ? `${preguntas} ${preguntas === 1 ? "pregunta" : "preguntas"} por contestar` : ""].filter(Boolean).join(" y ");
+  return `<b class="por-ti${propuestas ? "" : " solo-preguntas"}" aria-label="${dicho}">${total > 9 ? "9+" : total}</b>`;
+}
+
 /** Cuántas cosas esperan por esta persona: lo que los agentes le proponen (si decide) y las preguntas que le hicieron. */
-export async function esperanPor(yo: Persona, deps: Deps): Promise<number> {
+export async function esperanPor(yo: Persona, deps: Deps): Promise<PorTi> {
   const [propuestas, preguntas] = await Promise.all([yo.rol === "dueno" ? deps.propuestas.enEspera(deps.ahora()) : [], deps.chat.menciones.paraPersona(yo)]);
-  return propuestas.length + preguntas.length;
+  return { propuestas: propuestas.length, preguntas: preguntas.length };
 }
 
 const fotoDe = (c: Cara): string => `<img src="/personas/foto?id=${c.id}&amp;v=${encodeURIComponent(c.clave.slice(-8))}" alt="" loading="lazy">`;
 
 /** Pone en la página el tema de la persona, su cara en el menú, cuántas cosas esperan por ella y las fotos de las personas. */
-export async function vestir(respuesta: Response, yo: Persona, peticion: Request, porTi = 0, caras: readonly Cara[] = []): Promise<Response> {
+export async function vestir(respuesta: Response, yo: Persona, peticion: Request, porTi: PorTi = NADA, caras: readonly Cara[] = []): Promise<Response> {
   if (!(respuesta.headers.get("Content-Type") ?? "").startsWith("text/html")) return respuesta;
   const mia = caras.find((c) => c.id === yo.id);
   const inicial = h([...yo.nombre][0]?.toUpperCase() ?? "?") + (mia ? fotoDe(mia) : "");
@@ -131,7 +145,7 @@ export async function vestir(respuesta: Response, yo: Persona, peticion: Request
     .replace(/(<span class="avatar humano[^"]*" title="([^"]*)"[^>]*>[^<]*)(?=<\/span>)/g, (todo, _abre, nombre: string) => (porNombre.has(nombre) ? todo + fotoDe(porNombre.get(nombre)!) : todo))
     // Con función: así un nombre con signos como «$» no se interpreta como una orden de reemplazo.
     .replace('<html lang="es" data-tema="auto">', () => `<html lang="es" data-tema="${h(yo.tema)}">`)
-    .replace(HUECO_DE_AVISOS, () => (porTi ? `<b class="por-ti" aria-label="${porTi === 1 ? "1 cosa espera" : `${porTi} cosas esperan`} por ti">${porTi > 9 ? "9+" : porTi}</b>` : ""))
+    .replace(HUECO_DE_AVISOS, () => numerito(porTi))
     .replace(HUECO_DE_PERSONA, (_, donde: number, todo: string) => {
       const enlace = `<a class="persona" href="/ajustes" title="${h(yo.nombre)}" aria-label="Tus ajustes, ${h(yo.nombre)}">${inicial}</a>`;
       const formulario = /<form class="[^"]*" id="(escribir|responder)"/.exec(todo.slice(donde))?.[1];

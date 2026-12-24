@@ -85,6 +85,8 @@ async function ir(pagina: Page, ruta: string): Promise<void> {
   expect(respuesta?.status(), `${ruta} no abrió`).toBe(200);
 }
 
+/** El nombre de una pestaña para quien no ve: puede seguirle lo que espera («Inicio 3 por aprobar»). */
+const pestana = (nombre: string): RegExp => new RegExp(`^${nombre}( \\d.*)?$`);
 const cerca = (valor: number, esperado: number, margen: number, que: string): void => expect(Math.abs(valor - esperado), `${que}: salió ${valor} y se esperaba ${esperado} (±${margen})`).toBeLessThanOrEqual(margen);
 function cajaCerca(caja: Caja | null, esperada: Caja, que: string, margen = 0.25): void {
   expect(caja, `${que}: no está`).not.toBeNull();
@@ -296,7 +298,7 @@ describe.each(CAMINOS)("la barra del celular (camino de %s)", (camino) => {
     expect(fases[0].bajado, "la página no se movió").toBeGreaterThan(50);
     for (const fase of fases) todos(fase.anchos, BARRA.ancho, 0.01, "la barra con menos movimiento");
     cajaCerca((await pagina.evaluate(medir)).barra, BARRA, "la barra con menos movimiento", 0.01);
-    await pagina.getByRole("navigation", { name: "Principal" }).getByRole("link", { name: "Mejoras", exact: true }).click();
+    await pagina.getByRole("navigation", { name: "Principal" }).getByRole("link", { name: pestana("Mejoras") }).click();
     await pagina.waitForURL("**/mejoras");
     const t = await (await pagina.waitForFunction(transicionTerminada)).jsonValue();
     expect(t!.hay).toBe(false);
@@ -321,7 +323,7 @@ describe.each(CAMINOS)("la barra del celular (camino de %s)", (camino) => {
         expect(x.caja.x + x.caja.ancho, ruta).toBeLessThanOrEqual(BARRA.x + BARRA.ancho);
         expect(x.color === p.naranja, `${ruta}: «${x.nombre}» ${x.marcada ? "va" : "no va"} en naranja`).toBe(x.marcada);
         expect(x.toque, `${ruta}: «${x.nombre}» sin tocar`).toBe("rgba(0, 0, 0, 0)");
-        expect(await pagina.getByRole("navigation", { name: "Principal" }).getByRole("link", { name: x.nombre, exact: true }).count(), `${ruta}: «${x.nombre}» sin nombre accesible`).toBe(1);
+        expect(await pagina.getByRole("navigation", { name: "Principal" }).getByRole("link", { name: pestana(x.nombre) }).count(), `${ruta}: «${x.nombre}» sin nombre accesible`).toBe(1);
       }
       // La cápsula es una sola pieza, centrada en la pestaña marcada.
       expect(p.capsulas, ruta).toHaveLength(1);
@@ -349,7 +351,7 @@ describe.each(CAMINOS)("la barra del celular (camino de %s)", (camino) => {
     await pagina.evaluate(asentar);
     const antes = await pagina.evaluate(pestanas);
     const barra = pagina.getByRole("navigation", { name: "Principal" });
-    await barra.getByRole("link", { name: "Memoria", exact: true }).hover();
+    await barra.getByRole("link", { name: pestana("Memoria") }).hover();
     await expect.poll(async () => (await pagina.evaluate(pestanas)).lista[2].toque, { timeout: 5000 }).not.toBe("rgba(0, 0, 0, 0)");
     const durante = await pagina.evaluate(pestanas);
     // Si al tocar apareciera o se moviera algo, iOS pediría un segundo toque.
@@ -359,7 +361,7 @@ describe.each(CAMINOS)("la barra del celular (camino de %s)", (camino) => {
     expect(durante.capsulas.map(fina)).toEqual(antes.capsulas.map(fina));
     expect(durante.lista.filter((x) => x.toque !== "rgba(0, 0, 0, 0)").map((x) => x.nombre)).toEqual(["Memoria"]);
     // La pestaña marcada ya tiene su cápsula: no se enciende otra encima.
-    await barra.getByRole("link", { name: "Inicio", exact: true }).hover();
+    await barra.getByRole("link", { name: pestana("Inicio") }).hover();
     await expect.poll(async () => (await pagina.evaluate(pestanas)).lista[2].toque, { timeout: 5000 }).toBe("rgba(0, 0, 0, 0)");
     expect((await pagina.evaluate(pestanas)).lista[0].toque).toBe("rgba(0, 0, 0, 0)");
   });
@@ -382,7 +384,7 @@ describe.each(CAMINOS)("la barra del celular (camino de %s)", (camino) => {
     let desde = "/";
     for (const [ruta, nombre] of [...PESTANAS.slice(1), PESTANAS[0]]) {
       const capsulaAntes = (await pagina.evaluate(pestanas)).capsulas[0];
-      await pagina.getByRole("navigation", { name: "Principal" }).getByRole("link", { name: nombre, exact: true }).click();
+      await pagina.getByRole("navigation", { name: "Principal" }).getByRole("link", { name: pestana(nombre) }).click();
       await pagina.waitForURL(`${panel.url}${ruta}`);
       const t = (await (await pagina.waitForFunction(transicionTerminada)).jsonValue())!;
       const paso = `${desde} → ${ruta} [${camino}]`;
@@ -415,7 +417,7 @@ describe.each(CAMINOS)("la barra del celular (camino de %s)", (camino) => {
     await ir(pagina, "/");
     const barra = pagina.getByRole("navigation", { name: "Principal" });
     for (const [ruta, nombre] of [PESTANAS[2], PESTANAS[3], PESTANAS[4], PESTANAS[0]]) {
-      await barra.getByRole("link", { name: nombre, exact: true }).click({ noWaitAfter: true, force: true });
+      await barra.getByRole("link", { name: pestana(nombre) }).click({ noWaitAfter: true, force: true });
       await pagina.waitForURL(`${panel.url}${ruta}`, { waitUntil: "commit", timeout: 5000 });
     }
   });

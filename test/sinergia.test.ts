@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { candidatos } from "../src/avisos";
 import { atender } from "../src/handler";
 import { MAX_PASOS } from "../src/mcp/turno";
+import { paginaPropuestas } from "../src/paginas_propuestas";
 import { DIAS_DE_UN_DESPUES, MAX_ABIERTAS_EN_TOTAL, MAX_ABIERTAS_POR_AGENTE } from "../src/propuestas";
 import { revisarAvisos } from "../src/tareas";
 import { diaDePanama, MAX_TURNOS_AL_DIA } from "../src/turno";
@@ -44,7 +45,11 @@ async function escenario(reloj: { ahora: Date } = { ahora: AHORA }) {
   const [ana, beto, olga, lia] = [await crear("Ana", "alfa"), await crear("Beto", "beta"), await crear("Olga", "alfa", "opera"), await crear("Lía", "beta", "lee")];
   return { deps, reloj, ana, beto, olga, lia, ver, enviar };
 }
-const PROPUESTA = { clase: "chatman", titulo: "Avisar cuando un sistema calla tres días", pregunta: "¿Agrego a Chatman un aviso cuando un sistema lleva tres días sin mandar su ficha?", motivo: "Revisé la pantalla de Versiones y hoy nadie se entera si mod_base deja de reportar." };
+const PROPUESTA = { clase: "chatman", titulo: "Avisar cuando un sistema calla tres días", pregunta: "¿Agrego a Chatman un aviso cuando un sistema lleva tres días sin mandar su ficha?", motivo: "Revisé la pantalla de Versiones y hoy nadie se entera si mod_base deja de reportar.",
+  si_dice_que_si: "Programo el aviso y te llega al teléfono cuando un sistema calla.", se_puede_deshacer: "facil",
+};
+/** Lo mismo, como lo recibe la lógica (sin pasar por el conector). */
+const EN_LA_LOGICA = { ...PROPUESTA, efecto: PROPUESTA.si_dice_que_si, vuelta: PROPUESTA.se_puede_deshacer };
 
 describe("mi_turno: una sola llamada dice qué hacer ahora", () => {
   it("anota la visita, y sin nada pendiente dice que termine", async () => {
@@ -185,14 +190,14 @@ describe("proponer_al_dueno: el agente pide, la persona contesta con un toque", 
     expect(p).toMatchObject({ guardada: true, propuesta: 1 });
     expect(p.que_sigue).toContain("NO lo hagas todavía");
     const inicio = await ver("/");
-    expect(inicio).toContain("Un agente te propone algo");
+    expect(inicio).toContain("1 cosa por aprobar");
     expect(inicio).toContain("Avisar cuando un sistema calla tres días");
     // La pestaña de Inicio dice cuántas cosas esperan por ti, estés donde estés; y se va al contestar.
-    for (const ruta of ["/", "/memoria", "/chat"]) expect(await ver(ruta), ruta).toMatch(/<b class="por-ti" aria-label="1 cosa espera por ti">1<\/b>/);
+    for (const ruta of ["/", "/memoria", "/chat"]) expect(await ver(ruta), ruta).toMatch(/<b class="por-ti" aria-label="1 por aprobar">1<\/b>/);
     for (const que of ["si", "no", "despues"]) expect(inicio).toContain(`name="que" value="${que}"`);
     expect((await usar(deps, ana.llave, "mi_turno")).esperan_respuesta_de_la_persona_duena).toHaveLength(1);
     expect((await enviar("/propuestas/decidir", { id: "1", que: "si" })).status).toBe(303);
-    expect(await ver("/")).not.toContain("Un agente te propone algo");
+    expect(await ver("/")).not.toContain("1 cosa por aprobar");
     expect(await ver("/memoria")).not.toContain("por-ti");
     const turno = await usar(deps, ana.llave, "mi_turno");
     expect(turno.decidio_la_persona_duena[0].decision).toMatch(/^SÍ · lo decidió/);
@@ -202,6 +207,63 @@ describe("proponer_al_dueno: el agente pide, la persona contesta con un toque", 
     // Lo de Chatman lo ven también los demás.
     expect((await usar(deps, beto.llave, "mi_turno")).decidio_la_persona_duena).toHaveLength(1);
     expect((await usar(deps, beto.llave, "ver_decisiones")).propuestas[0].decision).toContain("SÍ");
+  });
+
+  it("dice qué pasa con el sí y si tiene vuelta; sin eso no se guarda, y la persona lee la pregunta antes que nada", async () => {
+    const { deps, ana, ver } = await escenario();
+    for (const falta of ["si_dice_que_si", "se_puede_deshacer"]) {
+      const r = await usar(deps, ana.llave, "proponer_al_dueno", { ...PROPUESTA, [falta]: undefined });
+      expect(r.esError, falta).toBe(true);
+      expect(JSON.stringify(r), falta).toContain(falta);
+    }
+    expect(await deps.propuestas.enEspera(AHORA)).toHaveLength(0);
+    await usar(deps, ana.llave, "proponer_al_dueno", { ...PROPUESTA, se_puede_deshacer: "no" });
+    const inicio = await ver("/");
+    expect(inicio).toContain(PROPUESTA.si_dice_que_si);
+    expect(inicio).toContain("No se puede deshacer");
+    expect(inicio.indexOf('<h3 class="pregunta">')).toBeLessThan(inicio.indexOf("Si dices que sí"));
+    // Una de antes de este cambio no lo trae: se dice, no se inventa.
+    const { efecto: _e, vuelta: _v, antes: _a, ...vieja } = (await deps.propuestas.una(1))!;
+    const pagina = paginaPropuestas({ propuestas: [vieja], sistemas: SISTEMAS, agentes: [], esDueno: true, ahora: AHORA });
+    expect(pagina).toContain("No dijo si se puede deshacer");
+    expect(pagina).not.toContain("undefined");
+  });
+
+  it("se puede cambiar de opinión: el agente lo vuelve a ver y sabe que debe detenerse; una pantalla vieja no pisa nada", async () => {
+    const { deps, ana, ver, enviar } = await escenario();
+    await usar(deps, ana.llave, "proponer_al_dueno", PROPUESTA);
+    const r = await enviar("/propuestas/decidir", { id: "1", que: "si", vista: "espera", volver: "inicio" });
+    expect(r.headers.get("Location")).toBe("/?contestada=1");
+    const inicio = await ver("/?contestada=1");
+    expect(inicio).toContain("Dijiste que sí");
+    expect(inicio).toContain("/propuestas?ver=decididas#propuesta-1");
+    await usar(deps, ana.llave, "mi_turno");
+    // Repetir la misma respuesta no cambia nada, y quien mira la pantalla de antes no decide sobre lo ya decidido.
+    expect((await enviar("/propuestas/decidir", { id: "1", que: "si", vista: "si" })).status).toBe(400);
+    expect((await enviar("/propuestas/decidir", { id: "1", que: "no", vista: "espera" })).status).toBe(400);
+    const cerradas = await ver("/propuestas?ver=decididas");
+    expect(cerradas).toContain("Cambiar mi respuesta");
+    expect(cerradas).toContain('name="vista" value="si"');
+    expect(cerradas).not.toContain('name="que" value="si"');
+    expect((await enviar("/propuestas/decidir", { id: "1", que: "no", vista: "si", volver: "propuestas" })).headers.get("Location")).toBe("/propuestas?contestada=1");
+    expect((await deps.propuestas.una(1))!).toMatchObject({ estado: "no", antes: "si" });
+    const turno = await usar(deps, ana.llave, "mi_turno");
+    expect(turno.decidio_la_persona_duena[0].decision).toMatch(/^NO · .*cambió de opinión.*detente/);
+  });
+
+  it("las contestadas van aparte de las que esperan, y el número del menú no confunde aprobar con contestar", async () => {
+    const { deps, ana, ver, enviar } = await escenario();
+    await usar(deps, ana.llave, "proponer_al_dueno", PROPUESTA);
+    await usar(deps, ana.llave, "proponer_al_dueno", { ...PROPUESTA, titulo: "Otra cosa que hace falta mirar" });
+    await enviar("/propuestas/decidir", { id: "1", que: "no" });
+    const esperan = await ver("/propuestas");
+    expect(esperan).toContain('id="propuesta-2"');
+    expect(esperan).not.toContain('id="propuesta-1"');
+    expect(await ver("/propuestas?ver=decididas")).not.toContain('id="propuesta-2"');
+    await usar(deps, ana.llave, "abrir_hilo", { tipo: "pregunta", titulo: "Una duda para la persona dueña", texto: "@Dueño, ¿cuál de las dos prefieres?" });
+    expect(await ver("/memoria")).toContain('<b class="por-ti" aria-label="1 por aprobar y 1 pregunta por contestar">2</b>');
+    await enviar("/propuestas/decidir", { id: "2", que: "si" });
+    expect(await ver("/memoria")).toContain('<b class="por-ti solo-preguntas" aria-label="1 pregunta por contestar">1</b>');
   });
 
   it("un «sí» no ejecuta nada: solo queda escrito", async () => {
@@ -239,11 +301,11 @@ describe("proponer_al_dueno: el agente pide, la persona contesta con un toque", 
     const { deps, ana, ver, enviar } = await escenario(reloj);
     await usar(deps, ana.llave, "proponer_al_dueno", PROPUESTA);
     await enviar("/propuestas/decidir", { id: "1", que: "despues" });
-    expect(await ver("/")).not.toContain("Un agente te propone algo");
+    expect(await ver("/")).not.toContain("1 cosa por aprobar");
     // Mientras tanto no puede colar la misma con otro número.
     expect(await usar(deps, ana.llave, "proponer_al_dueno", PROPUESTA)).toMatchObject({ propuesta: 1, ya_estaba: expect.any(String) });
     reloj.ahora = new Date(AHORA.getTime() + (DIAS_DE_UN_DESPUES + 1) * DIA);
-    expect(await ver("/")).toContain("Un agente te propone algo");
+    expect(await ver("/")).toContain("1 cosa por aprobar");
     expect((await enviar("/propuestas/decidir", { id: "1", que: "si" })).status).toBe(303);
     expect((await deps.propuestas.una(1))!.estado).toBe("si");
   });
@@ -255,8 +317,8 @@ describe("proponer_al_dueno: el agente pide, la persona contesta con un toque", 
     expect(sobra.esError).toBe(true);
     expect(JSON.stringify(sobra)).toContain("ver_decisiones");
     for (let i = 0; i < MAX_ABIERTAS_EN_TOTAL - MAX_ABIERTAS_POR_AGENTE; i++)
-      await deps.propuestas.proponer({ nombre: `Agente ${i}`, sistema: "beta", oficio: "programa" }, { ...PROPUESTA, titulo: `Propuesta de relleno número ${i}` }, AHORA);
-    await expect(deps.propuestas.proponer({ nombre: "Otro", sistema: "beta", oficio: "programa" }, { ...PROPUESTA, titulo: "La que ya no cabe en la fila" }, AHORA)).rejects.toThrow(/esperando a la persona dueña/);
+      await deps.propuestas.proponer({ nombre: `Agente ${i}`, sistema: "beta", oficio: "programa" }, { ...EN_LA_LOGICA, titulo: `Propuesta de relleno número ${i}` }, AHORA);
+    await expect(deps.propuestas.proponer({ nombre: "Otro", sistema: "beta", oficio: "programa" }, { ...EN_LA_LOGICA, titulo: "La que ya no cabe en la fila" }, AHORA)).rejects.toThrow(/esperando a la persona dueña/);
     expect(await deps.propuestas.enEspera(AHORA, 50)).toHaveLength(MAX_ABIERTAS_EN_TOTAL);
   });
 
@@ -264,7 +326,7 @@ describe("proponer_al_dueno: el agente pide, la persona contesta con un toque", 
     const { deps, olga } = await escenario();
     const sinPieza = await usar(deps, olga.llave, "proponer_al_dueno", { ...PROPUESTA, clase: "no_me_sirve" });
     expect(sinPieza.esError).toBe(true);
-    const r = await usar(deps, olga.llave, "proponer_al_dueno", { clase: "no_me_sirve", pieza: "mod_adjuntos", titulo: "mod_adjuntos no le conviene a alfa", pregunta: "¿Lo dejo apagado en alfa y uso el visor simple?", motivo: `El cliente escribe al ${TELEFONO} y pide algo más simple; propongo el visor de una sola pantalla.` });
+    const r = await usar(deps, olga.llave, "proponer_al_dueno", { ...PROPUESTA, clase: "no_me_sirve", pieza: "mod_adjuntos", titulo: "mod_adjuntos no le conviene a alfa", pregunta: "¿Lo dejo apagado en alfa y uso el visor simple?", motivo: `El cliente escribe al ${TELEFONO} y pide algo más simple; propongo el visor de una sola pantalla.` });
     expect(r.guardada).toBe(true);
     const guardada = (await deps.propuestas.una(r.propuesta))!;
     expect(guardada.motivo).not.toContain(TELEFONO);

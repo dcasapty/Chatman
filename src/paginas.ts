@@ -8,7 +8,7 @@ import { compararArchivos, type Estado, type Fila, type Resumen } from "./compar
 import type { Sistema } from "./tipos";
 import type { Propuesta } from "./propuestas";
 import type { Asistencia } from "./turno";
-import { quienVino, tarjetaDePropuesta } from "./paginas_propuestas";
+import { quienVino, recienContestada, tarjetaDePropuesta } from "./paginas_propuestas";
 
 export type Tipo = "modulo" | "componente" | "herramienta";
 
@@ -322,6 +322,8 @@ export interface DatosDeInicio {
   escribe?: boolean;
   /** Lo que los agentes le piden decidir a la persona dueña. */
   propuestas?: readonly Propuesta[];
+  /** La propuesta que se acaba de contestar: se confirma y se puede cambiar. */
+  contestada?: Propuesta;
   /** Quién vino hoy y quién falta. */
   asistencia?: readonly Asistencia[];
   esDueno?: boolean;
@@ -331,7 +333,7 @@ const ESPERAN_A_LA_VISTA = 4;
 
 function teEsperan(d: DatosDeInicio): string {
   const lista = d.esperan ?? [];
-  if (!lista.length) return d.esperan ? `<p class="nadie-espera"><span class="punto verde" aria-hidden="true"></span>Nadie espera una respuesta tuya.</p>` : "";
+  if (!lista.length) return d.esperan && !d.propuestas?.length ? `<p class="nadie-espera"><span class="punto verde" aria-hidden="true"></span>Nadie espera una respuesta tuya.</p>` : "";
   const cuantos = lista.length > 20 ? "Más de 20" : String(lista.length);
   return `<section class="tarjeta esperan"><h2>${lista.length === 1 ? "1 pregunta espera tu respuesta" : `${cuantos} preguntas esperan tu respuesta`}</h2><ul>${lista
     .slice(0, ESPERAN_A_LA_VISTA)
@@ -343,14 +345,13 @@ function teEsperan(d: DatosDeInicio): string {
     .join("")}</ul>${lista.length > ESPERAN_A_LA_VISTA ? `<p><a href="/temas">Ver los demás →</a></p>` : ""}</section>`;
 }
 
-/** Lo que se ve de un negocio sin abrir nada: si responde y si su reporte está al día. Lo de quien programa va en `detalleTecnico`. */
-function lineaDeSalud(sistema: Sistema, salud: Salud | undefined, ahora: Date): string {
-  if (!sistema.salud_url) return `<p class="dato"><span class="punto gris" aria-hidden="true"></span> No se sabe si está en línea. Se activa en <a href="/sistemas">Sistemas</a></p>`;
-  if (!salud) return `<p class="dato"><span class="punto gris" aria-hidden="true"></span> Todavía no se ha revisado si está en línea</p>`;
-  // Las mismas dos señales que avisan al teléfono (src/avisos.ts): una falla nunca se queda dentro del desplegable.
+/** Si un negocio responde. Las dos señales que avisan al teléfono (src/avisos.ts) salen aquí: una falla nunca queda escondida. */
+function comoEsta(sistema: Sistema, salud: Salud | undefined): [punto: string, texto: string] {
+  if (!sistema.salud_url) return ["gris", "No se sabe si está en línea"];
+  if (!salud) return ["gris", "Todavía no se ha revisado si está en línea"];
   const aMedias = salud.base_al_dia === "false" || Boolean(salud.humo && salud.humo !== "ok");
-  const [punto, texto] = salud.estado !== "ok" ? ["rojo", "<strong>No está respondiendo bien</strong>"] : aMedias ? ["ambar", "<strong>Está en línea, pero su última actualización quedó a medias</strong>"] : ["verde", "En línea y responde bien"];
-  return `<p class="dato"><span class="punto ${punto}" aria-hidden="true"></span> ${texto} <span class="tenue">(${h(haceCuanto(salud.cuando, ahora))})</span></p>`;
+  if (salud.estado !== "ok") return ["rojo", "<strong>No está respondiendo bien</strong>"];
+  return aMedias ? ["ambar", "<strong>Está en línea, pero su última actualización quedó a medias</strong>"] : ["verde", "En línea y responde bien"];
 }
 
 function lineaDeFicha(ficha: UltimaFicha | undefined, ahora: Date): string {
@@ -359,7 +360,7 @@ function lineaDeFicha(ficha: UltimaFicha | undefined, ahora: Date): string {
   return `<p class="dato"><span class="punto ${vieja ? "ambar" : "verde"}" aria-hidden="true"></span> Mandó su reporte ${h(haceCuanto(ficha.recibida, ahora))}${vieja ? " <strong>(está viejo)</strong>" : ""}</p>`;
 }
 
-/** Lo que solo le sirve a quien programa, guardado en un desplegable: no se pierde nada, pero no estorba. */
+/** Lo que solo le sirve a quien programa: al final de lo que se abre. */
 function detalleTecnico(ficha: UltimaFicha | undefined, salud: Salud | undefined): string {
   const filas: string[] = [];
   if (salud) {
@@ -373,59 +374,64 @@ function detalleTecnico(ficha: UltimaFicha | undefined, salud: Salud | undefined
     filas.push(`${ficha.n_modulos} módulos · ${ficha.n_herramientas} herramientas · ${ficha.n_pruebas} archivos de prueba`);
     if (ficha.quitados) filas.push(`El limpiador quitó ${ficha.quitados} datos con forma de teléfono, correo, monto o llave.`);
   }
-  return filas.length ? `<details class="leyenda"><summary>Detalle técnico</summary><ul>${filas.map((f) => `<li>${f}</li>`).join("")}</ul></details>` : "";
+  return filas.length ? `<div class="para-quien-programa"><h3>Para quien programa</h3><ul>${filas.map((f) => `<li>${f}</li>`).join("")}</ul></div>` : "";
 }
 
-function bloqueDeResumen(sistema: string, tipo: Tipo, nombre: string, resumen: Resumen | undefined): string {
+/** Lo que distingue a un negocio de los demás, dicho con palabras. Lo que está igual no se nombra: no hay nada que mirar. */
+const EN_PALABRAS: ReadonlyArray<[estado: Estado, una: string, varias: string]> = [
+  ["falta", "Le falta 1", "Le faltan #"], ["atrasada", "1 en versión vieja", "# en versión vieja"], ["distinta", "1 con diferencias", "# con diferencias"], ["unica", "1 solo aquí", "# solo aquí"],
+];
+
+function lineaDeResumen(sistema: string, tipo: Tipo, nombre: string, resumen: Resumen | undefined): string {
   if (!resumen || !resumen.total) return "";
-  const enlace = (estado: Estado): string =>
-    resumen.porEstado[estado]
-      ? `<a class="cuenta" href="/matriz${consulta({ tipo, sistema, estado })}">${chip(estado)} <strong>${resumen.porEstado[estado]}</strong></a>`
-      : "";
   const tiene = resumen.total - resumen.porEstado.falta - resumen.porEstado.no_aplica;
-  return `<div class="resumen">
-<h3>${h(nombre)}: tiene ${tiene} de ${resumen.total}</h3>
-<p class="paridad"><b>${resumen.paridad}%</b> <span class="tenue">al día con los demás negocios</span></p>
-<progress max="100" value="${resumen.paridad}" aria-label="Al día con los demás negocios, ${resumen.paridad} por ciento"></progress>
-<p class="cuentas">${(["igual", "unica", "atrasada", "distinta", "falta", "no_aplica"] as Estado[]).map(enlace).join("")}</p>
-</div>`;
+  const partes = EN_PALABRAS.filter(([e]) => resumen.porEstado[e]).map(([e, una, varias]) => `<a href="/matriz${consulta({ tipo, sistema, estado: e })}">${resumen.porEstado[e] === 1 ? una : varias.replace("#", String(resumen.porEstado[e]))}</a>`);
+  return `<div class="resumen"><h3>${h(nombre)}: tiene ${tiene} de ${resumen.total}</h3><p class="cuentas">${partes.length ? partes.join("") : `<span class="tenue">Todo igual que los demás</span>`}</p></div>`;
+}
+
+/** Un negocio en una fila: cómo está y cuánto le falta. Al tocarla, el resto. */
+function filaDeNegocio(s: Sistema, d: DatosDeInicio): string {
+  const ficha = d.fichas.find((f) => f.sistema === s.id);
+  const salud = d.salud.find((x) => x.sistema === s.id);
+  const [punto, texto] = comoEsta(s, salud);
+  const suyos = TIPOS.map(([tipo]) => d.resumenes[tipo]?.[s.id]).filter((r): r is Resumen => !!r?.total);
+  const total = (e: Estado): number => suyos.reduce((n, r) => n + r.porEstado[e], 0);
+  const aplica = suyos.reduce((n, r) => n + r.total - r.porEstado.no_aplica, 0);
+  const alDia = aplica ? Math.round(((total("igual") + total("unica")) * 100) / aplica) : 100;
+  const vieja = ficha && diasDesde(ficha.recibida, d.ahora) > DIAS_FICHA_VIEJA;
+  return filaQueSeAbre({
+    id: `negocio-${h(s.id)}`,
+    nombre: h(s.nombre),
+    apoyo: `<span class="punto ${punto}" aria-hidden="true"></span> ${texto}${!ficha ? " · sin reporte todavía" : vieja ? " · <strong>su reporte está viejo</strong>" : ""}`,
+    estado: suyos.length ? `<b>${alDia}%</b><br>igual a los demás` : "",
+    dentro: `<p class="dato">${salud && s.salud_url ? `Se revisó si está en línea ${h(haceCuanto(salud.cuando, d.ahora))}.` : s.salud_url ? "Se revisa cada hora." : `Para saber si está en línea, pon su dirección en <a href="/sistemas">Negocios</a>.`}</p>
+${lineaDeFicha(ficha, d.ahora)}
+${TIPOS.map(([tipo, nombre]) => lineaDeResumen(s.id, tipo, nombre, d.resumenes[tipo]?.[s.id])).join("")}
+${detalleTecnico(ficha, salud)}`,
+  });
 }
 
 export function paginaInicio(d: DatosDeInicio): string {
   if (!d.sistemas.length) {
     return marco("Inicio", "/", `<section class="tarjeta"><h1>Todavía no hay sistemas</h1><p>Suma el primero y Chatman le da su llave para mandar su ficha.</p><a class="boton" href="/sistemas">Sumar un sistema</a></section>`);
   }
-  const tarjetas = d.sistemas
-    .map((s) => {
-      const ficha = d.fichas.find((f) => f.sistema === s.id);
-      const salud = d.salud.find((x) => x.sistema === s.id);
-      return `<section class="tarjeta">
-<h2>${h(s.nombre)}</h2>
-${lineaDeSalud(s, salud, d.ahora)}
-${lineaDeFicha(ficha, d.ahora)}
-${TIPOS.map(([tipo, nombre]) => bloqueDeResumen(s.id, tipo, nombre, d.resumenes[tipo]?.[s.id])).join("")}
-${detalleTecnico(ficha, salud)}
-</section>`;
-    })
-    .join("\n");
   return marco(
     "Inicio",
     "/",
     `<h1>¿Cómo va todo?</h1>
-<p class="entrada">Arriba, lo que te toca a ti. Abajo, cómo va cada negocio.</p>
+${recienContestada(d.contestada)}
 ${d.propuestas?.length ? tarjetaDePropuesta({ propuestas: d.propuestas, sistemas: d.sistemas, agentes: d.agentes ?? [], esDueno: !!d.esDueno, ahora: d.ahora }) : ""}
 ${teEsperan(d)}
 ${d.chat ? `<a class="tarjeta franja" href="/chat"><span><strong>${d.chat.vivos}</strong> temas abiertos en el chat</span><span class="${d.chat.urgentes ? "alerta" : ""}"><strong>${d.chat.urgentes}</strong> ${d.chat.urgentes === 1 ? "urgente" : "urgentes"}</span><span><strong>${d.chat.por_comprobar}</strong> por comprobar</span><span class="ir">Abrir el chat →</span></a>` : ""}
-<div class="rejilla">${tarjetas}</div>
+<section class="tarjeta negocios"><h2>Tus negocios</h2>
+${d.sistemas.map((s) => filaDeNegocio(s, d)).join("\n")}
+</section>
 ${d.asistencia ? quienVino(d.asistencia, d.ahora) : ""}
-<section class="tarjeta"><h2>Ver más</h2><ul class="ver-mas">
-<li><a href="/historial">Qué se ha hecho en cada negocio</a></li>
-<li><a href="/versiones">Qué está funcionando y qué espera</a></li>
-<li><a href="/matriz">Qué tiene cada negocio</a></li>
-<li><a href="/diferencias">Comparar dos negocios</a></li>
-<li><a href="/sistemas">Sumar o administrar negocios</a></li>
-</ul></section>
-${leyenda()}
+<section class="tarjeta"><h2>Ver más</h2>${menu([
+      ["/historial", "Historial", "Todo lo que se ha hecho, desde el primer día"],
+      ["/versiones", "Versiones", "Qué está funcionando y qué espera"],
+      ["/diferencias", "Comparar dos negocios", "Qué tiene uno que al otro le falta"],
+    ])}</section>
 ${palabras()}`,
   );
 }

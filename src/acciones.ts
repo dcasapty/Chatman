@@ -141,8 +141,8 @@ export async function escribir(ruta: string, url: URL, peticion: Request, deps: 
     }
     if (ruta === "/propuestas/decidir") {
       if (yo.rol !== "dueno") throw new Rechazo("Contestar una propuesta lo hace solo quien tiene rol de dueño.");
-      await deps.propuestas.decidir(yo.nombre, Number(c.id), c.que ?? "", ahora);
-      return redirigir(c.volver === "propuestas" ? `/propuestas#propuesta-${Number(c.id)}` : "/");
+      await deps.propuestas.decidir(yo.nombre, Number(c.id), c.que ?? "", ahora, c.vista || "espera");
+      return redirigir(c.volver === "propuestas" ? `/propuestas?contestada=${Number(c.id)}` : `/?contestada=${Number(c.id)}`);
     }
     if (ruta === "/agentes/ritmo") {
       await deps.turnos.ponerRitmo(Number(c.id), c.ritmo ?? "", yo.nombre, ahora);

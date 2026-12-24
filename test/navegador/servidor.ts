@@ -62,6 +62,14 @@ export async function sembrar(deps: Deps): Promise<void> {
       despues(i),
     );
   }
+  // Lo que espera por la persona dueña: es lo primero de Inicio, y con esto la pantalla es larga como en la vida real.
+  for (let i = 0; i < 3; i++) {
+    await deps.propuestas.proponer(
+      i % 2 ? BETO : ANA,
+      { clase: "permiso", titulo: `Avisar cuando un sistema calla, caso ${i + 1}`, pregunta: `¿Agrego un aviso al teléfono cuando un sistema lleva ${i + 3} días sin mandar su reporte?`, motivo: "Hoy solo se nota si alguien entra a mirar, y ya pasó dos veces en la base de prueba sin que nadie se enterara.", efecto: "Programo el aviso y lo pruebo. Te llega un mensaje; las demás pantallas quedan igual.", vuelta: "facil" },
+      despues(i),
+    );
+  }
   for (let i = 0; i < 4; i++) {
     await deps.mejoras.proponer(
       i % 2 ? BETO : ANA,

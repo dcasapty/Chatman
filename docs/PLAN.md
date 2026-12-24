@@ -655,3 +655,5 @@ las caras de arriba.
 
 Con el sí del dueño se unieron las propuestas 1 (el tema del chat en un renglón) y 2 (Inicio: primero los negocios). Además: perfil
 con nombre y foto para cada persona, e icono propio en PNG para el iPhone.
+
+Tanda 2 de la revisión de interfaz (Inicio y aprobaciones): hecha el 2026-12-24. Siguen la 3 (Chat), la 4 y la 5.

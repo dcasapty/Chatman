@@ -11,6 +11,7 @@ import { MAX_SIN_PREGUNTAR, paginaControl } from "./paginas_control";
 import { paginaConversacion } from "./paginas_conversacion";
 import { paginaMejoras } from "./paginas_mejoras";
 import { paginaPropuestas } from "./paginas_propuestas";
+import type { Propuesta } from "./propuestas";
 import { armarAsistencia } from "./turno";
 import { CLASES_DE_CAMBIO, type ClaseDeCambio } from "./repos";
 import { limitesDelDia, type Candidato, type DiaEnVivo } from "./historial";
@@ -41,9 +42,9 @@ export async function conFicha(deps: Deps): Promise<Sistema[]> {
   return deps.sistemas.filter((s) => llegaron.has(s.id));
 }
 
-export async function inicio(deps: Deps, yo: Persona): Promise<Response> {
+export async function inicio(deps: Deps, yo: Persona, url?: URL): Promise<Response> {
   const ahora = deps.ahora();
-  const [fichas, chat, esperan, agentes, salud, propuestas, visitas] = await Promise.all([deps.almacen.ultimasFichas(), deps.chat.cuentas(), deps.chat.menciones.paraPersona(yo), deps.chat.agentes(), deps.almacen.salud(), deps.propuestas.enEspera(ahora), deps.turnos.leer(ahora)]);
+  const [fichas, chat, esperan, agentes, salud, propuestas, visitas, contestada] = await Promise.all([deps.almacen.ultimasFichas(), deps.chat.cuentas(), deps.chat.menciones.paraPersona(yo), deps.chat.agentes(), deps.almacen.salud(), deps.propuestas.enEspera(ahora), deps.turnos.leer(ahora), laContestada(deps, url)]);
   const asistencia = armarAsistencia(agentes, visitas);
   const ids = deps.sistemas.filter((s) => fichas.some((f) => f.sistema === s.id)).map((s) => s.id);
   const matrices = await Promise.all(TIPOS.map(([tipo]) => matrizDe(tipo, deps, ids)));
@@ -51,7 +52,7 @@ export async function inicio(deps: Deps, yo: Persona): Promise<Response> {
   TIPOS.forEach(([tipo], i) => {
     resumenes[tipo] = Object.fromEntries(ids.map((id) => [id, resumir(matrices[i], id)]));
   });
-  return html(paginaInicio({ sistemas: deps.sistemas, fichas, salud, resumenes, ahora, chat, esperan, agentes, escribe: puedeEscribir(yo), propuestas, asistencia, esDueno: yo.rol === "dueno" }));
+  return html(paginaInicio({ sistemas: deps.sistemas, fichas, salud, resumenes, ahora, chat, esperan, agentes, escribe: puedeEscribir(yo), propuestas, asistencia, contestada, esDueno: yo.rol === "dueno" }));
 }
 
 export async function matriz(url: URL, deps: Deps): Promise<Response> {
@@ -276,10 +277,17 @@ export async function verChat(url: URL, deps: Deps, yo: Persona, extra: { error?
   );
 }
 
-export async function verPropuestas(deps: Deps, yo: Persona, error = ""): Promise<Response> {
+/** La propuesta que se acaba de contestar (`?contestada=3`): se confirma arriba y se puede cambiar. */
+async function laContestada(deps: Deps, url?: URL): Promise<Propuesta | undefined> {
+  const id = Number(url?.searchParams.get("contestada") ?? 0);
+  const p = id ? await deps.propuestas.una(id) : null;
+  return p && p.estado !== "espera" ? p : undefined;
+}
+
+export async function verPropuestas(deps: Deps, yo: Persona, error = "", url?: URL): Promise<Response> {
   const ahora = deps.ahora();
-  const [propuestas, agentes] = await Promise.all([deps.propuestas.ultimas(ahora, 60), deps.chat.agentes()]);
-  return html(paginaPropuestas({ propuestas, sistemas: deps.sistemas, agentes, esDueno: yo.rol === "dueno", ahora, error }), error ? 400 : 200);
+  const [propuestas, agentes, contestada] = await Promise.all([deps.propuestas.ultimas(ahora, 60), deps.chat.agentes(), laContestada(deps, url)]);
+  return html(paginaPropuestas({ propuestas, sistemas: deps.sistemas, agentes, esDueno: yo.rol === "dueno", ahora, error, contestada, decididas: url?.searchParams.get("ver") === "decididas" }), error ? 400 : 200);
 }
 
 export async function verMejoras(url: URL, deps: Deps, yo: Persona, extra: { error?: string; borrador?: Record<string, string> } = {}): Promise<Response> {
@@ -429,7 +437,7 @@ export async function verLeccion(id: number, deps: Deps, yo: Persona, error?: st
 }
 
 export async function pantalla(ruta: string, url: URL, deps: Deps, yo: Persona): Promise<Response> {
-  if (ruta === "/") return inicio(deps, yo);
+  if (ruta === "/") return inicio(deps, yo, url);
   if (ruta === "/matriz") return matriz(url, deps);
   if (ruta === "/diferencias") return diferencias(url, deps, yo);
   if (ruta === "/historial") return verHistorial(url, deps);
@@ -439,7 +447,7 @@ export async function pantalla(ruta: string, url: URL, deps: Deps, yo: Persona):
   if (ruta === "/chat") return verChat(url, deps, yo);
   if (ruta === "/temas") return verTemas(url, deps, yo);
   if (ruta === "/mejoras") return verMejoras(url, deps, yo);
-  if (ruta === "/propuestas") return verPropuestas(deps, yo);
+  if (ruta === "/propuestas") return verPropuestas(deps, yo, "", url);
   if (ruta === "/chat/hilo") return verHilo(Number(url.searchParams.get("id")), deps, yo, { traer: url.searchParams.get("traer") ?? "" });
   if (ruta === "/agentes") return verAgentes(url, deps, {}, yo);
   if (ruta === "/agentes/editar") return verEditarAgente(Number(url.searchParams.get("id")), deps, yo);

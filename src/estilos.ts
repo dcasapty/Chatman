@@ -636,7 +636,15 @@ a.hilo{padding:12px 0}a.hilo:has(>.hilo-texto){display:flex;gap:12px}a.hilo>.ava
 .hilo-texto .etiquetas{gap:2px 10px;font-size:.8rem;color:var(--apagado)}
 /* Cuántas cosas esperan por ti, en la pestaña de Inicio. */
 .por-ti{position:absolute;top:9px;left:calc(50% + 5px);min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:var(--boton);color:var(--sobre-naranja);font-size:11px;font-weight:700;line-height:18px;text-align:center;font-style:normal}
+.por-ti.solo-preguntas{background:var(--agua)}
 @media (min-width:641px){.por-ti{position:static}}
+[aria-current=true]>span.cuenta{color:inherit;background:rgba(127,127,127,.28)}
+/* INICIO Y APROBACIONES (tanda 2): la pregunta manda; qué pasa y si tiene vuelta, a la vista */
+.propuesta h3.pregunta{font-size:1.16rem;font-weight:650;line-height:1.35;margin:2px 0 12px}.consecuencias{margin:12px 0 4px;display:grid;grid-template-columns:6.2em minmax(0,1fr);gap:8px 12px;align-items:baseline}.consecuencias dt{font-size:.84rem;line-height:1.35;color:var(--tenue)}.consecuencias dd{margin:0;line-height:1.45;overflow-wrap:anywhere}
+.fila-dentro main form.tres,.fila-dentro form.tres{grid-template-columns:repeat(2,minmax(0,1fr))}.cambiar{margin:16px 0 0}
+.contestada{display:flex;flex-wrap:wrap;gap:2px 12px;align-items:center;justify-content:space-between}.contestada a{display:inline-flex;align-items:center;min-height:44px;font-weight:600}
+.negocios .fila-estado b{font-size:1.05rem;color:var(--tinta)}.negocios .resumen{margin-top:14px}.negocios .resumen h3{margin:0}.negocios .cuentas{margin:0;gap:0 16px}.negocios .cuentas a{display:inline-flex;align-items:center;min-height:40px}
+.para-quien-programa{margin-top:16px;font-size:.88rem;color:var(--tenue)}.para-quien-programa ul{margin:4px 0 0;padding-left:18px}
 .volver{margin:0 0 4px}
 /* Nada se sale de su formulario: lo que es más ancho (fotos, fichas) se desliza o baja de renglón adentro. */
 .nuevo form>*,.elegir,.fichas,.miniaturas{min-width:0;max-width:100%}.nuevo form :is(select,input,textarea){min-width:0;max-width:100%}
