@@ -430,3 +430,18 @@ Con `medidas_de_velocidad` ya en vivo se leyó el uso real del dueño (entra por
   la diferencia (medida «VISTO», modo «teléfono») es red más el trabajo del teléfono. Sin JavaScript.
 - **También se mide dónde corre el programa** («PTY>SJC» sería entrar por Panamá y correr en la costa oeste).
 - **Lección:** tres veces se arregló «lo lento» sin mirar una visita real del dueño. La medida en vivo va primero.
+
+## Las salas del chat quedaban debajo de la hora del iPhone (2026-12-24)
+
+- **Falla:** con la app instalada en la pantalla de inicio, los botones de sala (Todo, General, cada negocio) quedaban bajo
+  la hora, la señal y la batería: el dueño no podía tocarlos. Además sobraba un hueco de unos 100 px entre la caja de
+  escribir y la barra.
+- **Causa:** el hueco de arriba lo dejaba `.cabecera` (`padding-top` con `env(safe-area-inset-top)`). Al pasarla a
+  `display:contents` (vuelta de la barra) dejó de ocupar lugar; a las demás pantallas se les dio el hueco en `main`, y al
+  chat no. El alto de `.charla` sí descontaba la franja de arriba: por eso el chat quedó corrido hacia arriba, con el hueco
+  abajo. Las pruebas de navegador solo imitaban la franja de ABAJO.
+- **Arreglo:** `main:has(.charla){padding-top:calc(4px + env(safe-area-inset-top,0px))}` y el alto del chat se cuenta desde
+  la barra (`100dvh - 76px - var(--pie) - franja de arriba`): termina 12 px antes de la barra en todo teléfono.
+- **Prueba:** el disfraz de `test/navegador/barra.navegador.ts` ahora pone también 59 px de franja de arriba, y una prueba
+  nueva exige que las salas empiecen debajo, que el dedo las alcance y que el hueco con la barra sea de 8 a 16 px.
+- **Lección:** al quitarle el lugar a una caja (`display:contents`), buscar qué rellenos suyos sostenían a las demás.

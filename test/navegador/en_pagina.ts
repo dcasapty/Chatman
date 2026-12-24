@@ -273,7 +273,21 @@ export function ponerEn(altura: number | "fin") {
 export function medirChat() {
   const ventana = document.querySelector(".charla .ventana");
   const caja = document.querySelector(".charla .linea-de-escribir") ?? document.querySelector(".charla");
-  return { finDeLaCaja: caja.getBoundingClientRect().bottom as number, sube: (ventana.scrollHeight - ventana.clientHeight) as number };
+  const salas = document.querySelector(".charla .salas");
+  const sala = salas?.querySelector("a,button");
+  const c = sala?.getBoundingClientRect();
+  return {
+    finDeLaCaja: caja.getBoundingClientRect().bottom as number,
+    sube: (ventana.scrollHeight - ventana.clientHeight) as number,
+    inicioDeLasSalas: (salas ? salas.getBoundingClientRect().top : -1) as number,
+    // Lo que recibe el dedo en el centro de la primera sala es esa sala (nada la tapa).
+    loDeArribaEnLasSalas: (c ? sala.contains(document.elementFromPoint(c.left + c.width / 2, c.top + c.height / 2)) : false) as boolean,
+  };
+}
+
+/** Dónde empieza lo primero de la pantalla (para saber que no queda bajo la hora del teléfono). */
+export function inicioDeLaHoja() {
+  return document.querySelector("body>main").firstElementChild.getBoundingClientRect().top as number;
 }
 
 /** Lo que la barra hereda del ritmo: `--p` sigue los píxeles bajados; debajo de la barra la herencia se corta. */

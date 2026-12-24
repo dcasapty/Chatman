@@ -15,7 +15,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { chromium, webkit, type Browser, type BrowserContext, type Page } from "playwright";
 import { ESTILOS, RUTA_ESTILOS } from "../../src/estilos";
 import { depsDePrueba } from "../datos";
-import { asentar, bajarAlFinal, compararCopia, medir, medirChat, pestanas, ponerEn, recorrer, ritmo, transicionTerminada, vigilarAnchoAlCargar,
+import { asentar, bajarAlFinal, compararCopia, inicioDeLaHoja, medir, medirChat, pestanas, ponerEn, recorrer, ritmo, transicionTerminada, vigilarAnchoAlCargar,
   vigilarTransicion, yaBajo, type Caja } from "./en_pagina";
 import { sembrar, servirPanel, type Panel } from "./servidor";
 
@@ -28,6 +28,8 @@ const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebK
 const ANCHO = 390;
 const ALTO = 844;
 const FRANJA = 34;
+/** La franja de arriba: donde el iPhone pinta la hora, la señal y la batería (con la app en la pantalla de inicio). */
+const ARRIBA = 59;
 const BARRA: Caja = { x: 22, y: ALTO - 22 - 60, ancho: 346, alto: 60 };
 const CHICA = 0.84;
 
@@ -49,7 +51,7 @@ function disfrazar(hoja: string, agente: string): string {
     if (typeof de === "string" ? !texto.includes(de) : !de.test(texto)) throw new Error(`La hoja de estilos ya no dice «${de}»: hay que poner al día el disfraz de test/navegador/barra.navegador.ts.`);
     return texto.replaceAll(de, a);
   };
-  const conFranja = cambiar(hoja, /env\(safe-area-inset-bottom(?:,0px)?\)/g, `${FRANJA}px`);
+  const conFranja = cambiar(cambiar(hoja, /env\(safe-area-inset-bottom(?:,0px)?\)/g, `${FRANJA}px`), /env\(safe-area-inset-top(?:,0px)?\)/g, `${ARRIBA}px`);
   // El WebKit de Linux (el del CI) tampoco entiende `-apple-system-body`: sin el disfraz se cree Chromium y esconde el agua.
   return agente.includes("iPhone") && (MOTOR === "chromium" || process.platform !== "darwin") ? cambiar(conFranja, "(not (font:-apple-system-body))", "(not (color:red))") : conFranja;
 }
@@ -180,6 +182,23 @@ describe.each(CAMINOS)("la barra del celular (camino de %s)", (camino) => {
     // En el chat la caja de escribir nunca queda bajo el menú.
     await ir(pagina, "/chat");
     expect((await pagina.evaluate(medirChat)).finDeLaCaja).toBeLessThanOrEqual(BARRA.y);
+  });
+
+  it("nada que se toca queda bajo la hora del teléfono: ni las salas del chat ni el comienzo de cada pantalla", async () => {
+    const pagina = await abrir({ camino });
+    await ir(pagina, "/chat");
+    const chat = await pagina.evaluate(medirChat);
+    // Las salas (Todo, General, cada negocio) empiezan debajo de la franja de arriba, y se pueden tocar.
+    expect(chat.inicioDeLasSalas, "las salas quedan bajo la hora del teléfono").toBeGreaterThanOrEqual(ARRIBA);
+    expect(chat.loDeArribaEnLasSalas, "algo tapa las salas").toBe(true);
+    // Y el chat llega hasta la barra: ni la pisa ni deja un hueco muerto.
+    expect(BARRA.y - chat.finDeLaCaja, "hueco entre la caja de escribir y la barra").toBeGreaterThanOrEqual(8);
+    expect(BARRA.y - chat.finDeLaCaja, "hueco entre la caja de escribir y la barra").toBeLessThanOrEqual(16);
+    for (const [ruta] of PESTANAS.filter(([r]) => !CON_CHARLA.includes(r))) {
+      await ir(pagina, ruta);
+      const primero = await pagina.evaluate(inicioDeLaHoja);
+      expect(primero, `${ruta} empieza bajo la hora del teléfono`).toBeGreaterThanOrEqual(ARRIBA);
+    }
   });
 
   it("al bajar se achica al 84 % desde su centro, se queda así al parar y vuelve al subir, sin esperar a llegar arriba", async () => {
