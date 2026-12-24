@@ -660,3 +660,6 @@ Tanda 2 de la revisión de interfaz (Inicio y aprobaciones): hecha el 2026-12-24
 
 Pedido por el equipo y hecho el 2026-12-24: subir capturas con un enlace de un solo uso, que la entrada de un agente no recargue
 pantallas, los límites de las lecciones bien dichos y el aviso de lista vieja de herramientas.
+
+Construido el 2026-12-24 y sin desplegar: `ver_velocidad` dice desde cuándo mide y marca lo visto pocas veces, y el CI deja escrito
+el error de una prueba de navegador que pasó solo al repetirse. Sigue: con ese error, encontrar por qué falla la prueba con Safari.

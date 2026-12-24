@@ -563,3 +563,12 @@ trae una mala noticia.
 - **Arreglo:** `primerDueno` pasa a la cuenta nueva el nombre, la foto y el tema de la clave, en un solo lote; la clave vuelve a
   firmar «Dueño» y queda de emergencia. Lo escrito no se toca: ya estaba firmado con ese nombre.
 - **De paso:** dos entradas a la vez podían dejar a la segunda en la puerta. Ahora encuentra la cuenta que creó la primera.
+
+## Una prueba que pasa solo al repetirse ya deja su error (2026-12-24)
+
+- **Falla:** en GitHub las pruebas de navegador se repiten una vez, y una corrida en verde no guardaba el error del primer
+  intento. Con el motor de Safari, «en el chat la barra no se achica nunca» necesitó repetirse en 5 de 7 corridas y no había
+  cómo saber por qué. La causa sigue sin conocerse.
+- **Arreglo:** `test/navegador/primer_intento.ts` lo escribe en el registro y como aviso de la corrida. No cambia ningún resultado.
+- **Una media con dos visitas parece un dato:** `ver_velocidad` dice ahora desde cuándo hay medidas (`midiendo_desde`) y marca con
+  `pocas_visitas` lo visto menos de diez veces.
