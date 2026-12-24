@@ -142,13 +142,32 @@ function contando(db: D1Database, cuenta: { consultas: number }): D1Database {
 
 /** Las medidas de velocidad esperan aquí y se guardan de a varias, después de responder: medir no frena a nadie. */
 const MEDIDAS: MedidaDeVelocidad[] = [];
+/**
+ * En qué centro de datos corre este proceso. Cloudflare puede correr el programa lejos de quien lo visita (cerca de la
+ * base) y desde dentro no se nota: se le pregunta una vez a la propia red, después de responder. "" mientras no se sabe.
+ */
+let correEn = "";
+let preguntado = false;
+function averiguarDondeCorre(ctx: ExecutionContext): void {
+  if (preguntado) return;
+  preguntado = true;
+  ctx.waitUntil(
+    fetch("https://www.cloudflare.com/cdn-cgi/trace")
+      .then((r) => r.text())
+      .then((t) => void (correEn = /^colo=([A-Z]{3})$/m.exec(t)?.[1] ?? ""))
+      .catch(() => undefined),
+  );
+}
 let ultimaGuardada = 0;
 const SIN_MEDIR = /^\/(estilos\.css|icono\.svg|robots\.txt|manifiesto\.webmanifest|__salud)$/;
 
 function medir(peticion: Request, env: Env, ctx: ExecutionContext, m: Pick<MedidaDeVelocidad, "ms" | "viajes" | "recordadas" | "modo">): void {
   const ruta = new URL(peticion.url).pathname;
   if (SIN_MEDIR.test(ruta)) return;
-  const lugar = String((peticion as Request & { cf?: { colo?: unknown } }).cf?.colo ?? "");
+  averiguarDondeCorre(ctx);
+  // Por dónde entró la visita y, si es otro sitio, dónde corrió el programa: «PTY>SJC» es entrar por uno y correr en otro.
+  const entro = String((peticion as Request & { cf?: { colo?: unknown } }).cf?.colo ?? "");
+  const lugar = correEn && correEn !== entro ? `${entro}>${correEn}` : entro;
   MEDIDAS.push({ ...m, cuando: new Date().toISOString(), que: `${peticion.method} ${ruta.replace(/\d+/g, "N")}`, lugar });
   if (MEDIDAS.length < 8 && Date.now() - ultimaGuardada < 20000) return;
   ultimaGuardada = Date.now();
