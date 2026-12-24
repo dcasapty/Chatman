@@ -1,4 +1,5 @@
 /** Lo común de todas las respuestas: lo que recibe Chatman (`Deps`), los topes y las cabeceras de seguridad. */
+import type { Voz } from "./voz";
 import type { Almacen } from "./almacen";
 import { Chat } from "./chat";
 import { Media } from "./media";
@@ -43,6 +44,8 @@ export interface Deps {
   memoria: Memoria;
   usuarios: Usuarios;
   media: Media;
+  /** Las voces que leen en voz alta. */
+  voz: Voz;
   /** Los dos secretos de Google; sin ellos solo se entra con la clave de emergencia. */
   google?: Google;
   /** El correo de la primera persona dueña (secreto DUENO_CORREO): la única cuenta que nace sin invitación. */

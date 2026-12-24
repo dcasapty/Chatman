@@ -23,6 +23,8 @@ import { paginaRamas } from "./paginas_ramas";
 import { armarVersiones, lineaDeTiempo } from "./versiones";
 import type { SistemaGuardado } from "./sistemas";
 import { diasDelTablero, diasDeLaSemana } from "./tablero";
+import { paginaVoces } from "./paginas_voz";
+import { esVoz, servirAudio } from "./voz";
 import { armarMatriz, compararArchivos, ESTADOS, resumir, sugerirAlias, type Estado, type Fila, type Resumen } from "./comparar";
 import { paginaDiferencias, paginaFaltanFichas, paginaHerramienta, paginaInicio, paginaMatriz, paginaMatrizEntera, paginaNoEncontrada, paginaPieza, seccionDecidir, TIPOS, type Tipo } from "./paginas";
 import { type Sistema } from "./tipos";
@@ -388,6 +390,14 @@ export async function verMedia(id: number, peticion: Request, deps: Deps): Promi
   return new Response(todo, { headers: { ...cabeceras, "Content-Length": String(todo.length) } });
 }
 
+/** Solo quien es dueño: cada muestra nueva gasta un poco (una sola vez; después sale del depósito). */
+export async function verMuestraDeVoz(url: URL, deps: Deps, yo: Persona, peticion: Request): Promise<Response> {
+  const voz = url.searchParams.get("voz");
+  if (yo.rol !== "dueno" || !esVoz(voz)) return html(paginaNoEncontrada(), 404);
+  const audio = await deps.voz.muestra(voz);
+  return audio ? servirAudio(audio, peticion) : new Response("La voz no salió. Prueba otra vez en un momento.", { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
+}
+
 export async function verAgentes(url: URL, deps: Deps, extra: { llave?: { nombre: string; llave: string }; error?: string } = {}, yo?: Persona): Promise<Response> {
   const [agentes, eventos, pausa, conexiones] = await Promise.all([deps.chat.agentes(), deps.chat.eventos(), deps.chat.enPausa(), deps.puerta.conexiones(deps.ahora())]);
   return html(paginaAgentes({ sistemas: deps.sistemas, agentes, eventos, pausa, conexiones, ahora: deps.ahora(), direccion: `${url.origin}/mcp`, conMedia: deps.media.disponible, edita: !yo || yo.rol === "dueno", ...extra }), extra.error ? 400 : 200);
@@ -476,6 +486,7 @@ export async function pantalla(ruta: string, url: URL, deps: Deps, yo: Persona):
   if (ruta === "/memoria") return verMemoria(url, deps);
   if (ruta === "/memoria/leccion") return verLeccion(Number(url.searchParams.get("id")), deps, yo);
   if (ruta === "/ajustes") return verAjustes(deps, yo, url.searchParams.has("guardado") ? { aviso: "Guardado. Así te ven ahora." } : {});
+  if (ruta === "/voces") return yo.rol === "dueno" ? html(paginaVoces(deps.voz.disponible)) : redirigir("/ajustes");
   if (ruta === "/avisos") return verAvisos(deps, yo, url.searchParams.has("encendido") ? { aviso: "Listo: este aparato ya recibe los avisos. Manda uno de prueba para oírlo." } : {});
   if (ruta === "/control") return verControl(deps);
   if (ruta === "/incidentes") return verIncidentes(url, deps);

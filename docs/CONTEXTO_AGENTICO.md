@@ -675,3 +675,11 @@ trae una mala noticia.
 - **Gráfica nueva:** «La semana de cada uno» (`semanaDelEquipo` en `src/tablero.ts`): mensajes por día y agente. No agrega viajes a la base.
 - **Un «gracias» de la persona salía como pendiente para todos** (a los pocos minutos de estrenar la regla de contestarle primero).
   `soloDaLasGracias` lo aparta; un «Sí» o un «Ok» solos siguen contando, porque pueden ser la respuesta a una pregunta.
+
+## Voces (2026-12-24)
+
+- Workers AI, `@cf/deepgram/aura-2-es`: corre en Cloudflare, sin guardar lo que lee. 0,03 USD por 1.000 letras; se regalan 10.000
+  «neurons» al día, unas 3.600 letras o cuatro minutos. **Un tope diario tiene que vivir en Chatman**: pasado el regalo, se cobra solo.
+- `/voces` son muestras con frase inventada, hechas una vez y guardadas en R2. Del chat todavía no se lee nada: falta que la persona dueña
+  escoja las voces y diga si se queda en lo gratis.
+- Un audio se sirve por tramos (`servirAudio`): sin `Range`, un iPhone no lo reproduce.

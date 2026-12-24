@@ -7,6 +7,7 @@ import { Memoria } from "../src/memoria";
 import { Chat } from "../src/chat";
 import type { Deps } from "../src/handler";
 import { Media, type Deposito } from "../src/media";
+import { Voz } from "../src/voz";
 import { Usuarios } from "../src/usuarios";
 import { Puerta } from "../src/oauth";
 import { Incidentes } from "../src/incidentes";
@@ -102,6 +103,7 @@ export function depsDePrueba(cambios: Partial<Deps> = {}, cruda: D1Database = ba
     memoria: new Memoria(base, () => registro.ids()),
     usuarios: new Usuarios(base),
     media: new Media(base, depositoDePrueba()),
+    voz: new Voz(depositoDePrueba(), { run: async () => new Uint8Array(4000).fill(7) }),
     sistemas: SISTEMAS,
     secretoSesion: "secreto-de-sesion-de-prueba-0123456789-abcdef",
     clavePanel: CLAVE,
