@@ -612,3 +612,5 @@ trae una mala noticia.
 - **Trampa:** el Chromium reducido de Playwright contesta siempre «bloqueado» a las notificaciones. Para probarlas: `chromium.launch({channel:"chromium"})`.
 - **Trampa:** en el iPhone la barra lleva una copia de la página; donde hay un guion no puede ir, o corre dos veces.
 - **La sombra del toque** se montaba sobre la cápsula de la pestaña de al lado (lo vio el dueño en su iPhone): en el celular es un círculo de 48.
+- **Trampa:** el guion registraba el aparato con solo abrir Avisos, y en el WebKit de Playwright la prueba se colgaba (60 s, dos veces). Ahora se registra
+  solo al tocar «Encender», que además es lo correcto: mirar una pantalla no instala nada. En el WebKitGTK de esta máquina se navega bien con él puesto.

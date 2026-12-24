@@ -190,6 +190,12 @@ it("el guion va solo en Avisos: ninguna otra pantalla lleva ni permite uno", asy
   const pagina = await r.text();
   expect(pagina.match(/<script[^>]*>/g)).toEqual(['<script src="/avisos.js" defer>']);
   expect(pagina).not.toContain("privada");
+  // Mirar la pantalla no toca el aparato: el registro va después del permiso, dentro del toque. Con el registro al abrirla, el
+  // motor de Safari de las pruebas se quedaba esperando.
+  const { GUION_DE_AVISOS: g } = await import("../src/push");
+  expect(g.match(/serviceWorker\.register\(/g)).toHaveLength(1);
+  expect(g.indexOf("addEventListener(\"click\"")).toBeLessThan(g.indexOf("requestPermission()"));
+  expect(g.indexOf("requestPermission()")).toBeLessThan(g.indexOf("serviceWorker.register("));
   // En el iPhone la barra lleva una copia de la página: aquí no, o el guion correría dos veces.
   const enIphone = await (await atender(new Request(`${BASE}/avisos`, { headers: { Cookie: cookie, "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X)" } }), deps)).text();
   expect(enIphone.match(/<script/g)).toHaveLength(1);

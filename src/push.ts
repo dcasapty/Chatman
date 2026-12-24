@@ -218,8 +218,9 @@ export const GUION_DE_AVISOS = `(async () => {
   const texto = (b) => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\\+/g, "-").replace(/\\//g, "_").replace(/=+$/, "");
   const huella = async (d) => texto(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(d))).slice(0, 22);
   try {
-    const registro = await navigator.serviceWorker.register("/aparato.js", { scope: "/" });
-    const ya = await registro.pushManager.getSubscription();
+    // Mirar la pantalla no registra nada en el aparato: eso pasa solo al tocar el botón.
+    const puesto = await navigator.serviceWorker.getRegistration("/");
+    const ya = puesto ? await puesto.pushManager.getSubscription() : null;
     if (ya && Notification.permission === "granted" && (caja.dataset.aparatos || "").split(" ").includes(await huella(ya.endpoint))) return decir("Este aparato ya las recibe.");
     if (Notification.permission === "denied") return decir("Este aparato tiene bloqueadas las notificaciones de Chatman. Permítelas en sus ajustes y recarga.");
     boton.hidden = false;
@@ -228,6 +229,7 @@ export const GUION_DE_AVISOS = `(async () => {
       boton.disabled = true;
       try {
         if (await Notification.requestPermission() !== "granted") return decir("No se dio el permiso, así que no llegará nada a este aparato.");
+        const registro = await navigator.serviceWorker.register("/aparato.js", { scope: "/" });
         await navigator.serviceWorker.ready;
         const vieja = await registro.pushManager.getSubscription();
         if (vieja) await vieja.unsubscribe();
