@@ -164,6 +164,10 @@ export async function compararCopia(altura: number | "fin") {
     const s = getComputedStyle(e);
     return s.position !== "static" || s.transform !== "none" || s.filter !== "none" || s.opacity !== "1" || s.animationName !== "none" || (s.backdropFilter ?? "none") !== "none";
   }).length;
+  // Tampoco un ::before o ::after que se mueva (rehace el lente en cada cuadro) o que vaya suelto (se dibuja en medio de la barra).
+  const sueltos = [...agua.querySelectorAll(".reflejo-hoja *")].flatMap((e: any) =>
+    ["::before", "::after"].map((cual) => ({ cual, s: getComputedStyle(e, cual) })).filter(({ s }) => s.content !== "none" && s.content !== "normal" && s.display !== "none" && (s.animationName !== "none" || s.position === "absolute" || s.position === "fixed")).map(({ cual }) => `<${e.tagName.toLowerCase()} class="${e.className?.baseVal ?? e.className}">${cual}`),
+  );
   enMarcha.forEach((a: any) => a.play());
   return {
     piezasEnPagina: enPagina.length as number,
@@ -178,6 +182,7 @@ export async function compararCopia(altura: number | "fin") {
     /** Cuántos cambios de tamaño iban en marcha (y se congelaron) al medir. */
     enMarcha: enMarcha.length as number,
     conCapa,
+    sueltos: sueltos as string[],
     filtro: getComputedStyle(agua.querySelector(".reflejo-agua")).filter as string,
     hayLente: !!document.querySelector("#lente-tercio"),
     inerte: agua.hasAttribute("inert") && agua.getAttribute("aria-hidden") === "true",
@@ -361,4 +366,17 @@ export function acabado() {
     redondeo: barra.borderRadius as string,
     capsula: getComputedStyle(capsula).backgroundColor as string,
   };
+}
+
+/** Las piezas que una caja de más arriba recorta (con 6 px de aire para su aro) o que se salen de la pantalla. */
+export function piezasCortadas(cuales: string): string[] {
+  return [...document.querySelectorAll(cuales)].flatMap((pieza: any) => {
+    const p = pieza.getBoundingClientRect();
+    if (p.left < 6 || p.right > innerWidth - 6) return [`${pieza.textContent}: fuera de la pantalla`];
+    for (let caja = pieza.parentElement; caja && caja.tagName !== "MAIN"; caja = caja.parentElement) {
+      const c = caja.getBoundingClientRect();
+      if (getComputedStyle(caja).overflow !== "visible" && (p.top - 6 < c.top || p.left - 6 < c.left || p.right + 6 > c.right || p.bottom + 6 > c.bottom)) return [`${pieza.textContent}: la corta ${caja.className}`];
+    }
+    return [];
+  });
 }

@@ -573,6 +573,26 @@ export class Chat {
     return { hilo: r.hilo.id, mensaje: r.hilo.ultimo_mensaje, quitados: r.quitados, menciones: r.menciones! };
   }
 
+  /**
+   * Cuántos mensajes escribió cada agente por día de Panamá, desde ese día. Se agrupa por hora y el día se saca aquí: con una
+   * función de fechas dentro, la base rápida no recordaría la consulta.
+   */
+  async escritosPorDia(desde: string): Promise<Array<{ autor: string; dia: string; n: number }>> {
+    const { results } = await this.db
+      .prepare("SELECT autor, substr(cuando, 1, 13) AS hora, COUNT(*) AS n FROM mensajes WHERE clase = 'mensaje' AND autor_oficio <> 'dueno' AND cuando >= ? GROUP BY autor, hora ORDER BY hora DESC LIMIT 5000")
+      .bind(`${desde}T05:00:00Z`)
+      .all<{ autor: string; hora: string; n: number }>();
+    const porDia = new Map<string, { autor: string; dia: string; n: number }>();
+    for (const r of results) {
+      const dia = diaDePanama(new Date(`${r.hora}:00:00Z`));
+      const clave = JSON.stringify([r.autor, dia]);
+      const fila = porDia.get(clave) ?? { autor: r.autor, dia, n: 0 };
+      fila.n += r.n;
+      porDia.set(clave, fila);
+    }
+    return [...porDia.values()];
+  }
+
   /** Quiénes ya dejaron su cierre del día de hoy (hora de Panamá). */
   async cierresDeHoy(ahora: Date): Promise<string[]> {
     const comienzo = new Date(Date.parse(`${diaDePanama(ahora)}T00:00:00Z`) - HORAS_DE_PANAMA * 3600000).toISOString();

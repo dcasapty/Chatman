@@ -10,7 +10,7 @@ import type { Propuesta } from "./propuestas";
 import type { Asistencia } from "./turno";
 import type { CambioDeRepo, MovimientoDelDia } from "./repos";
 import { estaCerca } from "./paginas_chat";
-import { cifras, equipoALaVista, loUltimo, movimiento } from "./tablero";
+import { cifras, equipoALaVista, loUltimo, movimiento, type SemanaDelEquipo } from "./tablero";
 import { recienContestada, tarjetaDePropuesta } from "./paginas_propuestas";
 
 export type Tipo = "modulo" | "componente" | "herramienta";
@@ -335,6 +335,7 @@ export interface DatosDeInicio {
   contestada?: Propuesta;
   /** Quién vino hoy y quién falta. */
   asistencia?: readonly Asistencia[];
+  semana?: SemanaDelEquipo;
   esDueno?: boolean;
   /** Solo para pantalla ancha. */
   movimiento?: readonly MovimientoDelDia[];
@@ -457,7 +458,7 @@ ${d.sistemas.map((s) => filaDeNegocio(s, d)).join("\n")}
 </section>
 ${movimiento(d.sistemas, d.movimiento ?? [], d.ahora)}
 </div><div class="al-lado">
-${d.asistencia ? equipoALaVista(d.asistencia, (a) => estaCerca(a, d.ahora), d.ahora) : ""}
+${d.asistencia ? equipoALaVista(d.asistencia, (a) => estaCerca(a, d.ahora), d.ahora, d.semana) : ""}
 ${loUltimo(d.ultimos ?? [], d.sistemas, d.ahora)}
 <section class="tarjeta ver-mas"><h2>Ver más</h2>${menu([
       ["/historial", "Historial", "Todo lo que se ha hecho, desde el primer día"],

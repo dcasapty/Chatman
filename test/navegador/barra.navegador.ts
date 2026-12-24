@@ -15,7 +15,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { chromium, webkit, type Browser, type BrowserContext, type Page } from "playwright";
 import { ESTILOS, RUTA_ESTILOS } from "../../src/estilos";
 import { depsDePrueba } from "../datos";
-import { aDondeVa, acabado, asentar, bajarAlFinal, compararCopia, inicioDeLaHoja, medir, medirChat, mensajeDeTituloLargo, pestanas, ponerEn, recorrer, renglonesDeTema, ritmo, transicionTerminada, vigilarAnchoAlCargar,
+import { aDondeVa, acabado, asentar, bajarAlFinal, compararCopia, inicioDeLaHoja, medir, medirChat, mensajeDeTituloLargo, pestanas, piezasCortadas, ponerEn, recorrer, renglonesDeTema, ritmo, transicionTerminada, vigilarAnchoAlCargar,
   vigilarTransicion, yaBajo, type Caja } from "./en_pagina";
 import { sembrar, servirPanel, type Panel } from "./servidor";
 
@@ -488,6 +488,7 @@ describe.runIf(CAMINOS.includes("iphone"))("el agua del iPhone: la copia de la p
         expect(c!.peor, `${donde}: la copia no calza en ${c!.donde}`).toBeLessThanOrEqual(c!.enMarcha ? 2.5 : 1);
         // Las tres trampas de Safari: el filtro va sobre la capa del agua, a medio tamaño, y adentro no hay capas.
         expect(c!.conCapa, `${donde}: hay capas propias dentro de la copia`).toBe(0);
+        expect(c!.sueltos, `${donde}: algo se mueve o va suelto dentro de la copia`).toEqual([]);
         expect(c!.filtro, donde).toContain("#lente-tercio");
         expect(c!.hayLente, `${donde}: falta el filtro #lente-tercio en la página`).toBe(true);
         expect(c!.inerte, `${donde}: la copia tiene que ser solo dibujo`).toBe(true);
@@ -495,6 +496,13 @@ describe.runIf(CAMINOS.includes("iphone"))("el agua del iPhone: la copia de la p
       }
       if (!CORTAS.includes(ruta)) expect(comparadas, `${ruta}: nada pasó por detrás de la barra, la prueba no midió nada`).toBeGreaterThan(5);
     }
+  });
+
+  it("en Inicio el equipo entero se ve sin deslizar y ningún aro sale cortado", async () => {
+    const pagina = await abrir({ camino: "iphone" });
+    await ir(pagina, "/");
+    expect(await pagina.locator("body>main .presentes .avatar.cerca").count(), "nadie está «Aquí ahora»: la prueba no mide el aro").toBeGreaterThan(0);
+    expect(await pagina.evaluate(piezasCortadas, "body>main .presentes .avatar")).toEqual([]);
   });
 
   it("si alguien abre o cierra un desplegable, se quita el agua y queda el vidrio", async () => {

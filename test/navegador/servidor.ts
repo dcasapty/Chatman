@@ -38,7 +38,9 @@ export async function sembrar(deps: Deps): Promise<void> {
     const respuesta = await atender(enviarFicha(deps, sistema, ficha(sistema, modulosDe(sistema), herramientasDe(sistema))), deps);
     if (respuesta.status !== 200) throw new Error(`la ficha de ${sistema} no entró (${respuesta.status}): ${await respuesta.text()}`);
   }
-  await deps.chat.crearAgente({ nombre: ANA.nombre, sistema: "alfa", oficio: "programa" }, AHORA);
+  // Una está «Aquí ahora»: su cara respira y su aro late, que es lo que se colaba en la copia de la barra.
+  const ana = await deps.chat.crearAgente({ nombre: ANA.nombre, sistema: "alfa", oficio: "programa" }, AHORA);
+  await deps.chat.anotarUso(ana.agente, AHORA);
   await deps.chat.crearAgente({ nombre: BETO.nombre, sistema: "beta", oficio: "programa" }, AHORA);
   await deps.chat.crearAgente({ nombre: "Ope de Beta", sistema: "beta", oficio: "opera" }, AHORA);
   // Cada agente es una fila de 56 px: con tres, la pantalla cabía entera y la prueba de la barra no medía nada.

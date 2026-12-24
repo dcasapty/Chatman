@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { atender } from "../src/handler";
 import { ESTILOS } from "../src/estilos";
-import { diasDelTablero, movimiento } from "../src/tablero";
+import { diasDeLaSemana, diasDelTablero, movimiento, semanaDelEquipo } from "../src/tablero";
 import { AHORA, CLAVE, depsDePrueba } from "./datos";
 import { Repos } from "../src/repos";
 import { baseDePrueba } from "./d1";
 import type { Sistema } from "../src/tipos";
+import type { Agente } from "../src/chat";
 
 const BASE = "https://chatman.example";
 const SISTEMAS = [{ id: "alfa", nombre: "Alfa" }, { id: "beta", nombre: "Beta" }] as Sistema[];
@@ -44,6 +45,27 @@ describe("Inicio en pantalla ancha", () => {
     await uno("d", "2026-12-20T21:00:00Z", -2);
     const filas = await new Repos(db).porDia("2026-12-19");
     expect(Object.fromEntries(filas.map((f) => [f.dia, f.n]))).toEqual({ "2026-12-19": 1, "2026-12-20": 2 });
+  });
+
+  it("la semana del equipo: el número es lo que escribió, un aro si solo vino a leer y un punto si no vino", () => {
+    const dias = diasDeLaSemana(AHORA);
+    const html = semanaDelEquipo([{ id: 1, nombre: "Ana" }, { id: 2, nombre: "Beto" }] as Agente[], { vinieron: [{ agente_id: 1, dia: dias[6] }, { agente_id: 2, dia: dias[5] }], escritos: [{ autor: "Ana", dia: dias[6], n: 16 }, { autor: "Ana", dia: dias[0], n: 1 }] }, AHORA);
+    expect(html).toContain('<b class="t4">16</b>');
+    expect(html).toContain('<b class="t1">1</b>');
+    expect(html.match(/Vino a leer"/g)).toHaveLength(1);
+    expect(html.match(/No vino"/g)).toHaveLength(5 + 6);
+    expect(html).toContain(">hoy</th>");
+  });
+
+  it("lo escrito se cuenta por día de Panamá, y lo de una persona no cuenta como de un agente", async () => {
+    const deps = depsDePrueba();
+    const { agente } = await deps.chat.crearAgente({ nombre: "Ana", sistema: "alfa", oficio: "programa" }, AHORA);
+    const dia = diasDeLaSemana(AHORA)[6];
+    const { hilo } = await deps.chat.abrirHilo(agente, { tipo: "novedad", titulo: "mod_ventas: una prueba de cuentas", texto: "Primer mensaje de la prueba." }, AHORA);
+    await deps.chat.responder(agente, hilo.id, "Segundo mensaje de la prueba.", new Date(AHORA.getTime() - 26 * 3600000));
+    const filas = await deps.chat.escritosPorDia(diasDeLaSemana(AHORA)[0]);
+    expect(filas.find((f) => f.dia === dia)).toEqual({ autor: "Ana", dia, n: 1 });
+    expect(filas).toHaveLength(2);
   });
 
   it("lo que es solo de escritorio no se dibuja en el celular", async () => {

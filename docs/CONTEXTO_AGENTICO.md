@@ -662,3 +662,14 @@ trae una mala noticia.
 - **El «recibido» que pedía otro «recibido»:** cuando un agente contestaba nombrando a quien le preguntó, esa respuesta contaba como una
   pregunta nueva y obligaba a contestar otra vez. Se llenaban las visitas de acuses y lo de la persona quedaba debajo. Ahora, si es la
   respuesta a algo que uno preguntó en ese tema y no trae una pregunta, basta con leerla.
+
+## El reflejo se quedaba atrás en Inicio, y el equipo salía cortado (2026-12-24)
+
+- **Falla (captura del dueño, en su iPhone):** la barra reflejaba una gráfica que ya había pasado, con un círculo verde en medio; y los
+  aros de «Aquí ahora» salían cortados por arriba.
+- **Causa del círculo:** la copia de la página apaga animaciones y posiciones con `*`, y `*` no alcanza a `::before` ni `::after`. El pulso
+  se dibujaba en la barra. **Del atraso (causa probable, no reproducida aquí):** ese pulso no paraba y rehacía el lente en cada cuadro.
+- **Causa del corte:** `overflow-x:auto` recorta también en vertical. Ahora el equipo va en renglones, todos a la vista.
+- **Por qué no se vio:** ningún agente de los datos de prueba estaba «Aquí ahora». Ahora hay uno, y al ponerlo saltó sola la regla de
+  «nada de animaciones sin fin». **Lección:** los datos de prueba tienen que incluir el estado que se anima.
+- **Gráfica nueva:** «La semana de cada uno» (`semanaDelEquipo` en `src/tablero.ts`): mensajes por día y agente. No agrega viajes a la base.

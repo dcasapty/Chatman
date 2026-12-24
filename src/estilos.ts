@@ -80,7 +80,7 @@ export const SABE_DOBLAR = "(backdrop-filter:url(#a)) and (not (font:-apple-syst
 /** El tema claro: los mismos tres colores, con el naranja y el aguamarina más hondos para que se lean sobre claro. */
 const CLARO = `color-scheme:light;
 --fondo:#e9e9e6;--tinta:#191a1b;--tenue:#47494c;--apagado:#4f5154;
---naranja:#873801;--boton:#c2540a;--agua:#065a50;--dibujo:#0a8a7a;
+--naranja:#873801;--boton:#c2540a;--agua:#065a50;--dibujo:#0a8a7a;--sobre-dibujo:#fff;
 --liquido:linear-gradient(155deg,rgba(255,255,255,.86),rgba(255,255,255,.52) 62%);
 --gota:inset 0 30px 36px -32px rgba(255,255,255,1),inset 0 -22px 30px -28px rgba(0,0,0,.07);
 --hueco:rgba(0,0,0,.055);--hueco-fuerte:rgba(0,0,0,.09);--hundido:inset 0 10px 14px -12px rgba(0,0,0,.16),inset 0 -12px 16px -16px rgba(255,255,255,.9);
@@ -92,7 +92,7 @@ export const ESTILOS = `
    está bien y lo que se puede tocar). Las superficies no tienen borde: son líquido abierto sobre el gris. */
 :root{color-scheme:dark;
 --fondo:#161718;--tinta:#ededec;--tenue:#aaacae;--apagado:#9a9c9e;
---naranja:#ff8c42;--boton:#ff8c42;--agua:#5fe0cf;--dibujo:#1fa595;
+--naranja:#ff8c42;--boton:#ff8c42;--agua:#5fe0cf;--dibujo:#1fa595;--sobre-dibujo:#0c1413;
 --liquido:linear-gradient(155deg,rgba(255,255,255,.075),rgba(255,255,255,.028) 62%);
 /* El volumen de una gota: luz suave por dentro, arriba y abajo. No es un borde: no dibuja ninguna línea. */
 --gota:inset 0 30px 36px -32px rgba(255,255,255,.20),inset 0 -22px 30px -28px rgba(255,255,255,.07);
@@ -552,6 +552,10 @@ body:has(>main details[open]:not([data-abierto]),>main details[data-abierto]:not
 .reflejo-hoja .cabecera{display:none}
 .reflejo-hoja main{height:auto!important}
 .reflejo-hoja *{position:static!important;transform:none!important;filter:none!important;opacity:1!important;overflow:visible!important;isolation:auto!important;animation:none!important;transition:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;clip-path:none!important;will-change:auto!important;box-shadow:none!important;text-shadow:none!important}
+/* Lo de arriba no alcanza a ::before ni ::after: el pulso de «Aquí ahora» se dibujaba en medio de la barra y, como no para, obligaba a
+   rehacer el lente en cada cuadro. El reflejo se quedaba atrás al bajar. */
+.reflejo-hoja *::before,.reflejo-hoja *::after{animation:none!important;transition:none!important}
+.reflejo-hoja .presentes a::before{display:none!important}
 /* Los botones ocultos de una opción van sueltos en la página; quietos aquí ocuparían lugar. */
 .reflejo-hoja :is(.opciones,.miniaturas) input{display:none!important}
 /* Lo que la página recorta (una foto redonda, un registro con tope de alto) aquí se saldría de su caja: no se dibuja. */
@@ -701,10 +705,14 @@ main{padding-left:16px;padding-right:16px}
 /* El número de cada día sale al pasar el ratón: en el celular no hay ratón, y ahí se salía de la pantalla. */
 .dia-de-barra em{display:none}
 .eje{display:flex;justify-content:space-between;margin:4px 0 0;font-size:.78rem;color:var(--apagado)}
-.presentes{list-style:none;margin:0 -14px 4px;padding:2px 14px 6px;display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}.presentes::-webkit-scrollbar{display:none}.presentes li{flex:none;width:84px}
+/* Todos a la vista, en renglones: una fila que se desliza cortaba los aros por arriba y escondía al último agente. */
+.presentes{list-style:none;margin:0 0 4px;padding:10px 0 0;display:grid;grid-template-columns:repeat(auto-fill,minmax(66px,1fr));gap:14px 4px}.presentes li{min-width:0}
 .presentes a{display:flex;flex-direction:column;align-items:center;gap:3px;text-align:center;color:var(--tinta)}.presentes a:hover{text-decoration:none}
 .presentes .avatar{width:50px;height:50px;font-size:.95rem;margin-bottom:4px}.presentes strong{font-size:.8rem;line-height:1.25;overflow-wrap:anywhere}.presentes small{font-size:.78rem;line-height:1.3;color:var(--tenue)}
 .presentes li:not(.aqui,.hoy) .avatar{opacity:.45;filter:grayscale(1)}
+.tu-equipo h3{margin:22px 0 2px;font-size:.95rem}.semana{width:100%;table-layout:fixed;border-collapse:collapse;margin:0;font-size:.8rem}.semana :is(th,td){padding:0;height:38px;border:0;text-align:center;vertical-align:middle;background:none}.semana thead th{height:26px;font-weight:500;color:var(--tenue);font-size:.78rem}.semana th:first-child{width:29%;text-align:left;font-weight:600;color:var(--tinta);line-height:1.2;padding-right:6px;overflow-wrap:anywhere}.semana thead th:first-child{color:var(--tenue);font-weight:500}
+.semana td{line-height:0}.semana :is(b,i){vertical-align:middle}.semana b{display:inline-flex;align-items:center;justify-content:center;border-radius:50%;background:var(--dibujo);color:var(--sobre-dibujo);font-size:.74rem;font-weight:700;line-height:1}.semana .t1{width:20px;height:20px}.semana .t2{width:25px;height:25px}.semana .t3{width:30px;height:30px}.semana .t4{width:34px;height:34px}
+.semana i{display:inline-block;width:5px;height:5px;border-radius:50%;background:var(--linea)}.semana .leyo{width:13px;height:13px;background:none;border:2px solid var(--dibujo)}.tu-equipo>.tenue{margin:6px 0 0;font-size:.82rem}
 .lo-ultimo ol{list-style:none;margin:0;padding:0}.lo-ultimo li a{display:block;padding:10px 0;color:var(--tinta);line-height:1.35}.lo-ultimo li+li{border-top:1px solid var(--linea)}.lo-ultimo li a:hover{text-decoration:none;color:var(--agua)}.lo-ultimo li span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}.lo-ultimo small{color:var(--tenue)}.lo-ultimo>p{margin:10px 0 0}
 .lo-ultimo li:nth-child(n+5){display:none}
 /* COMPARAR: todo a la vista, sin elegir ni aplicar nada. */
@@ -738,7 +746,7 @@ main:has(>.tarjeta.angosta:only-child){max-width:1120px}
 .movimiento figcaption{flex-direction:row;gap:2px 12px;align-items:baseline;font-size:.92rem}.movimiento figcaption a{margin-right:auto}.movimiento b{font-size:1.15rem}
 .movimiento figcaption{flex-wrap:wrap;flex:none}.barras{height:112px}
 .dia-de-barra em{display:block;position:absolute;bottom:calc(100% + 4px);left:50%;transform:translateX(-50%);padding:4px 10px;border-radius:12px;background:var(--tinta);color:var(--fondo);font-size:.8rem;font-style:normal;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .12s}.dia-de-barra:hover em{opacity:1}.areas ul{columns:260px}
-.presentes{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:18px 8px;margin:0 0 8px;padding:0;overflow:visible}.presentes li{width:auto}
+.presentes{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:18px 8px;margin:0 0 8px;padding:10px 0 0}
 .presentes .avatar{width:58px;height:58px;font-size:1.05rem;margin-bottom:6px}.presentes strong{font-size:.88rem}
 .lo-ultimo li:nth-child(n+5){display:block}
 /* Las listas largas, en dos columnas: a lo ancho, una fila sola deja la vista perdida entre el nombre y su estado. */
@@ -770,7 +778,7 @@ main:has(.charla){padding:4px clamp(20px,1.8vw,40px) 16px}
 @media (prefers-reduced-motion:no-preference){
 @keyframes flotar{50%{transform:translateY(-5px)}}
 @keyframes saludar{0%,100%{transform:none}25%{transform:translateY(-6px) rotate(-7deg)}60%{transform:translateY(-3px) rotate(6deg)}}
-@keyframes latir{from{transform:scale(.92);opacity:.75}to{transform:scale(1.5);opacity:0}}
+@keyframes latir{from{transform:scale(.92);opacity:.75}to{transform:scale(1.32);opacity:0}}
 @keyframes crecer{from{transform:scaleY(0)}}
 @keyframes llegar{from{transform:translateY(12px) scale(.97)}}
 @keyframes llamar{50%{transform:scale(1.18)}}
@@ -779,6 +787,8 @@ main:has(.charla){padding:4px clamp(20px,1.8vw,40px) 16px}
 .presentes :is(.aqui,.hoy) .avatar,.gente .avatar.cerca{animation:flotar 3.8s ease-in-out var(--turno,0s) infinite}
 .presentes .aqui a,.gente :is(a,button):has(.avatar.cerca){position:relative}
 .presentes .aqui a::before{content:"";position:absolute;top:0;left:calc(50% - 29px);width:58px;height:58px;border-radius:50%;background:var(--dibujo);opacity:0;z-index:-1;animation:latir 2.4s ease-out var(--turno,0s) infinite}.presentes .aqui{isolation:isolate}
+/* En el celular se mueven unos 20 segundos por visita y descansan: sin fin, gastan batería y rehacen la barra cuando pasan debajo. */
+@media (max-width:640px){.presentes :is(.aqui,.hoy) .avatar,.gente .avatar.cerca{animation-iteration-count:5}.presentes .aqui a::before{animation-iteration-count:8}}
 :is(.gente :is(a,button),.presentes a,.turno):hover .avatar{animation:saludar .6s ease-in-out}
 .barras i{animation:crecer .5s cubic-bezier(.2,.8,.3,1) backwards}
 .charla .conversacion>.turno:nth-last-child(-n+3) .burbuja{animation:llegar .34s cubic-bezier(.2,.9,.3,1.2)}
