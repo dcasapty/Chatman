@@ -131,6 +131,8 @@ describe.each(CAMINOS)("la barra del celular (camino de %s)", (camino) => {
     const pagina = await abrir({ camino });
     for (const ruta of TODAS) {
       await ir(pagina, ruta);
+      // Se mide quieta: en una máquina lenta se la pillaba en el último instante (345,945 contra 345,998, margen 0,05).
+      await pagina.evaluate(asentar);
       const m = await pagina.evaluate(medir);
       const donde = `${ruta} [${camino}]`;
       expect([m.ancho, m.alto]).toEqual([ANCHO, ALTO]);

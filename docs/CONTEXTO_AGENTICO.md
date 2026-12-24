@@ -523,3 +523,5 @@ trae una mala noticia.
   cambiaba su nombre dejaba sus mensajes viejos con el anterior y el chat los ponía del lado de los demás. «@Dueño» sirve siempre.
 - **Las fotos de personas se ponen en un solo sitio:** `vestir` completa los círculos `avatar humano`. Una pantalla nueva no
   tiene que hacer nada.
+- **De paso:** «mide 346 × 60…» falló en GitHub con el motor de Safari por 0,003 puntos: medía sin esperar a que la barra se
+  asentara. Se le puso `asentar`, como a las demás; el margen de 0,05 no se aflojó.
