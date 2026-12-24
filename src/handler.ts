@@ -105,7 +105,7 @@ async function alSalir(peticion: Request, base: Deps, url: URL, sesion: Sesion, 
   // dirección, el servidor sabe cuánto tardó de verdad en llegar y armarse allá (src/index.ts, «VISTO»).
   const texto = await respuesta.text();
   const corte = texto.lastIndexOf("</body>");
-  const faro = `<img class="visto" src="/__visto?n=${Date.now()}&amp;r=${encodeURIComponent(url.pathname)}" alt="" width="1" height="1" loading="lazy" decoding="async">`;
+  const faro = `<img class="faro" src="/__visto?n=${Date.now()}&amp;r=${encodeURIComponent(url.pathname)}" alt="" width="1" height="1" loading="lazy" decoding="async">`;
   const cabeceras = new Headers(respuesta.headers);
   cabeceras.delete("Content-Length");
   const conFaro = new Response(corte < 0 ? texto : texto.slice(0, corte) + faro + texto.slice(corte), { status: 200, headers: cabeceras });

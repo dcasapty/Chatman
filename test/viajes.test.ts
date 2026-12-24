@@ -188,7 +188,7 @@ describe("el panel", () => {
   it("cada página lleva su faro, y el faro se contesta sin ir a la base", async () => {
     const { mirar, viajes, deps } = await escenario();
     const { pagina } = await mirar("/");
-    expect(pagina).toMatch(/<img class="visto" src="\/__visto\?n=\d+&amp;r=%2F" alt="" width="1" height="1" loading="lazy" decoding="async"><\/body>/);
+    expect(pagina).toMatch(/<img class="faro" src="\/__visto\?n=\d+&amp;r=%2F" alt="" width="1" height="1" loading="lazy" decoding="async"><\/body>/);
     let estado = 0;
     expect(await viajes(async () => void (estado = (await atender(new Request(`${BASE}/__visto?n=1&r=%2F`), deps)).status))).toBe(0);
     expect(estado).toBe(200);

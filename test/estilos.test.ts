@@ -90,3 +90,17 @@ it("la página pide la hoja por su versión: un despliegue no deja a nadie con e
 it("en el celular no va el nombre arriba", () => {
   expect(ESTILOS).toContain("@media (max-width:640px){.marca{display:none}");
 });
+
+it("las clases del marco que sacan algo de su sitio no se llaman como ninguna otra cosa del panel", async () => {
+  // El faro se llamó «visto» por unas horas: ya había un «.visto» (el ✓ de quién leyó) y esos ✓ quedaron invisibles y fuera
+  // de su renglón. Lo encontró la prueba de la barra en GitHub, antes de desplegar. Antes de poner un nombre, se busca.
+  const { readdirSync, readFileSync } = await import("node:fs");
+  const fuentes = readdirSync("src", { recursive: true }).map(String).filter((f) => f.endsWith(".ts")).map((f) => readFileSync(`src/${f}`, "utf8")).join("\n");
+  for (const clase of ["faro", "novedad"]) {
+    const reglas = [...ESTILOS.matchAll(new RegExp(`\\.${clase}(?![\\w-])`, "g"))].length;
+    const usos = [...fuentes.matchAll(new RegExp(`class=\\\\?"(?:[^"]* )?${clase}(?: [^"]*)?\\\\?"`, "g"))].length;
+    expect(usos, `«${clase}» se usa en más de un sitio`).toBe(1);
+    expect(reglas, `no hay regla para «.${clase}»`).toBeGreaterThanOrEqual(1);
+  }
+  expect([...ESTILOS.matchAll(/\.faro(?![\w-])/g)]).toHaveLength(1);
+});

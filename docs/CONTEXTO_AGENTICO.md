@@ -445,3 +445,13 @@ Con `medidas_de_velocidad` ya en vivo se leyó el uso real del dueño (entra por
 - **Prueba:** el disfraz de `test/navegador/barra.navegador.ts` ahora pone también 59 px de franja de arriba, y una prueba
   nueva exige que las salas empiecen debajo, que el dedo las alcance y que el hueco con la barra sea de 8 a 16 px.
 - **Lección:** al quitarle el lugar a una caja (`display:contents`), buscar qué rellenos suyos sostenían a las demás.
+
+## El faro se llamó «visto» y borró los ✓ de «quién lo leyó» (2026-12-24, no llegó a desplegarse)
+
+- **Falla:** la imagen invisible que mide el teléfono llevaba `class="visto"`, con una regla `.visto{position:fixed;…;
+  opacity:0}`. Ya existía `.visto` (el «✓ Nombre» de quién leyó un tema): esos ✓ quedaron invisibles y fuera de su renglón.
+- **Cómo se vio:** la prueba de la barra en GitHub («la copia no calza», 17 px en /temas). En esta máquina pasaba: con otra
+  letra el renglón no llegaba a la zona que la prueba mira. Es el segundo choque de nombres de clase (antes: `.agua`,
+  `.hoja`, `.reflejo`).
+- **Arreglo:** la clase es `faro`. `test/estilos.test.ts` exige que `faro` y `novedad` se usen en un solo sitio.
+- **Lección:** antes de poner un nombre de clase, `grep` en `src/`. Y un CI en rojo no se despliega aunque aquí pase.
