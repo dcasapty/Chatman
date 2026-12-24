@@ -13,8 +13,9 @@ export async function loQueManda(peticion: Request, idSistema: string, deps: Dep
   // Vale la llave creada en el panel o, si existe, la guardada como secreto.
   const secreto = sistema ? deps.llaveIngesta(sistema.id) : undefined;
   const vale = !!sistema && !!recibida && ((await deps.registro.llaveEsDe(sistema.id, recibida)) || (!!secreto && (await iguales(recibida, secreto))));
-  // Misma respuesta si el sistema no existe, si está archivado o si la llave no es: no se dan pistas.
-  if (!sistema || !vale) return json({ error: "Llave no válida." }, 401);
+  // Misma respuesta si el sistema no existe, si está archivado o si la llave no es: no se dan pistas. Lo único que se explica es
+  // lo que ya sabe quien la mandó: qué clase de llave es, o de cuál negocio, si es una buena puesta en el lugar equivocado.
+  if (!sistema || !vale) return json({ error: `Llave no válida.${sistema ? await deps.registro.porQueNoVale(recibida) : ""}` }, 401);
 
   if (Number(peticion.headers.get("Content-Length") ?? "0") > MAX_BYTES_FICHA) return json({ error: "Lo enviado es demasiado grande." }, 413);
   const texto = await peticion.text();

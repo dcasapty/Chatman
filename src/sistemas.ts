@@ -190,15 +190,17 @@ export class Sistemas {
     await this.cargar(ahora);
   }
 
-  /** Llave nueva: la anterior deja de servir en ese instante. */
-  async renovarLlave(id: string, quien: string, ahora: Date): Promise<{ sistema: SistemaGuardado; llave: string }> {
+  /**
+   * Llave nueva: la anterior deja de servir en ese instante. `vista` es la terminación de la que había cuando se tocó el botón:
+   * recargar la página de la llave repite el envío, y sin esto mataba en silencio la que se acababa de copiar.
+   */
+  async renovarLlave(id: string, quien: string, ahora: Date, vista?: string): Promise<{ sistema: SistemaGuardado; llave: string }> {
     const sistema = await this.uno(id, ahora);
     if (sistema.archivado) throw new Rechazo("Ese sistema está archivado. Devuélvelo primero.");
     const llave = llaveNueva();
-    await this.db.batch([
-      this.db.prepare("UPDATE sistemas SET llave_hash = ?, llave_pista = ? WHERE id = ?").bind(await huella(llave), llave.slice(-4), id),
-      await this.anotar(id, "Llave de fichas nueva; la anterior dejó de servir.", quien, ahora.toISOString()),
-    ]);
+    const entro = await this.db.prepare("UPDATE sistemas SET llave_hash = ?, llave_pista = ? WHERE id = ? AND llave_pista = ? RETURNING id").bind(await huella(llave), llave.slice(-4), id, vista ?? sistema.pista).first();
+    if (!entro) throw new Rechazo(`${sistema.nombre} ya tiene una llave recién creada${sistema.pista ? `, la que termina en «${sistema.pista}»` : ""}, y sigue sirviendo: no se cambió. Si no la copiaste, toca «Llave nueva» y guarda esa.`);
+    await (await this.anotar(id, "Llave de fichas nueva; la anterior dejó de servir.", quien, ahora.toISOString())).run();
     await this.cargar(ahora);
     return { sistema: this.todos.find((s) => s.id === id)!, llave };
   }
@@ -227,5 +229,14 @@ export class Sistemas {
     if (!llave.startsWith(PREFIJO_LLAVE_SISTEMA) || llave.length > 200) return false;
     const fila = await this.db.prepare("SELECT llave_hash FROM sistemas WHERE id = ? AND archivado = '' LIMIT 1").bind(id).first<{ llave_hash: string }>();
     return !!fila?.llave_hash && fila.llave_hash === (await huella(llave));
+  }
+
+  /** Por qué no sirve una llave que se rechazó, para quien la pegó. Vacío = no se parece a ninguna de Chatman. */
+  async porQueNoVale(llave: string): Promise<string> {
+    if (llave.length > 200) return "";
+    if (llave.startsWith("chm_")) return " Esa es la llave de un agente. Aquí va la llave de fichas, que se crea en Ajustes › Negocios.";
+    if (!llave.startsWith(PREFIJO_LLAVE_SISTEMA)) return "";
+    const otro = await this.db.prepare("SELECT nombre FROM sistemas WHERE llave_hash = ? AND archivado = '' LIMIT 1").bind(await huella(llave)).first<{ nombre: string }>();
+    return otro ? ` Esa es la llave de «${otro.nombre}»: cada negocio lleva la suya.` : " Tiene la forma de una llave de fichas, pero no es la vigente: si se creó otra después, la anterior dejó de servir. O se copió incompleta. Crea otra en Ajustes › Negocios y pégala entera.";
   }
 }

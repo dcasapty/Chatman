@@ -629,3 +629,11 @@ trae una mala noticia.
 - La rama principal se pregunta (`default_branch`): no siempre es `main`.
 - Por una ya unida no se vuelve a preguntar mientras no se mueva. Se miran hasta 40 por negocio en cada lectura.
 - Avisos en un iPhone de verdad: la persona dueña confirmó que le llegan (2026-12-24).
+
+## La llave de fichas (2026-12-24)
+
+- **Trampa:** la página que muestra la llave es la respuesta a un envío: recargarla lo repetía y creaba otra llave, y la recién copiada
+  dejaba de servir sin aviso. Ahora el botón lleva cuál llave había (`vista`) y la repetición se rechaza.
+- **Trampa:** «Llave no válida» a secas no deja arreglarlo a quien no programa. La respuesta dice si es la de un agente, la de otro
+  negocio o una que ya no es la vigente. Son cosas que ya sabe quien la mandó; a una inventada no se le explica nada.
+- En GitHub va en «Repository secrets»: el flujo de la ficha no usa ningún environment.

@@ -22,7 +22,7 @@ export interface DatosDeSistemas {
 /** Los pasos que faltan después de crear un sistema, con sus datos ya puestos. */
 function pasos(d: DatosDeSistemas, s: SistemaGuardado): string {
   return `<ol class="pasos">
-<li>En el repositorio de <strong>${h(s.nombre)}</strong> en GitHub: <em>Settings › Secrets and variables › Actions › New repository secret</em>. Nombre: <code>CHATMAN_LLAVE</code>. Valor: la llave de arriba.</li>
+<li>En el repositorio de <strong>${h(s.nombre)}</strong> en GitHub: <em>Settings › Secrets and variables › Actions › New repository secret</em> (en «Repository secrets», no en un environment). Nombre: <code>CHATMAN_LLAVE</code>. Valor: la llave de arriba.</li>
 <li>Ahí mismo, en la pestaña <em>Variables</em>: <code>CHATMAN_URL</code> con el valor <code>${h(d.origen)}</code>, y <code>CHATMAN_SISTEMA</code> con el valor <code>${h(s.id)}</code>. Hasta que existan, el envío está apagado.</li>
 <li>Si el repositorio es copia de un sistema hermano, ya trae el flujo «Ficha para Chatman»: ábrelo en <em>Actions</em> y dale a <em>Run workflow</em>. Si no, se copia de <code>cliente/ejemplos/chatman-ficha.yml</code>. Lo que hace es:<pre class="registro">python3 ficha_chatman.py --sistema ${h(s.id)} --repo . --enviar ${h(d.origen)}/ingesta --contexto</pre></li>
 <li>Cuando llegue la primera ficha, <strong>${h(s.nombre)}</strong> aparece solo en Inicio y en Comparar, ya comparado con los demás.</li>
@@ -41,7 +41,7 @@ function tarjeta(d: DatosDeSistemas, s: SistemaGuardado): string {
       : `<span class="chip g-alta">Esperando su primera ficha</span>`;
   const llave = s.pista ? `llave que termina en <code>${h(s.pista)}</code>` : d.conSecreto(s.id) ? "llave guardada como secreto" : "sin llave";
   const acciones = d.esDueno
-    ? `<div class="botones"><form method="post" action="/sistemas/llave"><input type="hidden" name="id" value="${h(s.id)}"><button class="suave">${s.pista ? "Llave nueva" : "Crear su llave"}</button></form></div>
+    ? `<div class="botones"><form method="post" action="/sistemas/llave"><input type="hidden" name="id" value="${h(s.id)}"><input type="hidden" name="vista" value="${h(s.pista)}"><button class="suave">${s.pista ? "Llave nueva" : "Crear su llave"}</button></form></div>
 <details class="mas"><summary>Cambiar nombre, repositorio o salud</summary>
 <form class="apilado" method="post" action="/sistemas/editar"><input type="hidden" name="id" value="${h(s.id)}">
 <label>Nombre <input name="nombre" maxlength="60" required value="${h(s.nombre)}"></label>
@@ -73,7 +73,7 @@ export function paginaSistemas(d: DatosDeSistemas): string {
   const recien = d.llave
     ? `<section class="tarjeta llave" role="status">
 <h2>${d.llave.nuevo ? `${h(d.llave.sistema.nombre)} ya existe` : `Llave nueva de ${h(d.llave.sistema.nombre)}`}</h2>
-<p>Esta es su llave para mandar fichas. Cópiala ahora: <strong>no se vuelve a mostrar</strong>.${d.llave.nuevo ? "" : " La anterior ya no sirve."}</p>
+<p>Esta es su llave para mandar fichas. Cópiala ahora: <strong>no se vuelve a mostrar</strong>. Termina en <code>${h(d.llave.llave.slice(-4))}</code>.${d.llave.nuevo ? "" : " La anterior ya no sirve."}</p>
 <p><code class="secreto">${h(d.llave.llave)}</code></p>
 <h3>Lo que sigue</h3>
 ${pasos(d, d.llave.sistema)}

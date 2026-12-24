@@ -256,7 +256,7 @@ export async function escribir(ruta: string, url: URL, peticion: Request, deps: 
       return redirigir("/sistemas");
     }
     if (ruta === "/sistemas/llave") {
-      const r = await deps.registro.renovarLlave(c.id ?? "", yo.nombre, ahora);
+      const r = await deps.registro.renovarLlave(c.id ?? "", yo.nombre, ahora, c.vista ?? "");
       return verSistemas(url, deps, yo, { llave: { sistema: r.sistema, llave: r.llave, nuevo: false } });
     }
     if (ruta === "/sistemas/archivar") {
