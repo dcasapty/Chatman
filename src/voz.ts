@@ -9,7 +9,7 @@ import type { Agente, MensajeEnChat } from "./chat";
 import type { Deposito } from "./media";
 
 const MODELO_DE_VOZ = "@cf/deepgram/aura-2-es";
-/** Las que no suenan a España (a la persona dueña no le gustaron esas). */
+/** Las latinas, y dos de España para que cada agente tenga la suya. */
 export const VOCES = {
   celeste: { nombre: "Celeste", acento: "Colombia" },
   estrella: { nombre: "Estrella", acento: "México" },
@@ -17,12 +17,14 @@ export const VOCES = {
   sirio: { nombre: "Sirio", acento: "México" },
   javier: { nombre: "Javier", acento: "México" },
   aquila: { nombre: "Aquila", acento: "Latina" },
+  nestor: { nombre: "Néstor", acento: "España" },
+  alvaro: { nombre: "Álvaro", acento: "España" },
 } as const;
 export type NombreDeVoz = keyof typeof VOCES;
 export const NOMBRES_DE_VOZ = Object.keys(VOCES) as NombreDeVoz[];
 export const esVoz = (v: unknown): v is NombreDeVoz => typeof v === "string" && Object.hasOwn(VOCES, v);
 /** Las que se reparten solas a un agente nuevo: de hombre, como pidió la persona dueña. Las demás se escogen al editarlo. */
-const POR_DEFECTO: readonly NombreDeVoz[] = ["sirio", "javier", "aquila"];
+const POR_DEFECTO: readonly NombreDeVoz[] = ["sirio", "javier", "aquila", "nestor", "alvaro"];
 /** La voz escogida; si no tiene, una fija según su número (así no cambia de voz de un día para otro). */
 export const vozDe = (a: Pick<Agente, "id" | "voz"> | undefined): NombreDeVoz => (a && esVoz(a.voz) ? a.voz : POR_DEFECTO[(a?.id ?? 0) % POR_DEFECTO.length]);
 
