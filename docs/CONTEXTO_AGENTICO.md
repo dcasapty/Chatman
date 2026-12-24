@@ -566,3 +566,6 @@ trae una mala noticia.
 - **La primera entrada real fue rechazada y la pantalla no decía por qué:** «ese correo no está invitado» sin decir cuál. Hay tres
   causas distintas (otra cuenta de Google, `DUENO_CORREO` mal escrito, u otra persona ya con rol de dueño). Ahora dice con qué
   correo se entró y separa la tercera. **Lección:** un rechazo a quien acaba de identificarse debe decir con qué se identificó.
+- **La causa fue la tercera:** ya había otra persona invitada con rol de dueño, y la regla «solo nace si no hay ningún dueño» dejaba
+  fuera a la persona declarada. Ahora la cuenta declarada nace una sola vez (`ajustes.dueno_declarado` apunta con qué correo),
+  haya o no otros dueños. Cambiar el secreto después sigue sin crear otra, y quitarle el acceso sigue valiendo.

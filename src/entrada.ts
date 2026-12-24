@@ -71,7 +71,7 @@ export async function entrarConGoogle(ruta: string, url: URL, peticion: Request,
   // Se le dice con qué cuenta entró: muchas personas tienen varias y Google no lo deja a la vista. Es su propio correo.
   const conQue = `Entraste a Google como ${identidad.correo}.`;
   // Esto solo lo lee quien demostró tener el correo declarado como dueño.
-  if (!usuario && declarado) return rechazar(`${conQue} Es el correo declarado como dueño, pero ya hay otra persona con ese rol. Entra con la clave (Entrada de emergencia) e invítate en Ajustes.`, 403);
+  if (!usuario && declarado) return rechazar(`${conQue} Es el correo declarado como dueño, pero la cuenta principal ya se creó con otro correo. Entra con la clave (Entrada de emergencia) e invítate en Ajustes.`, 403);
   // El mismo mensaje para «no invitado» y «sin acceso»: no se le cuenta a un extraño quién está en la lista.
   if (!usuario || !usuario.activo) return rechazar(`${conQue} Ese correo no está invitado a este panel. Si tienes otra cuenta de Google, prueba con esa; si no, pídele a la persona dueña que te invite.`, 403);
   await deps.usuarios.marcarIngreso(usuario.id, ahora);

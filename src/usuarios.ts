@@ -213,16 +213,16 @@ export class Usuarios {
   }
 
   /**
-   * La primera persona dueña: si todavía no hay ninguna y quien entra con Google es el correo declarado en el
-   * secreto DUENO_CORREO, se crea sola. Es la única cuenta que nace sin invitación.
+   * La primera persona dueña: quien entra con Google con el correo declarado en el secreto DUENO_CORREO. Es la única
+   * cuenta que nace sin invitación, y nace UNA vez: queda apuntado con qué correo (`dueno_declarado`), así cambiar el
+   * secreto después no crea otra. Que ya haya más personas con rol de dueño no la frena: las pudo invitar ella misma.
    *
    * Es la misma persona que hasta hoy entraba con la clave: se queda con el nombre, la foto y el tema que ya tenía, y la
    * entrada con la clave vuelve a llamarse «Dueño». Si no, tendría dos perfiles y no podría usar su propio nombre.
    */
   async primerDueno(correo: string, nombre: string, ahora: Date): Promise<Usuario | null> {
-    const hay = await this.db.prepare("SELECT COUNT(*) AS n FROM usuarios WHERE rol = 'dueno'").first<{ n: number }>();
     // Dos entradas a la vez: la segunda encuentra la cuenta que creó la primera.
-    if (hay?.n) return this.porCorreo(correo);
+    if (await this.db.prepare("SELECT 1 AS hay FROM ajustes WHERE clave = 'dueno_declarado'").first()) return this.porCorreo(correo);
     const [deClave, tema] = await Promise.all([this.nombreDeClave(), this.temaDeClave()]);
     let firma = deClave;
     if (deClave === NOMBRE_DE_CLAVE) {
@@ -236,7 +236,10 @@ export class Usuarios {
     // Todo o nada. «OR IGNORE»: si dos entradas llegan a la vez, la segunda no revienta ni mueve nada otra vez.
     const suya = "SELECT id FROM usuarios WHERE correo = ? AND nombre = ?";
     await this.db.batch([
-      this.db.prepare("INSERT OR IGNORE INTO usuarios (correo, nombre, rol, tema, creado) VALUES (?, ?, 'dueno', ?, ?)").bind(correo, firma, tema, ahora.toISOString()),
+      this.db.prepare("INSERT OR IGNORE INTO ajustes (clave, valor) VALUES ('dueno_declarado', ?)").bind(correo),
+      this.db
+        .prepare("INSERT OR IGNORE INTO usuarios (correo, nombre, rol, tema, creado) SELECT ?, ?, 'dueno', ?, ? WHERE EXISTS (SELECT 1 FROM ajustes WHERE clave = 'dueno_declarado' AND valor = ?)")
+        .bind(correo, firma, tema, ahora.toISOString(), correo),
       this.db
         .prepare(`INSERT OR IGNORE INTO ajustes (clave, valor) SELECT 'foto_persona_' || u.id, f.valor FROM usuarios u JOIN ajustes f ON f.clave = 'foto_persona_0' WHERE f.valor <> '' AND u.id = (${suya})`)
         .bind(correo, firma),
