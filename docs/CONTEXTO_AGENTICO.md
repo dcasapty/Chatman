@@ -555,3 +555,11 @@ trae una mala noticia.
   `mi_turno` cuántas son, para que note que tiene que reconectar.
 - **Una prueba que no podía fallar:** la primera versión de la prueba de la recarga escribía y miraba desde el mismo proceso, que
   nunca se sirve viejo. Con dos procesos, sí falla al romper el código.
+
+## De la clave a Google sin perder el perfil (2026-12-24)
+
+- **Falla (vista antes de encender Google):** la primera entrada con Google creaba una cuenta nueva con el nombre de Google. La
+  persona dueña quedaba con dos perfiles: sin su foto, y sin poder usar su nombre, porque lo tenía la entrada con la clave.
+- **Arreglo:** `primerDueno` pasa a la cuenta nueva el nombre, la foto y el tema de la clave, en un solo lote; la clave vuelve a
+  firmar «Dueño» y queda de emergencia. Lo escrito no se toca: ya estaba firmado con ese nombre.
+- **De paso:** dos entradas a la vez podían dejar a la segunda en la puerta. Ahora encuentra la cuenta que creó la primera.

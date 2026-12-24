@@ -397,3 +397,53 @@ describe("archivos por el conector", () => {
     expect(await d.media.deHilo(abierto.hilo)).toHaveLength(0);
   });
 });
+
+describe("la persona dueña pasa de la clave a Google", () => {
+  const CORREO = "duena@negocio.example";
+
+  it("sigue siendo la misma: su nombre, su foto, su tema y sus mensajes; la clave vuelve a ser «Dueño»", async () => {
+    const d = depsDePrueba({ google: GOOGLE, duenoCorreo: CORREO });
+    const clave = await conClave(d);
+    await enviar(d, clave, "/ajustes/perfil", { nombre: "Caro Ejemplo", tema: "oscuro" }, [["yo.png", PNG]]);
+    await enviar(d, clave, "/chat/decir", { texto: "Esto lo escribí con la clave.", envio: "a1" });
+    const google = galletaDe(await entrarConGoogle(d, CORREO));
+    const u = (await d.usuarios.porCorreo(CORREO))!;
+    expect(u).toMatchObject({ nombre: "Caro Ejemplo", rol: "dueno", tema: "oscuro" });
+    const chat = await (await ver(d, google, "/chat")).text();
+    expect(chat).toMatch(/class="turno mio"/);
+    expect(chat).toContain(`/personas/foto?id=${u.id}&amp;`);
+    expect((await ver(d, google, `/personas/foto?id=${u.id}`)).headers.get("Content-Type")).toBe("image/png");
+    // Puede volver a guardar su perfil con su propio nombre.
+    expect((await enviar(d, google, "/ajustes/perfil", { nombre: "Caro Ejemplo", tema: "auto", inicio: "/" })).status).toBe(303);
+    // La clave sigue abriendo, como entrada de emergencia, sin el nombre ni la foto de ella.
+    expect(await d.usuarios.nombreDeClave()).toBe("Dueño");
+    expect((await d.usuarios.caras()).map((c) => c.id)).toEqual([u.id]);
+    expect((await ver(d, clave, "/")).status).toBe(200);
+    // Lo que un agente pide con «@Dueño» le llega igual.
+    const { agente } = await d.chat.crearAgente({ nombre: "Ana", sistema: "alfa", oficio: "programa" }, AHORA);
+    await d.chat.abrirHilo({ nombre: agente.nombre, sistema: "alfa", oficio: "programa" }, { tipo: "pregunta", titulo: "Una duda antes de seguir", texto: "@Dueño ¿lo hago?" }, AHORA);
+    expect(await d.chat.menciones.paraPersona(u)).toHaveLength(1);
+  });
+
+  it("dos entradas a la vez crean una sola cuenta y no pierden la foto", async () => {
+    const d = depsDePrueba({ google: GOOGLE, duenoCorreo: CORREO });
+    await enviar(d, await conClave(d), "/ajustes/perfil", { nombre: "Caro Ejemplo", tema: "auto" }, [["yo.png", PNG]]);
+    const dos = await Promise.all([1, 2].map(() => d.usuarios.primerDueno(CORREO, "Otro Nombre", AHORA)));
+    expect(new Set(dos.map((x) => x!.id)).size).toBe(1);
+    expect((await d.usuarios.caras()).map((c) => [c.id, c.nombre])).toEqual([[dos[0]!.id, "Caro Ejemplo"]]);
+  });
+
+  it("si nunca se puso nombre, usa el de Google", async () => {
+    const d = depsDePrueba({ google: GOOGLE, duenoCorreo: CORREO });
+    expect((await d.usuarios.primerDueno(CORREO, "Nombre De Google", AHORA))!.nombre).toBe("Nombre De Google");
+    expect(await d.usuarios.nombreDeClave()).toBe("Dueño");
+  });
+
+  it("otro correo no se lleva el perfil", async () => {
+    const d = depsDePrueba({ google: GOOGLE, duenoCorreo: CORREO });
+    await enviar(d, await conClave(d), "/ajustes/perfil", { nombre: "Caro Ejemplo", tema: "auto" }, [["yo.png", PNG]]);
+    expect((await entrarConGoogle(d, "intruso@otro.example")).status).toBe(403);
+    expect(await d.usuarios.nombreDeClave()).toBe("Caro Ejemplo");
+    expect((await d.usuarios.caras()).map((c) => c.id)).toEqual([0]);
+  });
+});
