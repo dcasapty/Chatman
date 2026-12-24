@@ -325,9 +325,9 @@ export async function verHilo(id: number, deps: Deps, yo: Persona, extra: { erro
 }
 
 export async function verAjustes(deps: Deps, yo: Persona, extra: { error?: string; aviso?: string } = {}): Promise<Response> {
-  const personas = yo.rol === "dueno" ? await deps.usuarios.lista() : [];
+  const [personas, caras] = await Promise.all([yo.rol === "dueno" ? deps.usuarios.lista() : [], deps.usuarios.caras()]);
   return html(
-    paginaAjustes({ yo, personas, conGoogle: deps.google !== undefined, conMedia: deps.media.disponible, hayDuenoDeclarado: Boolean(deps.duenoCorreo), ahora: deps.ahora(), ...extra }),
+    paginaAjustes({ yo, conFoto: caras.some((c) => c.id === yo.id), personas, conGoogle: deps.google !== undefined, conMedia: deps.media.disponible, hayDuenoDeclarado: Boolean(deps.duenoCorreo), ahora: deps.ahora(), ...extra }),
     extra.error ? 400 : 200,
   );
 }
@@ -374,14 +374,24 @@ export async function verEditarAgente(id: number, deps: Deps, yo: Persona, extra
   return html(paginaEditarAgente({ agente, sistemas: deps.registro.todos, conMedia: deps.media.disponible, ...extra }), extra.error ? 400 : 200);
 }
 
-/** La foto de un agente. Mismas reglas que un archivo del chat: su tipo exacto y dentro de una caja cerrada. */
+/** La foto de un agente. */
 export async function verFoto(id: number, deps: Deps): Promise<Response> {
   const agente = await deps.chat.agente(id);
-  const foto = agente?.foto ? await deps.media.leerFoto(agente.foto) : null;
+  return servirFoto(agente && { clave: agente.foto, tipo: agente.foto_tipo }, deps);
+}
+
+/** La foto de una persona (0 = quien entra con la clave). */
+export async function verFotoDePersona(id: number, deps: Deps): Promise<Response> {
+  return servirFoto((await deps.usuarios.caras()).find((c) => c.id === id) ?? null, deps);
+}
+
+/** Mismas reglas que un archivo del chat: su tipo exacto y dentro de una caja cerrada. */
+async function servirFoto(cara: { clave: string; tipo: string } | null, deps: Deps): Promise<Response> {
+  const foto = cara?.clave ? await deps.media.leerFoto(cara.clave) : null;
   if (!foto) return html(paginaNoEncontrada(), 404);
   return new Response(foto, {
     headers: {
-      "Content-Type": agente!.foto_tipo, "Content-Length": String(foto.length), "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer",
+      "Content-Type": cara!.tipo, "Content-Length": String(foto.length), "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer",
       "Content-Security-Policy": "default-src 'none'; sandbox; frame-ancestors 'none'", "Cache-Control": "private, max-age=604800, immutable",
     },
   });
@@ -433,11 +443,12 @@ export async function pantalla(ruta: string, url: URL, deps: Deps, yo: Persona):
   if (ruta === "/chat/hilo") return verHilo(Number(url.searchParams.get("id")), deps, yo, { traer: url.searchParams.get("traer") ?? "" });
   if (ruta === "/agentes") return verAgentes(url, deps, {}, yo);
   if (ruta === "/agentes/editar") return verEditarAgente(Number(url.searchParams.get("id")), deps, yo);
+  if (ruta === "/personas/foto") return verFotoDePersona(Number(url.searchParams.get("id")), deps);
   if (ruta === "/agentes/foto") return verFoto(Number(url.searchParams.get("id")), deps);
   if (ruta === "/sistemas") return verSistemas(url, deps, yo);
   if (ruta === "/memoria") return verMemoria(url, deps);
   if (ruta === "/memoria/leccion") return verLeccion(Number(url.searchParams.get("id")), deps, yo);
-  if (ruta === "/ajustes") return verAjustes(deps, yo);
+  if (ruta === "/ajustes") return verAjustes(deps, yo, url.searchParams.has("guardado") ? { aviso: "Guardado. Así te ven ahora." } : {});
   if (ruta === "/avisos") return verAvisos(deps, yo);
   if (ruta === "/control") return verControl(deps);
   if (ruta === "/incidentes") return verIncidentes(url, deps);

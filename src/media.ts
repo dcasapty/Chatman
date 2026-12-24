@@ -111,9 +111,9 @@ export class Media {
     return { nombre: seguro, tipo, contenido };
   }
 
-  /** Guarda la foto de un agente y devuelve su clave. Solo imágenes, reconocidas por su contenido. */
-  async guardarFoto(agente: number, foto: { tipo: string; contenido: Uint8Array }): Promise<string> {
-    const clave = `agentes/${agente}/${[...crypto.getRandomValues(new Uint8Array(12))].map((x) => x.toString(16).padStart(2, "0")).join("")}`;
+  /** Guarda la foto de un agente o de una persona y devuelve su clave. Solo imágenes, reconocidas por su contenido. */
+  async guardarFoto(de: number, foto: { tipo: string; contenido: Uint8Array }, quien: "agentes" | "personas" = "agentes"): Promise<string> {
+    const clave = `${quien}/${de}/${[...crypto.getRandomValues(new Uint8Array(12))].map((x) => x.toString(16).padStart(2, "0")).join("")}`;
     await this.deposito!.put(clave, foto.contenido, { httpMetadata: { contentType: foto.tipo } });
     return clave;
   }
@@ -131,7 +131,7 @@ export class Media {
 
   /** Borra una foto que ya nadie usa. Si no se puede, queda suelta en el depósito: no estorba a nadie. */
   async borrarFoto(clave: string): Promise<void> {
-    if (clave.startsWith("agentes/")) await this.deposito?.delete(clave).catch(() => undefined);
+    if (/^(agentes|personas)\//.test(clave)) await this.deposito?.delete(clave).catch(() => undefined);
   }
 
   /**

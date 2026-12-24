@@ -159,7 +159,7 @@ function averiguarDondeCorre(ctx: ExecutionContext): void {
   );
 }
 let ultimaGuardada = 0;
-const SIN_MEDIR = /^\/(estilos\.css|icono\.svg|robots\.txt|manifiesto\.webmanifest|__salud)$/;
+const SIN_MEDIR = /^\/(estilos\.css|icono\.svg|icono-512\.png|apple-touch-icon\.png|robots\.txt|manifiesto\.webmanifest|__salud)$/;
 
 function medir(peticion: Request, env: Env, ctx: ExecutionContext, m: Pick<MedidaDeVelocidad, "ms" | "viajes" | "recordadas" | "modo">): void {
   const url = new URL(peticion.url);

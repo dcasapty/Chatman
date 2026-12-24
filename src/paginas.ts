@@ -189,6 +189,7 @@ export function marco(titulo: string, actual: string, contenido: string, conMenu
 <meta name="apple-mobile-web-app-title" content="Chatman">
 <link rel="manifest" href="/manifiesto.webmanifest">
 <link rel="icon" href="/icono.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
 <title>${h(titulo)} · Chatman</title>
 <link rel="stylesheet" href="${RUTA_ESTILOS}">
 </head>
@@ -215,12 +216,11 @@ export function llevandoLoEscrito(pagina: string, formulario: string): string {
 }
 
 /** El icono de la aplicación (para la pestaña y para «Agregar a la pantalla de inicio»). */
-export const ICONO_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="116" fill="#161718"/><path d="M148 150h216a44 44 0 0 1 44 44v108a44 44 0 0 1-44 44H262l-78 62v-62h-36a44 44 0 0 1-44-44V194a44 44 0 0 1 44-44z" fill="#232527"/><circle cx="200" cy="248" r="26" fill="#ff8c42"/><circle cx="312" cy="248" r="26" fill="#5fe0cf"/></svg>`;
 
 export const MANIFIESTO = JSON.stringify({
   name: "Chatman", short_name: "Chatman", lang: "es", start_url: "/", scope: "/", display: "standalone",
   background_color: "#161718", theme_color: "#161718",
-  icons: [{ src: "/icono.svg", sizes: "any", type: "image/svg+xml", purpose: "any" }],
+  icons: [{ src: "/icono-512.png", sizes: "512x512", type: "image/png", purpose: "any" }, { src: "/icono-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" }, { src: "/icono.svg", sizes: "any", type: "image/svg+xml", purpose: "any" }],
 });
 
 function chip(estado: Estado, detalle = ""): string {

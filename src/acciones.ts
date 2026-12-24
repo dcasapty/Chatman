@@ -63,9 +63,23 @@ export async function escribir(ruta: string, url: URL, peticion: Request, deps: 
   let apartado = "";
   try {
     if (ruta === "/ajustes/perfil") {
+      // La foto se revisa antes: si no sirve, no se cambia nada a medias.
+      const foto = archivos[0] ? deps.media.prepararFoto(archivos[0].nombre, archivos[0].contenido) : null;
       if (yo.id) await deps.usuarios.guardarPerfil(yo.id, { nombre: c.nombre ?? "", tema: c.tema ?? "auto", inicio: c.inicio ?? "/" });
-      else await deps.usuarios.guardarTemaDeClave(c.tema ?? "auto");
-      return redirigir("/ajustes");
+      else {
+        if (c.nombre !== undefined) await deps.usuarios.guardarNombreDeClave(c.nombre);
+        await deps.usuarios.guardarTemaDeClave(c.tema ?? "auto");
+      }
+      if (foto || c.quitar_foto === "1") {
+        const clave = foto ? await deps.media.guardarFoto(yo.id, foto, "personas") : "";
+        try {
+          await deps.media.borrarFoto(await deps.usuarios.ponerFoto(yo.id, { clave, tipo: foto?.tipo ?? "" }));
+        } catch (error) {
+          await deps.media.borrarFoto(clave); // no se usó
+          throw error;
+        }
+      }
+      return redirigir("/ajustes?guardado=1");
     }
     if (ruta === "/memoria/retirar") {
       if (yo.rol !== "dueno") throw new Rechazo("Retirar una lección lo hace solo quien tiene rol de dueño.");

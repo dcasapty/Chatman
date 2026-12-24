@@ -1,6 +1,6 @@
 /** Las pantallas del chat y de los agentes. Pensadas primero para el celular: una columna, letra grande, botones cómodos. */
 import { juzgarCommit, marcaDeCommit, type CommitConocido } from "./commits";
-import { avatar } from "./avatar";
+import { avatar, campoDeFoto } from "./avatar";
 import type { FilaDeMencion, MencionPendiente, Traido } from "./menciones";
 import { cuerpo, dudas, estados, selector, tarjetas, teMencionan, type Elegibles } from "./paginas_menciones";
 import { claseDe, tamano, type Adjunto } from "./media";
@@ -327,12 +327,6 @@ export interface DatosDeAgentes {
   conMedia: boolean;
   /** Solo quien tiene rol de dueño edita. */
   edita: boolean;
-}
-
-function campoDeFoto(conMedia: boolean): string {
-  return conMedia
-    ? `<label class="ancho adjuntar">${icono("clip")}<span>Foto o logo (PNG, JPG, WebP o GIF, hasta 5 MB). Se ve en un círculo: mejor cuadrada.</span><input type="file" name="archivos" accept="image/png,image/jpeg,image/webp,image/gif"></label>`
-    : `<p class="tenue ancho">Para subir fotos falta conectar el depósito de archivos.</p>`;
 }
 
 export function paginaEditarAgente(d: { agente: Agente; sistemas: readonly Sistema[]; conMedia: boolean; error?: string; nombre?: string; oficio?: string }): string {

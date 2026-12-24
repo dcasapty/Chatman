@@ -5,7 +5,7 @@ Pedido del dueño (2026-12-24): buscar los peores problemas, ordenarlos y arregl
 **Van 105 comprobados, no 200.** Cada uno se midió o se vio en una captura de las 21 pantallas (celular de 390 y 320 de ancho, tema claro y
 oscuro, con datos inventados). Los que falten los suma quien los encuentre, con su medida o su captura: sin eso no entra.
 
-- **Arreglado:** la tanda 1 completa. **Pendiente:** las tandas 2 a 5. El reparto y las fechas viven en Chatman.
+- **Arreglado:** la tanda 1 completa. **Pendiente:** las tandas 2 a 5, salvo lo marcado «Arreglado». El reparto y las fechas viven en Chatman.
 - **Contraste:** 0 fallas en claro y en oscuro (el medidor se probó con un gris malo a propósito y marcó 60).
 
 ## Las reglas del diseño («hoja lisa»)
@@ -95,9 +95,9 @@ Referencias: listas mejor que tarjetas para recorrer con la vista (Nielsen Norma
 
 ### Inicio y aprobaciones
 
-57. Inicio dice «una tarjeta por negocio» y ya no hay tarjetas.
+57. Inicio dice «una tarjeta por negocio» y ya no hay tarjetas. **Arreglado.**
 58. El título «¿Están todos bien y a la par?» no dice que es Inicio.
-59. Lo técnico (commit, versión, «base al día», «prueba de humo») va antes que cómo está cada negocio.
+59. Lo técnico (commit, versión, «base al día», «prueba de humo») va antes que cómo está cada negocio. **Arreglado.**
 60. Inicio todavía mide 5,4 pantallas.
 61. Las 34 casillas «Igual, Atrasada, Distinta…» piden saber qué significan para servir.
 62. Una propuesta no dice qué riesgo tiene decir que sí.
@@ -112,7 +112,7 @@ Referencias: listas mejor que tarjetas para recorrer con la vista (Nielsen Norma
 
 ### Chat
 
-69. Cada mensaje de un tema repite el título entero, hasta tres renglones.
+69. Cada mensaje de un tema repite el título entero, hasta tres renglones. **Arreglado.**
 70. Es la pantalla más pesada: 1.879 palabras y 115 cajas de una vez.
 71. Es la más lenta en el teléfono del dueño (una sola medida: unas 750 milésimas).
 72. Las menciones dentro del texto miden 21 de alto.

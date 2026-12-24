@@ -281,6 +281,7 @@ progress::-webkit-progress-value{box-shadow:inset 0 2px 2px rgba(255,255,255,.5)
 /* ---- Iconos, persona y botones con forma de enlace ---- */
 .icono{flex:none;width:18px;height:18px}
 .persona{flex:none;display:grid;place-items:center;width:34px;height:34px;margin:0 3px 0 6px;border-radius:50%;background:var(--toque);box-shadow:var(--gota);color:var(--tinta);font-weight:650;font-size:.9rem}
+.persona{position:relative;overflow:hidden}.persona img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .persona:hover{text-decoration:none;color:var(--naranja)}
 :is(a,button).boton{display:flex;align-items:center;justify-content:center;gap:10px;font-weight:600;color:var(--sobre-naranja);background:var(--boton);border-radius:999px;padding:12px 22px;min-height:48px;margin-top:10px;transition:transform .15s,opacity .2s}
 :is(a,button).boton.suave{background:var(--toque);color:var(--tinta)}
@@ -621,6 +622,7 @@ a.fila:hover{text-decoration:none}.fila>summary::-webkit-details-marker{display:
 a.fila::after,.fila>summary::after,.nuevo>summary::after,.mas>summary::after,.leyenda>summary::after{content:"";flex:none;width:7px;height:7px;margin:0 3px 0 0;border:solid var(--apagado);border-width:1.6px 1.6px 0 0;transform:rotate(45deg)}
 .fila>summary::after,.nuevo>summary::after,.mas>summary::after,.leyenda>summary::after{transform:rotate(135deg);margin-top:-4px}
 .fila[open]>summary::after,.nuevo[open]>summary::after,.mas[open]>summary::after,.leyenda[open]>summary::after{transform:rotate(-45deg);margin-top:4px}
+.perfil{display:grid;gap:16px;margin:4px 0 12px}.perfil label.ancho:not(.casilla){display:flex;flex-direction:column;align-items:stretch;gap:6px;font-size:.85rem;color:var(--tenue)}.perfil .adjuntar :is(svg){display:none}.perfil .opciones label{flex:1 1 90px}.perfil .opciones label:first-of-type{flex-basis:100%}.perfil>button{justify-self:start}
 .fila-dentro{padding:0 0 16px}.fila-dentro>:first-child{margin-top:0}.fila-dentro .botones{margin-top:12px}
 .nuevo{padding:0}.nuevo>summary,.mas>summary,.leyenda>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:48px;margin:0;padding:8px 0;list-style:none;color:var(--tinta);font-weight:600}
 .nuevo>summary::-webkit-details-marker,.mas>summary::-webkit-details-marker,.leyenda>summary::-webkit-details-marker{display:none}

@@ -35,7 +35,7 @@ export async function sinSesion(peticion: Request, url: URL, deps: Deps, clave: 
   const conGoogle = deps.google !== undefined;
   if (peticion.method !== "POST") {
     // Una imagen suelta también llega aquí: solo se recuerda una página.
-    const pagina = (peticion.headers.get("Sec-Fetch-Dest") ?? "document") === "document" && !/^\/(media\/|agentes\/foto|salir)/.test(url.pathname);
+    const pagina = (peticion.headers.get("Sec-Fetch-Dest") ?? "document") === "document" && !/^\/(media\/|agentes\/foto|personas\/foto|salir)/.test(url.pathname);
     const a = pagina && url.pathname !== "/" ? rutaPropia(url.pathname + url.search) : null;
     return redirigir("/entrar", a ? volverA(a) : {});
   }

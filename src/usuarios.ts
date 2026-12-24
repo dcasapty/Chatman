@@ -2,7 +2,7 @@
  * Las personas que entran al panel. Entran con su cuenta de Google, y solo si alguien con rol de dueño las invitó
  * antes con ese mismo correo: tener una cuenta de Google no basta.
  */
-import { tituloLlano } from "./chat";
+import { DONDE_FIRMA, tituloLlano } from "./chat";
 import { Rechazo } from "./rechazo";
 import { firmar, iguales } from "./sesion";
 
@@ -27,6 +27,22 @@ export interface Usuario {
 
 /** Quien entra con la clave de emergencia (CLAVE_PANEL): tiene rol de dueño y no es una fila de la tabla. */
 export const NOMBRE_DE_CLAVE = "Dueño";
+/** Para comprobar un nombre: «es el de quien entra con la clave», que no tiene fila en la tabla. */
+const DE_CLAVE = -1;
+
+/** La foto de una persona: dónde está guardada, de qué tipo es y con qué nombre firma. */
+export interface Cara {
+  id: number;
+  nombre: string;
+  clave: string;
+  tipo: string;
+}
+
+/** Lo que una persona firma en el panel: lo mismo que un agente, pero en sus filas, y lo que decidió. */
+const DONDE_FIRMA_UNA_PERSONA: ReadonlyArray<[tabla: string, columna: string, extra: string]> = [
+  ...DONDE_FIRMA.map(([tabla, columna, extra]): [string, string, string] => [tabla, columna, extra.replace("<>", "=")]),
+  ["propuestas", "decidio", ""], ["mejoras", "decidio", ""], ["lecciones", "retirada_por", ""],
+];
 
 function aUsuario(f: Record<string, unknown>): Usuario {
   return {
@@ -69,11 +85,12 @@ export class Usuarios {
   /** Nadie firma igual que otro: ni dos personas, ni una persona y un agente. */
   private async nombreLibre(nombre: string, salvoId = 0): Promise<void> {
     if (tituloLlano(nombre) === tituloLlano(NOMBRE_DE_CLAVE)) throw new Rechazo("Ese nombre está reservado para la entrada de emergencia.");
-    const [persona, agente] = await Promise.all([
+    const [persona, agente, deClave] = await Promise.all([
       this.db.prepare("SELECT 1 AS hay FROM usuarios WHERE lower(nombre) = lower(?) AND id <> ?").bind(nombre, salvoId).first(),
-      this.db.prepare("SELECT 1 AS hay FROM agentes WHERE lower(nombre) = lower(?)").bind(nombre).first(),
+      this.db.prepare("SELECT 1 AS hay FROM agentes WHERE lower(nombre) = lower(?) OR instr(nombres_antes, ?) > 0").bind(nombre, `\n${nombre.toLowerCase()}\n`).first(),
+      salvoId === DE_CLAVE ? null : this.nombreDeClave(),
     ]);
-    if (persona || agente) throw new Rechazo("Ya hay alguien (persona o agente) con ese nombre. Los nombres no se repiten, para saber siempre quién dijo qué.");
+    if (persona || agente || (deClave && tituloLlano(deClave) === tituloLlano(nombre))) throw new Rechazo("Ya hay alguien (persona o agente) con ese nombre. Los nombres no se repiten, para saber siempre quién dijo qué.");
   }
 
   async invitar(datos: { correo: string; nombre: string; rol: string }, ahora: Date): Promise<Usuario> {
@@ -109,8 +126,66 @@ export class Usuarios {
     const nombre = nombreLimpio(datos.nombre);
     if (!(TEMAS as readonly string[]).includes(datos.tema)) throw new Rechazo("El tema es automático, claro u oscuro.");
     if (!(INICIOS as readonly string[]).includes(datos.inicio)) throw new Rechazo("La pantalla de entrada es Inicio o Chat.");
-    await this.nombreLibre(nombre, id);
-    await this.db.prepare("UPDATE usuarios SET nombre = ?, tema = ?, inicio = ? WHERE id = ?").bind(nombre, datos.tema, datos.inicio, id).run();
+    const antes = await this.porId(id);
+    if (!antes) throw new Rechazo("Esa persona no existe.");
+    if (nombre !== antes.nombre) await this.nombreLibre(nombre, id);
+    const [r] = await this.db.batch([
+      this.db.prepare("UPDATE usuarios SET nombre = ?, tema = ?, inicio = ? WHERE id = ? AND nombre = ?").bind(nombre, datos.tema, datos.inicio, id, antes.nombre),
+      ...this.firmarIgualTodo(antes.nombre, nombre, "SELECT 1 FROM usuarios WHERE id = ? AND nombre = ?", [id, nombre]),
+    ]);
+    if (!r.meta.changes) throw new Rechazo("Tu nombre cambió desde otra pantalla mientras lo editabas. Vuelve a abrir Ajustes y revisa.");
+  }
+
+  /** El nombre es la firma: si cambia, cambia en todo lo que esa persona escribió. Si no, sus mensajes parecerían de otra. */
+  private firmarIgualTodo(antes: string, nombre: string, siempreQue: string, datos: readonly unknown[]): D1PreparedStatement[] {
+    if (antes === nombre) return [];
+    return DONDE_FIRMA_UNA_PERSONA.map(([tabla, columna, extra]) =>
+      this.db.prepare(`UPDATE OR REPLACE ${tabla} SET ${columna} = ? WHERE ${columna} = ?${extra} AND EXISTS (${siempreQue})`).bind(nombre, antes, ...datos),
+    );
+  }
+
+  /** Cómo firma quien entra con la clave. Mientras no se ponga un nombre, firma «Dueño». */
+  async nombreDeClave(): Promise<string> {
+    return (await this.db.prepare("SELECT valor FROM ajustes WHERE clave = 'nombre_clave'").first<{ valor: string }>())?.valor || NOMBRE_DE_CLAVE;
+  }
+
+  /** Vacío o «Dueño» = volver a firmar «Dueño». */
+  async guardarNombreDeClave(crudo: string): Promise<void> {
+    const nombre = nombreLimpio(crudo.trim() || NOMBRE_DE_CLAVE);
+    const antes = await this.nombreDeClave();
+    if (nombre === antes) return;
+    if (nombre !== NOMBRE_DE_CLAVE) await this.nombreLibre(nombre, DE_CLAVE);
+    const [r] = await this.db.batch([
+      this.db.prepare("INSERT INTO ajustes (clave, valor) VALUES ('nombre_clave', ?) ON CONFLICT (clave) DO UPDATE SET valor = excluded.valor WHERE valor = ?").bind(nombre, antes),
+      ...this.firmarIgualTodo(antes, nombre, "SELECT 1 FROM ajustes WHERE clave = 'nombre_clave' AND valor = ?", [nombre]),
+    ]);
+    if (!r.meta.changes) throw new Rechazo("Tu nombre cambió desde otra pantalla mientras lo editabas. Vuelve a abrir Ajustes y revisa.");
+  }
+
+  /** Las personas que pusieron su foto. */
+  async caras(): Promise<Cara[]> {
+    const [fotos, personas, deClave] = await Promise.all([
+      this.db.prepare("SELECT clave, valor FROM ajustes WHERE clave >= 'foto_persona_' AND clave < 'foto_persona`' AND valor <> '' LIMIT 200").all<{ clave: string; valor: string }>(),
+      this.db.prepare("SELECT id, nombre FROM usuarios ORDER BY id LIMIT 200").all<{ id: number; nombre: string }>(),
+      this.nombreDeClave(),
+    ]);
+    return fotos.results.flatMap((f) => {
+      const id = Number(f.clave.slice("foto_persona_".length));
+      const nombre = id === 0 ? deClave : personas.results.find((p) => p.id === id)?.nombre;
+      const [tipo, clave] = f.valor.split(" ");
+      return nombre && clave ? [{ id, nombre, clave, tipo }] : [];
+    });
+  }
+
+  /** Pone (o quita, con la clave vacía) la foto de una persona. Devuelve la clave de la anterior, para borrarla del depósito. */
+  async ponerFoto(id: number, foto: { clave: string; tipo: string }): Promise<string> {
+    const donde = `foto_persona_${id}`;
+    const antes = (await this.db.prepare("SELECT valor FROM ajustes WHERE clave = ?").bind(donde).first<{ valor: string }>())?.valor ?? "";
+    const valor = foto.clave ? `${foto.tipo} ${foto.clave}` : "";
+    if (valor === antes) return "";
+    const r = await this.db.prepare("INSERT INTO ajustes (clave, valor) VALUES (?, ?) ON CONFLICT (clave) DO UPDATE SET valor = excluded.valor WHERE valor = ?").bind(donde, valor, antes).run();
+    if (!r.meta.changes) throw new Rechazo("Tu foto cambió desde otra pantalla al mismo tiempo. Vuelve a abrir Ajustes y revisa.");
+    return antes.split(" ")[1] ?? "";
   }
 
   async marcarIngreso(id: number, ahora: Date): Promise<void> {
@@ -126,7 +201,7 @@ export class Usuarios {
     await this.db.prepare("INSERT INTO ajustes (clave, valor) VALUES ('vuelta_clave', '1') ON CONFLICT (clave) DO UPDATE SET valor = CAST(valor AS INTEGER) + 1").run();
   }
 
-  /** El tema de quien entra con la clave de emergencia (no tiene fila propia). */
+  /** El tema de quien entra con la clave (no tiene fila propia). */
   async temaDeClave(): Promise<Tema> {
     const f = await this.db.prepare("SELECT valor FROM ajustes WHERE clave = 'tema_clave'").first<{ valor: string }>();
     return (TEMAS as readonly string[]).includes(f?.valor ?? "") ? (f!.valor as Tema) : "auto";

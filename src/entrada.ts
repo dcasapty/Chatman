@@ -1,6 +1,6 @@
 /** Entrar y salir del panel: la clave de emergencia, Google, la sesión y el freno de intentos. */
 import { type Persona } from "./paginas_ajustes";
-import { EntradaFallida, GALLETA_GOOGLE, GALLETA_GOOGLE_BORRADA, idaAGoogle, NOMBRE_DE_CLAVE, vueltaDeGoogle } from "./usuarios";
+import { EntradaFallida, GALLETA_GOOGLE, GALLETA_GOOGLE_BORRADA, idaAGoogle, vueltaDeGoogle, type Cara } from "./usuarios";
 import { HUECO_DE_AVISOS, HUECO_DE_PERSONA, paginaEntrando, paginaEntrar, paginaNoEncontrada, h, llevandoLoEscrito, sinReflejo } from "./paginas";
 import { crearSesion, GALLETA, galletaDeSesion, iguales, leerGalleta, leerSesion, type Sesion } from "./sesion";
 import { MAX_INTENTOS, VENTANA_INTENTOS_MS, type Deps, html, redirigir, SEGURIDAD } from "./http";
@@ -104,8 +104,8 @@ export async function personaDeSesion(sesion: Sesion | null, deps: Deps): Promis
   // La entrada de emergencia también se puede cerrar: basta subir su vuelta en Ajustes.
   if (sesion.uid === 0) {
     if (!deps.clavePanel) return null;
-    const [vuelta, tema] = await Promise.all([deps.usuarios.vueltaDeClave(), deps.usuarios.temaDeClave()]);
-    return sesion.ver === vuelta ? { id: 0, nombre: NOMBRE_DE_CLAVE, correo: "", rol: "dueno", tema, inicio: "/" } : null;
+    const [vuelta, tema, nombre] = await Promise.all([deps.usuarios.vueltaDeClave(), deps.usuarios.temaDeClave(), deps.usuarios.nombreDeClave()]);
+    return sesion.ver === vuelta ? { id: 0, nombre, correo: "", rol: "dueno", tema, inicio: "/" } : null;
   }
   const u = await deps.usuarios.porId(sesion.uid);
   if (!u || !u.activo || u.sesiones !== sesion.ver) return null;
@@ -118,11 +118,17 @@ export async function esperanPor(yo: Persona, deps: Deps): Promise<number> {
   return propuestas.length + preguntas.length;
 }
 
-/** Pone en la página el tema de la persona, su inicial en el menú y cuántas cosas esperan por ella. */
-export async function vestir(respuesta: Response, yo: Persona, peticion: Request, porTi = 0): Promise<Response> {
+const fotoDe = (c: Cara): string => `<img src="/personas/foto?id=${c.id}&amp;v=${encodeURIComponent(c.clave.slice(-8))}" alt="" loading="lazy">`;
+
+/** Pone en la página el tema de la persona, su cara en el menú, cuántas cosas esperan por ella y las fotos de las personas. */
+export async function vestir(respuesta: Response, yo: Persona, peticion: Request, porTi = 0, caras: readonly Cara[] = []): Promise<Response> {
   if (!(respuesta.headers.get("Content-Type") ?? "").startsWith("text/html")) return respuesta;
-  const inicial = h([...yo.nombre][0]?.toUpperCase() ?? "?");
+  const mia = caras.find((c) => c.id === yo.id);
+  const inicial = h([...yo.nombre][0]?.toUpperCase() ?? "?") + (mia ? fotoDe(mia) : "");
+  const porNombre = new Map(caras.map((c) => [h(c.nombre), c]));
   const texto = (await respuesta.text())
+    // Las caras de las personas salen con sus iniciales (src/avatar.ts); aquí, en un solo sitio, se les pone su foto.
+    .replace(/(<span class="avatar humano[^"]*" title="([^"]*)"[^>]*>[^<]*)(?=<\/span>)/g, (todo, _abre, nombre: string) => (porNombre.has(nombre) ? todo + fotoDe(porNombre.get(nombre)!) : todo))
     // Con función: así un nombre con signos como «$» no se interpreta como una orden de reemplazo.
     .replace('<html lang="es" data-tema="auto">', () => `<html lang="es" data-tema="${h(yo.tema)}">`)
     .replace(HUECO_DE_AVISOS, () => (porTi ? `<b class="por-ti" aria-label="${porTi === 1 ? "1 cosa espera" : `${porTi} cosas esperan`} por ti">${porTi > 9 ? "9+" : porTi}</b>` : ""))

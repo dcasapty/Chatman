@@ -506,3 +506,20 @@ trae una mala noticia.
   ese tema. Volver al chat también se dice («en el chat general»).
 - **Al revisar una captura:** poner títulos largos y mensajes de varios agentes seguidos en el mismo tema; con títulos cortos
   esto no se veía.
+
+## El icono era «una C fea» y no la habíamos dibujado (2026-12-24)
+
+- **Falla:** en el iPhone, Chatman salía con una letra C. Nuestro icono no era ese.
+- **Causa:** solo había un SVG. iOS no lo acepta para la pantalla de inicio; sin `apple-touch-icon` en PNG inventa uno con la
+  primera letra del nombre.
+- **Arreglo:** `src/iconos.ts` sirve `/apple-touch-icon.png` (180) y `/icono-512.png`, sin sesión y cuadrados (el teléfono
+  redondea). Una prueba mira que existan y midan lo que dicen. Quien ya la tenía instalada debe borrarla y agregarla otra vez.
+
+## El perfil de las personas (2026-12-24)
+
+- Quien entra con la clave ya tiene nombre y foto (Ajustes, lo primero). No hizo falta tabla nueva: `nombre_clave` y
+  `foto_persona_<id>` viven en `ajustes`; la foto, en el depósito (`personas/…`).
+- **El nombre es la firma:** al cambiarlo se cambia en todo lo escrito, en el mismo lote. Antes, quien entraba con Google y
+  cambiaba su nombre dejaba sus mensajes viejos con el anterior y el chat los ponía del lado de los demás. «@Dueño» sirve siempre.
+- **Las fotos de personas se ponen en un solo sitio:** `vestir` completa los círculos `avatar humano`. Una pantalla nueva no
+  tiene que hacer nada.

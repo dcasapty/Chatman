@@ -229,6 +229,8 @@ export class Chat {
     const nombre = limpiar(crudo.trim().replace(/\s+/g, " ")).texto;
     if (nombre.length < 2 || nombre.length > 40) throw new Rechazo("El nombre del agente va de 2 a 40 letras.");
     if (tituloLlano(nombre) === tituloLlano(DUENO)) throw new Rechazo("Ese nombre es el tuyo: elige otro para el agente.");
+    const deClave = await this.db.prepare("SELECT valor FROM ajustes WHERE clave = 'nombre_clave'").first<{ valor: string }>();
+    if (deClave && tituloLlano(deClave.valor) === tituloLlano(nombre)) throw new Rechazo("Ese nombre es el tuyo: elige otro para el agente.");
     if ((await this.db.prepare("SELECT 1 AS hay FROM usuarios WHERE lower(nombre) = lower(?) LIMIT 1").bind(nombre).first()) !== null)
       throw new Rechazo("Ya hay una persona con ese nombre: elige otro para el agente.");
     if ((await this.db.prepare("SELECT 1 AS hay FROM agentes WHERE lower(nombre) = lower(?) AND id <> ? LIMIT 1").bind(nombre, propio).first()) !== null)

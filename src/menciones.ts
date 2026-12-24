@@ -183,14 +183,17 @@ export class Menciones {
 
   /** Todos a los que se puede mencionar. */
   async directorio(): Promise<Mencionable[]> {
-    const [agentes, personas] = await Promise.all([
+    const [agentes, personas, deClave] = await Promise.all([
       this.db.prepare("SELECT id, nombre, activo FROM agentes ORDER BY nombre LIMIT 500").all<{ id: number; nombre: string; activo: number }>(),
       this.db.prepare("SELECT id, nombre, activo FROM usuarios ORDER BY nombre LIMIT 200").all<{ id: number; nombre: string; activo: number }>(),
+      this.db.prepare("SELECT valor FROM ajustes WHERE clave = 'nombre_clave'").first<{ valor: string }>(),
     ]);
     const uno = (clase: ClaseDeMencion, quien: string, nombre: string, activo = true): Mencionable => ({ clase, quien, nombre, activo });
     return [
       ...agentes.results.map((a) => uno("agente", String(a.id), a.nombre, a.activo === 1)),
       ...this.sistemas().flatMap((s) => [uno("sistema", s.id, s.nombre), ...(llano(s.nombre) === llano(s.id) ? [] : [uno("sistema", s.id, s.id)])]),
+      // Quien entra con la clave se llama como se puso; «@Dueño» sigue sirviendo siempre.
+      ...(deClave?.valor && deClave.valor !== this.dueno ? [uno("persona", "0", deClave.valor)] : []),
       uno("persona", "0", this.dueno),
       ...personas.results.map((p) => uno("persona", String(p.id), p.nombre, p.activo === 1)),
       uno("todos", "", "todos"),

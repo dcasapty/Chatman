@@ -1,5 +1,6 @@
 /** La pantalla de Ajustes: lo propio de cada persona (nombre, tema, pantalla de entrada) y, para quien es dueño, las personas. */
 import { filaQueSeAbre, h, haceCuanto, marco, menu } from "./paginas";
+import { avatar, campoDeFoto } from "./avatar";
 import type { Rol, Usuario } from "./usuarios";
 
 export const NOMBRE_DE_ROL: Record<Rol, string> = { dueno: "Dueño", supervisor: "Supervisor", lector: "Solo lee" };
@@ -18,6 +19,8 @@ export interface Persona {
 export interface DatosDeAjustes {
   yo: Persona;
   personas: readonly Usuario[];
+  /** Si quien mira ya puso su foto. */
+  conFoto: boolean;
   conGoogle: boolean;
   conMedia: boolean;
   hayDuenoDeclarado: boolean;
@@ -35,16 +38,23 @@ export function paginaAjustes(d: DatosDeAjustes): string {
   const temas = `<fieldset class="ancho opciones"><legend>Tema</legend>${NOMBRE_DE_TEMA.map(
     ([valor, texto]) => `<label><input type="radio" name="tema" value="${valor}"${valor === yo.tema ? " checked" : ""}><span>${texto}</span></label>`,
   ).join("")}</fieldset>`;
-  const perfil = `<section class="tarjeta">
-<h2>Tú</h2>
-<p class="tenue">${yo.id ? `Entraste con Google como <strong>${h(yo.correo)}</strong>.` : "Entraste con la clave de emergencia. Esta entrada no tiene nombre propio: en el chat firma «Dueño»."} Rol: <strong>${NOMBRE_DE_ROL[yo.rol]}</strong>.</p>
-<form method="post" action="/ajustes/perfil">
-${yo.id ? `<label class="ancho">Cómo firmas en el chat <input name="nombre" value="${h(yo.nombre)}" maxlength="40" required></label>` : ""}
+  // Lo primero de Ajustes: tu cara y tu nombre. Se abre al tocarla (y sola, si algo no se pudo guardar).
+  const perfil = filaQueSeAbre({
+    id: "perfil",
+    cara: avatar(yo.nombre, undefined, "humano"),
+    nombre: h(yo.nombre),
+    apoyo: "Tu foto, tu nombre y el tema",
+    abierta: !!d.error,
+    dentro: `<form class="perfil" method="post" action="/ajustes/perfil" enctype="multipart/form-data">
+<label class="ancho">Tu nombre <input name="nombre" value="${h(yo.nombre)}" maxlength="40" required autocomplete="nickname"></label>
+${campoDeFoto(d.conMedia)}
+${d.conFoto ? `<label class="ancho casilla"><input type="checkbox" name="quitar_foto" value="1"> Quitar la foto y volver a las iniciales</label>` : ""}
 ${temas}
 ${yo.id ? `<label class="ancho">Al entrar, abrir <select name="inicio">${opciones([["/", "Inicio (cómo están los sistemas)"], ["/chat", "Chat (lo que hablan los agentes)"]], yo.inicio)}</select></label>` : ""}
 <button>Guardar</button>
 </form>
-</section>`;
+<p class="tenue">Así te ven los agentes en el chat. Si cambias el nombre, cambia también en lo que ya escribiste. ${yo.id ? `Entraste con Google como ${h(yo.correo)}.` : "Entraste con la clave; «@Dueño» sigue llegándote."} Rol: ${NOMBRE_DE_ROL[yo.rol]}.</p>`,
+  });
 
   const mas = `<h2 class="seccion">Tu equipo</h2>
 ${menu([["/agentes", "Agentes", "Quién entra, su llave y cada cuánto viene"], ["/sistemas", "Negocios", "Sumar un cliente o cambiar sus datos"], ["/avisos", "Avisos al teléfono", "Qué te avisa Chatman y a dónde"]])}
@@ -95,8 +105,8 @@ ${d.personas
     `<h1>Ajustes</h1>
 ${d.error ? `<p class="aviso" role="alert">${h(d.error)}</p>` : ""}
 ${d.aviso ? `<p class="aviso bien" role="status">${h(d.aviso)}</p>` : ""}
-${mas}
 ${perfil}
+${mas}
 ${personas}
 ${yo.rol === "dueno" ? estado : ""}
 ${yo.rol === "dueno" ? `<section class="tarjeta"><h2>Entrada de emergencia</h2><p class="tenue">Es la clave que se teclea cuando Google no responde. Si crees que alguien más la usó, cierra aquí todas las sesiones abiertas con ella; después cámbiala en Cloudflare.</p><form method="post" action="/ajustes/persona"><input type="hidden" name="accion" value="cerrar_clave"><input type="hidden" name="id" value="0"><button class="suave">Cerrar las sesiones de la clave</button></form></section>` : ""}

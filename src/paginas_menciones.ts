@@ -104,7 +104,8 @@ export function selector(e: Elegibles, agentes: readonly Agente[], cita?: Traido
   // Primero quien entró hace menos; los sistemas enteros, después.
   const uso = (d: Mencionable): string => (d.clase === "agente" ? (porId.get(d.quien)?.ultimo_uso ?? "") : "");
   gente.sort((a, b) => Number(b.clase === "agente") - Number(a.clase === "agente") || uso(b).localeCompare(uso(a)));
-  const personas = e.directorio.filter((d) => d.clase === "persona" && d.activo);
+  // Quien entra con la clave está dos veces en la lista (con su nombre y como «Dueño»): se enseña con su nombre.
+  const personas = e.directorio.filter((d, i, lista) => d.clase === "persona" && d.activo && lista.findIndex((o) => o.clase === d.clase && o.quien === d.quien) === i);
   const ficha = (d: Mencionable): string =>
     `<label class="ficha-chica"><input type="checkbox" name="mencion" value="${h(`${d.clase}:${d.quien}`)}">${avatar(d.nombre, d.clase === "agente" ? porId.get(d.quien) : undefined, d.clase === "persona" ? "humano" : "")}<span>${h(d.clase === "todos" ? "Todos" : d.clase === "sistema" ? `Todo ${d.nombre}` : d.nombre)}</span></label>`;
   const { capturas, temas } = e.recientes;

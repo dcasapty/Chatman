@@ -1,6 +1,6 @@
 /** La cara de quien habla: su foto o, si no tiene, sus iniciales. Las iniciales van siempre debajo por si la foto falta. */
 import type { Agente } from "./chat";
-import { h } from "./paginas";
+import { h, icono } from "./paginas";
 
 const DE_RELLENO = new Set(["de", "del", "la", "el", "los", "las", "y"]);
 
@@ -19,4 +19,11 @@ export function rutaDeFoto(a: Pick<Agente, "id" | "foto">): string {
 /** `agente` puede faltar: una persona, o alguien que ya no está en la lista. */
 export function avatar(nombre: string, agente: Pick<Agente, "id" | "foto"> | undefined, clase = ""): string {
   return `<span class="avatar ${clase}" title="${h(nombre)}" aria-hidden="true">${h(iniciales(nombre))}${agente?.foto ? `<img src="${rutaDeFoto(agente)}" alt="" loading="lazy">` : ""}</span>`;
+}
+
+/** La casilla para subir una foto: la misma para un agente y para una persona. */
+export function campoDeFoto(conMedia: boolean): string {
+  return conMedia
+    ? `<label class="ancho adjuntar">${icono("clip")}<span>Foto o logo (PNG, JPG, WebP o GIF, hasta 5 MB). Se ve en un círculo: mejor cuadrada.</span><input type="file" name="archivos" accept="image/png,image/jpeg,image/webp,image/gif"></label>`
+    : `<p class="tenue ancho">Para subir fotos falta conectar el depósito de archivos.</p>`;
 }
