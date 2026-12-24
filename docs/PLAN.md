@@ -660,3 +660,6 @@ Tanda 2 de la revisión de interfaz (Inicio y aprobaciones): hecha el 2026-12-24
 
 Pedido por el equipo y hecho el 2026-12-24: subir capturas con un enlace de un solo uso, que la entrada de un agente no recargue
 pantallas, los límites de las lecciones bien dichos y el aviso de lista vieja de herramientas.
+
+Entrar con Google: encendido en vivo el 2026-12-24 (77a2214). La clave queda como entrada de emergencia. Falta: que la persona dueña confirme
+su primera entrada e invite a los demás desde Ajustes.
