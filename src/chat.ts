@@ -133,6 +133,16 @@ export function esDeEquipo(h: Pick<Hilo, "para" | "autor_sistema">): boolean {
 }
 const SQL_DE_EQUIPO = "(para <> 'todos' AND (autor_sistema = para OR autor_sistema = ''))";
 
+/** A dónde va la respuesta a un mensaje. `suelto`: es del chat de la sala, no de un tema. */
+export interface Destino {
+  hilo: number;
+  titulo: string;
+  /** «todos» o el equipo de un sistema. */
+  sala: string;
+  suelto: boolean;
+  cerrado: boolean;
+}
+
 /** Un mensaje dentro del chat continuo: trae de qué tema es. */
 export interface MensajeEnChat extends Mensaje {
   titulo: string;
@@ -512,6 +522,21 @@ export class Chat {
   }
 
   /**
+   * Dónde cae la respuesta a un mensaje: en su tema, o en el chat de su sala si no tenía tema o ya se cerró. Es la misma
+   * cuenta para `decir` y para la caja de escribir: lo que se anuncia es lo que pasa.
+   */
+  async destinoDe(mensaje: number): Promise<Destino | null> {
+    const h = await this.db
+      .prepare(
+        `SELECT h.id, h.titulo, h.estado, h.para, h.autor_sistema, EXISTS (SELECT 1 FROM charlas c WHERE c.hilo = h.id) AS suelto
+         FROM mensajes m JOIN hilos h ON h.id = m.hilo WHERE m.id = ? AND m.clase = 'mensaje'`,
+      )
+      .bind(mensaje)
+      .first<Pick<Hilo, "id" | "titulo" | "estado" | "para" | "autor_sistema"> & { suelto: number }>();
+    return h && { hilo: h.id, titulo: h.titulo, sala: this.salaDe(h), suelto: h.suelto === 1, cerrado: h.estado === "comprobado" || h.estado === "descartado" };
+  }
+
+  /**
    * Decir algo en el chat de una sala, sin abrir un tema. Si contesta a un mensaje, va al tema de ese mensaje (y lo
    * cita); si ese tema ya se cerró, va al chat de su sala, que es donde se sigue hablando.
    */
@@ -522,11 +547,11 @@ export class Chat {
     let texto = typeof d.texto === "string" ? d.texto.trim() : "";
     const extra = { commit: d.commit, commitSistema: d.commitSistema, conAdjuntos: d.conAdjuntos };
     if (d.respondeA !== undefined) {
-      const citado = await this.db.prepare("SELECT h.* FROM mensajes m JOIN hilos h ON h.id = m.hilo WHERE m.id = ? AND m.clase = 'mensaje'").bind(d.respondeA).first<Hilo>();
+      const citado = await this.destinoDe(d.respondeA);
       if (!citado) throw new Rechazo(`No existe el mensaje #${d.respondeA}. Mira los números en leer_conversacion.`);
       if (!new RegExp(`#mensaje ?${d.respondeA}(?!\\d)`, "i").test(texto)) texto = texto ? `${texto}\n#mensaje${d.respondeA}` : texto;
-      if (citado.estado !== "comprobado" && citado.estado !== "descartado") return { hilo: citado.id, ...(await this.responder(quien, citado.id, texto, ahora, extra)) };
-      sala = this.salaDe(citado);
+      if (!citado.cerrado) return { hilo: citado.hilo, ...(await this.responder(quien, citado.hilo, texto, ahora, extra)) };
+      sala = citado.sala;
     }
     const vivo = await this.db.prepare("SELECT h.id FROM charlas c JOIN hilos h ON h.id = c.hilo WHERE c.sala = ? AND h.estado IN ('abierto', 'tomado', 'resuelto')").bind(sala).first<{ id: number }>();
     if (vivo) return { hilo: vivo.id, ...(await this.responder(quien, vivo.id, texto, ahora, extra)) };

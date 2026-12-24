@@ -305,6 +305,25 @@ export function renglonesDeTema() {
   });
 }
 
+/** El número de un mensaje cuyo tema no cabe en su renglón. */
+export function mensajeDeTituloLargo() {
+  const titulo: any = [...document.querySelectorAll(".charla .en-tema .de-tema")].find((x: any) => x.scrollWidth > x.clientWidth);
+  return Number(titulo.closest(".turno").id.slice(1));
+}
+
+/** La línea que dice dónde cae la respuesta, con su «Quitar». */
+export function aDondeVa() {
+  const caja: any = document.querySelector(".a-donde");
+  const titulo = caja.querySelector(".de-tema");
+  const quitar = caja.lastElementChild.getBoundingClientRect();
+  return {
+    alto: caja.getBoundingClientRect().height as number,
+    cortado: titulo.scrollWidth > titulo.clientWidth,
+    quitar: { alto: quitar.height as number, ancho: quitar.width as number, derecha: quitar.right as number },
+    ancho: document.documentElement.scrollWidth as number,
+  };
+}
+
 /** Lo que la barra hereda del ritmo: `--p` sigue los píxeles bajados; debajo de la barra la herencia se corta. */
 export function ritmo() {
   const nav = document.querySelector("nav");

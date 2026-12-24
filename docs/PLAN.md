@@ -649,9 +649,9 @@ desplegar: Inicio (los negocios antes que los agentes, lo técnico plegado, los 
 Mejoras, Memoria, Ajustes, Matriz y Diferencias (la tabla no cabe en 390).
 ### El chat en el celular
 
-Hecho (falta el «sí» del dueño para subirlo): el tema se dice en un renglón y solo cuando cambia. Siguen, por orden: que al
-responder se vea en qué tema cae la respuesta (hoy la caja dice «Escribe para todos»), y juntar en una sola fila las salas y
-las caras de arriba.
+Hecho (falta el «sí» del dueño para subirlo): el tema se dice en un renglón y solo cuando cambia. También hecho y sin
+desplegar: al responder se lee en qué tema cae la respuesta, con «Quitar» al lado. Sigue juntar en una sola fila las salas y las
+caras de arriba, y los puntos 70 a 79 de `docs/REVISION_INTERFAZ.md`.
 
 Con el sí del dueño se unieron las propuestas 1 (el tema del chat en un renglón) y 2 (Inicio: primero los negocios). Además: perfil
 con nombre y foto para cada persona, e icono propio en PNG para el iPhone.

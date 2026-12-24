@@ -3,7 +3,7 @@
  * Sin JavaScript: la ventana abre en lo último porque se desplaza «al revés» (column-reverse) con un solo hijo.
  */
 import { avatar } from "./avatar";
-import { COMIENZO_DE_CIERRE, diaDePanama, esDeEquipo, HORAS_DE_PANAMA, SOLO_ADJUNTO, type Agente, type MensajeEnChat } from "./chat";
+import { COMIENZO_DE_CIERRE, diaDePanama, esDeEquipo, HORAS_DE_PANAMA, SOLO_ADJUNTO, type Agente, type Destino, type MensajeEnChat } from "./chat";
 import type { Adjunto } from "./media";
 import type { FilaDeMencion, MencionPendiente, Traido } from "./menciones";
 import { h, icono, llevandoLoEscrito, marco } from "./paginas";
@@ -29,6 +29,8 @@ export interface DatosDeConversacion extends Elegibles {
   /** Quiénes ya dejaron hoy su cierre del día. */
   cierres: readonly string[];
   cita?: Traido;
+  /** Dónde cae la respuesta a lo citado. */
+  destino: Destino | null;
   borrador: string;
   /** Lo escrito viene de antes: se avisa que sigue sin enviar. */
   sinEnviar: boolean;
@@ -134,6 +136,11 @@ ${mio && m.id === ultimoMio ? estados(suyas) + dudas(m.texto, d.directorio) : ""
       return `<a href="${puesto ? direccion(d.sala) : direccion(d.sala, { de: a.nombre })}"${puesto ? ' aria-current="true"' : ""} title="${h(a.nombre)}${cerro ? ": ya cerró su día" : ""}">${avatar(a.nombre, a, estaCerca(a, d.ahora) ? "cerca" : "")}<span>${cerro ? '<b class="visto">✓</b> ' : ""}${h(a.nombre)}</span></a>`;
     })
     .join("");
+  // Se dice a dónde va lo que se escribe: la respuesta cae en el tema del mensaje, no en la sala que se está mirando.
+  const enTema = d.destino && !d.destino.suelto && !d.destino.cerrado ? d.destino : null;
+  const enChat = d.destino && d.destino.sala !== "todos" ? `en el chat del equipo de ${nombreDeSistema(d, d.destino.sala)}` : "en el chat general";
+  const vaPara = !d.cita ? "" : enTema ? `<span>Respondes en</span><a class="de-tema" href="/chat/hilo?id=${enTema.hilo}#m${d.cita.id}">${h(enTema.titulo)}</a>` : `<span>Respondes ${h(enChat)}${d.destino?.cerrado && !d.destino.suelto ? ": ese tema ya se cerró" : ""}</span>`;
+  const queEscribe = !d.cita ? `Escribe para ${lugar}` : enTema ? `Escribe tu respuesta en el tema ${enTema.titulo}` : `Escribe tu respuesta ${enChat}`;
   // Lo que se está contestando no se pierde al actualizar ni al mirar más atrás.
   const conCita: Record<string, string> = d.cita ? { traer: `mensaje:${d.cita.id}` } : {};
   const pagina = marco(
@@ -154,10 +161,10 @@ ${
     ? `<form class="escribir" id="escribir" method="post" action="/chat/decir" enctype="multipart/form-data" novalidate>
 <input type="hidden" name="sala" value="${h(d.sala)}"><input type="hidden" name="envio" value="${h(d.envio)}"><input type="hidden" name="traia" value="${d.sinEnviar ? 1 : ""}">
 ${d.error ? `<p class="aviso" role="alert">${h(d.error)}</p>` : ""}
-${d.cita ? `<input type="hidden" name="responde" value="${d.cita.id}"><div class="citando"><p class="tenue">Respondes a: <a href="${direccion(d.sala)}">quitar</a></p>${tarjetas(`#mensaje${d.cita.id}`, d.traidos)}</div>` : ""}
+${d.cita ? `<input type="hidden" name="responde" value="${d.cita.id}"><div class="citando"><div class="a-donde"><p class="en-tema">${vaPara}</p><a href="${direccion(d.sala)}#escribir" aria-label="Quitar la respuesta y escribir para ${h(lugar)}">Quitar</a></div>${tarjetas(`#mensaje${d.cita.id}`, d.traidos)}</div>` : ""}
 ${d.sinEnviar ? `<p class="sin-enviar" role="status">Sin enviar${d.cita ? "" : `: va para ${h(lugar)}`}.${d.faltanArchivos ? " Los archivos hay que volver a elegirlos." : ""}</p>` : ""}
 <p class="lleva-archivos">${icono("clip")} Van archivos con este mensaje. Toca + para verlos.</p>
-<div class="linea-de-escribir"><input type="checkbox" id="mas" class="oculto" aria-label="Mencionar, traer o adjuntar"><label for="mas" class="mas-cosas" title="Mencionar, traer o adjuntar" aria-hidden="true">+</label><textarea name="texto" rows="1" maxlength="4000" aria-label="Escribe para ${h(lugar)}" placeholder="Escribe para ${h(lugar)}…">${h(d.borrador)}</textarea><button aria-label="Enviar">${icono("enviar")}</button></div>
+<div class="linea-de-escribir"><input type="checkbox" id="mas" class="oculto" aria-label="Mencionar, traer o adjuntar"><label for="mas" class="mas-cosas" title="Mencionar, traer o adjuntar" aria-hidden="true">+</label><textarea name="texto" rows="1" maxlength="4000" aria-label="${h(queEscribe)}" placeholder="${d.cita ? "Escribe tu respuesta" : h(queEscribe)}…">${h(d.borrador)}</textarea><button aria-label="Enviar">${icono("enviar")}</button></div>
 <div class="extras-dentro">${selector(d, d.agentes)}${campoDeArchivos(d.conMedia, true)}</div>
 </form>`
     : `<p class="tenue">Tu acceso es de lectura: puedes leer todo, pero no escribir.</p>`

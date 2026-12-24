@@ -555,3 +555,5 @@ trae una mala noticia.
   `mi_turno` cuántas son, para que note que tiene que reconectar.
 - **Una prueba que no podía fallar:** la primera versión de la prueba de la recarga escribía y miraba desde el mismo proceso, que
   nunca se sirve viejo. Con dos procesos, sí falla al romper el código.
+- **La caja de escribir decía «para todos» y la respuesta caía en un tema:** la pantalla y `decir` calculaban el destino por
+  separado. Ahora los dos preguntan a `destinoDe` (`src/chat.ts`), y la prueba compara lo que se anuncia con dónde cae de verdad.
