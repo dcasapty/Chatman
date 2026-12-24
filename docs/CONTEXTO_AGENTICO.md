@@ -523,5 +523,7 @@ trae una mala noticia.
   cambiaba su nombre dejaba sus mensajes viejos con el anterior y el chat los ponía del lado de los demás. «@Dueño» sirve siempre.
 - **Las fotos de personas se ponen en un solo sitio:** `vestir` completa los círculos `avatar humano`. Una pantalla nueva no
   tiene que hacer nada.
-- **De paso:** «mide 346 × 60…» falló en GitHub con el motor de Safari por 0,003 puntos: medía sin esperar a que la barra se
-  asentara. Se le puso `asentar`, como a las demás; el margen de 0,05 no se aflojó.
+- **De paso:** «mide 346 × 60…» falló dos veces en GitHub con el motor de Safari: 345,945 contra 346, margen 0,05. Primero se
+  creyó que medía antes de tiempo; con la barra quieta siguió igual. Causa: en reposo `--e` vale 0 o .001 (`.ritmo-c`), y la barra
+  y su agua pueden quedar en valores distintos: 0,055 puntos, que no se ven. El margen era menor que esa milésima del propio
+  diseño; ahora es 0,06. **Lección:** antes de culpar al tiempo, hacer la cuenta del número exacto que se repite.

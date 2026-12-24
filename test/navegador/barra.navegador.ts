@@ -131,7 +131,7 @@ describe.each(CAMINOS)("la barra del celular (camino de %s)", (camino) => {
     const pagina = await abrir({ camino });
     for (const ruta of TODAS) {
       await ir(pagina, ruta);
-      // Se mide quieta: en una máquina lenta se la pillaba en el último instante (345,945 contra 345,998, margen 0,05).
+      // Se mide quieta, no a medio asentarse.
       await pagina.evaluate(asentar);
       const m = await pagina.evaluate(medir);
       const donde = `${ruta} [${camino}]`;
@@ -146,7 +146,9 @@ describe.each(CAMINOS)("la barra del celular (camino de %s)", (camino) => {
       expect([...new Set(m.nombresDeTransicion)].sort(), `${donde}: nombres de transición repetidos`).toEqual([...m.nombresDeTransicion].sort());
       if (camino === "iphone" && !CON_CHARLA.includes(ruta)) {
         // El agua es una capa aparte con la copia de la página: mismo sitio y mismo tamaño que la barra.
-        cajaCerca(m.agua, m.barra!, `el agua en ${donde}`, 0.05);
+        // Margen: en reposo `--e` vale 0 o .001 (src/estilos.ts, .ritmo-c), y la barra y el agua no siempre caen en el mismo.
+        // Son 346 × .16 × .001 = 0,055 puntos, que nadie ve; con 0,05 la prueba dependía de la suerte.
+        cajaCerca(m.agua, m.barra!, `el agua en ${donde}`, 0.06);
         expect(m.fondoDeLaBarra, `${donde}: con la copia, la barra no desenfoca el fondo`).toBe("none");
       } else if (camino === "iphone") {
         expect(m.hayCopia, `${donde}: el chat no lleva copia`).toBe(false);
