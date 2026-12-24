@@ -466,3 +466,12 @@ Con `medidas_de_velocidad` ya en vivo se leyó el uso real del dueño (entra por
 - **Trampa evitada:** `input,textarea,select` se quedan en 16 px. Con menos, iOS acerca la pantalla al tocar la caja.
 - **Sigue pendiente (es arquitectura, no escala):** Inicio sigue largo porque muestra todo de cada negocio; hay dos pull
   requests del equipo sobre eso (Inicio con lo técnico plegado; el tema del chat en un renglón) esperando revisión.
+
+## Dónde corre el programa para el dueño (medido el 2026-12-24)
+
+Las medidas con el lugar nuevo dicen «PTY>DFW» en sus visitas: entra por Panamá y el programa corre en Dallas (desde EE. UU.
+`cf-placement` dice «local»). La base sigue en el oeste. Cada visita suya hace Panamá → Dallas → oeste y vuelve. Con un solo
+viaje por pantalla da casi igual que correr en Panamá; lo que acorta de verdad es mudar la base (pide el «sí» del dueño).
+Las filas con solo «PTY» son la primera visita de cada proceso (aún no sabía dónde corría): 30 de 70, o sea que casi la
+mitad de sus visitas despertaban un proceso. Para eso está la instantánea, desplegada ese mismo día (versión `6d7cf9f19155`).
+Falta leer las medidas «VISTO» (el faro) cuando el dueño vuelva a usar la app.
