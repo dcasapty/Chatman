@@ -25,7 +25,7 @@ import { diasDelTablero } from "./tablero";
 import { armarMatriz, compararArchivos, ESTADOS, resumir, sugerirAlias, type Estado, type Fila, type Resumen } from "./comparar";
 import { paginaDiferencias, paginaFaltanFichas, paginaHerramienta, paginaInicio, paginaMatriz, paginaNoEncontrada, paginaPieza, seccionDecidir, TIPOS, type Tipo } from "./paginas";
 import { type Sistema } from "./tipos";
-import { type Deps, html, esTipo, redirigir } from "./http";
+import { CON_GUION, type Deps, html, esTipo, redirigir } from "./http";
 
 export async function matrizDe(tipo: Tipo, deps: Deps, sistemas: readonly string[]): Promise<Fila[]> {
   const [elementos, alias, noAplica] = await Promise.all([
@@ -86,8 +86,9 @@ export async function verIncidentes(url: URL, deps: Deps): Promise<Response> {
 }
 
 export async function verAvisos(deps: Deps, yo: Persona, extra: { aviso?: string; error?: string } = {}): Promise<Response> {
-  const [apagadas, ultimos] = await Promise.all([deps.avisos.apagadas(), deps.avisos.ultimos()]);
-  return html(paginaAvisos({ configurado: !!deps.avisador, apagadas, ultimos, esDueno: yo.rol === "dueno", ahora: deps.ahora(), ...extra }), extra.error ? 400 : 200);
+  const esDueno = yo.rol === "dueno";
+  const [apagadas, ultimos, aparatos, llave] = await Promise.all([deps.avisos.apagadas(), deps.avisos.ultimos(), deps.push.aparatos(), esDueno ? deps.push.llavePublica() : Promise.resolve("")]);
+  return html(paginaAvisos({ telegram: !!deps.avisador, aparatos, llave, apagadas, ultimos, esDueno: yo.rol === "dueno", ahora: deps.ahora(), ...extra }), extra.error ? 400 : 200, CON_GUION);
 }
 
 const DIAS_DE_CONTROL = 30;
@@ -458,7 +459,7 @@ export async function pantalla(ruta: string, url: URL, deps: Deps, yo: Persona):
   if (ruta === "/memoria") return verMemoria(url, deps);
   if (ruta === "/memoria/leccion") return verLeccion(Number(url.searchParams.get("id")), deps, yo);
   if (ruta === "/ajustes") return verAjustes(deps, yo, url.searchParams.has("guardado") ? { aviso: "Guardado. Así te ven ahora." } : {});
-  if (ruta === "/avisos") return verAvisos(deps, yo);
+  if (ruta === "/avisos") return verAvisos(deps, yo, url.searchParams.has("encendido") ? { aviso: "Listo: este aparato ya recibe los avisos. Manda uno de prueba para oírlo." } : {});
   if (ruta === "/control") return verControl(deps);
   if (ruta === "/incidentes") return verIncidentes(url, deps);
   if (ruta === "/incidentes/ver") {

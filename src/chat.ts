@@ -426,6 +426,15 @@ export class Chat {
 
   // ---------------------------------------------------------------- Leer
 
+  /** Lo último que escribieron los agentes después de un mensaje dado. Lo de la persona dueña no cuenta: es a quien se le avisa. */
+  async recientes(despuesDe: number, limite = 40): Promise<Array<{ id: number; hilo: number; titulo: string; autor: string; cuando: string }>> {
+    const { results } = await this.db
+      .prepare("SELECT m.id, m.hilo, h.titulo, m.autor, m.cuando FROM mensajes m JOIN hilos h ON h.id = m.hilo WHERE m.id > ? AND m.clase = 'mensaje' AND m.autor_oficio <> 'dueno' ORDER BY m.id DESC LIMIT ?")
+      .bind(despuesDe, limite)
+      .all<{ id: number; hilo: number; titulo: string; autor: string; cuando: string }>();
+    return results;
+  }
+
   async hilos(f: FiltrosDeHilos = {}): Promise<Hilo[]> {
     const donde: string[] = [];
     const valores: Array<string | number> = [];

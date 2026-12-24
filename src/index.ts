@@ -11,6 +11,7 @@ import { atender, tareasDeCadaHora, type Deps } from "./handler";
 import { Puerta } from "./oauth";
 import { Incidentes } from "./incidentes";
 import { Avisos, type Avisador } from "./avisos";
+import { Push } from "./push";
 import { Sistemas } from "./sistemas";
 import { Decisiones } from "./decisiones";
 import { Uso } from "./uso";
@@ -97,6 +98,7 @@ function deps(env: Env): Deps {
     version: env.APP_VERSION || "sin-version",
     traer: (entrada, opciones) => fetch(entrada, opciones),
     avisos: new Avisos(env.DB),
+    push: new Push(env.DB),
     incidentes: new Incidentes(env.DB, () => registro.ids()),
     uso: new Uso(env.DB),
     repos: new Repos(env.DB),

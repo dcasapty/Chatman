@@ -38,6 +38,8 @@ const OTRAS = ["/agentes", "/matriz", "/versiones", "/sistemas", "/historial", "
 const TODAS = [...PESTANAS.map(([ruta]) => ruta), ...OTRAS];
 /** En el chat nada pasa por debajo de la barra: no lleva copia, no baja la hoja y la barra no se achica. */
 const CON_CHARLA = ["/chat"];
+/** Sin la copia detrás de la barra: el chat, y Avisos porque lleva un guion (correría dos veces). Ahí queda el vidrio. */
+const SIN_COPIA = [...CON_CHARLA, "/avisos"];
 /** Pantallas largas con los datos sembrados: aquí sí hay qué bajar. */
 const LARGAS = ["/", "/memoria", "/mejoras", "/ajustes", "/agentes", "/matriz", "/versiones", "/temas", "/chat/hilo?id=1"];
 // Las que caben enteras: no hay nada que bajar, y la copia es más baja que la pantalla.
@@ -146,14 +148,14 @@ describe.each(CAMINOS)("la barra del celular (camino de %s)", (camino) => {
       expect(m.marcaALaVista, `${donde}: en el celular no va el nombre arriba`).toBe(false);
       expect(m.animacionesSinFin, `${donde}: hay una animación sin fin`).toBe(0);
       expect([...new Set(m.nombresDeTransicion)].sort(), `${donde}: nombres de transición repetidos`).toEqual([...m.nombresDeTransicion].sort());
-      if (camino === "iphone" && !CON_CHARLA.includes(ruta)) {
+      if (camino === "iphone" && !SIN_COPIA.includes(ruta)) {
         // El agua es una capa aparte con la copia de la página: mismo sitio y mismo tamaño que la barra.
         // Margen: en reposo `--e` vale 0 o .001 (src/estilos.ts, .ritmo-c), y la barra y el agua no siempre caen en el mismo.
         // Son 346 × .16 × .001 = 0,055 puntos, que nadie ve; con 0,05 la prueba dependía de la suerte.
         cajaCerca(m.agua, m.barra!, `el agua en ${donde}`, 0.06);
         expect(m.fondoDeLaBarra, `${donde}: con la copia, la barra no desenfoca el fondo`).toBe("none");
       } else if (camino === "iphone") {
-        expect(m.hayCopia, `${donde}: el chat no lleva copia`).toBe(false);
+        expect(m.hayCopia, `${donde}: aquí no va la copia`).toBe(false);
         expect(m.fondoDeLaBarra, donde).toContain("blur(");
       } else {
         // A quien no es un iPhone no se le manda la copia (sexta vuelta), y Chromium dobla el fondo con el lente.
@@ -360,6 +362,11 @@ describe.each(CAMINOS)("la barra del celular (camino de %s)", (camino) => {
     expect(durante.lista.map((x) => [fina(x.caja), fina(x.icono), x.marcada, x.color])).toEqual(antes.lista.map((x) => [fina(x.caja), fina(x.icono), x.marcada, x.color]));
     expect(durante.capsulas.map(fina)).toEqual(antes.capsulas.map(fina));
     expect(durante.lista.filter((x) => x.toque !== "rgba(0, 0, 0, 0)").map((x) => x.nombre)).toEqual(["Memoria"]);
+    // La sombra del toque nunca se monta sobre la cápsula de la marcada, ni siquiera en la pestaña de al lado.
+    const [capsula] = antes.capsulas;
+    const alLado = antes.lista[1].cajaDelToque;
+    expect(alLado.ancho).toBeGreaterThanOrEqual(44);
+    expect(alLado.x, "la sombra del toque se monta sobre la cápsula de al lado").toBeGreaterThan(capsula.x + capsula.ancho);
     // La pestaña marcada ya tiene su cápsula: no se enciende otra encima.
     await barra.getByRole("link", { name: pestana("Inicio") }).hover();
     await expect.poll(async () => (await pagina.evaluate(pestanas)).lista[2].toque, { timeout: 5000 }).toBe("rgba(0, 0, 0, 0)");
@@ -446,7 +453,7 @@ describe.each(CAMINOS)("la barra del celular (camino de %s)", (camino) => {
 describe.runIf(CAMINOS.includes("iphone"))("el agua del iPhone: la copia de la página dentro de la píldora", () => {
   it("calza con la página en todas las pantallas, a varias alturas, con la barra entera y achicada", async () => {
     const pagina = await abrir({ camino: "iphone" });
-    for (const ruta of [...LARGAS, "/historial", "/diferencias", "/control", "/avisos", ...CORTAS]) {
+    for (const ruta of [...LARGAS, "/historial", "/diferencias", "/control", ...CORTAS]) {
       await ir(pagina, ruta);
       let comparadas = 0;
       // Arriba, a media página (la barra se va achicando), al final, y de vuelta hacia arriba (la barra va creciendo).
@@ -554,7 +561,7 @@ describe("en pantalla ancha", () => {
         expect(await pagina.evaluate(acabado), `${donde}: el acabado no es el del celular`).toEqual(elCelular);
         expect(m.barra!.y, donde).toBeLessThan(40);
         cerca(m.barra!.alto, BARRA.alto, 0.05, `${donde}: el alto`);
-        if (ancho > 1100) expect(m.barra!.ancho, `${donde}: va de lado a lado`).toBeGreaterThan(ancho * 0.94);
+        if (ancho > 1100) expect(m.barra!.ancho, `${donde}: mide lo que piden sus pestañas, no toda la pantalla`).toBeLessThan(ancho * 0.88);
         cerca(m.barra!.x + m.barra!.ancho / 2, ancho / 2, 8, `${donde}: centrada`);
         expect(m.barra!.x, donde).toBeGreaterThanOrEqual(10);
         expect(m.sobraDeAncho, donde).toBeLessThanOrEqual(0);

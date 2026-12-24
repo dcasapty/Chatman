@@ -11,6 +11,7 @@ import { Usuarios } from "../src/usuarios";
 import { Puerta } from "../src/oauth";
 import { Incidentes } from "../src/incidentes";
 import { Avisos } from "../src/avisos";
+import { Push } from "../src/push";
 import { Sistemas } from "../src/sistemas";
 import { Decisiones } from "../src/decisiones";
 import { Uso } from "../src/uso";
@@ -108,6 +109,7 @@ export function depsDePrueba(cambios: Partial<Deps> = {}, cruda: D1Database = ba
     version: "prueba",
     traer: async () => new Response("{}"),
     avisos: new Avisos(base),
+    push: new Push(base),
     incidentes: new Incidentes(base, () => registro.ids()),
     uso: new Uso(base),
     repos: new Repos(base),

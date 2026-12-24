@@ -58,7 +58,7 @@ describe("lo urgente sale al momento", () => {
     expect(buzon).toHaveLength(1);
   });
 
-  it("un tema normal no avisa, y uno urgente ya resuelto tampoco", async () => {
+  it("un tema normal sale como mensaje, nunca como urgente, y uno urgente ya resuelto no se avisa otra vez", async () => {
     const { deps, buzon } = conBuzon({ avisador: undefined });
     const { llave } = await agente(deps);
     await usar(deps, llave, "abrir_hilo", { ...urgente("mod_base: duda sobre la versión nueva"), tipo: "pregunta", gravedad: "normal" });
@@ -68,8 +68,8 @@ describe("lo urgente sale al momento", () => {
     const con = { ...deps, avisador: async (t: string) => void buzon.push(t) };
     // Lo que quedó anotado mientras no había a dónde mandar sí sale (es de hace un momento), pero no se crea nada nuevo.
     await revisarAvisos(con, BASE);
-    expect(buzon.filter((t) => t.includes("duda sobre la versión"))).toHaveLength(0);
-    expect(buzon.length).toBeLessThanOrEqual(1);
+    expect(buzon.filter((t) => t.includes("duda sobre la versión")).every((t) => t.startsWith("Chatman · Mensajes nuevos"))).toBe(true);
+    expect(buzon.filter((t) => t.includes("Temas urgentes")).length).toBeLessThanOrEqual(1);
   });
 });
 
@@ -147,9 +147,9 @@ describe("lo peor que puede pasar con los avisos", () => {
     await usar(deps, llave, "abrir_hilo", urgente("mod_base: el arranque falla tras actualizar"));
     const cookie = await conClave(deps);
     const antes = await (await atender(new Request(`${BASE}/avisos`, { headers: { Cookie: cookie } }), deps)).text();
-    expect(antes).toContain("Todavía no hay a dónde mandarlos");
-    expect(antes).toContain("sin mandar: falta configurar");
-    expect(antes).toContain("TELEGRAM_TOKEN");
+    expect(antes).toContain("Encender en este aparato");
+    expect(antes).toContain("sin mandar: no hay ningún aparato encendido");
+    expect(antes).not.toContain("Mandar un aviso de prueba");
     const buzon: string[] = [];
     const despues = en({ ...deps, avisador: async (t) => void buzon.push(t) }, 30 * HORA);
     await revisarAvisos(despues, BASE);
@@ -187,7 +187,7 @@ describe("lo peor que puede pasar con los avisos", () => {
     expect(mal.status).toBe(400);
     expect(await mal.text()).toContain("Telegram contestó 401");
     const sin = await enviar({ ...deps, avisador: undefined }, cookie, "/avisos/probar", {});
-    expect(await sin.text()).toContain("Todavía no hay a dónde mandar avisos");
+    expect(await sin.text()).toContain("Todavía no hay ningún aparato encendido");
   });
 
   it("aprobar una conexión avisa: es lo que querrías saber si no fuiste tú", async () => {

@@ -7,6 +7,7 @@ import type { Memoria } from "./memoria";
 import type { Puerta } from "./oauth";
 import { type Incidentes } from "./incidentes";
 import { type Avisador, type Avisos } from "./avisos";
+import type { Push } from "./push";
 import type { Sistemas } from "./sistemas";
 import type { Decisiones } from "./decisiones";
 import type { Uso } from "./uso";
@@ -72,6 +73,7 @@ export interface Deps {
   version: string;
   traer: typeof fetch;
   avisos: Avisos;
+  push: Push;
   incidentes: Incidentes;
   /** Quién pregunta antes de tocar. */
   uso: Uso;
@@ -89,7 +91,7 @@ export interface Deps {
   propuestas: Propuestas;
   /** Opcional (secreto LLAVE_GITHUB): solo para que GitHub deje preguntar más seguido. */
   llaveGithub?: string;
-  /** Quien manda los avisos al teléfono (hoy, un bot de Telegram). Sin él, los avisos solo quedan anotados. */
+  /** Otro canal además de las notificaciones propias (`push`): un bot de Telegram, si se configuró. */
   avisador?: Avisador;
   /** La dirección pública del panel, para poner el enlace en el aviso cuando no hay una visita de donde sacarla. */
   origenPublico?: string;
@@ -106,6 +108,9 @@ export const SEGURIDAD: Record<string, string> = {
   "X-Frame-Options": "DENY",
   "Cache-Control": "no-store",
 };
+
+/** La única pantalla con un guion (propio, nunca de terceros) es la de Avisos: el permiso de notificaciones no se puede pedir sin él. */
+export const CON_GUION: Record<string, string> = { "Content-Security-Policy": `${SEGURIDAD["Content-Security-Policy"]}; script-src 'self'; connect-src 'self'; worker-src 'self'` };
 
 export function html(cuerpo: string, status = 200, extra: Record<string, string> = {}): Response {
   return new Response(cuerpo, { status, headers: { "Content-Type": "text/html; charset=utf-8", ...SEGURIDAD, ...extra } });

@@ -600,3 +600,15 @@ trae una mala noticia.
   `overscroll-behavior-y:none` quita ese estirón. En pantalla ancha no hay página detrás arriba del todo: una luz lenta cruza la barra.
 - **Trampa:** si la barra Y su `::before` llevan `backdrop-filter`, el de adentro ve la barra y no la página: el filtro está puesto y no hace nada.
   Leer el estilo no lo descubre. Por eso hay una prueba que compara píxeles con el lente y sin él, a 390 y a 1440.
+
+## Notificaciones propias (2026-12-24)
+
+- **Pedido del dueño:** notificaciones Push en lugar de Telegram, con sonido propio. **El sonido propio no se puede:** una página web usa el del
+  teléfono. Se dice en la pantalla.
+- **Cómo:** Web Push hecho a mano con WebCrypto (RFC 8291, 8188 y 8292), comprobado con el ejemplo de la norma. El aviso lleva quién y en qué tema,
+  nunca lo que se dijo. Los mensajes seguidos se juntan: uno cada 10 minutos como mucho; lo que ya sale como urgente o mención no suena dos veces.
+- **Solo se manda a los repartidores de los navegadores** (Apple, Google, Mozilla, Microsoft): con cualquier otra dirección sería una puerta para que
+  Chatman visite sitios por encargo.
+- **Trampa:** el Chromium reducido de Playwright contesta siempre «bloqueado» a las notificaciones. Para probarlas: `chromium.launch({channel:"chromium"})`.
+- **Trampa:** en el iPhone la barra lleva una copia de la página; donde hay un guion no puede ir, o corre dos veces.
+- **La sombra del toque** se montaba sobre la cápsula de la pestaña de al lado (lo vio el dueño en su iPhone): en el celular es un círculo de 48.

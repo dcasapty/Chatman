@@ -124,7 +124,8 @@ const FIN_RITMO = "</div></div></div>";
 export const sinReflejo = (pagina: string): string => pagina.replace(/<div class="reflejo-marco"[\s\S]*<!--fin-reflejo-->/, "");
 
 function reflejo(cuerpo: string): string {
-  if (cuerpo.includes('class="charla')) return "";
+  // Ni en el chat ni donde hay un guion (Avisos): ahí la pantalla cambia sola, la copia no calzaría y el guion correría dos veces.
+  if (cuerpo.includes('class="charla') || cuerpo.includes("<script")) return "";
   const dibujo = cuerpo.replace(/<[a-z][^>]*>/g, (e) => e.replace(/ (?:id|for|name|form|action|formaction|autofocus|required)(?:="[^"]*")?(?=[\s>])/g, ""));
   return `<div class="reflejo-marco">${RITMO}<div class="reflejo" aria-hidden="true" inert><div class="reflejo-lente"><div class="reflejo-agua"><div class="reflejo-ventana"><div class="reflejo-hoja"><header class="cabecera"><span class="marca">Chatman</span></header><main>${dibujo}</main></div></div></div></div></div>${FIN_RITMO}</div><!--fin-reflejo-->`;
 }
@@ -425,7 +426,7 @@ function deUnVistazo(d: DatosDeInicio): string {
   const conSalud = d.sistemas.filter((s) => s.salud_url);
   const bien = conSalud.filter((s) => comoEsta(s, d.salud.find((x) => x.sistema === s.id))[0] === "verde").length;
   const deben = (d.asistencia ?? []).length;
-  const hoy = (d.asistencia ?? []).filter((a) => a.hoy).length;
+  const hoy = (d.asistencia ?? []).filter((a) => a.hoy || estaCerca(a.agente, d.ahora)).length;
   const aprobar = d.propuestas?.length ?? 0;
   const preguntas = d.esperan?.length ?? 0;
   return cifras([

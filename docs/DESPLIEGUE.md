@@ -163,6 +163,12 @@ Agentes. Es lo primero que hay que probar con el claude.ai real: hasta ahora sol
 
 ## Avisos al teléfono (opcional, después de desplegar)
 
+**Lo normal: las notificaciones propias.** No hay que configurar nada: se abre *Ajustes › Avisos al teléfono* y se toca «Encender en
+este aparato». En el iPhone tiene que ser desde la app guardada en la pantalla de inicio. Cada teléfono o computadora se enciende aparte.
+La llave con la que Chatman firma nace sola y vive en la base (`ajustes.push_llave`); si se borra, hay que volver a encender cada aparato.
+
+Lo que sigue es para quien además quiera recibirlos por Telegram.
+
 Sin esto Chatman funciona igual; solo no manda avisos.
 
 1. En Telegram, hablar con **@BotFather**, escribir `/newbot` y seguir los pasos. Entrega la clave del bot.

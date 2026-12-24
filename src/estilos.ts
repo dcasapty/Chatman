@@ -381,6 +381,9 @@ span.cuenta{display:inline-block;min-width:1.5em;margin-left:4px;padding:0 6px;b
    :hover queda puesto tras el toque). Cambia solo el color de fondo: si apareciera algo nuevo, iOS pediría un segundo toque. */
 nav :is(a,button)::before{content:"";position:absolute;inset:6px -5px;z-index:-1;border-radius:999px;background-color:transparent;transition:background-color .1s}
 nav :is(a,button):not([aria-current],.rama):is(:hover,:active)::before{background-color:var(--toque)}
+/* En el celular las pestañas van pegadas: la sombra del toque es un círculo alrededor del icono, para que no se monte sobre la
+   cápsula de la marcada (el dueño lo vio en su iPhone, 2026-12-24). */
+@media (max-width:640px){nav :is(a,button)::before{inset:6px calc(50% - 24px)}}
 nav :is(a,button):focus-visible{outline-offset:-8px;border-radius:999px}
 @media (max-width:640px){
 nav{position:fixed;left:var(--lado);right:var(--lado);height:60px;bottom:var(--pie);z-index:6;flex:none;padding:0 10px;border-radius:30px;transform-origin:50% 50%;box-shadow:none}
@@ -689,8 +692,7 @@ main{padding-left:16px;padding-right:16px}
 @media (min-width:1101px){
 .solo-escritorio{display:block}
 .cabecera:has(nav){padding:14px 24px}
-.cabecera>.ritmo,.cabecera .ritmo{flex:1;min-width:0}nav{width:100%}
-nav ul{justify-content:center}
+/* La barra no: mide lo que piden sus pestañas y va centrada (el dueño: «puede salir más angosto»). */
 main{max-width:none;padding:18px clamp(28px,2.6vw,64px) 48px}
 main:has(>.tarjeta.angosta:only-child){max-width:1120px}
 :is(.entrada,.explicacion,main>p){max-width:86ch}

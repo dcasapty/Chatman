@@ -214,6 +214,7 @@ export function pestanas() {
         trazo: getComputedStyle(icono).strokeWidth as string,
         color: getComputedStyle(enlace).color as string,
         toque: getComputedStyle(enlace, "::before").backgroundColor as string,
+        cajaDelToque: { x: caja(enlace).x + parseFloat(getComputedStyle(enlace, "::before").left), ancho: parseFloat(getComputedStyle(enlace, "::before").width) },
       };
     }),
   };

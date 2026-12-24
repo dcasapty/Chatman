@@ -10,6 +10,7 @@ import { GALLETA_BORRADA, type Sesion } from "./sesion";
 import { MIN_SECRETO_SESION, type Deps, html, json, redirigir } from "./http";
 import { ingestaDeContexto, ingesta } from "./ingesta_http";
 import { entrar, entrarConGoogle, vieneDelPanel, personaDe, personaDeSesion, sesionDe, esperanPor, vestir } from "./entrada";
+import { GUION_DE_AVISOS, GUION_DEL_APARATO } from "./push";
 import { verMedia, pantalla } from "./pantallas";
 import { escribir } from "./acciones";
 import { dondeEstaba, GALLETA_VOLVER_BORRADA, sinSesion } from "./sin_sesion";
@@ -30,6 +31,9 @@ async function mcp(peticion: Request, url: URL, base: Deps): Promise<Response> {
   }
   return respuesta;
 }
+
+/** Los dos únicos guiones de Chatman, y los dos son de las notificaciones (src/push.ts). */
+const GUIONES: Readonly<Record<string, string>> = { "/avisos.js": GUION_DE_AVISOS, "/aparato.js": GUION_DEL_APARATO };
 
 /** Las pantallas del menú: las que se dejan listas en memoria después de cada respuesta. */
 const PESTANAS = ["/", "/chat", "/memoria", "/mejoras", "/ajustes"];
@@ -121,7 +125,7 @@ export async function atender(peticion: Request, base: Deps): Promise<Response> 
   const url = new URL(peticion.url);
   const ruta = url.pathname;
   // Los estilos y el icono no necesitan la base.
-  const sinBase = ruta === "/__visto" || ruta === "/estilos.css" || ruta === "/icono.svg" || ruta === "/logo.svg" || Object.hasOwn(ICONOS_PNG, ruta) || ruta === "/robots.txt" || ruta === "/manifiesto.webmanifest";
+  const sinBase = ruta === "/__visto" || ruta === "/estilos.css" || ruta === "/icono.svg" || ruta === "/logo.svg" || Object.hasOwn(GUIONES, ruta) || Object.hasOwn(ICONOS_PNG, ruta) || ruta === "/robots.txt" || ruta === "/manifiesto.webmanifest";
   // En el panel, la persona y los sistemas se leen a la vez: cada viaje seguido a la base es una espera más al cambiar de página.
   const secreto = base.secretoSesion;
   const delPanel = !sinBase && ruta !== "/mcp" && !ruta.startsWith("/subir/") && !ruta.startsWith("/ingesta") && !ruta.startsWith("/__") && !!secreto && secreto.length >= MIN_SECRETO_SESION;
@@ -161,6 +165,7 @@ async function porDentro(peticion: Request, base: Deps, url: URL, ruta: string, 
 
   if (ruta === "/icono.svg") return new Response(ICONO_SVG, { headers: { "Content-Type": "image/svg+xml", "Cache-Control": "public, max-age=86400", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'" } });
   if (ruta === "/logo.svg") return new Response(LOGO_SVG, { headers: { "Content-Type": "image/svg+xml", "Cache-Control": "public, max-age=86400", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'" } });
+  if (Object.hasOwn(GUIONES, ruta)) return new Response(GUIONES[ruta], { headers: { "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "no-cache", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'; img-src 'self'" } });
   if (Object.hasOwn(ICONOS_PNG, ruta)) return new Response(ICONOS_PNG[ruta](), { headers: { "Content-Type": "image/png", "Cache-Control": "public, max-age=86400", "X-Content-Type-Options": "nosniff" } });
   if (ruta === "/manifiesto.webmanifest") return new Response(MANIFIESTO, { headers: { "Content-Type": "application/manifest+json", "Cache-Control": "public, max-age=3600" } });
 
