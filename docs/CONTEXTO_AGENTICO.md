@@ -689,7 +689,9 @@ trae una mala noticia.
 - **Lo gratis es poco**: 10.000 unidades al día por cuenta de Cloudflare, unas 3.600 letras. Pasarse **no falla, se cobra** (0,03 USD por
   1.000 letras en la cuenta de pago): el tope (`LETRAS_AL_DIA`) lo pone Chatman, y las letras se apartan antes de pedir el audio en un solo
   `INSERT … WHERE`. Lo que otros programas gasten en la misma cuenta no se ve desde aquí.
+- **El primer tope (3.300, solo lo gratis) se agotó sin que la persona oyera nada:** lo gastaron las muestras y el intento de la pantalla que
+  se quitó. Un tope tan chico convierte una prueba en un día entero sin servicio: subido a 20.000 con su visto bueno.
 - Tres palabras seguidas en mayúsculas se pasan a minúsculas: la voz las deletreaba.
-- Las latinas de hombre son tres (`sirio`, `javier`, `aquila`); con dos de España (`nestor`, `alvaro`) ninguna se repite. El nombre de quien
-  habla no se dice, salvo que dos agentes activos compartan voz (`loQueSeDice`).
+- Las latinas de hombre son tres (`sirio`, `javier`, `aquila`) y las de España no gustaron: con más de tres agentes, alguna se repite. El
+  nombre de quien habla no se dice, salvo que dos agentes activos compartan voz (`loQueSeDice`).
 - Un audio se sirve por tramos (`servirAudio`): sin `Range`, un iPhone no lo reproduce. `wrangler dev` local no tiene Workers AI.

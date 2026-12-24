@@ -416,7 +416,7 @@ export async function verVozDeMensaje(url: URL, deps: Deps, yo: Persona, peticio
   if (!dicho) return html(paginaNoEncontrada(), 404);
   const audio = await deps.voz.clip(dicho, deps.ahora());
   if (audio) return servirAudio(audio, peticion);
-  return (await deps.voz.sinCupo(dicho, deps.ahora())) ? sinAudio("Por hoy se acabó la voz gratis. Vuelve a las 7 de la noche, hora de Panamá.") : sinAudio();
+  return (await deps.voz.sinCupo(dicho, deps.ahora())) ? sinAudio("Se llegó al tope de voz de hoy. Vuelve a las 7 de la noche, hora de Panamá.") : sinAudio();
 }
 
 export async function verAgentes(url: URL, deps: Deps, extra: { llave?: { nombre: string; llave: string }; error?: string } = {}, yo?: Persona): Promise<Response> {

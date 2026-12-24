@@ -34,7 +34,7 @@ describe("lo que se gasta", () => {
     expect([deposito.objetos.size, await voz.gastado(AHORA)]).toEqual([0, 0]);
   });
 
-  it("nunca pasa de lo gratis, aunque lleguen varias a la vez; al otro día empieza de cero", async () => {
+  it("nunca pasa del tope, aunque lleguen varias a la vez; al otro día empieza de cero", async () => {
     const db = baseDePrueba();
     let veces = 0;
     const voz = new Voz(db, depositoDePrueba(), { run: async () => (veces++, audio()) });
@@ -76,7 +76,7 @@ describe("cómo se dice un mensaje", () => {
   it("cada agente tiene su voz, y sin escoger le toca siempre la misma", () => {
     expect(vozDe({ id: 4, voz: "celeste" })).toBe("celeste");
     expect(vozDe({ id: 4, voz: "" })).toBe(vozDe({ id: 4, voz: "no-existe" }));
-    for (let id = 1; id < 12; id++) expect(["sirio", "javier", "aquila", "nestor", "alvaro"]).toContain(vozDe({ id, voz: "" }));
+    for (let id = 1; id < 12; id++) expect(["sirio", "javier", "aquila"]).toContain(vozDe({ id, voz: "" }));
   });
 });
 
@@ -121,7 +121,7 @@ describe("escuchar y copiar en cada mensaje", () => {
     for (const mal of [`m=${mio}`, `m=${suyo}&p=1`, `m=${suyo + 9}`, "m=x", ""]) expect((await ver(`/chat/voz?${mal}`)).status, mal).toBe(404);
   });
 
-  it("al acabarse lo gratis se dice con palabras", async () => {
+  it("al llegar al tope se dice con palabras", async () => {
     const { deps, ver, suyo } = await conChat();
     const voz = deps.voz as unknown as { db: D1Database };
     await voz.db.prepare("INSERT INTO voz_gasto (dia, letras) VALUES (?, ?)").bind(AHORA.toISOString().slice(0, 10), LETRAS_AL_DIA).run();

@@ -1,7 +1,7 @@
 /**
  * Leer el chat en voz alta, con las voces de Workers AI: corren en Cloudflare, donde ya vive Chatman, y no guardan lo que leen.
  * Reglas:
- *  - Tope por día dentro de lo gratis: las letras se apartan ANTES de pedir el audio, con condición, y se devuelven si no salió.
+ *  - Tope por día, aprobado por la persona dueña: las letras se apartan ANTES de pedir el audio, con condición, y se devuelven si no salió.
  *  - Solo se lee el mensaje que alguien toca (y los de abajo, si no lo para): nada se prepara por si acaso.
  *  - Cada audio se hace una sola vez y queda en R2: oírlo de nuevo no gasta.
  */
@@ -9,7 +9,7 @@ import { SOLO_ADJUNTO, type Agente, type MensajeEnChat } from "./chat";
 import type { Deposito } from "./media";
 
 const MODELO_DE_VOZ = "@cf/deepgram/aura-2-es";
-/** Las latinas, y dos de España para que cada agente tenga la suya. */
+/** Solo latinas: las de España no le gustaron a la persona dueña. */
 export const VOCES = {
   celeste: { nombre: "Celeste", acento: "Colombia" },
   estrella: { nombre: "Estrella", acento: "México" },
@@ -17,19 +17,20 @@ export const VOCES = {
   sirio: { nombre: "Sirio", acento: "México" },
   javier: { nombre: "Javier", acento: "México" },
   aquila: { nombre: "Aquila", acento: "Latina" },
-  nestor: { nombre: "Néstor", acento: "España" },
-  alvaro: { nombre: "Álvaro", acento: "España" },
 } as const;
 export type NombreDeVoz = keyof typeof VOCES;
 export const NOMBRES_DE_VOZ = Object.keys(VOCES) as NombreDeVoz[];
 export const esVoz = (v: unknown): v is NombreDeVoz => typeof v === "string" && Object.hasOwn(VOCES, v);
 /** Las que se reparten solas a un agente nuevo: de hombre, como pidió la persona dueña. Las demás se escogen al editarlo. */
-const POR_DEFECTO: readonly NombreDeVoz[] = ["sirio", "javier", "aquila", "nestor", "alvaro"];
+const POR_DEFECTO: readonly NombreDeVoz[] = ["sirio", "javier", "aquila"];
 /** La voz escogida; si no tiene, una fija según su número (así no cambia de voz de un día para otro). */
 export const vozDe = (a: Pick<Agente, "id" | "voz"> | undefined): NombreDeVoz => (a && esVoz(a.voz) ? a.voz : POR_DEFECTO[(a?.id ?? 0) % POR_DEFECTO.length]);
 
-/** Cloudflare regala 10.000 unidades al día (unas 3.600 letras de estas voces). Se para antes. El día cambia a las 00:00 UTC. */
-export const LETRAS_AL_DIA = 3_300;
+/**
+ * Cloudflare regala unas 3.600 letras al día y cobra el resto en su cuenta de pago. Este tope lo aceptó la persona dueña (2026-12-24):
+ * unos 45 mensajes al día. El día cambia a las 00:00 UTC.
+ */
+export const LETRAS_AL_DIA = 20_000;
 /** Un mensaje largo va por partes: la primera corta, para que empiece a sonar enseguida. El modelo no acepta más de 2.000 letras. */
 const PRIMERA_PARTE = 320;
 const OTRAS_PARTES = 900;
@@ -123,13 +124,13 @@ export class Voz {
     return (await this.db.prepare("SELECT letras FROM voz_gasto WHERE dia = ?").bind(ahora.toISOString().slice(0, 10)).first<{ letras: number }>())?.letras ?? 0;
   }
 
-  /** ¿Esto pasaría de lo gratis de hoy? Lo ya hecho no gasta. */
+  /** ¿Esto pasaría del tope de hoy? Lo ya hecho no gasta. */
   async sinCupo(d: Dicho, ahora: Date): Promise<boolean> {
     if (await this.deposito?.get(await claveDe(d))) return false;
     return (await this.gastado(ahora)) + d.texto.length > LETRAS_AL_DIA;
   }
 
-  /** El audio de una frase. `null`: no salió o se acabó lo gratis (no queda nada guardado ni gastado). */
+  /** El audio de una frase. `null`: no salió o se llegó al tope (no queda nada guardado ni gastado). */
   async clip(d: Dicho, ahora: Date): Promise<Uint8Array | null> {
     if (!this.deposito || !this.locutor) return null;
     const clave = await claveDe(d);

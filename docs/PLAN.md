@@ -676,4 +676,4 @@ Pantalla de Ramas y versiones estables, y herramienta `ver_ramas` (2026-12-24, p
 ## Escuchar y copiar en cada mensaje (2026-12-24)
 
 Hecho: al pie de cada mensaje, copiar y escuchar; al terminar uno sigue el de abajo hasta que se pausa. Una voz por agente (Ajustes ›
-Voces; se cambia en Agentes › Editar) y un tope por día dentro de lo gratis. Por comprobar en un iPhone: que siga solo con el siguiente.
+Voces; se cambia en Agentes › Editar) y un tope por día (20.000 letras, aprobado). Por comprobar en un iPhone: que siga solo con el siguiente.
