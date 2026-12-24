@@ -72,7 +72,7 @@ ${salidas.length ? filaQueSeAbre({ nombre: "Las últimas que estuvieron en vivo"
 
 export function paginaRamas(d: { sistemas: readonly SistemaGuardado[]; elegido?: SistemaGuardado; todas: readonly RamasDe[]; salidas: readonly Salida[]; ahora: Date }): string {
   const s = d.elegido;
-  if (!s) return marco("Ramas", "/versiones", `<h1>Ramas</h1><section class="tarjeta"><p>Ningún negocio tiene su repositorio puesto.</p><a class="boton" href="/sistemas">Ponerlo en Sistemas</a></section>`);
+  if (!s) return marco("Ramas", "/versiones", `<h1>Ramas</h1><section class="tarjeta"><p>Ningún negocio tiene su repositorio puesto.</p><a class="boton" href="/sistemas">Ponerlo en Negocios</a></section>`);
   const de = (id: string): RamasDe => d.todas.find((r) => r.sistema === id)!;
   const r = de(s.id);
   const g = repartir(r.ramas, d.ahora);

@@ -82,7 +82,7 @@ function lineaDeRamas(r: RamasDe | undefined, ahora: Date): string {
 
 function tarjetaDeRepo(r: ResumenDeRepo, ahora: Date, ramas?: RamasDe): string {
   const { sistema: s, commit, despliegue } = r;
-  if (!s.repo) return `<section class="tarjeta"><h2>${h(s.nombre)}</h2><p class="alerta">Falta su repositorio.</p><p><a href="/sistemas">Ponerlo en Sistemas</a></p></section>`;
+  if (!s.repo) return `<section class="tarjeta"><h2>${h(s.nombre)}</h2><p class="alerta">Falta su repositorio.</p><p><a href="/sistemas">Ponerlo en Negocios</a></p></section>`;
   const base = `https://github.com/${s.repo}`;
   const falta = commit && despliegue && commit.ref !== despliegue.commit_ref;
   return `<section class="tarjeta"><h2>${h(s.nombre)}</h2>

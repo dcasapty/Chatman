@@ -43,7 +43,7 @@ Al terminar, el resumen de la corrida trae la dirección de Chatman. Ábrela y e
 
 Se repite en D'CASA, Baby Caleb y MidaPTY.
 
-1. En Chatman: **Ajustes › Sistemas**, abre el sistema y crea su llave de fichas. Se muestra una sola vez.
+1. En Chatman: **Ajustes › Negocios**, abre el sistema y crea su llave de fichas. Se muestra una sola vez.
 2. En el repositorio de ese sistema: **Settings › Secrets and variables › Actions**.
    - En **Secrets**: `CHATMAN_LLAVE`, con esa llave.
    - En **Variables**: `CHATMAN_URL`, con la dirección de Chatman, sin barra al final.
@@ -85,6 +85,6 @@ Todos son secretos del entorno **Produccion** de Chatman (el mismo lugar del pas
 | «Cloudflare rechazó la clave para …» | A la clave le falta ese permiso, o el número de cuenta es de otra |
 | «La cuenta no tiene dirección workers.dev» | Abre **Workers & Pages** una vez en Cloudflare |
 | «Chatman ya está desplegado pero la base no aparece» | Se detuvo a propósito para no crear una vacía. No lo fuerces: pregúntale a Claude |
-| La ficha contesta 401 | `CHATMAN_LLAVE` no es la de ese sistema, o el sistema no existe en Chatman. Crea otra llave en Sistemas y cámbiala |
+| La ficha contesta 401 | `CHATMAN_LLAVE` no es la de ese sistema, o el sistema no existe en Chatman. Crea otra llave en Negocios y cámbiala |
 | La ficha contesta 404 o no conecta | `CHATMAN_URL` está mal escrita |
 | No recuerdas la `CLAVE_PANEL` | Cambia el secreto en GitHub y vuelve a **desplegar** |

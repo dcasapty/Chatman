@@ -161,7 +161,7 @@ export const HERRAMIENTAS_DE_HISTORIAL: Herramienta[] = [
       const ver = texto(a, "ver") || "sin_unir";
       if (ver !== "sin_unir" && ver !== "todas") throw new Rechazo("«ver» es una de: sin_unir, todas.");
       const s = d.sistemas.find((x) => x.id === sistema);
-      if (!s?.repo) throw new Rechazo("Ese sistema no tiene repositorio puesto. Lo pone la persona dueña en Sistemas.");
+      if (!s?.repo) throw new Rechazo("Ese sistema no tiene repositorio puesto. Lo pone la persona dueña en Ajustes › Negocios.");
       const [[r], salidas] = await Promise.all([d.ramas.de([sistema]), d.ramas.salidas(sistema)]);
       if (!r.leido) return { nota: NOTA, sistema, ojo: "Todavía no se han leído sus ramas: se leen solas cada hora. Vuelve a preguntar después." };
       const ahora = d.ahora();
