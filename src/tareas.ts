@@ -7,6 +7,7 @@ import { armarVersiones } from "./versiones";
 import { leerSalud, sinRespuesta } from "./salud";
 import { CON_LLAVE, SIN_LLAVE, type Topes } from "./historial";
 import { ErrorDeGithub, lector, traerRepo } from "./repos";
+import { RAMAS_POR_LECTURA } from "./ramas";
 import { PLAZO_SALUD_MS, type Deps } from "./http";
 
 /** Lee el registro de sistemas una vez y deja en `sistemas` los activos. */
@@ -71,7 +72,20 @@ export async function tareasDeCadaHora(base: Deps): Promise<void> {
     console.error("chatman: los avisos fallaron", error instanceof Error ? error.message : error);
   }
   // Lo más largo, de último: si se queda sin tiempo, todo lo demás ya quedó hecho y la próxima hora sigue desde donde iba.
+  await revisarRamas(deps);
   await cargarHistorial(deps);
+}
+
+/** Las ramas de cada repositorio. Uno que falle no frena a los demás ni borra lo que ya se sabía. */
+export async function revisarRamas(deps: Deps): Promise<void> {
+  for (const s of deps.registro.activos.filter((x) => x.repo)) {
+    try {
+      await deps.ramas.leer(s.id, s.repo, lector(s.repo, deps.traer, deps.llaveGithub), deps.llaveGithub ? RAMAS_POR_LECTURA.con : RAMAS_POR_LECTURA.sin, deps.ahora());
+    } catch (error) {
+      if (error instanceof ErrorDeGithub) await deps.repos.fallo(s.id, s.repo, error.message);
+      else console.error("chatman: las ramas fallaron", s.id, error instanceof Error ? error.message : error);
+    }
+  }
 }
 
 /** Un sistema tras otro, no a la vez: GitHub frena a quien pide demasiado en un minuto. */

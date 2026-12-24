@@ -184,7 +184,7 @@ export class Sistemas {
     await this.db.batch([
       this.db.prepare("UPDATE sistemas SET nombre = ?, salud_url = ? WHERE id = ?").bind(nombre, salud, id),
       // Otro repositorio, otra bitácora: lo del anterior se quita.
-      ...(repo !== sistema.repo ? [this.db.prepare("UPDATE sistemas SET repo = ?, repo_leido = '', repo_fallo = '' WHERE id = ?").bind(repo, id), ...["cambios_de_repo", "archivos_de_cambio", "carga_de_repo"].map((t) => this.db.prepare(`DELETE FROM ${t} WHERE sistema = ?`).bind(id))] : []),
+      ...(repo !== sistema.repo ? [this.db.prepare("UPDATE sistemas SET repo = ?, repo_leido = '', repo_fallo = '' WHERE id = ?").bind(repo, id), ...["cambios_de_repo", "archivos_de_cambio", "carga_de_repo", "ramas", "estables", "ramas_leidas"].map((t) => this.db.prepare(`DELETE FROM ${t} WHERE sistema = ?`).bind(id))] : []),
       await this.anotar(id, `Se cambió (${cambios}).`, quien, ahora.toISOString()),
     ]);
     await this.cargar(ahora);

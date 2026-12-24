@@ -614,3 +614,18 @@ trae una mala noticia.
 - **La sombra del toque** se montaba sobre la cápsula de la pestaña de al lado (lo vio el dueño en su iPhone): en el celular es un círculo de 48.
 - **Trampa:** el guion registraba el aparato con solo abrir Avisos, y en el WebKit de Playwright la prueba se colgaba (60 s, dos veces). Ahora se registra
   solo al tocar «Encender», que además es lo correcto: mirar una pantalla no instala nada. En el WebKitGTK de esta máquina se navega bien con él puesto.
+
+## Ramas y versiones estables (2026-12-24)
+
+`src/ramas.ts` lee cada hora las ramas de cada repositorio; `/ramas` y `ver_ramas` las muestran. Chatman no une ni borra.
+
+- **Trampa:** «adelante de la principal» no quiere decir «sin unir». Al unir, GitHub junta todo en un cambio nuevo, y la rama sigue
+  contando cientos de cambios para siempre. Se pregunta en qué propuesta unida va su último cambio (`commits/<sha>/pulls`): acierta
+  también con las que entraron dentro de otra rama.
+- **Trampa:** una rama que siguió después de unirse suele ser solo la puesta al día con la principal. Se cuenta cuántos archivos cambian
+  de verdad (`compare` sin `page`); con cero, está unida. Para la cuenta de cambios se pide `page=2`: no trae los archivos y pesa poco.
+- **Trampa:** un repositorio que nació como copia trae la lista de versiones estables del original. Se comprueba que cada commit exista
+  en ESE repositorio; si no, no se ofrece para volver.
+- La rama principal se pregunta (`default_branch`): no siempre es `main`.
+- Por una ya unida no se vuelve a preguntar mientras no se mueva. Se miran hasta 40 por negocio en cada lectura.
+- Avisos en un iPhone de verdad: la persona dueña confirmó que le llegan (2026-12-24).

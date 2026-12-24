@@ -1,6 +1,7 @@
 /** La pantalla de Versiones: qué hay en vivo, qué espera despliegue y quién va atrás. */
 import { h, haceCuanto, marco, palabras } from "./paginas";
 import { CLASES_DE_CAMBIO, enlaceDe, type CambioDeRepo, type ClaseDeCambio } from "./repos";
+import { repartir, type RamasDe } from "./ramas";
 import type { SistemaGuardado } from "./sistemas";
 import type { Sistema } from "./tipos";
 import type { Suceso, VersionDeSistema } from "./versiones";
@@ -72,7 +73,14 @@ const COMO_VA: Record<string, [string, string]> = {
 };
 const fuera = (ruta: string, texto: string): string => `<a href="${h(ruta)}" target="_blank" rel="noopener">${texto}</a>`;
 
-function tarjetaDeRepo(r: ResumenDeRepo, ahora: Date): string {
+function lineaDeRamas(r: RamasDe | undefined, ahora: Date): string {
+  if (!r?.leido) return "";
+  const g = repartir(r.ramas, ahora);
+  const n = g.esperan.length + g.robot.length + g.sinUnir.length + g.quietas.length;
+  return `<p class="dato"><a href="/ramas?sistema=${encodeURIComponent(r.sistema)}">${n === 1 ? "1 rama sin unir" : `${n} ramas sin unir`}</a>${g.quietas.length ? ` · <span class="alerta">${g.quietas.length} ${g.quietas.length === 1 ? "quieta" : "quietas"}</span>` : ""}</p>`;
+}
+
+function tarjetaDeRepo(r: ResumenDeRepo, ahora: Date, ramas?: RamasDe): string {
   const { sistema: s, commit, despliegue } = r;
   if (!s.repo) return `<section class="tarjeta"><h2>${h(s.nombre)}</h2><p class="alerta">Falta su repositorio.</p><p><a href="/sistemas">Ponerlo en Sistemas</a></p></section>`;
   const base = `https://github.com/${s.repo}`;
@@ -82,6 +90,7 @@ ${commit ? `<p class="dato"><span class="rotulo">Último cambio</span>${fuera(en
 ${despliegue ? `<p class="dato"><span class="rotulo">En producción</span>${fuera(enlaceDe(s.repo, despliegue), corto(despliegue.commit_ref))} <span class="tenue">${h(haceCuanto(despliegue.cuando, ahora))}</span></p>` : s.repo_leido ? `<p class="dato"><span class="rotulo">En producción</span><span class="tenue">sin despliegues a la vista</span></p>` : ""}
 ${falta ? `<p class="estado-version alerta">Hay cambios sin desplegar. ${fuera(`${base}/compare/${despliegue.commit_ref}...${commit.ref}`, "Ver cuáles")}</p>` : commit && despliegue ? `<p class="estado-version bien">Producción tiene lo último.</p>` : ""}
 ${s.repo_leido ? `<p class="dato">${fuera(`${base}/pulls`, `${r.propuestas} pull ${r.propuestas === 1 ? "request abierto" : "requests abiertos"}`)} · ${fuera(`${base}/issues`, `${r.issues} ${r.issues === 1 ? "issue abierto" : "issues abiertos"}`)}</p>` : ""}
+${lineaDeRamas(ramas, ahora)}
 <p class="tenue">${s.repo_leido ? `Leído ${h(haceCuanto(s.repo_leido, ahora))}` : "Todavía no se ha leído su repositorio"}${s.repo_fallo ? ` · <span class="alerta">la última lectura falló: ${h(s.repo_fallo)}</span>` : ""} · ${fuera(base, "abrir en GitHub")}</p></section>`;
 }
 
@@ -103,7 +112,7 @@ ${visibles.length ? `<ul class="linea bitacora">${visibles.map(linea).join("")}<
 
 interface DatosDeVersiones {
   versiones: readonly VersionDeSistema[]; sucesos: readonly Suceso[]; hayMas: boolean; sistemas: readonly Sistema[]; ahora: Date;
-  repos: readonly ResumenDeRepo[]; bitacora: readonly CambioDeRepo[]; hayMasBitacora: boolean; sistema: string; clase: ClaseDeCambio | ""; esDueno: boolean; error?: string;
+  ramas: readonly RamasDe[]; repos: readonly ResumenDeRepo[]; bitacora: readonly CambioDeRepo[]; hayMasBitacora: boolean; sistema: string; clase: ClaseDeCambio | ""; esDueno: boolean; error?: string;
 }
 
 export function paginaVersiones(d: DatosDeVersiones): string {
@@ -123,9 +132,9 @@ ${d.sucesos.length ? `<ul class="linea">${d.sucesos.map((s) => suceso(s, nombreD
     "/versiones",
     `<h1>Versiones</h1>
 <p class="entrada">Qué cambió en cada negocio, qué espera y qué ya está en vivo. Se lee solo, una vez por hora.</p>
-<p><a class="boton suave" href="/historial">Ver el historial completo</a></p>
+<p class="botones"><a class="boton suave" href="/ramas">Ramas y versiones estables</a><a class="boton suave" href="/historial">Historial completo</a></p>
 ${d.error ? `<p class="aviso" role="alert">${h(d.error)}</p>` : ""}
-<div class="rejilla">${d.repos.map((r) => tarjetaDeRepo(r, d.ahora)).join("")}</div>
+<div class="rejilla">${d.repos.map((r) => tarjetaDeRepo(r, d.ahora, d.ramas.find((x) => x.sistema === r.sistema.id))).join("")}</div>
 ${d.esDueno && d.repos.some((r) => r.sistema.repo) ? `<form class="botones" method="post" action="/versiones/leer"><button class="suave">Leer los repositorios ahora</button></form>` : ""}
 ${seccionBitacora(d, nombreDe)}
 <h2 class="aparte">Comparación entre sistemas</h2>

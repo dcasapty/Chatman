@@ -722,7 +722,7 @@ main:has(>.tarjeta.angosta:only-child){max-width:1120px}
 .vinieron{display:none}
 .lo-ultimo ol{list-style:none;margin:0;padding:0}.lo-ultimo li a{display:block;padding:10px 0;color:var(--tinta);line-height:1.35}.lo-ultimo li+li{border-top:1px solid var(--linea)}.lo-ultimo li a:hover{text-decoration:none;color:var(--agua)}.lo-ultimo li span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}.lo-ultimo small{color:var(--tenue)}.lo-ultimo>p{margin:10px 0 0}
 /* Las listas largas, en dos columnas: a lo ancho, una fila sola deja la vista perdida entre el nombre y su estado. */
-.en-columnas,.hilos,.filas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 clamp(36px,3.4vw,72px);align-items:start}
+main>.franja{max-width:none}.en-columnas,.hilos,.filas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 clamp(36px,3.4vw,72px);align-items:start}
 .al-lado .ver-mas{display:none}
 /* Chat */
 main:has(.charla){padding:4px clamp(20px,1.8vw,40px) 16px}

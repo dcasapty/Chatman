@@ -13,6 +13,7 @@ import type { Decisiones } from "./decisiones";
 import type { Uso } from "./uso";
 import type { Repos } from "./repos";
 import type { Historial } from "./historial";
+import type { Ramas } from "./ramas";
 import type { Mejoras } from "./mejoras";
 import type { Turnos } from "./turno";
 import type { Propuestas } from "./propuestas";
@@ -86,6 +87,8 @@ export interface Deps {
   decisiones: Decisiones;
   repos: Repos;
   historial: Historial;
+  /** Las ramas y las versiones estables de cada repositorio. */
+  ramas: Ramas;
   mejoras: Mejoras;
   turnos: Turnos;
   propuestas: Propuestas;

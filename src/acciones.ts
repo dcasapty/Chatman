@@ -1,6 +1,6 @@
 /** Lo que se hace desde el panel (los formularios). Todo pasa por aquí, con sus permisos. */
 import { SIN_LLAVE } from "./historial";
-import { cargarHistorial, revisarRepos } from "./tareas";
+import { cargarHistorial, revisarRamas, revisarRepos } from "./tareas";
 import { Rechazo, type Quien } from "./chat";
 import { MAX_ARCHIVOS_POR_MENSAJE } from "./media";
 import { type Persona } from "./paginas_ajustes";
@@ -147,7 +147,7 @@ export async function escribir(ruta: string, url: URL, peticion: Request, deps: 
       if (!viejos.length) throw new Rechazo(`Se acaban de leer. Espera ${MINUTOS_ENTRE_LECTURAS} minutos: GitHub pone un tope de lecturas por hora.`);
       for (const s of viejos) await revisarRepos(deps, s.id);
       // Lo viejo sigue cargando por detrás, un pedazo pequeño: la página no se queda esperando.
-      if (deps.luego) deps.luego(cargarHistorial(deps, deps.llaveGithub ? { paginas: 10, estados: 20, detalles: 30 } : SIN_LLAVE));
+      if (deps.luego) deps.luego(revisarRamas(deps).then(() => cargarHistorial(deps, deps.llaveGithub ? { paginas: 10, estados: 20, detalles: 30 } : SIN_LLAVE)));
       return redirigir("/versiones");
     }
     if (ruta === "/propuestas/decidir") {

@@ -79,7 +79,7 @@ export type Pedir = (ruta: string) => Promise<Pagina>;
 /** Pide algo de un repositorio a GitHub. Lanza el motivo en palabras si no se pudo. */
 export function lector(repo: string, traer: typeof fetch, token?: string): Pedir {
   return async (ruta) => {
-    const r = await traer(`https://api.github.com/repos/${repo}/${ruta}`, {
+    const r = await traer(`https://api.github.com/repos/${repo}${ruta && `/${ruta}`}`, {
       headers: { Accept: "application/vnd.github+json", "User-Agent": "chatman-repos", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
       signal: AbortSignal.timeout(20000),
     });

@@ -17,6 +17,7 @@ import { Decisiones } from "./decisiones";
 import { Uso } from "./uso";
 import { Repos } from "./repos";
 import { Historial } from "./historial";
+import { Ramas } from "./ramas";
 import { Mejoras } from "./mejoras";
 import { Turnos } from "./turno";
 import { Propuestas } from "./propuestas";
@@ -103,6 +104,7 @@ function deps(env: Env): Deps {
     uso: new Uso(env.DB),
     repos: new Repos(env.DB),
     historial: new Historial(env.DB, new Repos(env.DB)),
+    ramas: new Ramas(env.DB),
     mejoras: new Mejoras(env.DB, () => registro.ids()),
     turnos: new Turnos(env.DB),
     propuestas: new Propuestas(env.DB),

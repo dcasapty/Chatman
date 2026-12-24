@@ -67,7 +67,7 @@ describe("editar un agente", () => {
   it("toda columna que guarda el nombre de un agente está en la lista (o se dice por qué no)", () => {
     const sin = new Map([
       ["eventos_agente.agente", "el libro no se edita: el cambio queda anotado"], ["usuarios", ""],
-      ["lecciones.superada_por", "es un número"], ["lecciones.retirada_por", "solo la retira una persona"],
+      ["lecciones.superada_por", "es un número"], ["ramas.autor", "es la cuenta de GitHub que firmó"], ["lecciones.retirada_por", "solo la retira una persona"],
     ]);
     const base = baseDePrueba();
     expect(base).toBeTruthy();

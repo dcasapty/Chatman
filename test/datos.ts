@@ -17,6 +17,7 @@ import { Decisiones } from "../src/decisiones";
 import { Uso } from "../src/uso";
 import { Repos } from "../src/repos";
 import { Historial } from "../src/historial";
+import { Ramas } from "../src/ramas";
 import { Mejoras } from "../src/mejoras";
 import { Turnos } from "../src/turno";
 import { Propuestas } from "../src/propuestas";
@@ -114,6 +115,7 @@ export function depsDePrueba(cambios: Partial<Deps> = {}, cruda: D1Database = ba
     uso: new Uso(base),
     repos: new Repos(base),
     historial: new Historial(base, new Repos(base)),
+    ramas: new Ramas(base),
     mejoras: new Mejoras(base, () => registro.ids()),
     turnos: new Turnos(base),
     propuestas: new Propuestas(base),

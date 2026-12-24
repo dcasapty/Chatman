@@ -19,6 +19,7 @@ import { explicacion } from "./mcp/historial";
 import { paginaCambio, paginaHistorial, POR_PAGINA } from "./paginas_historial";
 import { Rechazo } from "./rechazo";
 import { paginaVersiones } from "./paginas_versiones";
+import { paginaRamas } from "./paginas_ramas";
 import { armarVersiones, lineaDeTiempo } from "./versiones";
 import type { SistemaGuardado } from "./sistemas";
 import { diasDelTablero } from "./tablero";
@@ -116,7 +117,8 @@ export async function verVersiones(url: URL, deps: Deps, yo: Persona, extra: { e
   const clase = (CLASES_DE_CAMBIO as readonly string[]).includes(p.get("clase") ?? "") ? (p.get("clase") as ClaseDeCambio) : "";
   const repos = deps.registro.activos;
   // Por sistema se mira lo suyo aparte: así uno con mucho movimiento no tapa a los demás.
-  const [bitacora, ...porRepo] = await Promise.all([
+  const [ramas, bitacora, ...porRepo] = await Promise.all([
+    deps.ramas.de(repos.map((s) => s.id)),
     deps.repos.cambios({ sistema, clase: clase || undefined, limite: MAX_BITACORA + 1 }),
     ...repos.map(async (s) => ({
       sistema: s,
@@ -135,7 +137,15 @@ export async function verVersiones(url: URL, deps: Deps, yo: Persona, extra: { e
   // Solo lo de los sistemas vigentes: uno archivado no sale en la línea de tiempo.
   const vigente = (x: { sistema: string }): boolean => deps.sistemas.some((s) => s.id === x.sistema);
   const tiempo = lineaDeTiempo(historial.filter(vigente), despliegues.filter(vigente));
-  return html(paginaVersiones({ repos: porRepo, bitacora: bitacora.slice(0, MAX_BITACORA), hayMasBitacora: bitacora.length > MAX_BITACORA, sistema, clase, esDueno: yo.rol === "dueno", error: extra.error, versiones: armarVersiones({ sistemas: deps.sistemas, fichas, historial, salud, despliegues, filas }), sucesos: tiempo.sucesos, hayMas: tiempo.hay_mas, sistemas: deps.sistemas, ahora: deps.ahora() }), extra.error ? 400 : 200);
+  return html(paginaVersiones({ ramas, repos: porRepo, bitacora: bitacora.slice(0, MAX_BITACORA), hayMasBitacora: bitacora.length > MAX_BITACORA, sistema, clase, esDueno: yo.rol === "dueno", error: extra.error, versiones: armarVersiones({ sistemas: deps.sistemas, fichas, historial, salud, despliegues, filas }), sucesos: tiempo.sucesos, hayMas: tiempo.hay_mas, sistemas: deps.sistemas, ahora: deps.ahora() }), extra.error ? 400 : 200);
+}
+
+/** Las ramas de un negocio y a qué versión puede volver. */
+export async function verRamas(url: URL, deps: Deps): Promise<Response> {
+  const sistemas = deps.registro.activos.filter((s) => s.repo);
+  const elegido = sistemas.find((s) => s.id === url.searchParams.get("sistema")) ?? sistemas[0];
+  const [todas, salidas] = await Promise.all([deps.ramas.de(sistemas.map((s) => s.id)), elegido ? deps.ramas.salidas(elegido.id) : Promise.resolve([])]);
+  return html(paginaRamas({ sistemas, elegido, todas, salidas, ahora: deps.ahora() }));
 }
 
 export async function verHistorial(url: URL, deps: Deps): Promise<Response> {
@@ -445,6 +455,7 @@ export async function pantalla(ruta: string, url: URL, deps: Deps, yo: Persona):
   if (ruta === "/historial") return verHistorial(url, deps);
   if (ruta === "/cambio") return verCambio(url, deps);
   if (ruta === "/versiones") return verVersiones(url, deps, yo);
+  if (ruta === "/ramas") return verRamas(url, deps);
   if (ruta === "/elemento") return elemento(url, deps, yo);
   if (ruta === "/chat") return verChat(url, deps, yo);
   if (ruta === "/temas") return verTemas(url, deps, yo);

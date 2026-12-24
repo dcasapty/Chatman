@@ -142,7 +142,7 @@ export const HUECO_DE_AVISOS = "<!--por-ti-->";
 const VUELTA: Record<string, [ruta: string, nombre: string]> = {
   Agentes: ["/ajustes", "Ajustes"], Sistemas: ["/ajustes", "Ajustes"], Avisos: ["/ajustes", "Ajustes"], Control: ["/ajustes", "Ajustes"],
   Versiones: ["/", "Inicio"], Comparar: ["/", "Inicio"], Diferencias: ["/", "Inicio"], Propuestas: ["/", "Inicio"], "No encontrada": ["/", "Inicio"],
-  Historial: ["/versiones", "Versiones"], Incidentes: ["/memoria", "Memoria"],
+  Historial: ["/versiones", "Versiones"], Ramas: ["/versiones", "Versiones"], Incidentes: ["/memoria", "Memoria"],
 };
 
 /** Una fila que se abre: cara, nombre, una línea de apoyo y su estado; lo que se hace con ella queda dentro. */
@@ -242,6 +242,7 @@ const PALABRAS: readonly (readonly [string, string])[] = [
   ["Reporte (o ficha)", "la lista de piezas que cada sistema le manda a Chatman. No lleva datos del negocio."],
   ["Commit", "un cambio guardado en el código. Su número raro sirve para encontrarlo."],
   ["Rama", "una copia aparte donde se trabaja sin tocar lo principal, que se llama main."],
+  ["Versión estable", "una versión que se vio funcionar bien y se apuntó para poder volver a ella."],
   ["Pull request", "una propuesta de cambio que espera que alguien la revise y la una."],
   ["Issue", "un pendiente o una falla anotada en GitHub."],
   ["Despliegue", "poner los cambios a funcionar de verdad, en vivo."],

@@ -670,4 +670,5 @@ Escritorio a pantalla completa, tablero en Inicio, chat en columnas, Comparar (a
 
 Barra: lente que ensancha hacia el borde, el mismo en celular y escritorio, con prueba de píxeles (2026-12-24).
 
-Notificaciones propias (Web Push), barra de escritorio a la medida de sus pestañas y sombra del toque separada: en vivo desde el 2026-12-24 (3d6b9f0). Falta: verlas llegar a un iPhone real. Por decidir con el dueño: cómo llegan los reportes de los negocios a Comparar.
+Notificaciones propias (Web Push), barra de escritorio a la medida de sus pestañas y sombra del toque separada: en vivo desde el 2026-12-24 (3d6b9f0). Confirmado en un iPhone real. Por decidir con el dueño: cómo llegan los reportes de los negocios a Comparar.
+Pantalla de Ramas y versiones estables, y herramienta `ver_ramas` (2026-12-24, pedido del dueño): construida.
