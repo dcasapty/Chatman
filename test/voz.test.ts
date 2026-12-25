@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SOLO_ADJUNTO, type MensajeEnChat } from "../src/chat";
 import { GUION_DEL_CHAT, RUTA_DEL_GUION } from "../src/guion_chat";
 import { atender } from "../src/handler";
-import { enPartes, LETRAS_AL_DIA, loQueSeDice, paraOir, servirAudio, Voz, vozDe } from "../src/voz";
+import { enPartes, LETRAS_AL_DIA, loQueSeDice, paraOir, PARTES, servirAudio, Voz, vozDe } from "../src/voz";
 import { baseDePrueba } from "./d1";
 import { AHORA, CLAVE, depositoDePrueba, depsDePrueba } from "./datos";
 
@@ -111,14 +111,18 @@ describe("cómo se dice un mensaje", () => {
     const texto = "Esta es una frase de prueba. ".repeat(80).trim();
     const partes = enPartes(texto);
     expect(partes.join(" ")).toBe(texto);
-    expect(partes[0].length).toBeLessThanOrEqual(110);
-    expect(partes[1].length).toBeLessThanOrEqual(320);
-    for (const p of partes) expect(p.endsWith(".") && p.length <= 900).toBe(true);
+    expect(partes[0].length).toBeLessThanOrEqual(80);
+    expect(partes[1].length).toBeLessThanOrEqual(200);
+    for (const p of partes) expect(p.endsWith(".") && p.length <= 440).toBe(true);
     const larga = `Leí tu mensaje de ayer sobre las pruebas, y ${"esto sigue sin punto ".repeat(12).trim()}. Fin.`;
     expect(enPartes(larga)[0]).toBe("Leí tu mensaje de ayer sobre las pruebas,");
     expect(enPartes(larga).join(" ")).toBe(larga);
     const corrido = "palabra ".repeat(600).trim();
     expect(enPartes(corrido).join(" ")).toBe(corrido);
+  });
+  it("cada parte se alcanza a hacer mientras suena la anterior: sin silencios", () => {
+    const [HACE, HABLA, ESPERA] = [45, 15, 0.6];
+    for (let i = 1; i < PARTES.length; i++) expect(PARTES[i] / HACE + ESPERA, `parte ${i + 1}`).toBeLessThan(PARTES[i - 1] / HABLA);
   });
   it("cada agente tiene su voz, y sin escoger le toca siempre la misma", () => {
     expect(vozDe({ id: 4, voz: "celeste" })).toBe("celeste");

@@ -65,10 +65,11 @@ export const vozDe = (a: Pick<Agente, "id" | "voz"> | undefined): NombreDeVoz =>
  */
 export const LETRAS_AL_DIA = 20_000;
 /**
- * Un mensaje largo va por partes que crecen. No suena nada hasta que una parte está hecha entera, y tarda según lo larga que es: con la
- * primera de 320 letras se esperaban 3,6 segundos de media (medido en vivo). Mientras suena una, se hace la que sigue.
+ * Un mensaje largo va por partes que crecen. No suena nada hasta que una parte está hecha entera. Medido en vivo: se hacen unas 45 letras
+ * por segundo y se hablan unas 15. Mientras suena una se hace la que sigue, así que cada una puede medir, como mucho, unas dos veces y
+ * media la anterior: si no, hay un silencio en medio (`test/voz.test.ts` lo comprueba).
  */
-const PARTES = [110, 320, 900] as const;
+export const PARTES = [80, 200, 440] as const;
 const MAS_LARGA = PARTES[2];
 
 /** Lo mínimo que hace falta de Workers AI (así las pruebas usan una de mentira). */
@@ -120,7 +121,7 @@ export function enPartes(texto: string): string[] {
   };
   const frases = texto.match(/[^.!?…]+[.!?…]*\s*|[.!?…]+\s*/g) ?? [];
   const primera = frases[0] ?? "";
-  const coma = primera.trim().length > PARTES[0] ? /^[^]{30,108}[,;:]\s/.exec(primera)?.[0] : undefined;
+  const coma = primera.trim().length > PARTES[0] ? /^[^]{20,78}[,;:]\s/.exec(primera)?.[0] : undefined;
   if (coma) frases.splice(0, 1, coma, primera.slice(coma.length));
   const cabe = (t: string): boolean => (van + t).trim().length <= (PARTES[partes.length] ?? MAS_LARGA);
   for (const frase of frases) {

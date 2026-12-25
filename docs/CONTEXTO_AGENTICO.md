@@ -692,8 +692,11 @@ trae una mala noticia.
 - **El primer tope (3.300, solo lo gratis) se agotó sin que la persona oyera nada:** lo gastaron las muestras y el intento de la pantalla que
   se quitó. Un tope tan chico convierte una prueba en un día entero sin servicio: subido a 20.000 con su visto bueno.
 - **No suena nada hasta que una parte está hecha entera**, y tarda según lo larga que es. Con la primera de 320 letras la espera medida fue
-  de 3,6 s de media y 20 la peor. Arreglo: partes que crecen (110, 320, 900), la primera frase de los tres últimos mensajes se prepara al
+  de 3,6 s de media y 20 la peor. Arreglo: partes que crecen (80, 200, 440), la primera frase de los tres últimos mensajes se prepara al
   abrir, y mientras suena una se trae la que sigue. Lo que viene en camino se espera: pedirlo otra vez lo haría (y lo cobraría) dos veces.
+  El primer intento (110, 320, 900) seguía lento: no se había calculado a qué ritmo se hace la voz (unas 45 letras por segundo; 900 son 20
+  segundos). **Con el ritmo medido se escogen los tamaños, no a ojo.** `ver_velocidad` ya separa «primera» de «sigue», y si la voz se hizo,
+  estaba guardada o falló; «VISTO /oir» es del toque al sonido en el teléfono.
 - **Voces de fuera sin llave nueva**: `env.AI.run("xai/grok-tts" | "minimax/speech-2.8-turbo", …, { gateway: { id: "default", collectLog:
   false } })` gasta del saldo cargado en AI Gateway. Devuelve una dirección (`result.audio`), no el audio. Si falla (sin saldo) lee el
   respaldo de la casa (`Voz.oir`); la muestra no, para no engañar. El tope pesa cada letra por su precio (`peso`). Las voces básicas de
