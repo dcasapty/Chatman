@@ -20,6 +20,7 @@ import type { Turnos } from "./turno";
 import type { Propuestas } from "./propuestas";
 import type { Respaldo } from "./respaldo";
 import type { Borradores } from "./borradores";
+import type { Leido } from "./leido";
 import type { Subidas } from "./subidas";
 import { TIPOS, type Tipo } from "./paginas";
 import { type Sistema } from "./tipos";
@@ -84,6 +85,7 @@ export interface Deps {
   respaldo: Respaldo;
   /** Lo escrito sin enviar, y el freno del envío repetido. */
   borradores: Borradores;
+  leido: Leido;
   /** Los enlaces de un solo uso para subir un archivo. */
   subidas: Subidas;
   /** «No lo necesita» y «son la misma cosa». */

@@ -14,7 +14,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { chromium, webkit, type Browser, type BrowserContext, type Page } from "playwright";
 import { ESTILOS, RUTA_ESTILOS } from "../../src/estilos";
-import { depsDePrueba } from "../datos";
+import { AHORA, depsDePrueba } from "../datos";
 import { aDondeVa, botonesDelPie, huecoAntesDelPie, acabado, asentar, bajarAlFinal, compararCopia, inicioDeLaHoja, medir, medirChat, mensajeDeTituloLargo, pestanas, piezasCortadas, ponerEn, recorrer, renglonesDeTema, ritmo, tocablesDelTexto, transicionTerminada, vigilarAnchoAlCargar,
   vigilarTransicion, yaBajo, type Caja } from "./en_pagina";
 import { sembrar, servirPanel, type Panel } from "./servidor";
@@ -707,6 +707,60 @@ function silencio(segundos: number): Buffer {
   b.writeUInt32LE(8000, 24); b.writeUInt32LE(8000, 28); b.writeUInt16LE(1, 32); b.writeUInt16LE(8, 34); b.write("data", 36); b.writeUInt32LE(n, 40);
   return b;
 }
+
+describe("el chat se abre donde la persona dejó de leer", () => {
+  const verLugar = `(() => {
+    const v = document.querySelector(".ventana"), c = v.getBoundingClientRect(), n = document.getElementById("nuevos")?.getBoundingClientRect();
+    const boton = document.querySelector(".al-final > *");
+    return { linea: n ? n.top - c.top : null, alto: c.height, delFinal: Math.round(Math.abs(v.scrollTop)), boton: getComputedStyle(boton).visibility, quedan: boton.dataset.quedan ?? "", dice: document.getElementById("nuevos")?.textContent ?? "" };
+  })()`;
+  type Lugar = { linea: number | null; alto: number; delFinal: number; boton: string; quedan: string; dice: string };
+
+  it("en lo primero sin leer; recuerda hasta dónde baja, no pierde el sitio al responder y al final queda al día", async () => {
+    const page = await abrir();
+    const { mensajes } = await panel.deps.chat.corriente();
+    const total = mensajes.length;
+    // Las pruebas de antes ya pasaron por el chat, y la marca no retrocede: aquí se empieza de cero.
+    await (panel.deps.leido as unknown as { db: D1Database }).db.prepare("DELETE FROM leido_por_persona").run();
+    await panel.deps.leido.marcar(0, "", mensajes[total - 13].id, AHORA);
+    const leido = async () => (await panel.deps.leido.de(0)).get("") ?? 0;
+    const ver = async (): Promise<Lugar> => (await page.evaluate(verLugar)) as Lugar;
+    await page.goto(`${panel.url}/chat`);
+    const uno = await ver();
+    expect(uno.dice).toBe("12 mensajes nuevos");
+    // La línea queda arriba, con un poco de lo ya leído encima, y lo nuevo hacia abajo.
+    expect(uno.linea).toBeGreaterThanOrEqual(20);
+    expect(uno.linea).toBeLessThan(uno.alto * 0.25);
+    expect(uno.boton).toBe("visible");
+    expect(Number(uno.quedan)).toBeGreaterThan(3);
+    // Lo que está a la vista cuenta como leído; lo de más abajo, no.
+    await expect.poll(leido, { timeout: 4000 }).toBeGreaterThan(mensajes[total - 13].id);
+    expect(await leido()).toBeLessThan(mensajes[total - 3].id);
+    // Baja un poco: la próxima vez abre más abajo, no en lo último.
+    await page.evaluate(`(() => { const v = document.querySelector(".ventana"); v.dispatchEvent(new Event("wheel")); v.scrollTop += v.clientHeight * 0.8; })()`);
+    const antes = await leido();
+    await expect.poll(leido, { timeout: 4000 }).toBeGreaterThan(antes);
+    await page.goto(`${panel.url}/`);
+    await page.goto(`${panel.url}/chat`);
+    const dos = await ver();
+    expect(dos.linea).toBeLessThan(dos.alto * 0.25);
+    expect(dos.delFinal).toBeGreaterThan(0);
+    expect(dos.delFinal).toBeLessThan(uno.delFinal);
+    // Responder a uno de en medio abre ahí mismo, no al final.
+    const medio = mensajes[total - 9].id;
+    await page.goto(`${panel.url}/chat?traer=mensaje:${medio}`);
+    const arriba = (await page.evaluate(`document.getElementById("m${medio}").getBoundingClientRect().top - document.querySelector(".ventana").getBoundingClientRect().top`)) as number;
+    expect(arriba).toBeGreaterThanOrEqual(0);
+    expect(arriba).toBeLessThan(dos.alto * 0.4);
+    // El botón baja a lo último, y con todo leído se abre abajo y sin línea.
+    await page.goto(`${panel.url}/chat`);
+    await page.locator(".al-final .bajar").click();
+    await expect.poll(async () => (await ver()).delFinal, { timeout: 4000 }).toBeLessThanOrEqual(2);
+    await expect.poll(leido, { timeout: 4000 }).toBe(mensajes[total - 1].id);
+    await page.goto(`${panel.url}/chat`);
+    expect(await ver()).toMatchObject({ linea: null, delFinal: 0, boton: "hidden" });
+  });
+});
 
 describe.skipIf(MOTOR === "webkit")("escuchar y copiar en el chat", () => {
   it("al terminar uno sigue el de abajo, hasta que se pausa; y copiar se lleva el texto", async () => {

@@ -1,6 +1,7 @@
 /**
  * El chat como se lee en un teléfono: una sola conversación, lo último abajo y la caja de escribir siempre a la mano.
- * Se lee y se escribe sin JavaScript (el guion solo mueve «escuchar» y «copiar»): la ventana abre en lo último porque se desplaza «al revés» (column-reverse) con un solo hijo.
+ * Se lee y se escribe sin JavaScript: la ventana abre en lo último porque se desplaza «al revés» (column-reverse) con un solo hijo.
+ * El guion mueve «escuchar» y «copiar», y abre la conversación donde la persona dejó de leer (`data-abrir`).
  */
 import { avatar } from "./avatar";
 import { COMIENZO_DE_CIERRE, diaDePanama, esDeEquipo, HORAS_DE_PANAMA, SOLO_ADJUNTO, type Agente, type Destino, type MensajeEnChat } from "./chat";
@@ -9,7 +10,7 @@ import { soloDaLasGracias, type FilaDeMencion, type MencionPendiente, type Traid
 import { h, icono, llevandoLoEscrito, marco } from "./paginas";
 import { campoDeArchivos, estaCerca, nombreDeSistema, vistaDeAdjunto } from "./paginas_chat";
 import { cuerpo, dudas, estados, selector, tarjetas, teMencionan, type Elegibles } from "./paginas_menciones";
-import { conGuionDelChat } from "./guion_chat";
+import { conGuionDelChat, SITIO_DEL_GUION } from "./guion_chat";
 import { botonesDeMensaje } from "./paginas_voz";
 import type { Sistema } from "./tipos";
 import { loQueSeDice } from "./voz";
@@ -17,6 +18,13 @@ import { loQueSeDice } from "./voz";
 export interface DatosDeConversacion extends Elegibles {
   mensajes: readonly MensajeEnChat[];
   hayMas: boolean;
+  /** Después de estos mensajes hay más: no cupieron en una página. */
+  siguen: boolean;
+  /** El primer mensaje que esta persona no ha leído (0 = ninguno), y cuántos hay sin leer en la página. */
+  primerNuevo: number;
+  nuevos: number;
+  /** Hasta qué mensaje se sabe que leyó. */
+  leido: number;
   /** Mirando hacia atrás: el número desde el que se pidió. 0 = lo último. */
   antes: number;
   /** "" = todo, "entre" = el chat general, o el equipo de un sistema. */
@@ -106,6 +114,7 @@ export function paginaConversacion(d: DatosDeConversacion): string {
     const partes: string[] = [];
     const otroDia = !antes || diaDePanama(antes.cuando) !== diaDePanama(m.cuando);
     if (otroDia) partes.push(`<li class="dia"><span>${nombreDelDia(m.cuando, d.ahora)}</span></li>`);
+    if (m.id === d.primerNuevo) partes.push(`<li class="nuevos" id="nuevos"><span>${d.siguen ? "Mensajes nuevos" : d.nuevos === 1 ? "1 mensaje nuevo" : `${d.nuevos} mensajes nuevos`}</span></li>`);
     const suyas = d.menciones.filter((x) => x.mensaje === m.id);
     const deTema = `<a class="de-tema" href="/chat/hilo?id=${m.hilo}#m${m.id}">${h(m.titulo)}</a>`;
     if (m.clase === "evento") {
@@ -115,7 +124,7 @@ export function paginaConversacion(d: DatosDeConversacion): string {
     }
     const persona = esPersona(m);
     const mio = persona && m.autor === d.yo;
-    const sigue = !otroDia && antes?.clase === "mensaje" && antes.autor === m.autor && antes.autor_oficio === m.autor_oficio && antes.hilo === m.hilo && Date.parse(m.cuando) - Date.parse(antes.cuando) < MINUTOS_SEGUIDOS * 60000;
+    const sigue = !otroDia && m.id !== d.primerNuevo && antes?.clase === "mensaje" && antes.autor === m.autor && antes.autor_oficio === m.autor_oficio && antes.hilo === m.hilo && Date.parse(m.cuando) - Date.parse(antes.cuando) < MINUTOS_SEGUIDOS * 60000;
     // El tema se dice cuando cambia, no en cada mensaje: repetido se comía media pantalla del teléfono.
     // Al volver de un tema al chat también se dice; si no, parecería que sigue en ese tema.
     const cambiaDeTema = otroDia ? !m.suelto : antes?.hilo !== m.hilo;
@@ -169,6 +178,10 @@ ${nadie ? `<p class="tenue sin-respuesta">Nadie ha contestado todavía. Le sale 
   const queEscribe = !d.cita ? `Escribe para ${lugar}` : enTema ? `Escribe tu respuesta en el tema ${enTema.titulo}` : `Escribe tu respuesta ${enChat}`;
   // Lo que se está contestando no se pierde al actualizar ni al mirar más atrás.
   const conCita: Record<string, string> = d.cita ? { traer: `mensaje:${d.cita.id}` } : {};
+  const ultimo = d.mensajes[d.mensajes.length - 1];
+  // Escribió a medio leer: su mensaje quedó al final, y la página sigue donde iba.
+  const quedoAlFinal = d.primerNuevo > 0 && !d.cita && !d.siguen && ultimo?.id === ultimoMio && d.ahora.getTime() - Date.parse(ultimo.cuando) < 120000;
+  const abrir = d.cita ? `m${d.cita.id}` : d.primerNuevo ? "nuevos" : "";
   const pagina = marco(
     "Chat",
     "/chat",
@@ -179,17 +192,19 @@ ${caras ? `<h2 class="solo-escritorio">Agentes</h2><div class="gente chica" role
 </div><div class="centro">
 ${d.pendientes.length ? `<details class="llamados"><summary>Te mencionan <span class="cuenta">${d.pendientes.length}</span></summary>${teMencionan(d.pendientes, porNombre, d.ahora)}</details>` : ""}
 ${d.pausa ? `<p class="aviso" role="status">La escritura de los agentes está en pausa. Se reanuda en Agentes.</p>` : ""}
-<div class="ventana" tabindex="0" role="log" aria-label="Conversación"><div class="tira">
+<div class="ventana" data-abrir="${abrir}" data-nuevo="${d.primerNuevo}"${d.de ? "" : ` data-lee="${h(d.sala)}" data-leido="${d.leido}"`} tabindex="0" role="log" aria-label="Conversación"><div class="tira">
 ${d.hayMas ? `<p class="mas-viejo"><a class="boton suave" href="${direccion(d.sala, { ...(d.de ? { de: d.de } : {}), ...conCita, antes: String(d.mensajes[0].id) })}">Ver anteriores</a></p>` : ""}
 ${filas.length ? `<ol class="conversacion">${filas.join("\n")}</ol>` : `<p class="tenue vacia">${d.de ? `${h(d.de)} no ha dicho nada aquí.` : equipo ? `El equipo de ${h(equipo.nombre)} todavía no ha hablado entre sí.` : "Todavía nadie ha hablado."}</p>`}
-<p class="mas-viejo">${d.antes ? `<a class="boton suave" href="${direccion(d.sala, { ...(d.de ? { de: d.de } : {}), ...conCita })}">Ir a lo último</a>` : `<a href="${direccion(d.sala, { ...(d.de ? { de: d.de } : {}), ...conCita })}">Actualizar</a>${gente.length ? ` <span class="tenue">· cierre de hoy: ${gente.filter((a) => a.oficio !== "lee").length - faltan} de ${gente.filter((a) => a.oficio !== "lee").length}</span>` : ""}`}</p>
-</div></div>
+<p class="mas-viejo">${d.siguen ? `<a class="boton suave" href="${direccion(d.sala, { desde: String(ultimo.id) })}">Ver los que siguen</a>` : d.antes ? `<a class="boton suave" href="${direccion(d.sala, { ...(d.de ? { de: d.de } : {}), ...conCita })}">Ir a lo último</a>` : `<a href="${direccion(d.sala, { ...(d.de ? { de: d.de } : {}), ...conCita })}">Actualizar</a>${gente.length ? ` <span class="tenue">· cierre de hoy: ${gente.filter((a) => a.oficio !== "lee").length - faltan} de ${gente.filter((a) => a.oficio !== "lee").length}</span>` : ""}`}</p>
+<p class="al-final">${d.siguen ? `<a class="boton suave" href="${direccion(d.sala, { ultimo: "1" })}" aria-label="Ir a lo último">${icono("bajar")}</a>` : `<button type="button" class="suave bajar" aria-label="Ir a lo último">${icono("bajar")}</button>`}</p>
+</div></div>${SITIO_DEL_GUION}
 ${
   d.escribe
     ? `<form class="escribir" id="escribir" method="post" action="/chat/decir" enctype="multipart/form-data" novalidate>
-<input type="hidden" name="sala" value="${h(d.sala)}"><input type="hidden" name="envio" value="${h(d.envio)}"><input type="hidden" name="traia" value="${d.sinEnviar ? 1 : ""}">
+<input type="hidden" name="sala" value="${h(d.sala)}"><input type="hidden" name="envio" value="${h(d.envio)}"><input type="hidden" name="leido" value=""><input type="hidden" name="traia" value="${d.sinEnviar ? 1 : ""}">
 ${d.error ? `<p class="aviso" role="alert">${h(d.error)}</p>` : ""}
 ${d.cita ? `<input type="hidden" name="responde" value="${d.cita.id}"><div class="citando"><div class="a-donde"><p class="en-tema">${vaPara}</p><a href="${direccion(d.sala)}#escribir" aria-label="Quitar la respuesta y escribir para ${h(lugar)}">Quitar</a></div>${tarjetas(`#mensaje${d.cita.id}`, d.traidos)}</div>` : ""}
+${quedoAlFinal ? `<p class="sin-enviar" role="status">Se envió. Quedó al final; sigues donde ibas leyendo.</p>` : ""}
 ${d.sinEnviar ? `<p class="sin-enviar" role="status">Sin enviar${d.cita ? "" : `: va para ${h(lugar)}`}.${d.faltanArchivos ? " Los archivos hay que volver a elegirlos." : ""}</p>` : ""}
 <p class="lleva-archivos">${icono("clip")} Van archivos con este mensaje. Toca + para verlos.</p>
 <div class="linea-de-escribir"><input type="checkbox" id="mas" class="oculto" aria-label="Mencionar, traer o adjuntar"><label for="mas" class="mas-cosas" title="Mencionar, traer o adjuntar" aria-hidden="true">+</label><textarea name="texto" rows="1" maxlength="4000" aria-label="${h(queEscribe)}" placeholder="${d.cita ? "Escribe tu respuesta" : h(queEscribe)}…">${h(d.borrador)}</textarea><button aria-label="Enviar">${icono("enviar")}</button></div>

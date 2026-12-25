@@ -738,3 +738,14 @@ trae una mala noticia.
   «no lo ha visto» de quien la está viendo.
 - **La voz no se arregla así:** de los 3,5 segundos, casi 3 son la voz haciéndose. Guardar el audio después de responder lo haría dos veces: el
   iPhone pide el mismo archivo por tramos y la segunda petición llega antes de que esté guardado.
+
+## El chat abría en lo último y se perdía el hilo (2026-12-25)
+
+- **Falla:** quien volvía al día siguiente caía en el último mensaje y tenía que subir a buscar dónde había quedado. La marca de lectura
+  existía solo para los agentes (`lecturas`).
+- **Arreglo:** `leido_por_persona` (por persona y sala) y `src/leido.ts`. La marca la manda el guion del chat según lo que de verdad
+  pasó por la pantalla: ni abrir la página ni prepararla por adelantado cuenta como leer. Solo avanza, y nunca pasa del último mensaje real.
+- **Trampas:** (1) la ventana es `column-reverse`, así que `scrollTop` es 0 abajo y negativo hacia arriba; (2) el guion va justo después
+  de la conversación y sin `defer`: con `defer` se veía el salto desde lo último; (3) al crecer la caja de escribir o cargar una foto el
+  lugar se corre: se vuelve a poner hasta que la persona toca; (4) lo que una persona escribe a medio leer queda al final, no a la vista:
+  por eso la página le dice «Se envió»; (5) el envío lleva también hasta dónde leyó, porque la otra petición puede llegar después.

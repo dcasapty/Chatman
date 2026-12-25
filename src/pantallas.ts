@@ -25,6 +25,7 @@ import type { SistemaGuardado } from "./sistemas";
 import { diasDelTablero, diasDeLaSemana } from "./tablero";
 import { paginaVoces } from "./paginas_voz";
 import { esVoz, fraseDeMuestra, loQueSeDice, servirAudio } from "./voz";
+import { esDeEquipo, type MensajeEnChat } from "./chat";
 import { armarMatriz, compararArchivos, ESTADOS, resumir, sugerirAlias, type Estado, type Fila, type Resumen } from "./comparar";
 import { paginaDiferencias, paginaFaltanFichas, paginaHerramienta, paginaInicio, paginaMatriz, paginaMatrizEntera, paginaNoEncontrada, paginaPieza, seccionDecidir, TIPOS, type Cambian, type Tipo } from "./paginas";
 import { type Sistema } from "./tipos";
@@ -284,7 +285,26 @@ export async function verChat(url: URL, deps: Deps, yo: Persona, extra: { error?
   const citada = /^mensaje:(\d{1,9})$/.exec(p.get("traer") ?? "");
   const cita = citada ? { clase: "mensaje" as const, id: Number(citada[1]) } : undefined;
   const ahora = deps.ahora();
-  const [{ mensajes, hayMas }, guardado] = await Promise.all([deps.chat.corriente({ sala, de, antesDe: antes || undefined }), extra.borrador === undefined ? deps.borradores.leer(yo.id, "chat", ahora) : null]);
+  // Se abre donde la persona dejó de leer. No aplica mirando hacia atrás, a un solo agente ni cuando pidió ir a lo último.
+  const sigue = !antes && !de && p.get("ultimo") !== "1";
+  const desdeAqui = /^\d{1,12}$/.test(p.get("desde") ?? "") ? Number(p.get("desde")) : 0;
+  const [ultimos, guardado, leido] = await Promise.all([deps.chat.corriente({ sala, de, antesDe: antes || undefined }), extra.borrador === undefined ? deps.borradores.leer(yo.id, "chat", ahora) : null, sigue ? deps.leido.de(yo.id) : null]);
+  let { mensajes, hayMas } = ultimos;
+  let siguen = false;
+  const guardada = leido && Math.max(desdeAqui, leido.get("") ?? 0, sala ? (leido.get(sala) ?? 0) : 0);
+  const hasta = guardada || (sigue ? await deps.leido.ultimoSuyo(yo.nombre) : undefined);
+  const esNuevo = (x: MensajeEnChat): boolean =>
+    hasta !== undefined && x.clase === "mensaje" && x.id > hasta && !(x.autor_oficio === "dueno" && x.autor === yo.nombre) &&
+    // Mirando todo, lo que ya leyó en una sala no vuelve a salir como nuevo.
+    (sala !== "" || x.id > (leido?.get(esDeEquipo({ para: x.hilo_para, autor_sistema: x.hilo_autor_sistema }) ? x.hilo_para : "entre") ?? 0));
+  // Lo que se contesta también se abre en su lugar: tocar «Responder» no puede hacer perder el hilo.
+  const aqui = sigue ? (cita?.id ?? (hasta === undefined ? 0 : hasta + 1)) : 0;
+  if (aqui && hayMas && mensajes[0].id > aqui) {
+    // Hay más de lo que cabe en una página: se empieza por ahí, con un poco de lo anterior, y al final sale «Ver los que siguen».
+    const [previos, nuevos] = await Promise.all([deps.chat.corriente({ sala, antesDe: aqui, limite: 4 }), deps.chat.corriente({ sala, despuesDe: aqui - 1 })]);
+    if (cita || nuevos.mensajes.some(esNuevo)) ({ mensajes, hayMas, siguen } = { mensajes: [...previos.mensajes, ...nuevos.mensajes], hayMas: previos.hayMas, siguen: nuevos.hayMas });
+  }
+  const nuevos = mensajes.filter(esNuevo);
   const ids = mensajes.map((m) => m.id);
   const refs = mensajes.flatMap((m) => referencias(m.texto));
   const { menciones: m } = deps.chat;
@@ -298,7 +318,7 @@ export async function verChat(url: URL, deps: Deps, yo: Persona, extra: { error?
   ]);
   return html(
     paginaConversacion({
-      mensajes, hayMas, antes, sala, de, sistemas: deps.sistemas, archivados: archivados(deps), agentes, menciones, pendientes, traidos, adjuntos, cierres, directorio, recientes,
+      mensajes, hayMas, siguen, primerNuevo: nuevos[0]?.id ?? 0, nuevos: nuevos.length, leido: hasta ?? 0, antes, sala, de, sistemas: deps.sistemas, archivados: archivados(deps), agentes, menciones, pendientes, traidos, adjuntos, cierres, directorio, recientes,
       cita: destino && cita ? traidos.get(claveDe(cita)) : undefined, destino, borrador: extra.borrador ?? guardado?.texto ?? "", sinEnviar: guardado !== null, faltanArchivos: guardado?.archivos === 1, envio: crypto.randomUUID(), error: extra.error ?? "", pausa, yo: yo.nombre, escribe: puedeEscribir(yo), oye: yo.rol === "dueno" && deps.voz.disponible, conMedia: deps.media.disponible, ahora,
     }),
     extra.error ? 400 : 200,

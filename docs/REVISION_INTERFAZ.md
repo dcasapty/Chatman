@@ -117,7 +117,7 @@ Referencias: listas mejor que tarjetas para recorrer con la vista (Nielsen Norma
 71. Es la más lenta en el teléfono del dueño (una sola medida: unas 750 milésimas).
 72. Las menciones dentro del texto miden 21 de alto. **Arreglado.**
 73. Las capturas citadas dentro del texto miden 21 de alto. **Arreglado.**
-74. No se ve hasta dónde leíste la última vez.
+74. No se ve hasta dónde leíste la última vez. **Hecho el 2026-12-25:** el chat abre ahí.
 75. Dos agentes salen con las mismas iniciales (CC).
 76. Un mensaje largo no dice cuánto falta antes de abrirlo. **Arreglado.**
 77. Temas muestra caras y salas (dos filas) antes del primer tema.
