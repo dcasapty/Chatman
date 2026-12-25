@@ -196,6 +196,25 @@ export class Almacen {
     return results;
   }
 
+  /**
+   * En cuántos archivos se diferencia cada pieza entre los sistemas que la tienen: los que cambian o que a alguno le faltan, y de cuántos.
+   * Lo cuenta la base: las listas de archivos de todas las piezas pesan cientos de miles de letras y no hace falta traerlas para esto.
+   */
+  async archivosDistintos(tipo: TipoPieza, sistemas: readonly string[]): Promise<Map<string, { distintos: number; total: number }>> {
+    const { results } = await this.db
+      .prepare(
+        `WITH suyas AS (SELECT sistema, nombre, archivos FROM piezas WHERE tipo = ? AND sistema IN (SELECT value FROM json_each(?))),
+              cuantos AS (SELECT nombre, COUNT(*) AS n FROM suyas GROUP BY nombre HAVING COUNT(*) > 1),
+              rutas AS (SELECT s.nombre AS nombre, j.key AS ruta, COUNT(*) AS en, COUNT(DISTINCT j.value) AS formas
+                          FROM suyas s JOIN cuantos c ON c.nombre = s.nombre JOIN json_each(s.archivos) j GROUP BY s.nombre, j.key)
+         SELECT r.nombre AS nombre, COUNT(*) AS total, SUM(CASE WHEN r.en < c.n OR r.formas > 1 THEN 1 ELSE 0 END) AS distintos
+           FROM rutas r JOIN cuantos c ON c.nombre = r.nombre GROUP BY r.nombre LIMIT 1000`,
+      )
+      .bind(tipo, JSON.stringify(sistemas))
+      .all<{ nombre: string; total: number; distintos: number }>();
+    return new Map(results.map((r) => [r.nombre, { distintos: Number(r.distintos), total: Number(r.total) }]));
+  }
+
   async piezas(tipo: TipoPieza, nombres: readonly string[]): Promise<PiezaConArchivos[]> {
     // La base admite unos cien valores por consulta: una lista larga se pide en tandas.
     const results: Array<Record<string, unknown>> = [];

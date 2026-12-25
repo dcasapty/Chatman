@@ -26,7 +26,7 @@ import { diasDelTablero, diasDeLaSemana } from "./tablero";
 import { paginaVoces } from "./paginas_voz";
 import { esVoz, fraseDeMuestra, loQueSeDice, servirAudio } from "./voz";
 import { armarMatriz, compararArchivos, ESTADOS, resumir, sugerirAlias, type Estado, type Fila, type Resumen } from "./comparar";
-import { paginaDiferencias, paginaFaltanFichas, paginaHerramienta, paginaInicio, paginaMatriz, paginaMatrizEntera, paginaNoEncontrada, paginaPieza, seccionDecidir, TIPOS, type Tipo } from "./paginas";
+import { paginaDiferencias, paginaFaltanFichas, paginaHerramienta, paginaInicio, paginaMatriz, paginaMatrizEntera, paginaNoEncontrada, paginaPieza, seccionDecidir, TIPOS, type Cambian, type Tipo } from "./paginas";
 import { type Sistema } from "./tipos";
 import { CON_GUION, type Deps, html, esTipo, redirigir } from "./http";
 
@@ -36,6 +36,9 @@ export async function matrizDe(tipo: Tipo, deps: Deps, sistemas: readonly string
   ]);
   return armarMatriz(sistemas, elementos, alias, noAplica);
 }
+
+/** En cuántos archivos cambia cada módulo o componente. Una herramienta no tiene archivos propios. */
+const cambianEn = async (tipo: Tipo, deps: Deps, sistemas: readonly string[]): Promise<Cambian> => (tipo === "herramienta" ? new Map() : deps.almacen.archivosDistintos(tipo, sistemas));
 
 /**
  * Los sistemas que ya mandaron su ficha. Solo esos se comparan: a uno que todavía no ha mandado nada no «le falta
@@ -68,12 +71,14 @@ export async function matriz(url: URL, deps: Deps): Promise<Response> {
   if (!sistemas.length) return html(paginaFaltanFichas("/matriz"));
   if (![...p.keys()].length) {
     const ids = sistemas.map((s) => s.id);
-    const matrices = await Promise.all(TIPOS.map(([t]) => matrizDe(t, deps, ids)));
-    return html(paginaMatrizEntera(sistemas, deps.sistemas.filter((s) => !ids.includes(s.id)), Object.fromEntries(TIPOS.map(([t], i) => [t, matrices[i]])) as Record<Tipo, Fila[]>));
+    const [matrices, cambian] = await Promise.all([Promise.all(TIPOS.map(([t]) => matrizDe(t, deps, ids))), Promise.all(TIPOS.map(([t]) => cambianEn(t, deps, ids)))]);
+    const porTipo = <T,>(cosas: T[]): Record<Tipo, T> => Object.fromEntries(TIPOS.map(([t], i) => [t, cosas[i]])) as Record<Tipo, T>;
+    return html(paginaMatrizEntera(sistemas, deps.sistemas.filter((s) => !ids.includes(s.id)), porTipo(matrices), porTipo(cambian)));
   }
-  const filas = await matrizDe(tipo, deps, sistemas.map((s) => s.id));
+  const ids = sistemas.map((s) => s.id);
+  const [filas, cambian] = await Promise.all([matrizDe(tipo, deps, ids), cambianEn(tipo, deps, ids)]);
   return html(
-    paginaMatriz(sistemas, filas, {
+    paginaMatriz(sistemas, filas, cambian, {
       tipo,
       ver: p.get("ver") === "diferencias" ? "diferencias" : "todo",
       sistema: sistemas.some((s) => s.id === sistema) ? sistema : "",
@@ -213,7 +218,7 @@ export async function diferencias(url: URL, deps: Deps, yo: Persona): Promise<Re
   const b = sistemas.find((s) => s.id === p.get("b") && s.id !== a.id) ?? sistemas.find((s) => s.id !== a.id)!;
   const filas = await matrizDe(tipo, deps, [a.id, b.id]);
   const falta = (f: Fila, id: string): boolean => f.celdas[id].estado === "falta" || f.celdas[id].estado === "no_aplica";
-  const parecido = new Map<string, number>();
+  const parecido = new Map<string, { cambian: number; total: number }>();
   if (tipo !== "herramienta") {
     const distintas = filas.filter((f) => f.diferencia && !falta(f, a.id) && !falta(f, b.id));
     const nombres = [...new Set(distintas.flatMap((f) => [f.celdas[a.id].nombre, f.celdas[b.id].nombre]))];
@@ -221,7 +226,10 @@ export async function diferencias(url: URL, deps: Deps, yo: Persona): Promise<Re
     for (const f of distintas) {
       const pa = piezas.find((x) => x.sistema === a.id && x.nombre === f.celdas[a.id].nombre);
       const pb = piezas.find((x) => x.sistema === b.id && x.nombre === f.celdas[b.id].nombre);
-      if (pa && pb) parecido.set(f.clave, compararArchivos(pa.archivos, pb.archivos).porcentaje);
+      if (!pa || !pb) continue;
+      const c = compararArchivos(pa.archivos, pb.archivos);
+      const cambian = c.distintos.length + c.soloA.length + c.soloB.length;
+      parecido.set(f.clave, { cambian, total: cambian + c.iguales });
     }
   }
   const alias = sugerirAlias(

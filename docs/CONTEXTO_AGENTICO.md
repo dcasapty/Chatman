@@ -717,3 +717,10 @@ trae una mala noticia.
 - **Arreglo:** `test/navegador/primer_intento.ts` lo escribe en el registro y como aviso de la corrida. No cambia ningún resultado.
 - **Una media con dos visitas parece un dato:** `ver_velocidad` dice ahora desde cuándo hay medidas (`midiendo_desde`) y marca con
   `pocas_visitas` lo visto menos de diez veces.
+
+## Comparar: cuánto cambia cada módulo (2026-12-24)
+
+- **Falla:** «Atrasada» o «Distinta» no decía si cambiaba un archivo o cuatrocientos, y «Igual» salía en el que tenía la versión más nueva aunque
+  no fuera igual a nadie.
+- **Arreglo:** `archivosDistintos` (`src/almacen.ts`) lo cuenta dentro de la base con `json_each`, y lo que más cambia va primero. Traer las listas de
+  archivos para contarlas aquí pesaba cientos de miles de letras: pasaba el tope de lo que la capa recuerda y la pantalla habría vuelto a ser lenta.

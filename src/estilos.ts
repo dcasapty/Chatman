@@ -731,7 +731,7 @@ main{padding-left:16px;padding-right:16px}
 /* COMPARAR: todo a la vista, sin elegir ni aplicar nada. */
 .quien-tiene{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px;margin:12px 0 4px}
 .quien-tiene>div{padding:14px 16px;border-radius:var(--r-burbuja);background:var(--toque)}.quien-tiene strong{display:block}.quien-tiene p{margin:4px 0 0;font-size:.85rem;line-height:1.45;color:var(--tenue)}.quien-tiene b{color:var(--tinta)}
-.matriz .codigo{display:block;font-size:.78rem;color:var(--tenue)}
+.matriz .codigo,.matriz .cambian{display:block;font-size:.78rem;color:var(--tenue)}
 /* Con hasta tres negocios, la tabla entra entera en el celular: no hay que deslizarla. */
 @media (max-width:640px){.matriz.cabe{table-layout:fixed;width:100%;min-width:0}.matriz.cabe :is(th,td){padding:10px 6px 10px 0;overflow-wrap:anywhere;font-size:.8rem;line-height:1.35}.matriz.cabe tbody th{font-size:.86rem}.matriz.cabe thead th:first-child{width:37%}.matriz.cabe .chip{font-size:.72rem;padding:0;white-space:normal}.matriz.cabe .codigo{font-size:.68rem}}
 .areas h3{margin:0 0 4px;font-size:.95rem}.areas h3 span{font-weight:400;color:var(--tenue)}.areas section+section{margin-top:22px}.areas ul{list-style:none;margin:0;padding:0;columns:150px;column-gap:clamp(18px,3vw,48px);font-size:.9rem;line-height:1.35}.areas li{border-top:1px solid var(--linea);break-inside:avoid}.areas li a{display:block;padding:9px 0;color:var(--tinta)}.areas small{display:block;color:var(--tenue)}.areas small.alerta{color:var(--naranja)}

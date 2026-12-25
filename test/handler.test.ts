@@ -238,7 +238,7 @@ describe("las pantallas", () => {
     const cookie = await galleta(deps);
     const todo = (await ver(deps, "/matriz?tipo=modulo", cookie)).texto;
     expect(todo).toContain("Se muestran <strong>3</strong> de 3");
-    expect(todo).toMatch(/mod_ventas[\s\S]*Atrasada[\s\S]*19\.0\.1\.2[\s\S]*Igual[\s\S]*19\.0\.1\.10/);
+    expect(todo).toMatch(/mod_ventas[\s\S]*Atrasada[\s\S]*19\.0\.1\.2[\s\S]*La más nueva[\s\S]*19\.0\.1\.10/);
     const soloDiferencias = (await ver(deps, "/matriz?ver=diferencias", cookie)).texto;
     expect(soloDiferencias).toContain("Se muestran <strong>2</strong> de 3");
     const leFaltaABeta = (await ver(deps, "/matriz?sistema=beta&estado=falta", cookie)).texto;
@@ -259,6 +259,23 @@ describe("las pantallas", () => {
     const sinReporte = deps.sistemas.filter((s) => !["alfa", "beta"].includes(s.id));
     expect(sinReporte.length).toBeGreaterThan(0);
     expect(texto).toMatch(/todavía no mandan? su reporte/);
+  });
+
+  it("Comparar dice en cuántos archivos cambia cada módulo, y el que más cambia va primero", async () => {
+    const deps = depsDePrueba();
+    const igual = { "models/a.py": "aaaaaaaa", "views/a.xml": "bbbbbbbb" };
+    const mandar = async (sistema: string, poco: string, mucho: Record<string, string>) =>
+      expect((await atender(enviarFicha(deps, sistema, ficha(sistema, [modulo("mod_a_poco", "19.0.1.0", { ...igual, "models/p.py": poco }), modulo("mod_igual", "19.0.1.0", igual), modulo("mod_z_mucho", "19.0.1.0", mucho)], [])), deps)).status).toBe(200);
+    await mandar("alfa", "11111111", { "x.py": "11111111", "y.py": "22222222" });
+    await mandar("beta", "33333333", { "x.py": "44444444", "z.py": "55555555" });
+    const cookie = await galleta(deps);
+    for (const ruta of ["/matriz", "/matriz?tipo=modulo"]) {
+      const { texto } = await ver(deps, ruta, cookie);
+      // De x, y, z: una cambió y las otras dos solo las tiene uno.
+      expect(texto).toMatch(/mod_z_mucho<\/code><span class="cambian">cambian 3 de 3 archivos<[\s\S]*mod_a_poco<\/code><span class="cambian">cambian 1 de 3 archivos<[\s\S]*mod_igual<\/code><\/th>/);
+    }
+    // Un sistema que no se está comparando no cuenta.
+    expect(await deps.almacen.archivosDistintos("modulo", ["alfa"])).toEqual(new Map());
   });
 
   it("Matriz y Diferencias: sin fichas suficientes lo dicen en vez de mostrar una tabla vacía", async () => {
@@ -282,7 +299,7 @@ describe("las pantallas", () => {
     expect(modulos).toContain("Solo en Alfa (1)");
     expect(modulos).toContain("Solo en Beta (0)");
     expect(modulos).toContain("En las dos, pero distintas (1)");
-    expect(modulos).toContain("0% de los archivos iguales");
+    expect(modulos).toContain("cambian 2 de 2 archivos");
     const herramientas = (await ver(deps, "/diferencias?a=alfa&b=beta&tipo=herramienta", cookie)).texto;
     expect(herramientas).toContain("¿La misma cosa con otro nombre?");
     expect(herramientas).toMatch(/ensenar_a_juan<\/code> en Alfa ↔ <code>ensenar_a_caleb<\/code> en Beta/);

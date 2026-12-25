@@ -239,6 +239,14 @@ function chip(estado: Estado, detalle = ""): string {
   return `<span class="chip ${estado}" title="${h(titulo)}"><span aria-hidden="true">${SIGNO_DE_ESTADO[estado]}</span> ${NOMBRE_DE_ESTADO[estado]}</span>`;
 }
 
+/** El estado de un sistema en una fila. Si es el único al día, no es «Igual» a nadie: es el que va adelante. */
+function chipEn(fila: Fila, sistema: string): string {
+  const c = fila.celdas[sistema];
+  if (!c) return "";
+  const solo = c.estado === "igual" && Object.values(fila.celdas).filter((x) => x.estado === "igual").length === 1;
+  return solo ? `<span class="chip igual" title="Tiene la versión más nueva; los demás van detrás."><span aria-hidden="true">✓</span> La más nueva</span>` : chip(c.estado, c.motivo);
+}
+
 const PALABRAS: readonly (readonly [string, string])[] = [
   ["Módulo", "una pieza del sistema, como la caja, el inventario o el chat interno."],
   ["Herramienta", "algo que un asistente puede hacer dentro de un sistema, como buscar un producto."],
@@ -500,7 +508,16 @@ export function filtrarFilas(filas: readonly Fila[], f: FiltrosDeMatriz): Fila[]
   });
 }
 
-function tablaDe(sistemas: readonly Sistema[], tipo: Tipo, filas: readonly Fila[]): string {
+/** Por nombre de pieza: en cuántos archivos no son iguales los que la tienen, y de cuántos. */
+export type Cambian = ReadonlyMap<string, { distintos: number; total: number }>;
+
+const cuantosCambian = (n: number, total: number): string => (n ? `cambian ${n} de ${total} archivo${total === 1 ? "" : "s"}` : "los archivos son iguales");
+
+/** Lo que no está igual primero, y de eso, lo que cambia en más archivos: ahí es donde hay más que mirar. */
+const loMasDistintoPrimero = (filas: readonly Fila[], cambian: Cambian): Fila[] =>
+  [...filas].sort((a, b) => Number(b.diferencia) - Number(a.diferencia) || (cambian.get(b.clave)?.distintos ?? 0) - (cambian.get(a.clave)?.distintos ?? 0));
+
+function tablaDe(sistemas: readonly Sistema[], tipo: Tipo, filas: readonly Fila[], cambian: Cambian): string {
   if (!filas.length) return `<p class="tarjeta">Nada coincide con esos filtros.</p>`;
   const cabecera = `<tr><th scope="col">${tipo === "herramienta" ? "Herramienta" : tipo === "modulo" ? "Módulo" : "Componente"}</th>${sistemas.map((s) => `<th scope="col">${h(s.nombre)}</th>`).join("")}</tr>`;
   const cuerpo = filas
@@ -511,11 +528,12 @@ function tablaDe(sistemas: readonly Sistema[], tipo: Tipo, filas: readonly Fila[
           const otroNombre = c.nombre && c.nombre !== fila.clave ? `<br><span class="tenue">como <code>${h(c.nombre)}</code></span>` : "";
           const version = c.version ? ` <span class="tenue">${h(c.version)}</span>` : "";
           // Con un solo negocio no hay con qué comparar: «única» diría algo que no se sabe.
-          return `<td>${sistemas.length > 1 ? chip(c.estado, c.motivo) : ""}${version}${otroNombre}</td>`;
+          return `<td>${sistemas.length > 1 ? chipEn(fila, s.id) : ""}${version}${otroNombre}</td>`;
         })
         .join("");
       const texto = fila.texto.length > 110 ? `${fila.texto.slice(0, 110)}…` : fila.texto;
-      return `<tr><th scope="row"><a href="/elemento${consulta({ tipo, nombre: fila.clave })}">${texto ? h(texto) : `<code>${h(fila.clave)}</code>`}</a>${texto ? `<code class="codigo">${h(fila.clave)}</code>` : ""}</th>${celdas}</tr>`;
+      const cambia = fila.diferencia ? cambian.get(fila.clave) : undefined;
+      return `<tr><th scope="row"><a href="/elemento${consulta({ tipo, nombre: fila.clave })}">${texto ? h(texto) : `<code>${h(fila.clave)}</code>`}</a>${texto ? `<code class="codigo">${h(fila.clave)}</code>` : ""}${cambia ? `<span class="cambian">${h(cuantosCambian(cambia.distintos, cambia.total))}</span>` : ""}</th>${celdas}</tr>`;
     })
     .join("\n");
   return `<div class="desliza"><table class="matriz${sistemas.length < 4 ? " cabe" : ""}"><thead>${cabecera}</thead><tbody>${cuerpo}</tbody></table></div>`;
@@ -545,7 +563,7 @@ function atajosDeMatriz(actual: Tipo | "", cuantos: Partial<Record<Tipo, number>
 }
 
 /** Comparar, de entrada: todo a la vista, sin escoger un filtro ni tocar «Aplicar». */
-export function paginaMatrizEntera(sistemas: readonly Sistema[], sinReporte: readonly Sistema[], todas: Record<Tipo, readonly Fila[]>): string {
+export function paginaMatrizEntera(sistemas: readonly Sistema[], sinReporte: readonly Sistema[], todas: Record<Tipo, readonly Fila[]>, cambian: Record<Tipo, Cambian>): string {
   const lista = (ss: readonly Sistema[]): string => ss.map((s) => s.nombre).join(" y ");
   const tiene = (s: Sistema, t: Tipo): number => todas[t].filter((f) => !["falta", "no_aplica"].includes(f.celdas[s.id].estado)).length;
   const deNegocio = (s: Sistema): string => {
@@ -554,8 +572,6 @@ export function paginaMatrizEntera(sistemas: readonly Sistema[], sinReporte: rea
     const contra = [falta && `le ${falta === 1 ? "falta" : "faltan"} <b>${falta}</b>`, atrasadas && `<b>${atrasadas}</b> con versión vieja`, distintas && `<b>${distintas}</b> no ${distintas === 1 ? "es igual" : "son iguales"}`].filter(Boolean).join(", ");
     return `<div><strong>${h(s.nombre)}</strong><p><b>${tiene(s, "modulo")}</b> módulos y <b>${tiene(s, "herramienta")}</b> herramientas${sistemas.length < 2 ? "" : contra ? `<br>Frente a los demás: ${contra}` : "<br>Igual que los demás"}</p></div>`;
   };
-  // Lo que no está igual en todos va primero: es lo que se viene a buscar.
-  const ordenadas = (t: Tipo): Fila[] => [...todas[t]].sort((a, b) => Number(b.diferencia) - Number(a.diferencia));
   return marco(
     "Comparar",
     "/matriz",
@@ -563,14 +579,14 @@ export function paginaMatrizEntera(sistemas: readonly Sistema[], sinReporte: rea
 ${atajosDeMatriz("", Object.fromEntries(TIPOS.map(([t]) => [t, todas[t].length])))}
 <div class="quien-tiene">${sistemas.map(deNegocio).join("")}</div>
 ${sinReporte.length ? `<p class="aviso" role="status">${h(lista(sinReporte))} todavía no ${sinReporte.length === 1 ? "manda su reporte" : "mandan su reporte"}: ${sinReporte.length === 1 ? "saldrá aquí solo" : "saldrán aquí solos"} cuando llegue.</p>` : ""}
-${TIPOS.map(([t, nombre]) => `<section class="tarjeta"><h2>${h(nombre)} (${todas[t].length})</h2>${t === "herramienta" ? `<p class="tenue">Es lo que cada asistente puede hacer dentro del sistema: las mismas que salen en su conector (MCP).</p>${porAreas(sistemas, todas[t])}` : tablaDe(sistemas, t, ordenadas(t))}</section>`).join("\n")}
+${TIPOS.map(([t, nombre]) => `<section class="tarjeta"><h2>${h(nombre)} (${todas[t].length})</h2>${t === "herramienta" ? `<p class="tenue">Es lo que cada asistente puede hacer dentro del sistema: las mismas que salen en su conector (MCP).</p>${porAreas(sistemas, todas[t])}` : tablaDe(sistemas, t, loMasDistintoPrimero(todas[t], cambian[t]), cambian[t])}</section>`).join("\n")}
 ${sistemas.length > 1 ? leyenda() : ""}
 ${palabras()}`,
   );
 }
 
-export function paginaMatriz(sistemas: readonly Sistema[], todas: readonly Fila[], f: FiltrosDeMatriz): string {
-  const filas = filtrarFilas(todas, f);
+export function paginaMatriz(sistemas: readonly Sistema[], todas: readonly Fila[], cambian: Cambian, f: FiltrosDeMatriz): string {
+  const filas = loMasDistintoPrimero(filtrarFilas(todas, f), cambian);
   const categorias = [...new Set(todas.map((x) => x.categoria).filter(Boolean))].sort();
   const filtrado = f.ver !== "todo" || !!f.sistema || !!f.estado || !!f.q || !!f.categoria;
   const formulario = `<details class="leyenda"${filtrado ? " open" : ""}><summary>Buscar o filtrar</summary><form class="filtros" method="get" action="/matriz">
@@ -590,7 +606,7 @@ ${categorias.length ? `<label>Área <select name="categoria">${opciones([["", "T
 ${atajosDeMatriz(f.tipo, {})}
 ${formulario}
 <p class="entrada" role="status">Se muestran <strong>${filas.length}</strong> de ${todas.length}.</p>
-${tablaDe(sistemas, f.tipo, filas)}
+${tablaDe(sistemas, f.tipo, filas, cambian)}
 ${leyenda()}
 ${palabras()}`,
   );
@@ -605,8 +621,8 @@ export interface DatosDeDiferencias {
   b: Sistema;
   /** Matriz armada SOLO con los dos sistemas. */
   filas: readonly Fila[];
-  /** % de archivos iguales por nombre de pieza (solo módulos y componentes). */
-  parecido: ReadonlyMap<string, number>;
+  /** En cuántos archivos cambia cada pieza, y de cuántos (solo módulos y componentes). */
+  parecido: ReadonlyMap<string, { cambian: number; total: number }>;
   alias: ReadonlyArray<[string, string]>;
   escribe: boolean;
 }
@@ -621,7 +637,7 @@ function listaDeNombres(tipo: Tipo, filas: readonly Fila[]): string {
 export function paginaDiferencias(d: DatosDeDiferencias): string {
   const soloA = d.filas.filter((f) => f.celdas[d.b.id].estado === "falta" || f.celdas[d.b.id].estado === "no_aplica");
   const soloB = d.filas.filter((f) => f.celdas[d.a.id].estado === "falta" || f.celdas[d.a.id].estado === "no_aplica");
-  const distintas = d.filas.filter((f) => !soloA.includes(f) && !soloB.includes(f) && f.diferencia);
+  const distintas = d.filas.filter((f) => !soloA.includes(f) && !soloB.includes(f) && f.diferencia).sort((x, y) => (d.parecido.get(y.clave)?.cambian ?? 0) - (d.parecido.get(x.clave)?.cambian ?? 0));
   const iguales = d.filas.length - soloA.length - soloB.length - distintas.length;
   const elegir = (nombre: string, actual: string): string =>
     `<select name="${nombre}">${opciones(d.sistemas.map((s): [string, string] => [s.id, s.nombre]), actual)}</select>`;
@@ -630,8 +646,8 @@ export function paginaDiferencias(d: DatosDeDiferencias): string {
     const cb = f.celdas[d.b.id];
     const parecido = d.parecido.get(f.clave);
     return `<tr><th scope="row"><a href="/elemento${consulta({ tipo: d.tipo, nombre: f.clave })}"><code>${h(f.clave)}</code></a></th>
-<td>${chip(ca.estado)} <span class="tenue">${h(ca.version)}</span></td><td>${chip(cb.estado)} <span class="tenue">${h(cb.version)}</span></td>
-${d.tipo === "herramienta" ? "" : `<td>${parecido === undefined ? "" : `${parecido}% de los archivos iguales`}</td>`}</tr>`;
+<td>${chipEn(f, d.a.id)} <span class="tenue">${h(ca.version)}</span></td><td>${chipEn(f, d.b.id)} <span class="tenue">${h(cb.version)}</span></td>
+${d.tipo === "herramienta" ? "" : `<td>${parecido === undefined ? "" : h(cuantosCambian(parecido.cambian, parecido.total))}</td>`}</tr>`;
   };
   const alias = d.alias.length
     ? `<section class="tarjeta"><h2>¿La misma cosa con otro nombre?</h2>
@@ -652,7 +668,7 @@ ${d.tipo === "herramienta" ? "" : `<td>${parecido === undefined ? "" : `${pareci
 <section class="tarjeta"><h2>Solo en ${h(d.b.nombre)} (${soloB.length})</h2>${listaDeNombres(d.tipo, soloB)}</section>
 </div>
 <section class="tarjeta"><h2>En las dos, pero distintas (${distintas.length})</h2>
-${distintas.length ? `<div class="desliza"><table class="matriz"><thead><tr><th scope="col">Nombre</th><th scope="col">${h(d.a.nombre)}</th><th scope="col">${h(d.b.nombre)}</th>${d.tipo === "herramienta" ? "" : `<th scope="col">Parecido</th>`}</tr></thead><tbody>${distintas.map(filaDistinta).join("")}</tbody></table></div>` : `<p class="tenue">Nada.</p>`}
+${distintas.length ? `<div class="desliza"><table class="matriz"><thead><tr><th scope="col">Nombre</th><th scope="col">${h(d.a.nombre)}</th><th scope="col">${h(d.b.nombre)}</th>${d.tipo === "herramienta" ? "" : `<th scope="col">Archivos</th>`}</tr></thead><tbody>${distintas.map(filaDistinta).join("")}</tbody></table></div>` : `<p class="tenue">Nada.</p>`}
 </section>
 ${alias}`,
   );
@@ -673,7 +689,7 @@ export function paginaPieza(tipo: Tipo, nombre: string, sistemas: readonly Siste
     .map((s) => {
       const p = de(s.id);
       const c = fila?.celdas[s.id];
-      return `<tr><th scope="row">${h(s.nombre)}</th><td>${c ? chip(c.estado, c.motivo) : ""}</td><td>${h(p?.version ?? "")}</td><td>${p ? p.n_archivos : ""}</td><td>${p ? p.n_pruebas : ""}</td><td>${p ? p.n_migraciones : ""}</td></tr>`;
+      return `<tr><th scope="row">${h(s.nombre)}</th><td>${fila && c ? chipEn(fila, s.id) : ""}</td><td>${h(p?.version ?? "")}</td><td>${p ? p.n_archivos : ""}</td><td>${p ? p.n_pruebas : ""}</td><td>${p ? p.n_migraciones : ""}</td></tr>`;
     })
     .join("")}</tbody></table></div>`;
   const pares: string[] = [];
