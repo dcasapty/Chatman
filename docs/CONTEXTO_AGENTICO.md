@@ -738,3 +738,10 @@ trae una mala noticia.
   «no lo ha visto» de quien la está viendo.
 - **La voz no se arregla así:** de los 3,5 segundos, casi 3 son la voz haciéndose. Guardar el audio después de responder lo haría dos veces: el
   iPhone pide el mismo archivo por tramos y la segunda petición llega antes de que esté guardado.
+
+## El chat traía 60 mensajes de una vez (2026-12-25)
+
+- **Falla:** unas 20 pantallas del celular que casi nunca se miran, y todas se dibujaban antes de poder leer lo último.
+- **Arreglo:** trae 30 (`MENSAJES_EN_PANTALLA`); lo demás, en «Ver anteriores». Con 80 mensajes inventados y el procesador frenado 6 veces:
+  196 → 108 KB, 1.783 → 1.022 piezas y 388 → 229 ms hasta quedar dibujada. Es de laboratorio; la del teléfono es «VISTO /chat» en `ver_velocidad`.
+- El conector no cambia: los agentes leen con su propio tope.

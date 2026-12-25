@@ -151,14 +151,19 @@ describe("el chat continuo", () => {
     const { deps, ver } = await escenario();
     const dueno = { nombre: "Dueño", sistema: "", oficio: "dueno" } as any;
     for (let i = 1; i <= 70; i++) await deps.chat.decir(dueno, { sala: "todos", texto: `mensaje numero ${i}.` }, AHORA);
-    const ultimos = await ver("/chat");
-    expect(ultimos).toContain("numero 70.");
-    expect(ultimos).not.toContain("numero 10.");
-    const antes = /antes=(\d+)/.exec(ultimos)![1];
-    const viejos = await ver(`/chat?antes=${antes}`);
-    expect(viejos).toContain("numero 10.");
-    expect(viejos).not.toContain("numero 11.");
-    expect(viejos).toContain("Ir a lo último");
+    // De página en página con «Ver anteriores», hasta el primero: salen los 70, una vez cada uno y en orden.
+    const paginas: number[][] = [];
+    let ruta: string | null = "/chat";
+    while (ruta && paginas.length < 10) {
+      const p: string = await ver(ruta);
+      paginas.unshift([...p.matchAll(/<p class="cuerpo">mensaje numero (\d+)\.<\/p>/g)].map((x) => Number(x[1])));
+      expect(p.includes("Ir a lo último")).toBe(ruta !== "/chat");
+      const antes = /antes=(\d+)/.exec(p);
+      ruta = antes && `/chat?antes=${antes[1]}`;
+    }
+    expect(paginas.flat()).toEqual(Array.from({ length: 70 }, (_, i) => i + 1));
+    // Con 60 de una vez era la pantalla más pesada: si alguien lo sube, que sea a propósito.
+    expect(paginas.at(-1)).toHaveLength(30);
   });
 });
 

@@ -113,7 +113,7 @@ Referencias: listas mejor que tarjetas para recorrer con la vista (Nielsen Norma
 ### Chat
 
 69. Cada mensaje de un tema repite el título entero, hasta tres renglones. **Arreglado.**
-70. Es la pantalla más pesada: 1.879 palabras y 115 cajas de una vez.
+70. Es la pantalla más pesada: 1.879 palabras y 115 cajas de una vez. **Arreglado:** trae 30 mensajes, no 60.
 71. Es la más lenta en el teléfono del dueño (una sola medida: unas 750 milésimas).
 72. Las menciones dentro del texto miden 21 de alto. **Arreglado.**
 73. Las capturas citadas dentro del texto miden 21 de alto. **Arreglado.**

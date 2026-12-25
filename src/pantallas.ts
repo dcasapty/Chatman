@@ -275,6 +275,9 @@ export async function verTemas(url: URL, deps: Deps, yo: Persona, error = ""): P
 }
 
 /** El chat continuo: todo lo que se habla en una sala, en orden. */
+/** Cuántos mensajes trae la pantalla del chat de una vez. Con 60 eran 20 pantallas del celular que casi nunca se miran; lo demás, en «Ver anteriores». */
+export const MENSAJES_EN_PANTALLA = 30;
+
 export async function verChat(url: URL, deps: Deps, yo: Persona, extra: { error?: string; borrador?: string } = {}): Promise<Response> {
   const p = url.searchParams;
   const pedida = p.get("sala") ?? "";
@@ -284,7 +287,7 @@ export async function verChat(url: URL, deps: Deps, yo: Persona, extra: { error?
   const citada = /^mensaje:(\d{1,9})$/.exec(p.get("traer") ?? "");
   const cita = citada ? { clase: "mensaje" as const, id: Number(citada[1]) } : undefined;
   const ahora = deps.ahora();
-  const [{ mensajes, hayMas }, guardado] = await Promise.all([deps.chat.corriente({ sala, de, antesDe: antes || undefined }), extra.borrador === undefined ? deps.borradores.leer(yo.id, "chat", ahora) : null]);
+  const [{ mensajes, hayMas }, guardado] = await Promise.all([deps.chat.corriente({ sala, de, antesDe: antes || undefined, limite: MENSAJES_EN_PANTALLA }), extra.borrador === undefined ? deps.borradores.leer(yo.id, "chat", ahora) : null]);
   const ids = mensajes.map((m) => m.id);
   const refs = mensajes.flatMap((m) => referencias(m.texto));
   const { menciones: m } = deps.chat;
