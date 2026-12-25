@@ -397,7 +397,7 @@ export async function verMuestraDeVoz(url: URL, deps: Deps, yo: Persona, peticio
   const voz = url.searchParams.get("voz");
   if (yo.rol !== "dueno" || !esVoz(voz)) return html(paginaNoEncontrada(), 404);
   const audio = await deps.voz.clip({ voz, texto: fraseDeMuestra(voz) }, deps.ahora());
-  return audio ? servirAudio(audio, peticion) : sinAudio();
+  return conMedida(audio ? servirAudio(audio, peticion) : sinAudio(), deps.voz.como);
 }
 
 const sinAudio = (porque = "La voz no salió. Prueba otra vez en un momento."): Response => new Response(porque, { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
@@ -415,9 +415,13 @@ export async function verVozDeMensaje(url: URL, deps: Deps, yo: Persona, peticio
   const dicho = mensajes[0]?.id === id ? loQueSeDice(mensajes[0], agentes)[parte] : undefined;
   if (!dicho) return html(paginaNoEncontrada(), 404);
   const audio = await deps.voz.oir(dicho, deps.ahora());
-  if (audio) return servirAudio(audio, peticion);
-  return (await deps.voz.sinCupo(dicho, deps.ahora())) ? sinAudio("Se llegó al tope de voz de hoy. Vuelve a las 7 de la noche, hora de Panamá.") : sinAudio();
+  // La cabecera es para el medidor (src/index.ts): no sale de aquí.
+  const medida = `${parte ? "sigue" : "primera"} ${deps.voz.como}`;
+  if (audio) return conMedida(servirAudio(audio, peticion), medida);
+  return conMedida((await deps.voz.sinCupo(dicho, deps.ahora())) ? sinAudio("Se llegó al tope de voz de hoy. Vuelve a las 7 de la noche, hora de Panamá.") : sinAudio(), medida);
 }
+/** Una cabecera no admite tildes: va codificada. */
+const conMedida = (r: Response, medida: string): Response => (r.headers.set("X-Medida", encodeURIComponent(medida)), r);
 
 export async function verAgentes(url: URL, deps: Deps, extra: { llave?: { nombre: string; llave: string }; error?: string } = {}, yo?: Persona): Promise<Response> {
   const [agentes, eventos, pausa, conexiones] = await Promise.all([deps.chat.agentes(), deps.chat.eventos(), deps.chat.enPausa(), deps.puerta.conexiones(deps.ahora())]);

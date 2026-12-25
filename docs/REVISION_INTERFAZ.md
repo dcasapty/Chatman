@@ -115,11 +115,11 @@ Referencias: listas mejor que tarjetas para recorrer con la vista (Nielsen Norma
 69. Cada mensaje de un tema repite el título entero, hasta tres renglones. **Arreglado.**
 70. Es la pantalla más pesada: 1.879 palabras y 115 cajas de una vez.
 71. Es la más lenta en el teléfono del dueño (una sola medida: unas 750 milésimas).
-72. Las menciones dentro del texto miden 21 de alto.
-73. Las capturas citadas dentro del texto miden 21 de alto.
+72. Las menciones dentro del texto miden 21 de alto. **Arreglado.**
+73. Las capturas citadas dentro del texto miden 21 de alto. **Arreglado.**
 74. No se ve hasta dónde leíste la última vez.
 75. Dos agentes salen con las mismas iniciales (CC).
-76. Un mensaje largo no dice cuánto falta antes de abrirlo.
+76. Un mensaje largo no dice cuánto falta antes de abrirlo. **Arreglado.**
 77. Temas muestra caras y salas (dos filas) antes del primer tema.
 78. Las marcas «✓ negocio» de quién leyó repiten todos los negocios en cada tema.
 79. Dentro de un tema no se ve qué falta para cerrarlo.

@@ -80,7 +80,8 @@ describe("el chat continuo", () => {
     expect(p).toContain('class="ventana"');
     expect(p).toContain("Hoy");
     expect(p).toContain("mod_base: algo nuevo");
-    expect(p).toContain("Leer todo");
+    // «Largo», 120 veces «palabra» y «fin»: a la vista quedan 300 letras, que son 37 palabras enteras.
+    expect(p).toContain("Leer 85 palabras más");
     expect(p).not.toContain("<b>gente</b>");
     expect(await ver(`/chat?traer=mensaje:${m.mensaje}`)).toContain(`name="responde" value="${m.mensaje}"`);
     expect((await enviar("/chat/decir", { sala: "", texto: "Los leo", responde: String(m.mensaje) })).headers.get("Location")).toBe("/chat");

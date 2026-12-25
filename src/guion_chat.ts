@@ -15,7 +15,7 @@ export const GUION_DEL_CHAT = `(() => {
   const botones = [...raiz.querySelectorAll("button.oir")];
   const NOMBRES = { quieto: "Escuchar", carga: "Preparando la voz", suena: "Pausar", pausa: "Seguir escuchando" };
   const audio = new Audio();
-  let actual = null, parte = 0, pedida = "", turno = 0, esperando = false;
+  let actual = null, parte = 0, pedida = "", turno = 0, esperando = false, toque = 0;
   const listos = new Map();
   const direccion = (b, p) => "/chat/voz?m=" + b.value + "&p=" + p;
   const poner = (b, estado) => {
@@ -43,6 +43,7 @@ export const GUION_DEL_CHAT = `(() => {
   };
   const tocar = async (b, p, conDedo) => {
     const mio = ++turno;
+    toque = conDedo ? performance.now() : 0;
     if (actual && actual !== b) poner(actual, "quieto");
     if (actual !== b) nota(b, "");
     actual = b;
@@ -74,7 +75,12 @@ export const GUION_DEL_CHAT = `(() => {
     turno++;
     esperando = false;
   };
-  audio.addEventListener("playing", () => actual && poner(actual, "suena"));
+  audio.addEventListener("playing", () => {
+    if (actual) poner(actual, "suena");
+    // Cuánto se esperó de verdad en este teléfono: lo único que se manda es ese número.
+    if (toque) fetch("/__visto?r=/oir&t=" + Math.round(performance.now() - toque), { keepalive: true }).catch(() => {});
+    toque = 0;
+  });
   audio.addEventListener("timeupdate", adelantar);
   audio.addEventListener("pause", () => actual && !audio.ended && poner(actual, "pausa"));
   audio.addEventListener("ended", () => {

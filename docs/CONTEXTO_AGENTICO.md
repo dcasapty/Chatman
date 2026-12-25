@@ -702,3 +702,6 @@ trae una mala noticia.
 - Las latinas de hombre son tres (`sirio`, `javier`, `aquila`) y las de España no gustaron: con más de tres agentes, alguna se repite. El
   nombre de quien habla no se dice, salvo que dos agentes activos compartan voz (`loQueSeDice`).
 - Un audio se sirve por tramos (`servirAudio`): sin `Range`, un iPhone no lo reproduce. `wrangler dev` local no tiene Workers AI.
+- **«Leer todo» se pisaba con la hora del mensaje:** `summary` lleva un margen de -11 que compensa su relleno, y el del chat no
+  tiene relleno. Lo vigila `huecoAntesDelPie`. Para que algo crezca para el dedo sin mover el renglón: relleno y margen negativo
+  iguales, y la prueba compara el párrafo con y sin ellos.

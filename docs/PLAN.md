@@ -677,3 +677,6 @@ Pantalla de Ramas y versiones estables, y herramienta `ver_ramas` (2026-12-24, p
 
 Hecho: al pie de cada mensaje, copiar y escuchar; al terminar uno sigue el de abajo hasta que se pausa. Una voz por agente (Ajustes ›
 Voces; se cambia en Agentes › Editar) y un tope por día (20.000 letras, aprobado). Por comprobar en un iPhone: que siga solo con el siguiente.
+
+Tanda 3 (Chat): además del 69, en vivo desde el 2026-12-24, con el «Sí» de la persona dueña, los puntos 72, 73 y 76 (tocar nombres y códigos con el dedo,
+y cuántas palabras faltan por leer). Siguen 70 y 71 (que cargue menos), 74 (hasta dónde se leyó) y 75, 77, 78 y 79.

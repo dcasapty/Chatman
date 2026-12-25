@@ -168,6 +168,9 @@ export class Voz {
     private readonly locutor: Locutor | undefined,
   ) {}
 
+  /** Cómo salió el último audio, para la medida de velocidad: quién lo hizo y si se hizo, ya estaba guardado o falló (y por qué). */
+  como = "";
+
   get disponible(): boolean {
     return !!this.deposito && !!this.locutor;
   }
@@ -195,7 +198,11 @@ export class Voz {
     if (!this.deposito || !this.locutor) return null;
     const clave = await claveDe(d);
     const guardado = await this.deposito.get(clave);
-    if (guardado) return new Uint8Array(await guardado.arrayBuffer());
+    const quien = ficha(d.voz).fuera?.motor ?? "casa";
+    if (guardado) {
+      this.como = `${quien} guardada`;
+      return new Uint8Array(await guardado.arrayBuffer());
+    }
     const dia = ahora.toISOString().slice(0, 10);
     const n = letrasDe(d);
     const { fuera } = ficha(d.voz);
@@ -204,14 +211,20 @@ export class Voz {
       .prepare("INSERT INTO voz_gasto (dia, letras) SELECT ?1, ?2 WHERE ?2 <= ?3 ON CONFLICT (dia) DO UPDATE SET letras = letras + ?2 WHERE letras + ?2 <= ?3 RETURNING letras")
       .bind(dia, n, LETRAS_AL_DIA)
       .first();
-    if (!cabe) return null;
+    if (!cabe) {
+      this.como = `${quien} sin cupo`;
+      return null;
+    }
     let audio: Uint8Array | null = null;
+    this.como = `${quien} hecha`;
     try {
       // `collectLog: false`: el paso por Cloudflare no guarda copia de lo que se lee.
       const pedido = motor.pedir(d.texto, fuera?.id ?? d.voz);
       audio = await bytesDe(await (fuera ? this.locutor.run(motor.modelo, pedido, { gateway: { id: "default", collectLog: false } }) : this.locutor.run(motor.modelo, pedido)));
     } catch (error) {
-      console.error("La voz no salió", error instanceof Error ? error.message.slice(0, 120) : "");
+      const motivo = error instanceof Error ? error.message : "";
+      console.error("La voz no salió", motivo.slice(0, 120));
+      this.como = `${quien} falló: ${motivo.replace(/[^\p{L}\d .:_-]/gu, "").slice(0, 40)}`;
     }
     if (!audio || audio.length < 500) {
       await this.db.prepare("UPDATE voz_gasto SET letras = letras - ? WHERE dia = ? AND letras >= ?").bind(n, dia, n).run();

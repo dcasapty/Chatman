@@ -317,6 +317,31 @@ export function mensajeDeTituloLargo() {
   return Number(titulo.closest(".turno").id.slice(1));
 }
 
+/** Los nombres y los códigos que se tocan dentro de un texto: cuánto mide lo que recibe el dedo, y si llega de verdad ahí. */
+export function tocablesDelTexto() {
+  return [...document.querySelectorAll(".charla .cuerpo :is(.mencion,.trae):is(a,button)")].map((x: any) => {
+    x.scrollIntoView({ block: "center" });
+    const c = x.getBoundingClientRect();
+    const recibe = (y: number) => x.contains(document.elementFromPoint(c.left + c.width / 2, y)) as boolean;
+    const [arriba, abajo] = [recibe(c.top + 2), recibe(c.bottom - 2)];
+    // El párrafo tiene que medir lo mismo que si no creciera nada.
+    const alto = () => x.closest(".cuerpo").getBoundingClientRect().height as number;
+    const conToque = alto();
+    x.style.cssText = "padding:0!important;margin:0!important";
+    const sinToque = alto();
+    x.style.cssText = "";
+    return { texto: x.textContent as string, alto: c.height as number, arriba, abajo, separa: conToque - sinToque };
+  });
+}
+
+/** «Leer N palabras más» y el pie de su mensaje: cuánto hueco queda de alto entre los dos, o si se pisan (menos de cero). */
+export function huecoAntesDelPie() {
+  return [...document.querySelectorAll(".charla .largo")].map((x: any) => {
+    const pie = x.closest(".burbuja").querySelector(".pie").getBoundingClientRect();
+    return (pie.top - x.querySelector(".leer").getBoundingClientRect().bottom) as number;
+  });
+}
+
 /** La línea que dice dónde cae la respuesta, con su «Quitar». */
 export function aDondeVa() {
   const caja: any = document.querySelector(".a-donde");

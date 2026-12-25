@@ -171,13 +171,20 @@ function averiguarDondeCorre(ctx: ExecutionContext): void {
 let ultimaGuardada = 0;
 const SIN_MEDIR = /^\/(estilos\.css|icono\.svg|icono-512\.png|apple-touch-icon\.png|robots\.txt|manifiesto\.webmanifest|__salud)$/;
 
-function medir(peticion: Request, env: Env, ctx: ExecutionContext, m: Pick<MedidaDeVelocidad, "ms" | "viajes" | "recordadas" | "modo">): void {
+function medir(peticion: Request, env: Env, ctx: ExecutionContext, m: Pick<MedidaDeVelocidad, "ms" | "viajes" | "recordadas" | "modo">, detalle = ""): void {
   const url = new URL(peticion.url);
   const ruta = url.pathname;
   if (SIN_MEDIR.test(ruta)) return;
   // Un enlace de subida es un pase: no se anota en ninguna parte.
   let que = `${peticion.method} ${ruta.startsWith("/subir/") ? "/subir/N" : ruta.replace(/\d+/g, "N")}`;
-  if (ruta === "/__visto") {
+  if (detalle) que += ` ${detalle}`;
+  // Lo mismo para la voz: cuánto pasó en el teléfono desde el toque hasta que empezó a sonar.
+  const oyo = Number(url.searchParams.get("t"));
+  if (ruta === "/__visto" && url.searchParams.get("r") === "/oir") {
+    if (!Number.isFinite(oyo) || oyo < 0 || oyo > 60000 || MEDIDAS.length > 200) return;
+    que = "VISTO /oir (del toque al sonido)";
+    m = { ...m, ms: Math.round(oyo), viajes: 0, modo: "teléfono" };
+  } else if (ruta === "/__visto") {
     // El faro de una página: cuánto pasó desde que salió de aquí hasta que el teléfono la tuvo acomodada.
     const salio = Number(url.searchParams.get("n"));
     const pagina = url.searchParams.get("r") ?? "";
@@ -218,9 +225,10 @@ export default {
         luego: (tarea) => ctx.waitUntil(tarea),
       });
       const cabeceras = new Headers(respuesta.headers);
+      cabeceras.delete("X-Medida");
       // Cuánto tardó, cuántos viajes hizo a la base y cuánto tenía recordado al llegar (0 = el programa recién despertó).
       cabeceras.set("Server-Timing", `total;dur=${Date.now() - t0}, base;desc="${cuenta.consultas} viajes", memoria;desc="${recordadas} recordadas${rapida.deMemoria() ? ", de memoria" : ""}"`);
-      medir(peticion, env, ctx, { ms: Date.now() - t0, viajes: cuenta.consultas, recordadas, modo: rapida.deMemoria() ? "memoria" : "base" });
+      medir(peticion, env, ctx, { ms: Date.now() - t0, viajes: cuenta.consultas, recordadas, modo: rapida.deMemoria() ? "memoria" : "base" }, decodeURIComponent(respuesta.headers.get("X-Medida") ?? ""));
       return new Response(respuesta.body, { status: respuesta.status, statusText: respuesta.statusText, headers: cabeceras });
     } catch (error) {
       console.error("chatman: error sin atender", error instanceof Error ? error.stack : error);

@@ -87,6 +87,7 @@ describe("las voces de fuera", () => {
     const voz = new Voz(baseDePrueba(), depositoDePrueba(), locutor(true));
     const d = { voz: "grok-ara", texto: "Hola a todos." } as const;
     expect(await voz.clip(d, AHORA)).toBeNull();
+    expect(voz.como).toBe("grok falló: sin saldo");
     expect(await voz.gastado(AHORA)).toBe(0);
     expect(await voz.oir(d, AHORA)).toHaveLength(2000);
     expect(pedidos.at(-1)?.[1]).toMatchObject({ speaker: "celeste" });
@@ -164,6 +165,9 @@ describe("escuchar y copiar en cada mensaje", () => {
     const { ver, mio, suyo } = await conChat();
     const r = await ver(`/chat/voz?m=${suyo}&p=0`);
     expect([r.status, r.headers.get("Content-Type")]).toEqual([200, "audio/mpeg"]);
+    // Se mide si se hizo o ya estaba: es lo que dice por qué se esperó.
+    expect(decodeURIComponent(r.headers.get("X-Medida")!)).toBe("primera casa hecha");
+    expect(decodeURIComponent((await ver(`/chat/voz?m=${suyo}&p=0`)).headers.get("X-Medida")!)).toBe("primera casa guardada");
     for (const mal of [`m=${mio}`, `m=${suyo}&p=1`, `m=${suyo + 9}`, "m=x", ""]) expect((await ver(`/chat/voz?${mal}`)).status, mal).toBe(404);
   });
 
