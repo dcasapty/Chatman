@@ -1,5 +1,5 @@
 /** Las pantallas del chat y de los agentes. Pensadas primero para el celular: una columna, letra grande, botones cómodos. */
-import { conGuionDelChat } from "./guion_chat";
+import { conGuionDelChat, lineaDeNuevos, SITIO_DEL_GUION } from "./guion_chat";
 import { botonesDeMensaje } from "./paginas_voz";
 import { loQueSeDice, marcaDe, NOMBRES_DE_VOZ, VOCES, vozDe } from "./voz";
 import { juzgarCommit, marcaDeCommit, type CommitConocido } from "./commits";
@@ -78,6 +78,8 @@ export interface FiltrosDeChat {
 }
 
 export interface DatosDeChat extends Elegibles {
+  /** Cuántos mensajes sin leer tiene quien mira en cada tema. */
+  sinLeer: ReadonlyMap<number, number>;
   /** Donde mencionan a quien mira y todavía no lo abrió. */
   menciones: readonly MencionPendiente[];
   sistemas: readonly Sistema[];
@@ -155,8 +157,9 @@ export function paginaChat(d: DatosDeChat): string {
           const ultimo = d.vistas.get(hilo.id)?.ultimo;
           const habla = ultimo?.autor ?? hilo.autor;
           const humano = ultimo?.oficio === "dueno";
+          const nuevos = d.sinLeer.get(hilo.id) ?? 0;
           return `<a class="tarjeta hilo g-${hilo.gravedad}" href="/chat/hilo?id=${hilo.id}">${avatar(habla, humano ? undefined : porNombre.get(habla), humano ? "humano" : "")}
-<div class="hilo-texto"><h2>${h(hilo.titulo)}</h2>
+<div class="hilo-texto"><h2>${h(hilo.titulo)}</h2>${nuevos ? `<p class="es-nuevo">${nuevos} ${nuevos === 1 ? "mensaje nuevo" : "mensajes nuevos"}</p>` : ""}
 ${ultimo ? `<p class="dijo"><strong class="${humano ? "humano" : "quien"}">${h(ultimo.autor)}</strong> ${h(ultimo.texto === SOLO_ADJUNTO ? "mandó un archivo" : ultimo.texto)}</p>` : ""}
 <p class="etiquetas">${etiquetas(hilo, d.ahora)}<span>${hilo.autor_sistema ? `${h(nombreDeSistema(d, hilo.autor_sistema))} · ` : ""}#${hilo.id} · ${hilo.n_mensajes} ${hilo.n_mensajes === 1 ? "mensaje" : "mensajes"} · ${haceCuanto(hilo.actualizado, d.ahora)}${quien}</span></p>
 ${vistoPor(hilo, d.lecturas, d.agentes, d.sistemas)}</div>
@@ -214,6 +217,10 @@ ${d.escribe ? formularioNuevo(d.sistemas, d.conMedia, d.sistemas.some((s) => s.i
 }
 
 export interface DatosDeHilo extends Elegibles {
+  /** El primer mensaje que quien mira no ha leído (0 = ninguno), cuántos son, y hasta cuál leyó. */
+  primerNuevo: number;
+  nuevos: number;
+  leido: number;
   /** Puede escuchar los mensajes. */
   oye: boolean;
   menciones: readonly FilaDeMencion[];
@@ -258,8 +265,12 @@ export function paginaHilo(d: DatosDeHilo): string {
   const porNombre = new Map(d.agentes.map((a) => [a.nombre, a]));
   const cerrado = hilo.estado === "comprobado" || hilo.estado === "descartado";
   const ultimoMio = Math.max(0, ...d.mensajes.filter((m) => m.clase === "mensaje" && m.autor === d.yo && m.autor_oficio === "dueno").map((m) => m.id));
+  // Un tema que nunca ha abierto se lee desde el principio: sin línea ni salto.
+  const linea = d.primerNuevo && d.mensajes.some((m) => m.id < d.primerNuevo && m.clase === "mensaje") ? d.primerNuevo : 0;
   const burbujas = d.mensajes
-    .map((m) => {
+    .map((m) => (m.id === linea ? lineaDeNuevos(d.nuevos) : "") + turno(m))
+    .join("\n");
+  function turno(m: Mensaje): string {
       if (m.clase === "evento")
         return `<li class="evento" id="m${m.id}"><span><strong>${h(m.autor)}</strong> · ${cuerpo(m.texto, d.menciones.filter((x) => x.mensaje === m.id), d.traidos)}${m.commit_ref ? ` · commit <code>${h(m.commit_ref)}</code>${marca(d, m.commit_ref, m.autor_sistema)}` : ""} · ${haceCuanto(m.cuando, d.ahora)}</span></li>`;
       const hoy = d.commits.get(m.autor_sistema);
@@ -278,8 +289,7 @@ ${estados(suyas)}
 ${mio && m.id === ultimoMio ? dudas(m.texto, d.directorio) : ""}
 ${viejo ? `<p class="ojo">Ojo: ${h(nombreDeSistema(d, m.autor_sistema))} cambió después de este mensaje. Puede estar viejo.</p>` : ""}
 </div></li>`;
-    })
-    .join("\n");
+  }
   const acciones: string[] = [];
   const escribiendo = d.escribe && !cerrado;
   const boton = (accion: string, texto: string, clase = "") => `<button name="accion" value="${accion}" class="${clase}">${texto}</button>`;
@@ -297,7 +307,7 @@ ${viejo ? `<p class="ojo">Ojo: ${h(nombreDeSistema(d, m.autor_sistema))} cambió
 ${esDeEquipo(hilo) ? `<p class="tenue">Tema de la <a href="/chat?sala=${encodeURIComponent(hilo.para)}">sala del equipo de ${h(nombreDeSistema(d, hilo.para))}</a>: su gente hablando entre sí.</p>` : ""}
 ${vistoPor(hilo, d.lecturas, d.agentes, d.sistemas)}
 ${d.error ? `<p class="aviso" role="alert">${h(d.error)}</p>` : ""}
-<ol class="conversacion">${burbujas}</ol>
+<ol class="conversacion" data-lee="hilo:${hilo.id}" data-leido="${d.leido}" data-nuevo="${d.primerNuevo}" data-abrir="${linea ? "nuevos" : ""}">${burbujas}</ol>${SITIO_DEL_GUION}
 ${!d.escribe ? `<p class="tenue">Tu acceso es de lectura: puedes leer todo, pero no escribir.</p>` : `${cerrado ? `<p class="tenue">Este tema está cerrado. Para escribir en él, vuelve a abrirlo.</p>` : `<form class="tarjeta responder" id="responder" method="post" action="/chat/responder" enctype="multipart/form-data">
 <input type="hidden" name="hilo" value="${hilo.id}"><input type="hidden" name="envio" value="${h(d.envio)}"><input type="hidden" name="traia" value="${d.sinEnviar ? 1 : ""}">
 ${d.sinEnviar ? `<p class="sin-enviar" role="status">Sin enviar.${d.faltanArchivos ? " Los archivos hay que volver a elegirlos." : ""}</p>` : ""}

@@ -25,7 +25,9 @@ import type { SistemaGuardado } from "./sistemas";
 import { diasDelTablero, diasDeLaSemana } from "./tablero";
 import { paginaVoces } from "./paginas_voz";
 import { esVoz, fraseDeMuestra, loQueSeDice, servirAudio } from "./voz";
-import { esDeEquipo, type MensajeEnChat } from "./chat";
+import type { MensajeEnChat } from "./chat";
+import { conVisto } from "./guion_visto";
+import { leidoEn } from "./leido";
 import { armarMatriz, compararArchivos, ESTADOS, resumir, sugerirAlias, type Estado, type Fila, type Resumen } from "./comparar";
 import { paginaDiferencias, paginaFaltanFichas, paginaHerramienta, paginaInicio, paginaMatriz, paginaMatrizEntera, paginaNoEncontrada, paginaPieza, seccionDecidir, TIPOS, type Cambian, type Tipo } from "./paginas";
 import { type Sistema } from "./tipos";
@@ -52,7 +54,7 @@ export async function conFicha(deps: Deps): Promise<Sistema[]> {
 
 export async function inicio(deps: Deps, yo: Persona, url?: URL): Promise<Response> {
   const ahora = deps.ahora();
-  const [fichas, chat, esperan, agentes, salud, propuestas, visitas, contestada, movimiento, ultimos, escritos] = await Promise.all([deps.almacen.ultimasFichas(), deps.chat.cuentas(), deps.chat.menciones.paraPersona(yo), deps.chat.agentes(), deps.almacen.salud(), deps.propuestas.enEspera(ahora), deps.turnos.leer(ahora), laContestada(deps, url), deps.repos.porDia(diasDelTablero(ahora)[0]), deps.repos.cambios({ clase: "commit", limite: 7 }), deps.chat.escritosPorDia(diasDeLaSemana(ahora)[0])]);
+  const [sinLeer, novedades, fichas, chat, esperan, agentes, salud, propuestas, visitas, contestada, movimiento, ultimos, escritos] = await Promise.all([deps.leido.sinLeer(yo.id, yo.nombre), deps.leido.novedades(yo.id), deps.almacen.ultimasFichas(), deps.chat.cuentas(), deps.chat.menciones.paraPersona(yo), deps.chat.agentes(), deps.almacen.salud(), deps.propuestas.enEspera(ahora), deps.turnos.leer(ahora), laContestada(deps, url), deps.repos.porDia(diasDelTablero(ahora)[0]), deps.repos.cambios({ clase: "commit", limite: 7 }), deps.chat.escritosPorDia(diasDeLaSemana(ahora)[0])]);
   const asistencia = armarAsistencia(agentes, visitas);
   const ids = deps.sistemas.filter((s) => fichas.some((f) => f.sistema === s.id)).map((s) => s.id);
   const matrices = await Promise.all(TIPOS.map(([tipo]) => matrizDe(tipo, deps, ids)));
@@ -60,7 +62,7 @@ export async function inicio(deps: Deps, yo: Persona, url?: URL): Promise<Respon
   TIPOS.forEach(([tipo], i) => {
     resumenes[tipo] = Object.fromEntries(ids.map((id) => [id, resumir(matrices[i], id)]));
   });
-  return html(paginaInicio({ sistemas: deps.sistemas, fichas, salud, resumenes, ahora, chat, esperan, agentes, escribe: puedeEscribir(yo), propuestas, asistencia, contestada, movimiento, ultimos, semana: { vinieron: visitas.semana, escritos }, esDueno: yo.rol === "dueno" }));
+  return html(paginaInicio({ sinLeer, novedades, sistemas: deps.sistemas, fichas, salud, resumenes, ahora, chat, esperan, agentes, escribe: puedeEscribir(yo), propuestas, asistencia, contestada, movimiento, ultimos, semana: { vinieron: visitas.semana, escritos }, esDueno: yo.rol === "dueno" }));
 }
 
 export async function matriz(url: URL, deps: Deps): Promise<Response> {
@@ -90,13 +92,14 @@ export async function matriz(url: URL, deps: Deps): Promise<Response> {
   );
 }
 
-export async function verIncidentes(url: URL, deps: Deps): Promise<Response> {
+export async function verIncidentes(url: URL, deps: Deps, yo: Persona): Promise<Response> {
   const q = (url.searchParams.get("q") ?? "").trim().slice(0, 120);
   const pedido = url.searchParams.get("sistema") ?? "";
   const sistema = deps.sistemas.some((s) => s.id === pedido) ? pedido : "";
   const solo = url.searchParams.get("solo") === "1";
-  const [lista, cuentas] = await Promise.all([deps.incidentes.buscar({ q, sistema, soloDeUno: solo, limite: 81 }), deps.incidentes.cuentas()]);
-  return html(paginaIncidentes({ sistemas: deps.sistemas, lista: lista.slice(0, 80), hayMas: lista.length > 80, cuentas, q, sistema, solo, ahora: deps.ahora() }));
+  const visto = (await deps.leido.vistos(yo.id)).get("incidentes");
+  const [lista, cuentas] = await Promise.all([deps.incidentes.buscar({ q, sistema, soloDeUno: solo, limite: 81, nuevosDesde: visto }), deps.incidentes.cuentas()]);
+  return conVisto(paginaIncidentes({ visto, sistemas: deps.sistemas, lista: lista.slice(0, 80), hayMas: lista.length > 80, cuentas, q, sistema, solo, ahora: deps.ahora() }));
 }
 
 export async function verAvisos(deps: Deps, yo: Persona, extra: { aviso?: string; error?: string } = {}): Promise<Response> {
@@ -130,7 +133,8 @@ export async function verVersiones(url: URL, deps: Deps, yo: Persona, extra: { e
   const clase = (CLASES_DE_CAMBIO as readonly string[]).includes(p.get("clase") ?? "") ? (p.get("clase") as ClaseDeCambio) : "";
   const repos = deps.registro.activos;
   // Por sistema se mira lo suyo aparte: así uno con mucho movimiento no tapa a los demás.
-  const [ramas, bitacora, ...porRepo] = await Promise.all([
+  const [vistos, ramas, bitacora, ...porRepo] = await Promise.all([
+    deps.leido.vistos(yo.id),
     deps.ramas.de(repos.map((s) => s.id)),
     deps.repos.cambios({ sistema, clase: clase || undefined, limite: MAX_BITACORA + 1 }),
     ...repos.map(async (s) => ({
@@ -150,7 +154,7 @@ export async function verVersiones(url: URL, deps: Deps, yo: Persona, extra: { e
   // Solo lo de los sistemas vigentes: uno archivado no sale en la línea de tiempo.
   const vigente = (x: { sistema: string }): boolean => deps.sistemas.some((s) => s.id === x.sistema);
   const tiempo = lineaDeTiempo(historial.filter(vigente), despliegues.filter(vigente));
-  return html(paginaVersiones({ ramas, repos: porRepo, bitacora: bitacora.slice(0, MAX_BITACORA), hayMasBitacora: bitacora.length > MAX_BITACORA, sistema, clase, esDueno: yo.rol === "dueno", error: extra.error, versiones: armarVersiones({ sistemas: deps.sistemas, fichas, historial, salud, despliegues, filas }), sucesos: tiempo.sucesos, hayMas: tiempo.hay_mas, sistemas: deps.sistemas, ahora: deps.ahora() }), extra.error ? 400 : 200);
+  return conVisto(paginaVersiones({ visto: vistos.get("versiones"), ramas, repos: porRepo, bitacora: bitacora.slice(0, MAX_BITACORA), hayMasBitacora: bitacora.length > MAX_BITACORA, sistema, clase, esDueno: yo.rol === "dueno", error: extra.error, versiones: armarVersiones({ sistemas: deps.sistemas, fichas, historial, salud, despliegues, filas }), sucesos: tiempo.sucesos, hayMas: tiempo.hay_mas, sistemas: deps.sistemas, ahora: deps.ahora() }), extra.error ? 400 : 200);
 }
 
 /** Las ramas de un negocio y a qué versión puede volver. */
@@ -271,8 +275,8 @@ export async function verTemas(url: URL, deps: Deps, yo: Persona, error = ""): P
   const sala = pedida === "entre" || deps.sistemas.some((s) => s.id === pedida) ? pedida : "";
   const filtros = { tipo: p.get("tipo") ?? "", estado: p.get("estado") ?? "", para: p.get("para") ?? "", de: (p.get("de") ?? "").slice(0, 40), q: (p.get("q") ?? "").slice(0, 80), sala };
   const hilos = await deps.chat.hilos({ ...(sala === "entre" ? { entreSistemas: true } : sala ? { equipo: sala } : {}), tipo: filtros.tipo, estado: filtros.estado, para: filtros.para, de: filtros.de, q: filtros.q, vivos: filtros.estado === "", limite: 80 });
-  const [menciones, directorio, recientes, vistas, lecturas, agentes, pausa, salas] = await Promise.all([deps.chat.menciones.paraPersona(yo), deps.chat.menciones.directorio(), deps.chat.menciones.recientes(), deps.chat.vistas(hilos.map((x) => x.id)), deps.chat.lecturas(hilos.map((x) => x.id)), deps.chat.agentes(), deps.chat.enPausa(), deps.chat.salas()]);
-  return html(paginaChat({ menciones, directorio, recientes, sistemas: deps.sistemas, archivados: archivados(deps), hilos, vistas, lecturas, agentes, filtros, salas, pausa, ahora: deps.ahora(), error, escribe: puedeEscribir(yo), conMedia: deps.media.disponible }), error ? 400 : 200);
+  const [sinLeer, menciones, directorio, recientes, vistas, lecturas, agentes, pausa, salas] = await Promise.all([deps.leido.sinLeer(yo.id, yo.nombre), deps.chat.menciones.paraPersona(yo), deps.chat.menciones.directorio(), deps.chat.menciones.recientes(), deps.chat.vistas(hilos.map((x) => x.id)), deps.chat.lecturas(hilos.map((x) => x.id)), deps.chat.agentes(), deps.chat.enPausa(), deps.chat.salas()]);
+  return html(paginaChat({ sinLeer, menciones, directorio, recientes, sistemas: deps.sistemas, archivados: archivados(deps), hilos, vistas, lecturas, agentes, filtros, salas, pausa, ahora: deps.ahora(), error, escribe: puedeEscribir(yo), conMedia: deps.media.disponible }), error ? 400 : 200);
 }
 
 /** El chat continuo: todo lo que se habla en una sala, en orden. */
@@ -295,8 +299,8 @@ export async function verChat(url: URL, deps: Deps, yo: Persona, extra: { error?
   const hasta = guardada || (sigue ? await deps.leido.ultimoSuyo(yo.nombre) : undefined);
   const esNuevo = (x: MensajeEnChat): boolean =>
     hasta !== undefined && x.clase === "mensaje" && x.id > hasta && !(x.autor_oficio === "dueno" && x.autor === yo.nombre) &&
-    // Mirando todo, lo que ya leyó en una sala no vuelve a salir como nuevo.
-    (sala !== "" || x.id > (leido?.get(esDeEquipo({ para: x.hilo_para, autor_sistema: x.hilo_autor_sistema }) ? x.hilo_para : "entre") ?? 0));
+    // Lo que ya leyó dentro de su tema (o en su sala, si mira todo) no vuelve a salir como nuevo.
+    x.id > (leido?.get(`hilo:${x.hilo}`) ?? 0) && (sala !== "" || x.id > leidoEn(leido ?? new Map(), { id: x.hilo, para: x.hilo_para, autor_sistema: x.hilo_autor_sistema }));
   // Lo que se contesta también se abre en su lugar: tocar «Responder» no puede hacer perder el hilo.
   const aqui = sigue ? (cita?.id ?? (hasta === undefined ? 0 : hasta + 1)) : 0;
   if (aqui && hayMas && mensajes[0].id > aqui) {
@@ -341,7 +345,8 @@ export async function verPropuestas(deps: Deps, yo: Persona, error = "", url?: U
 
 export async function verMejoras(url: URL, deps: Deps, yo: Persona, extra: { error?: string; borrador?: Record<string, string> } = {}): Promise<Response> {
   const descartadas = url.searchParams.get("descartadas") === "1";
-  return html(paginaMejoras({ mejoras: await deps.mejoras.lista({ descartadas }), sistemas: deps.sistemas, esDueno: yo.rol === "dueno", escribe: puedeEscribir(yo), descartadas, ahora: deps.ahora(), ...extra }), extra.error ? 400 : 200);
+  const [vistos, mejoras] = await Promise.all([deps.leido.vistos(yo.id), deps.mejoras.lista({ descartadas })]);
+  return conVisto(paginaMejoras({ visto: vistos.get("mejoras"), mejoras, sistemas: deps.sistemas, esDueno: yo.rol === "dueno", escribe: puedeEscribir(yo), descartadas, ahora: deps.ahora(), ...extra }), extra.error ? 400 : 200);
 }
 
 /** Los sistemas archivados: ya no se comparan, pero lo que escribieron sigue llevando su nombre. */
@@ -353,12 +358,14 @@ export async function verHilo(id: number, deps: Deps, yo: Persona, extra: { erro
   const { error = "" } = extra;
   if (!Number.isInteger(id) || id <= 0) return html(paginaNoEncontrada(), 404);
   // Todo lo que no depende de los mensajes viaja con ellos: abrir un tema eran siete viajes seguidos a la base (medio segundo).
-  const [dato, marco, leidas, directorio, recientes, lecturas, agentes, fichas, adjuntos, guardado] = await Promise.all([
-    deps.chat.hilo(id), yo.id || yo.rol === "dueno" ? deps.chat.menciones.marcarVistas(yo, id, deps.ahora()) : false, deps.chat.menciones.deHilo(id),
+  const [leido, dato, marco, leidas, directorio, recientes, lecturas, agentes, fichas, adjuntos, guardado] = await Promise.all([
+    deps.leido.de(yo.id), deps.chat.hilo(id), yo.id || yo.rol === "dueno" ? deps.chat.menciones.marcarVistas(yo, id, deps.ahora()) : false, deps.chat.menciones.deHilo(id),
     deps.chat.menciones.directorio(), deps.chat.menciones.recientes(id), deps.chat.lecturas([id]), deps.chat.agentes(), deps.almacen.ultimasFichas(), deps.media.deHilo(id),
     extra.borrador === undefined ? deps.borradores.leer(yo.id, `hilo:${id}`, deps.ahora()) : null,
   ]);
   if (!dato) return html(paginaNoEncontrada(), 404);
+  const hasta = leidoEn(leido, dato.hilo) || ((await deps.leido.ultimoSuyo(yo.nombre)) ?? Infinity);
+  const nuevos = dato.mensajes.filter((x) => x.clase === "mensaje" && x.id > hasta && !(x.autor_oficio === "dueno" && x.autor === yo.nombre));
   const refs = dato.mensajes.flatMap((m) => referencias(m.texto));
   // «Citar» llega en la dirección: se trae también, para enseñar qué se está citando.
   const citada = /^(tema|mensaje|captura|leccion):(\d{1,9})$/.exec(extra.traer ?? "");
@@ -379,7 +386,7 @@ export async function verHilo(id: number, deps: Deps, yo: Persona, extra: { erro
       }),
   );
   return html(
-    paginaHilo({ oye: yo.rol === "dueno" && deps.voz.disponible, sinEnviar: guardado !== null, faltanArchivos: guardado?.archivos === 1, envio: crypto.randomUUID(), menciones, traidos, directorio, recientes, cita: cita && traidos.get(claveDe(cita)), borrador: extra.borrador ?? guardado?.texto ?? "", sistemas: deps.sistemas, archivados: archivados(deps), conocidos, ...dato, lecturas, agentes, commits, ahora: deps.ahora(), error, yo: yo.nombre, escribe: puedeEscribir(yo), conMedia: deps.media.disponible, adjuntos, textos }),
+    paginaHilo({ primerNuevo: nuevos[0]?.id ?? 0, nuevos: nuevos.length, leido: Number.isFinite(hasta) ? hasta : 0, oye: yo.rol === "dueno" && deps.voz.disponible, sinEnviar: guardado !== null, faltanArchivos: guardado?.archivos === 1, envio: crypto.randomUUID(), menciones, traidos, directorio, recientes, cita: cita && traidos.get(claveDe(cita)), borrador: extra.borrador ?? guardado?.texto ?? "", sistemas: deps.sistemas, archivados: archivados(deps), conocidos, ...dato, lecturas, agentes, commits, ahora: deps.ahora(), error, yo: yo.nombre, escribe: puedeEscribir(yo), conMedia: deps.media.disponible, adjuntos, textos }),
     error ? 400 : 200,
     CON_GUION,
   );
@@ -497,16 +504,17 @@ export async function verSistemas(url: URL, deps: Deps, yo: Persona, extra: { ll
   );
 }
 
-export async function verMemoria(url: URL, deps: Deps): Promise<Response> {
+export async function verMemoria(url: URL, deps: Deps, yo: Persona): Promise<Response> {
   const q = (url.searchParams.get("q") ?? "").trim().slice(0, 120);
   const ver = url.searchParams.get("ver") ?? "";
   const filtro = ["comprobadas", "fallas", "reglas", "en_duda"].includes(ver) ? ver : "";
-  const [todas, cuentas] = await Promise.all([
-    deps.memoria.buscar({ q, clase: filtro === "fallas" ? "falla" : filtro === "reglas" ? "regla" : "", limite: 50 }),
+  const [vistos, todas, cuentas] = await Promise.all([
+    deps.leido.vistos(yo.id), deps.memoria.buscar({ q, clase: filtro === "fallas" ? "falla" : filtro === "reglas" ? "regla" : "", limite: 50 }),
     deps.memoria.cuentas(),
   ]);
   const lecciones = todas.filter((l) => (filtro === "comprobadas" ? l.n_fallo === 0 && l.n_funciono > 0 : filtro === "en_duda" ? l.n_fallo > 0 : true));
-  return html(paginaMemoria({ ahora: deps.ahora(), sistemas: deps.sistemas, lecciones, cuentas, q, filtro }));
+  // «Nuevo» sale siempre; darlo por visto, solo mirando la lista entera.
+  return conVisto(paginaMemoria({ visto: vistos.get("memoria"), ahora: deps.ahora(), sistemas: deps.sistemas, lecciones, cuentas, q, filtro }));
 }
 
 export async function verLeccion(id: number, deps: Deps, yo: Persona, error?: string): Promise<Response> {
@@ -539,14 +547,14 @@ export async function pantalla(ruta: string, url: URL, deps: Deps, yo: Persona):
   if (ruta === "/personas/foto") return verFotoDePersona(Number(url.searchParams.get("id")), deps);
   if (ruta === "/agentes/foto") return verFoto(Number(url.searchParams.get("id")), deps);
   if (ruta === "/sistemas") return verSistemas(url, deps, yo);
-  if (ruta === "/memoria") return verMemoria(url, deps);
+  if (ruta === "/memoria") return verMemoria(url, deps, yo);
   if (ruta === "/memoria/leccion") return verLeccion(Number(url.searchParams.get("id")), deps, yo);
   if (ruta === "/ajustes") return verAjustes(deps, yo, url.searchParams.has("guardado") ? { aviso: "Guardado. Así te ven ahora." } : {});
   if (ruta === "/voces") return yo.rol === "dueno" ? verVoces(deps) : redirigir("/ajustes");
   if (ruta === "/escuchar") return redirigir("/chat");
   if (ruta === "/avisos") return verAvisos(deps, yo, url.searchParams.has("encendido") ? { aviso: "Listo: este aparato ya recibe los avisos. Manda uno de prueba para oírlo." } : {});
   if (ruta === "/control") return verControl(deps);
-  if (ruta === "/incidentes") return verIncidentes(url, deps);
+  if (ruta === "/incidentes") return verIncidentes(url, deps, yo);
   if (ruta === "/incidentes/ver") {
     const [uno, cuentas] = await Promise.all([deps.incidentes.uno(Number(url.searchParams.get("id"))), deps.incidentes.cuentas()]);
     return uno ? html(paginaIncidente(uno, deps.sistemas, cuentas.map((c) => c.sistema), deps.ahora())) : html(paginaNoEncontrada(), 404);

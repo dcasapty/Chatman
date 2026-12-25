@@ -1,6 +1,7 @@
 /** El tablero de mejoras comunes: qué comparten los sistemas, qué falta confirmar y qué se decidió. */
 import type { Columna, LoQueDice, Mejora } from "./mejoras";
-import { h, haceCuanto, marco } from "./paginas";
+import { loNuevo } from "./leido";
+import { finDeLoNuevo, h, haceCuanto, loQueHayDeNuevo, marco, NUEVO } from "./paginas";
 import type { Sistema } from "./tipos";
 
 const COLUMNAS: Array<[Columna, string, string]> = [
@@ -11,8 +12,11 @@ const COLUMNAS: Array<[Columna, string, string]> = [
 ];
 const DICE: Record<LoQueDice["postura"], [string, string]> = { lo_tengo: ["alerta", "lo tiene"], resuelto: ["bien", "resuelto"], no_aplica: ["tenue", "no aplica"], quiza: ["tenue", "quizá, falta que lo confirme"] };
 
-export function paginaMejoras(d: { mejoras: readonly Mejora[]; sistemas: readonly Sistema[]; esDueno: boolean; escribe: boolean; descartadas: boolean; ahora: Date; error?: string; borrador?: Record<string, string> }): string {
+export function paginaMejoras(d: { visto?: string; mejoras: readonly Mejora[]; sistemas: readonly Sistema[]; esDueno: boolean; escribe: boolean; descartadas: boolean; ahora: Date; error?: string; borrador?: Record<string, string> }): string {
   const b = d.borrador ?? {};
+  const nuevo = loNuevo(d.mejoras.filter((m) => m.columna !== "descartada"), (m) => m.creado, d.visto, d.ahora);
+  // La última en el orden en que salen: por columnas.
+  const ultima = COLUMNAS.flatMap(([c]) => d.mejoras.filter((m) => m.columna === c)).filter(nuevo.es).at(-1);
   const fila = (m: Mejora, s: Sistema): string => {
     const x = m.dicen.find((y) => y.sistema === s.id);
     const [clase, dice] = x ? DICE[x.postura] : ["tenue", "sin decir"];
@@ -22,8 +26,8 @@ export function paginaMejoras(d: { mejoras: readonly Mejora[]; sistemas: readonl
   const tarjeta = (m: Mejora): string => {
     const boton = (que: string, texto: string, suave = false): string => `<button name="que" value="${que}"${suave ? ' class="suave"' : ""}>${texto}</button>`;
     const botones = m.columna === "por_decidir" ? boton("aprobar", "Aprobar") + boton("descartar", "Descartar", true) : m.columna === "por_confirmar" ? boton("descartar", "Descartar", true) : boton("volver", "Volver a decidir", true);
-    return `<section class="tarjeta mejora" id="mejora-${m.id}">
-<h3>${h(m.titulo)}</h3>
+    return `<section class="tarjeta mejora" id="mejora-${m.id}"${m === ultima ? finDeLoNuevo("mejoras", nuevo.hasta) : ""}>
+<h3>${m.columna !== "descartada" && nuevo.es(m) ? `${NUEVO} ` : ""}${h(m.titulo)}</h3>
 <p><span class="rotulo">El problema</span>${h(m.problema)}</p>
 <p><span class="rotulo">Para todos</span>${h(m.solucion)}</p>
 <ul class="dicen">${d.sistemas.map((s) => fila(m, s)).join("")}</ul>
@@ -43,9 +47,10 @@ ${d.escribe && m.estado !== "descartada" ? `<details class="mas"><summary>Decir 
   return marco(
     "Mejoras",
     "/mejoras",
-    `<h1>Mejoras</h1>
+    `<h1${!ultima && nuevo.hasta ? finDeLoNuevo("mejoras", nuevo.hasta) : ""}>Mejoras</h1>
 <p class="entrada">Problemas que comparten dos negocios o más, con una solución para todos. Aprobar es tuyo.</p>
 ${d.error ? `<p class="aviso" role="alert">${h(d.error)}</p>` : ""}
+${loQueHayDeNuevo(nuevo.cuantos, "mejora que no habías visto", "mejoras que no habías visto")}
 <div class="tablero">${visibles}</div>
 ${d.escribe ? `<details class="tarjeta nuevo"${d.error && b.titulo !== undefined ? " open" : ""}><summary>Proponer una mejora</summary><form method="post" action="/mejoras/nueva">
 <label class="ancho">Título <input name="titulo" required maxlength="120" value="${h(b.titulo ?? "")}"></label>

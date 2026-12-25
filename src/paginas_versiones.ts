@@ -1,5 +1,6 @@
 /** La pantalla de Versiones: qué hay en vivo, qué espera despliegue y quién va atrás. */
-import { h, haceCuanto, marco, palabras } from "./paginas";
+import { finDeLoNuevo, h, haceCuanto, loQueHayDeNuevo, marco, NUEVO, palabras } from "./paginas";
+import { loNuevo } from "./leido";
 import { CLASES_DE_CAMBIO, enlaceDe, type CambioDeRepo, type ClaseDeCambio } from "./repos";
 import { repartir, type RamasDe } from "./ramas";
 import type { SistemaGuardado } from "./sistemas";
@@ -96,14 +97,18 @@ ${lineaDeRamas(ramas, ahora)}
 
 function seccionBitacora(d: DatosDeVersiones, nombreDe: (id: string) => string): string {
   const repo = new Map(d.repos.map((r) => [r.sistema.id, r.sistema.repo]));
+  const visibles = d.bitacora.filter((c) => repo.get(c.sistema));
+  const nuevo = loNuevo(visibles, (c) => c.llego ?? "", d.visto, d.ahora);
+  const entera = !d.sistema && !d.clase;
+  const ultimo = visibles.filter(nuevo.es).at(-1);
   const linea = (c: CambioDeRepo): string => {
     const [clase, dice] = COMO_VA[c.estado] ?? ["", ""];
     const que = c.clase === "despliegue" ? `Despliegue en ${h(c.titulo)}, ${corto(c.commit_ref)}` : h(c.titulo);
-    return `<li><span class="tenue">${h(haceCuanto(c.cuando, d.ahora))}</span><span><strong>${h(nombreDe(c.sistema))}</strong> <span class="tenue">· ${NOMBRE_DE_CLASE[c.clase][0]}${c.clase === "propuesta" || c.clase === "issue" ? ` ${h(c.ref)}` : ""}</span>${dice ? ` <span class="${clase}">${dice}</span>` : ""}<br>${fuera(enlaceDe(repo.get(c.sistema)!, c), que)}</span></li>`;
+    return `<li${entera && c === ultimo ? finDeLoNuevo("versiones", nuevo.hasta) : ""}><span class="tenue">${h(haceCuanto(c.cuando, d.ahora))}</span><span>${nuevo.es(c) ? `${NUEVO} ` : ""}<strong>${h(nombreDe(c.sistema))}</strong> <span class="tenue">· ${NOMBRE_DE_CLASE[c.clase][0]}${c.clase === "propuesta" || c.clase === "issue" ? ` ${h(c.ref)}` : ""}</span>${dice ? ` <span class="${clase}">${dice}</span>` : ""}<br>${fuera(enlaceDe(repo.get(c.sistema)!, c), que)}</span></li>`;
   };
-  const visibles = d.bitacora.filter((c) => repo.get(c.sistema));
   const opcion = (v: string, n: string, actual: string): string => `<option value="${h(v)}"${v === actual ? " selected" : ""}>${h(n)}</option>`;
-  return `<section class="tarjeta" id="bitacora"><h2>Bitácora</h2>
+  return `<section class="tarjeta" id="bitacora"><h2${entera && !ultimo && nuevo.hasta ? finDeLoNuevo("versiones", nuevo.hasta) : ""}>Bitácora</h2>
+${loQueHayDeNuevo(nuevo.cuantos, "cambio que no habías visto", "cambios que no habías visto", d.hayMasBitacora && nuevo.cuantos === visibles.length)}
 <form class="filtros-de-bitacora" method="get" action="/versiones#bitacora"><label>Sistema <select name="sistema">${opcion("", "Todos", d.sistema)}${d.sistemas.map((s) => opcion(s.id, s.nombre, d.sistema)).join("")}</select></label>
 <label>Qué <select name="clase">${opcion("", "Todo", d.clase)}${CLASES_DE_CAMBIO.map((c) => opcion(c, NOMBRE_DE_CLASE[c][1], d.clase)).join("")}</select></label><button class="suave">Ver</button></form>
 ${visibles.length ? `<ul class="linea bitacora">${visibles.map(linea).join("")}</ul>${d.hayMasBitacora ? `<p class="tenue">Hay más: aquí salen los ${visibles.length} más recientes. Lo más viejo está en el <a href="/historial">Historial</a>.</p>` : ""}` : `<p class="tenue">Nada todavía con ese filtro.</p>`}
@@ -111,6 +116,8 @@ ${visibles.length ? `<ul class="linea bitacora">${visibles.map(linea).join("")}<
 }
 
 interface DatosDeVersiones {
+  /** Hasta qué fecha vio la bitácora quien mira. */
+  visto?: string;
   versiones: readonly VersionDeSistema[]; sucesos: readonly Suceso[]; hayMas: boolean; sistemas: readonly Sistema[]; ahora: Date;
   ramas: readonly RamasDe[]; repos: readonly ResumenDeRepo[]; bitacora: readonly CambioDeRepo[]; hayMasBitacora: boolean; sistema: string; clase: ClaseDeCambio | ""; esDueno: boolean; error?: string;
 }

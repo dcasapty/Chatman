@@ -749,3 +749,16 @@ trae una mala noticia.
   de la conversación y sin `defer`: con `defer` se veía el salto desde lo último; (3) al crecer la caja de escribir o cargar una foto el
   lugar se corre: se vuelve a poner hasta que la persona toca; (4) lo que una persona escribe a medio leer queda al final, no a la vista:
   por eso la página le dice «Se envió»; (5) el envío lleva también hasta dónde leyó, porque la otra petición puede llegar después.
+
+## «Nuevo» en todas las pantallas (2026-12-25)
+
+- **Qué hace:** un tema se abre en lo primero sin leer, la lista de temas dice cuántos trae cada uno, y Memoria, Mejoras, Incidentes y
+  Versiones marcan «Nuevo» lo que llegó después de lo último que esa persona vio (`visto_por_persona`). Inicio lo junta.
+- **Lo leído vale en todas partes:** un mensaje está leído si se leyó en su tema, en su sala o en el chat completo (`leidoEn`).
+- **Cuándo se da por visto:** al llegar al último de los nuevos y quedarse un segundo (`src/guion_visto.ts`), no al abrir la página. Con un
+  filtro puesto no se marca nada: el filtro esconde cosas. Sin nada nuevo, la página va sin guion.
+- **Trampas:** (1) un enlace directo a un mensaje (`#m45`) deja arriba cosas sin leer: solo cuenta desde que se pasa por la primera; (2) los
+  incidentes se borran y se vuelven a escribir en cada envío, y un cambio de GitHub trae la fecha en que se hizo: «nuevo» se mide con
+  `llego`, el día en que Chatman lo supo; (3) la primera carga de un sistema no es novedad (`llego` vacío); (4) marcar como leído no
+  pone la galleta de «acaba de escribir»: si la pusiera, la pantalla siguiente dejaría de salir de memoria y se sentiría lenta; (5) en el
+  celular se desplaza `main` y no el documento: el aviso de desplazamiento se escucha con `capture`.

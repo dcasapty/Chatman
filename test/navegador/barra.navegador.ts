@@ -762,6 +762,58 @@ describe("el chat se abre donde la persona dejó de leer", () => {
   });
 });
 
+describe("lo nuevo en los temas y en las listas", () => {
+  const base = () => (panel.deps.leido as unknown as { db: D1Database }).db;
+  const leidoDe = async (sala: string) => (await panel.deps.leido.de(0)).get(sala) ?? 0;
+
+  it("un tema se abre en lo primero sin leer y recuerda hasta dónde se baja; un enlace directo no da por leído lo que se salta", async () => {
+    const { hilo } = await panel.deps.chat.abrirHilo({ nombre: "Ana de Alfa", sistema: "alfa", oficio: "programa" }, { tipo: "problema", titulo: "mod_largo: un tema con mucha conversación", texto: "Empieza aquí." }, AHORA);
+    const ids: number[] = [];
+    for (let i = 0; i < 24; i++) ids.push((await base().prepare("INSERT INTO mensajes (hilo, autor, autor_sistema, autor_oficio, texto, cuando) VALUES (?, 'Ana de Alfa', 'alfa', 'programa', ?, ?) RETURNING id").bind(hilo.id, `Avance ${i + 1}: probé otra vez el arranque completo y anoté lo que salió en el registro.`, AHORA.toISOString()).first<{ id: number }>())!.id);
+    try {
+      await base().prepare("DELETE FROM leido_por_persona").run();
+      const sala = `hilo:${hilo.id}`;
+      await panel.deps.leido.marcar(0, sala, ids[7], AHORA);
+      const page = await abrir();
+      const linea = async () => (await page.evaluate(`document.getElementById("nuevos").getBoundingClientRect().top`)) as number;
+      // Directo al último: lo de en medio sigue sin leer.
+      await page.goto(`${panel.url}/chat/hilo?id=${hilo.id}#m${ids[23]}`);
+      await page.waitForTimeout(1600);
+      expect(await leidoDe(sala)).toBe(ids[7]);
+      await page.goto(`${panel.url}/`);
+      await page.goto(`${panel.url}/chat/hilo?id=${hilo.id}`);
+      expect(await linea()).toBeGreaterThan(40);
+      expect(await linea()).toBeLessThan(200);
+      await expect.poll(() => leidoDe(sala), { timeout: 4000 }).toBeGreaterThan(ids[7]);
+      expect(await leidoDe(sala)).toBeLessThan(ids[20]);
+      const antes = await leidoDe(sala);
+      await page.evaluate(`(() => { document.dispatchEvent(new Event("wheel")); document.getElementById("m${ids[16]}").scrollIntoView({ block: "center", behavior: "instant" }); })()`);
+      await expect.poll(() => leidoDe(sala), { timeout: 4000 }).toBeGreaterThanOrEqual(ids[16]);
+      expect(await leidoDe(sala)).toBeGreaterThan(antes);
+    } finally {
+      // Lo que se sembró para esta prueba no se queda para las que miden la barra.
+      for (const tabla of ["menciones", "lecturas", "mensajes", "hilos"]) await base().prepare(`DELETE FROM ${tabla} WHERE ${tabla === "hilos" ? "id" : "hilo"} = ?`).bind(hilo.id).run();
+    }
+  });
+
+  it("«Nuevo» se queda hasta que se llega al último de los nuevos, y entonces se apaga", async () => {
+    // Las lecciones sembradas llevan minutos de adelanto sobre el reloj de la prueba, y nada del futuro se da por visto.
+    await base().prepare("UPDATE lecciones SET creado = replace(creado, 'T15:', 'T14:')").run();
+    const lecciones = await panel.deps.memoria.buscar({ limite: 50 });
+    await base().prepare("INSERT OR REPLACE INTO visto_por_persona (persona, que, hasta, cuando) VALUES (0, 'memoria', ?, '')").bind(lecciones[8].creado).run();
+    const page = await abrir();
+    const cuantos = () => page.locator("main .es-nuevo").count();
+    await page.goto(`${panel.url}/memoria`);
+    expect(await cuantos()).toBe(8);
+    await page.waitForTimeout(1600);
+    expect((await panel.deps.leido.vistos(0)).get("memoria")).toBe(lecciones[8].creado);
+    await page.evaluate(`document.querySelector("main [data-visto]").scrollIntoView({ block: "center", behavior: "instant" })`);
+    await expect.poll(async () => (await panel.deps.leido.vistos(0)).get("memoria"), { timeout: 4000 }).toBe(lecciones[0].creado);
+    await page.goto(`${panel.url}/memoria`);
+    expect(await cuantos()).toBe(0);
+  });
+});
+
 describe.skipIf(MOTOR === "webkit")("escuchar y copiar en el chat", () => {
   it("al terminar uno sigue el de abajo, hasta que se pausa; y copiar se lleva el texto", async () => {
     const page = await abrir();

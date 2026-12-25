@@ -22,6 +22,8 @@ export interface CambioDeRepo {
   /** En un despliegue, qué commit salió; en una propuesta unida, el commit con que entró. */
   commit_ref: string;
   cuando: string;
+  /** Cuándo lo supo Chatman (vacío: vino con la carga de lo viejo). */
+  llego?: string;
   /** La cuenta de GitHub que firmó. Varios agentes usan la misma: no dice cuál de ellos fue. */
   autor: string;
   /** Commit: el número de la propuesta de la que salió, si su título lo dice. */
@@ -36,7 +38,7 @@ export interface CambioDeRepo {
 export type Leido = Pick<CambioDeRepo, "clase" | "ref" | "titulo" | "estado" | "commit_ref" | "cuando" | "autor" | "propuesta"> & { padres: string };
 export const SIN_LEER = -1;
 export const ES_UNION = -2;
-const COLUMNAS = "c.sistema, c.clase, c.ref, c.titulo, c.estado, c.commit_ref, c.cuando, c.autor, c.propuesta, c.archivos, c.en_vivo, c.fuera";
+const COLUMNAS = "c.sistema, c.clase, c.ref, c.titulo, c.estado, c.commit_ref, c.cuando, c.autor, c.propuesta, c.archivos, c.en_vivo, c.fuera, c.llego";
 
 /** De «https://github.com/cuenta/nombre.git» a «cuenta/nombre». Vacío = sin repositorio. */
 export function repoValido(crudo: string): string {
@@ -199,20 +201,20 @@ export interface MovimientoDelDia {
 export class Repos {
   constructor(private readonly db: D1Database) {}
 
-  /** Las escrituras de un lote. Repetirlas no duplica nada. */
-  pasos(sistema: string, cambios: readonly Leido[], cuando: string, vuelta: number): D1PreparedStatement[] {
+  /** Las escrituras de un lote. Repetirlas no duplica nada. `llego`: cuándo se supo; vacío si viene con la carga de lo viejo, que no es novedad. */
+  pasos(sistema: string, cambios: readonly Leido[], cuando: string, vuelta: number, llego = ""): D1PreparedStatement[] {
     const pasos: D1PreparedStatement[] = [];
     for (const tanda of enTandas(cambios, 7))
       pasos.push(
         this.db
           .prepare(
-            `INSERT INTO cambios_de_repo (sistema, clase, ref, titulo, llano, estado, commit_ref, cuando, autor, propuesta, padres, vuelta, archivos) VALUES ${tanda.map(() => "(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").join(", ")}
+            `INSERT INTO cambios_de_repo (sistema, clase, ref, titulo, llano, estado, commit_ref, cuando, autor, propuesta, padres, vuelta, archivos, llego) VALUES ${tanda.map(() => "(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").join(", ")}
              ON CONFLICT (sistema, clase, ref) DO UPDATE SET titulo = excluded.titulo, llano = excluded.llano, commit_ref = excluded.commit_ref, cuando = excluded.cuando, autor = excluded.autor,
                propuesta = excluded.propuesta, padres = excluded.padres, vuelta = MAX(vuelta, excluded.vuelta), fuera = '',
                estado = CASE WHEN excluded.clase = 'despliegue' AND excluded.estado = '' THEN estado ELSE excluded.estado END,
                archivos = CASE WHEN excluded.archivos = ${ES_UNION} THEN ${ES_UNION} ELSE archivos END`,
           )
-          .bind(...tanda.flatMap((c) => [sistema, c.clase, c.ref, c.titulo, tituloLlano(c.titulo), c.estado, c.commit_ref, c.cuando, c.autor, c.propuesta, c.padres, vuelta, c.padres.includes(" ") ? ES_UNION : SIN_LEER])),
+          .bind(...tanda.flatMap((c) => [sistema, c.clase, c.ref, c.titulo, tituloLlano(c.titulo), c.estado, c.commit_ref, c.cuando, c.autor, c.propuesta, c.padres, vuelta, c.padres.includes(" ") ? ES_UNION : SIN_LEER, llego])),
       );
     // Con esto, un commit que alguien cita como prueba se reconoce aunque el sistema no haya mandado su ficha.
     for (const tanda of enTandas(cambios.filter((c) => c.clase === "commit"), 20))
@@ -229,7 +231,7 @@ export class Repos {
 
   async guardar(sistema: string, repo: string, cambios: readonly Leido[], cuando: string): Promise<void> {
     const carga = await this.db.prepare("SELECT vuelta FROM carga_de_repo WHERE sistema = ? AND clase = 'commit'").bind(sistema).first<{ vuelta: number }>();
-    const pasos = this.pasos(sistema, cambios, cuando, carga?.vuelta ?? 1);
+    const pasos = this.pasos(sistema, cambios, cuando, carga?.vuelta ?? 1, carga ? cuando : "");
     const sigue = await this.db.prepare("UPDATE sistemas SET repo_leido = ?, repo_fallo = '' WHERE id = ? AND repo = ? RETURNING id").bind(cuando, sistema, repo).first();
     if (sigue && pasos.length) await this.db.batch(pasos);
   }

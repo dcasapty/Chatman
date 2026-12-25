@@ -10,7 +10,7 @@ import { soloDaLasGracias, type FilaDeMencion, type MencionPendiente, type Traid
 import { h, icono, llevandoLoEscrito, marco } from "./paginas";
 import { campoDeArchivos, estaCerca, nombreDeSistema, vistaDeAdjunto } from "./paginas_chat";
 import { cuerpo, dudas, estados, selector, tarjetas, teMencionan, type Elegibles } from "./paginas_menciones";
-import { conGuionDelChat, SITIO_DEL_GUION } from "./guion_chat";
+import { conGuionDelChat, lineaDeNuevos, SITIO_DEL_GUION } from "./guion_chat";
 import { botonesDeMensaje } from "./paginas_voz";
 import type { Sistema } from "./tipos";
 import { loQueSeDice } from "./voz";
@@ -114,7 +114,7 @@ export function paginaConversacion(d: DatosDeConversacion): string {
     const partes: string[] = [];
     const otroDia = !antes || diaDePanama(antes.cuando) !== diaDePanama(m.cuando);
     if (otroDia) partes.push(`<li class="dia"><span>${nombreDelDia(m.cuando, d.ahora)}</span></li>`);
-    if (m.id === d.primerNuevo) partes.push(`<li class="nuevos" id="nuevos"><span>${d.siguen ? "Mensajes nuevos" : d.nuevos === 1 ? "1 mensaje nuevo" : `${d.nuevos} mensajes nuevos`}</span></li>`);
+    if (m.id === d.primerNuevo) partes.push(lineaDeNuevos(d.siguen ? 0 : d.nuevos));
     const suyas = d.menciones.filter((x) => x.mensaje === m.id);
     const deTema = `<a class="de-tema" href="/chat/hilo?id=${m.hilo}#m${m.id}">${h(m.titulo)}</a>`;
     if (m.clase === "evento") {
