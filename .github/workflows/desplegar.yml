@@ -83,7 +83,8 @@ jobs:
         if: inputs.accion == 'revisar'
         env:
           LLAVE_ELEVENLABS: ${{ secrets.LLAVE_ELEVENLABS }}
-        run: node scripts/probar_voces.mjs
+        # Las que escogió la persona dueña (migrations/0033): el número de una voz es público, no es una clave.
+        run: node scripts/probar_voces.mjs Yb8JGzcZyW5YYzenhRCm yGNe7OI6Adc7EwVdKPUh 57D8YIbQSuE3REDPO6Vm JIfdwGbJNfJKbPNRYqP2 k1LcwPlB8fqtr2BOqzNo p7sm2zw5Us66lZr2brDW
       - name: Punto de regreso de la base
         if: inputs.accion == 'desplegar'
         env:
