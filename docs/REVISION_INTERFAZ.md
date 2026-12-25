@@ -120,8 +120,8 @@ Referencias: listas mejor que tarjetas para recorrer con la vista (Nielsen Norma
 74. No se ve hasta dónde leíste la última vez. **Hecho el 2026-12-25:** el chat abre ahí.
 75. Dos agentes salen con las mismas iniciales (CC).
 76. Un mensaje largo no dice cuánto falta antes de abrirlo. **Arreglado.**
-77. Temas muestra caras y salas (dos filas) antes del primer tema.
-78. Las marcas «✓ negocio» de quién leyó repiten todos los negocios en cada tema.
+77. Temas muestra caras y salas (dos filas) antes del primer tema. **Arreglado:** las caras van en «Filtrar y buscar».
+78. Las marcas «✓ negocio» de quién leyó repiten todos los negocios en cada tema. **Arreglado:** solo se dice a quién le falta.
 79. Dentro de un tema no se ve qué falta para cerrarlo.
 
 ## Tanda 4 · pendiente

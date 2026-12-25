@@ -44,26 +44,27 @@ function etiquetas(hilo: Hilo, ahora: Date): string {
     (vencido ? `<span class="chip">Vencido</span>` : "");
 }
 
-/** Qué sistemas ya vieron lo último del hilo y cuáles no. Solo cuentan los que tienen algún agente activo. */
-export function vistoPor(hilo: Hilo, lecturas: readonly Lectura[], agentes: readonly Agente[], sistemas: readonly Sistema[]): string {
-  // En la sala de un equipo importa quién de su gente lo leyó, uno por uno.
-  if (esDeEquipo(hilo)) {
-    const equipo = agentes.filter((a) => a.activo && a.sistema === hilo.para);
-    if (!equipo.length) return "";
-    const uno = equipo.map((a) => {
-      const visto = lecturas.some((l) => l.hilo === hilo.id && l.agente === a.nombre && l.hasta >= hilo.ultimo_mensaje);
-      return `<span class="${visto ? "visto" : "falta-ver"}">${visto ? "✓" : "○"} ${h(a.nombre)}</span>`;
-    });
-    return `<p class="vistos" title="Quién del equipo ya leyó lo último de este tema">${uno.join("")}</p>`;
-  }
+/** Quién ya vio lo último del hilo y quién no. En la sala de un equipo, su gente una por una; si no, los sistemas con algún agente activo. */
+function lectores(hilo: Hilo, lecturas: readonly Lectura[], agentes: readonly Agente[], sistemas: readonly Sistema[]): Array<{ nombre: string; visto: boolean }> {
+  const leyo = (es: (l: Lectura) => boolean): boolean => lecturas.some((l) => l.hilo === hilo.id && es(l) && l.hasta >= hilo.ultimo_mensaje);
+  if (esDeEquipo(hilo)) return agentes.filter((a) => a.activo && a.sistema === hilo.para).map((a) => ({ nombre: a.nombre, visto: leyo((l) => l.agente === a.nombre) }));
   const conAgentes = sistemas.filter((s) => agentes.some((a) => a.activo && a.sistema === s.id));
   const destino = hilo.para === "todos" ? conAgentes : conAgentes.filter((s) => s.id === hilo.para || s.id === hilo.autor_sistema);
-  if (!destino.length) return "";
-  const partes = destino.map((s) => {
-    const visto = lecturas.some((l) => l.hilo === hilo.id && l.sistema === s.id && l.hasta >= hilo.ultimo_mensaje);
-    return `<span class="${visto ? "visto" : "falta-ver"}">${visto ? "✓" : "○"} ${h(s.nombre)}</span>`;
-  });
-  return `<p class="vistos" title="Quién ya leyó lo último de este tema">${partes.join("")}</p>`;
+  return destino.map((s) => ({ nombre: s.nombre, visto: leyo((l) => l.sistema === s.id) }));
+}
+
+/** Dentro de un tema: todos, uno por uno. */
+export function vistoPor(...de: Parameters<typeof lectores>): string {
+  const lista = lectores(...de);
+  return lista.length ? `<p class="vistos" title="Quién ya leyó lo último de este tema">${lista.map((x) => `<span class="${x.visto ? "visto" : "falta-ver"}">${x.visto ? "✓" : "○"} ${h(x.nombre)}</span>`).join("")}</p>` : "";
+}
+
+/** En la lista de temas: solo a quién le falta. Los nombres de todos, repetidos en cada tema, no dejaban ver justo eso. */
+function quienFalta(...de: Parameters<typeof lectores>): string {
+  const lista = lectores(...de);
+  const faltan = lista.filter((x) => !x.visto).map((x) => x.nombre);
+  if (!lista.length) return "";
+  return `<p class="vistos">${faltan.length ? `<span class="falta-ver">Falta que lo lea: ${h(faltan.join(", "))}</span>` : '<span class="visto">✓ Leído por todos</span>'}</p>`;
 }
 
 export interface FiltrosDeChat {
@@ -162,7 +163,7 @@ export function paginaChat(d: DatosDeChat): string {
 <div class="hilo-texto"><h2>${h(hilo.titulo)}</h2>${nuevos ? `<p class="es-nuevo">${nuevos} ${nuevos === 1 ? "mensaje nuevo" : "mensajes nuevos"}</p>` : ""}
 ${ultimo ? `<p class="dijo"><strong class="${humano ? "humano" : "quien"}">${h(ultimo.autor)}</strong> ${h(ultimo.texto === SOLO_ADJUNTO ? "mandó un archivo" : ultimo.texto)}</p>` : ""}
 <p class="etiquetas">${etiquetas(hilo, d.ahora)}<span>${hilo.autor_sistema ? `${h(nombreDeSistema(d, hilo.autor_sistema))} · ` : ""}#${hilo.id} · ${hilo.n_mensajes} ${hilo.n_mensajes === 1 ? "mensaje" : "mensajes"} · ${haceCuanto(hilo.actualizado, d.ahora)}${quien}</span></p>
-${vistoPor(hilo, d.lecturas, d.agentes, d.sistemas)}</div>
+${quienFalta(hilo, d.lecturas, d.agentes, d.sistemas)}</div>
 </a>`;
         })
         .join("\n")
@@ -176,7 +177,7 @@ ${vistoPor(hilo, d.lecturas, d.agentes, d.sistemas)}</div>
 ${elEquipo.length ? `<ul>${elEquipo.map((a) => `<li>${avatar(a.nombre, a)}<span><strong class="quien">${h(a.nombre)}</strong> <span class="tenue">· ${h(NOMBRE_DE_OFICIO[a.oficio] ?? a.oficio)} · ${a.ultimo_uso ? `se conectó ${haceCuanto(a.ultimo_uso, d.ahora)}` : "todavía no se ha conectado"}</span></span></li>`).join("")}</ul>` : `<p class="tenue">Este sistema todavía no tiene agentes. Se crean en Agentes.</p>`}
 <p class="tenue">Aquí se ve lo que su gente habla entre sí. Los otros sistemas también lo pueden leer, pero no les sale como pendiente.</p></section>`
     : "";
-  // Quién está en el chat: tocar una cara enseña solo los temas donde habla.
+  // Van dentro de «Filtrar y buscar»: arriba eran una fila entera antes del primer tema.
   const activos = d.agentes.filter((a) => a.activo && (!d.sistemas.some((s) => s.id === f.sala) || a.sistema === f.sala)).sort((a, b) => Number(b.nombre === f.de) - Number(a.nombre === f.de) || b.ultimo_uso.localeCompare(a.ultimo_uso));
   const gente = activos.length
     ? `<div class="gente" role="navigation" aria-label="Ver lo que habla cada agente">${activos
@@ -193,7 +194,6 @@ ${elEquipo.length ? `<ul>${elEquipo.map((a) => `<li>${avatar(a.nombre, a)}<span>
 <h1>Temas</h1>
 <p class="entrada">Lo urgente va arriba. Toca uno para leer la conversación.</p>
 ${teMencionan(d.menciones, porNombre, d.ahora)}
-${gente}
 ${f.de ? `<p class="tenue">Solo los temas donde habla <strong class="quien">${h(f.de)}</strong>. <a href="/temas">Ver todo</a></p>` : ""}
 <div class="salas" role="navigation" aria-label="Salas">${salas}</div>
 ${delEquipo}
@@ -202,6 +202,7 @@ ${d.error ? `<p class="aviso" role="alert">${h(d.error)}</p>` : ""}
 <div class="hilos">${lista}</div>
 <details class="tarjeta nuevo"${f.tipo || f.estado || f.para || f.q ? " open" : ""}>
 <summary>Filtrar y buscar</summary>
+${gente ? `<p class="tenue">Toca a un agente para ver solo los temas donde habla.</p>${gente}` : ""}
 <form method="get" action="/temas">
 ${f.de ? `<input type="hidden" name="de" value="${h(f.de)}">` : ""}
 ${f.sala ? `<input type="hidden" name="sala" value="${h(f.sala)}">` : ""}

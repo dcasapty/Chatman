@@ -123,10 +123,15 @@ describe("el panel", () => {
     expect(sala).toContain("mod_base: cosa interna de alfa");
     expect(sala).not.toContain("<h2>mod_base: novedad para todas");
     expect(sala).toContain('<span class="chip sala">Equipo</span>');
-    expect(sala).toContain('<span class="visto">✓ Ana programa Alfa</span>');
-    expect(sala).toContain('<span class="falta-ver">○ Olga opera Alfa</span>');
+    // En la lista, solo a quién le falta; dentro del tema, todos uno por uno.
+    expect(sala).toContain('<p class="vistos"><span class="falta-ver">Falta que lo lea: Olga opera Alfa</span></p>');
+    const dentro = await panel(deps, `/chat/hilo?id=${tema.hilo}`);
+    expect(dentro).toContain('<span class="visto">✓ Ana programa Alfa</span><span class="falta-ver">○ Olga opera Alfa</span>');
+    // Los temas van primero: las caras, dentro de «Filtrar y buscar».
+    expect(sala.indexOf('class="gente"')).toBeGreaterThan(sala.indexOf("<summary>Filtrar y buscar"));
+    expect(sala.indexOf("<summary>Filtrar y buscar")).toBeGreaterThan(sala.indexOf('class="hilos"'));
     await usar(deps, olga, "ver_hilo", { hilo: tema.hilo });
-    expect(await panel(deps, "/temas?sala=alfa")).toContain('<span class="visto">✓ Olga opera Alfa</span>');
+    expect(await panel(deps, "/temas?sala=alfa")).toContain('<span class="visto">✓ Leído por todos</span>');
     const entre = await panel(deps, "/temas?sala=entre");
     expect(entre).toContain("mod_base: novedad para todas");
     expect(entre).not.toContain("<h2>mod_base: cosa interna de alfa");
