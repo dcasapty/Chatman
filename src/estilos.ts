@@ -714,8 +714,8 @@ main{padding-left:16px;padding-right:16px}
 .presentes li:not(.aqui,.hoy) .avatar{opacity:.45;filter:grayscale(1)}
 /* Escuchar y copiar, al pie de cada mensaje. Ocupan su lugar desde el principio: al encenderlos el guion, nada salta. */
 .al-pie{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:2px}.al-pie .pie{margin:0 0 0 auto}
-.hacer{display:flex;margin-left:-9px;visibility:hidden}.con-guion .hacer{visibility:visible}
-.hacer button{display:grid;place-items:center;width:38px;height:34px;min-height:0;padding:0;border:0;border-radius:12px;background:none;box-shadow:none;color:var(--tenue);cursor:pointer}
+.hacer{display:flex;flex:none;margin:-1px 0 -9px -12px;visibility:hidden}.con-guion .hacer{visibility:visible}
+.hacer button{display:grid;place-items:center;width:44px;height:44px;min-height:0;padding:0 0 8px;border:0;border-radius:12px;background:none;box-shadow:none;color:var(--tenue);cursor:pointer}
 .hacer button:active{background:var(--toque)}.hacer .icono{grid-area:1/1;width:19px;height:19px}
 .oir .icono+.icono,.copiar .icono+.icono,.copiar[data-estado=listo] .icono,.oir[data-estado=suena] .icono{visibility:hidden}
 .copiar[data-estado=listo] .icono+.icono,.oir[data-estado=suena] .icono+.icono{visibility:visible}

@@ -342,6 +342,26 @@ export function huecoAntesDelPie() {
   });
 }
 
+/** «Escuchar» y «Copiar» de cada mensaje: cuánto miden, si reciben el toque en sus cuatro bordes y si tapan «Leer N palabras más». */
+export function botonesDelPie() {
+  return [...document.querySelectorAll(".charla .hacer button")].map((x: any) => {
+    x.scrollIntoView({ block: "center" });
+    const c = x.getBoundingClientRect();
+    const recibe = (a: number, b: number) => x.contains(document.elementFromPoint(a, b)) as boolean;
+    const [mx, my] = [c.left + c.width / 2, c.top + c.height / 2];
+    const leer = x.closest(".burbuja").querySelector(".leer")?.getBoundingClientRect();
+    return {
+      nombre: x.getAttribute("aria-label") as string,
+      // Lo que mide de verdad: al entrar, los mensajes crecen un poquito y la caja en pantalla sale menor.
+      ancho: x.offsetWidth as number,
+      alto: x.offsetHeight as number,
+      recibe: [recibe(mx, c.top + 2), recibe(mx, c.bottom - 2), recibe(c.left + 2, my), recibe(c.right - 2, my)],
+      izquierda: c.left as number,
+      pisaLeer: leer ? ((leer.bottom - c.top) as number) : 0,
+    };
+  });
+}
+
 /** La línea que dice dónde cae la respuesta, con su «Quitar». */
 export function aDondeVa() {
   const caja: any = document.querySelector(".a-donde");

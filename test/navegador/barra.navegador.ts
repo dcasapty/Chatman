@@ -15,7 +15,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { chromium, webkit, type Browser, type BrowserContext, type Page } from "playwright";
 import { ESTILOS, RUTA_ESTILOS } from "../../src/estilos";
 import { depsDePrueba } from "../datos";
-import { aDondeVa, huecoAntesDelPie, acabado, asentar, bajarAlFinal, compararCopia, inicioDeLaHoja, medir, medirChat, mensajeDeTituloLargo, pestanas, piezasCortadas, ponerEn, recorrer, renglonesDeTema, ritmo, tocablesDelTexto, transicionTerminada, vigilarAnchoAlCargar,
+import { aDondeVa, botonesDelPie, huecoAntesDelPie, acabado, asentar, bajarAlFinal, compararCopia, inicioDeLaHoja, medir, medirChat, mensajeDeTituloLargo, pestanas, piezasCortadas, ponerEn, recorrer, renglonesDeTema, ritmo, tocablesDelTexto, transicionTerminada, vigilarAnchoAlCargar,
   vigilarTransicion, yaBajo, type Caja } from "./en_pagina";
 import { sembrar, servirPanel, type Panel } from "./servidor";
 
@@ -459,6 +459,21 @@ describe.each(CAMINOS)("la barra del celular (camino de %s)", (camino) => {
     const huecos = await pagina.evaluate(huecoAntesDelPie);
     expect(huecos.length, "con los datos sembrados tiene que haber un mensaje largo").toBeGreaterThan(0);
     for (const hueco of huecos) expect(hueco).toBeGreaterThanOrEqual(2);
+  });
+
+  it("en el chat, «Escuchar» y «Copiar» se tocan con el dedo en cada mensaje, sin taparse entre ellos", async () => {
+    const pagina = await abrir({ camino });
+    await ir(pagina, "/chat");
+    await pagina.waitForSelector(".con-guion .hacer button");
+    const botones = await pagina.evaluate(botonesDelPie);
+    expect(new Set(botones.map((b) => b.nombre))).toEqual(new Set(["Escuchar", "Copiar"]));
+    for (const b of botones) {
+      expect(b.ancho, b.nombre).toBeGreaterThanOrEqual(44);
+      expect(b.alto, b.nombre).toBeGreaterThanOrEqual(44);
+      expect(b.recibe, `«${b.nombre}» no recibe el toque en sus bordes`).toEqual([true, true, true, true]);
+      expect(b.izquierda, `«${b.nombre}» se sale de la pantalla`).toBeGreaterThanOrEqual(0);
+      expect(b.pisaLeer, `«${b.nombre}» tapa «Leer N palabras más»`).toBeLessThanOrEqual(1);
+    }
   });
 
   it("al responder en el chat, dónde cae la respuesta cabe en un renglón y «Quitar» se toca con el dedo", async () => {
