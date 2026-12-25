@@ -772,3 +772,5 @@ trae una mala noticia.
   en el agente como `xi-f-…` o `xi-m-…`. La letra dice si es de mujer, para que su respaldo de la casa también lo sea si no hay saldo.
 - **Se quitaron Grok y MiniMax:** nunca llegaron a sonar (pedían cargar saldo en Cloudflare) y solo llenaban la pantalla.
 - **Tope:** el mismo valor por día que ya estaba aprobado; una letra de ElevenLabs cuenta como 1,33 de las de la casa.
+- **Medido con las seis escogidas** (desde GitHub, frase de unas 60 letras): unos 250 ms ya despiertas, hasta 600 la primera vez; por partes
+  empieza a llegar en unos 165 ms. Las de la casa tardaban más de 3 segundos. Falta verlo en el teléfono (`ver_velocidad`: «VISTO /oir»).

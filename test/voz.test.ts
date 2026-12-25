@@ -1,9 +1,10 @@
+import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it } from "vitest";
 import { SOLO_ADJUNTO, type MensajeEnChat } from "../src/chat";
 import { GUION_DEL_CHAT, RUTA_DEL_GUION } from "../src/guion_chat";
 import { elevenLabs } from "../src/elevenlabs";
 import { atender } from "../src/handler";
-import { enPartes, LETRAS_AL_DIA, loQueSeDice, paraOir, PARTES, servirAudio, Voz, vozDe } from "../src/voz";
+import { enPartes, esDeFuera, LETRAS_AL_DIA, loQueSeDice, paraOir, PARTES, servirAudio, Voz, vozDe } from "../src/voz";
 import { baseDePrueba } from "./d1";
 import { AHORA, CLAVE, depositoDePrueba, depsDePrueba } from "./datos";
 
@@ -113,6 +114,23 @@ describe("las voces de ElevenLabs", () => {
     { voice_id: "defabrica0123456789a", name: "Roger", category: "premade" },
     { voice_id: "../malo", name: "Mala" },
   ] });
+
+  it("las escogidas: una por agente, sin repetir, y se respeta la que ya se haya cambiado", async () => {
+    const sql = readFileSync("migrations/0033_voces_escogidas.sql", "utf8");
+    const voces = sql.match(/xi-[fm]-\w+/g)!;
+    expect(new Set(voces).size).toBe(6);
+    expect(voces.every(esDeFuera)).toBe(true);
+    const deps = depsDePrueba();
+    const db = (deps.voz as unknown as { db: D1Database }).db;
+    const { agente: stacy } = await deps.chat.crearAgente({ nombre: "STACY", sistema: "alfa", oficio: "opera" }, AHORA);
+    const { agente: grok } = await deps.chat.crearAgente({ nombre: "GROK", sistema: "alfa", oficio: "programa" }, AHORA);
+    const { agente: ana } = await deps.chat.crearAgente({ nombre: "Ana", sistema: "alfa", oficio: "programa" }, AHORA);
+    await deps.chat.ponerVoz(grok.id, `xi-m-${ID}`);
+    await db.prepare(sql.slice(sql.indexOf("UPDATE"), sql.indexOf(";"))).run();
+    const { results } = await db.prepare("SELECT id, voz FROM agentes ORDER BY id LIMIT 5").all<{ id: number; voz: string }>();
+    const de = (id: number) => results.find((r) => r.id === id)!.voz;
+    expect([de(stacy.id).slice(0, 5), de(grok.id), de(ana.id)]).toEqual(["xi-f-", `xi-m-${ID}`, ""]);
+  });
 
   it("en Voces salen solas las guardadas, y se reparten entre los agentes de una vez", async () => {
     const { estudio } = red(mias, mias, no(401, "invalid_api_key"));
