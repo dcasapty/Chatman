@@ -5,6 +5,14 @@ import { armarMatriz, resumir, type Fila } from "../comparar";
 import { armarVersiones } from "../versiones";
 import { hace, sistemaValido, texto, tipoDeElemento, P, type DepsMcp, type Herramienta } from "./base";
 
+/** Con menos visitas que estas, una media no dice nada: se marca. */
+const POCAS_VISITAS = 10;
+
+/** Lo medido, diciendo desde cuándo hay medidas y qué se vio tan pocas veces que no sirve para concluir. */
+function conSuMedida({ primera, por_pantalla, por_lugar }: Awaited<ReturnType<DepsMcp["almacen"]["velocidad"]>>) {
+  return { midiendo_desde: primera, por_pantalla: por_pantalla.map((p) => (p.veces < POCAS_VISITAS ? { ...p, pocas_visitas: true } : p)), por_lugar };
+}
+
 async function filas(tipo: string, d: DepsMcp): Promise<{ ids: string[]; filas: Fila[] }> {
   const llegaron = new Set((await d.almacen.ultimasFichas()).map((f) => f.sistema));
   const ids = d.sistemas.filter((s) => llegaron.has(s.id)).map((s) => s.id);
@@ -157,20 +165,20 @@ export const HERRAMIENTAS_DE_SISTEMAS: Herramienta[] = [
       const [salud, velocidad] = await Promise.all([d.almacen.salud(), d.almacen.velocidad(new Date(horaEnPunto(d.ahora()) - 6 * 3600000).toISOString())]);
       return {
         salud: salud.map((s) => ({ sistema: s.sistema, estado: s.estado, version: s.version, base_al_dia: s.base_al_dia, humo: s.humo, revisada: hace(s.cuando, d.ahora()) })),
-        velocidad_de_chatman: { horas: 6, ...velocidad, como_leerlo: "Milésimas de segundo en el servidor, por pantalla. «memoria»: sin esperar a la base. «recien_despierto»: el programa no recordaba nada." },
+        velocidad_de_chatman: { horas: 6, ...conSuMedida(velocidad), como_leerlo: "Milésimas de segundo en el servidor, por pantalla. «memoria»: sin esperar a la base. «recien_despierto»: el programa no recordaba nada." },
       };
     },
   },
   {
     nombre: "ver_velocidad", para: "todos", propiedades: { horas: { type: "integer", description: "Cuántas horas hacia atrás (1 a 168). Por defecto 24." } }, requeridos: [],
-    descripcion: "Qué tan rápido responde Chatman, medido en el servidor: por pantalla, cuántas milésimas tardó, cuántos viajes hizo a la base y cuántas veces el programa venía recién despierto. Úsala antes de decir que algo es lento o de intentar acelerarlo; no mide lo que tarda el teléfono en dibujar.",
+    descripcion: `Qué tan rápido responde Chatman, medido en el servidor: por pantalla, cuántas milésimas tardó, cuántos viajes hizo a la base y cuántas veces el programa venía recién despierto. Dice desde cuándo hay medidas («midiendo_desde») y marca con «pocas_visitas» lo que se vio menos de ${POCAS_VISITAS} veces. Úsala antes de decir que algo es lento o de intentar acelerarlo; no mide lo que tarda el teléfono en dibujar.`,
     hacer: async (a, _q, d) => {
       const horas = Math.min(168, Math.max(1, Math.trunc(Number(a.horas) || 24)));
       const medido = await d.almacen.velocidad(new Date(horaEnPunto(d.ahora()) - horas * 3600000).toISOString());
       return {
         horas,
-        ...medido,
-        como_leerlo: "«memoria»: se respondió sin esperar a la base. «base»: se esperó a la base; cada viaje son unas 80 milésimas o más. «recien_despierto»: veces que el programa no recordaba nada (la visita más lenta).",
+        ...conSuMedida(medido),
+        como_leerlo: "«memoria»: se respondió sin esperar a la base. «base»: se esperó a la base; cada viaje son unas 80 milésimas o más. «recien_despierto»: veces que el programa no recordaba nada (la visita más lenta). «midiendo_desde»: la primera medida de ese rato; si es más reciente que lo que pediste, antes no hay nada guardado. «pocas_visitas»: muy pocas para sacar conclusiones.",
         que_sigue: medido.por_pantalla.length ? "Si una pantalla sale casi siempre en «base» o recién despierta, dilo en la Sala Chatman con estos números." : "Todavía no hay medidas en ese rato.",
       };
     },

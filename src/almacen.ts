@@ -340,13 +340,14 @@ export class Almacen {
     await this.db.batch(medidas.slice(0, 40).map((m) => poner.bind(m.cuando, m.que.slice(0, 80), m.ms, m.viajes, m.recordadas, m.modo, m.lugar.slice(0, 12))));
   }
 
-  /** La velocidad medida desde `desde`: por pantalla y por centro de datos. */
-  async velocidad(desde: string): Promise<{ por_pantalla: ResumenDeVelocidad[]; por_lugar: Array<{ lugar: string; veces: number; ms_medio: number }> }> {
-    const [pantallas, lugares] = await Promise.all([
+  /** La velocidad medida desde `desde`: por pantalla y por centro de datos, y de cuándo es la primera medida de ese rato. */
+  async velocidad(desde: string): Promise<{ primera: string | null; por_pantalla: ResumenDeVelocidad[]; por_lugar: Array<{ lugar: string; veces: number; ms_medio: number }> }> {
+    const [pantallas, lugares, primera] = await Promise.all([
       this.db.prepare("SELECT que, modo, COUNT(*) AS veces, CAST(AVG(ms) AS INTEGER) AS ms_medio, MAX(ms) AS ms_peor, ROUND(AVG(viajes), 1) AS viajes_medio, SUM(CASE WHEN recordadas = 0 THEN 1 ELSE 0 END) AS recien_despierto FROM medidas_de_velocidad WHERE cuando >= ? GROUP BY que, modo ORDER BY veces DESC LIMIT 80").bind(desde).all<ResumenDeVelocidad>(),
       this.db.prepare("SELECT lugar, COUNT(*) AS veces, CAST(AVG(ms) AS INTEGER) AS ms_medio FROM medidas_de_velocidad WHERE cuando >= ? GROUP BY lugar ORDER BY veces DESC LIMIT 12").bind(desde).all<{ lugar: string; veces: number; ms_medio: number }>(),
+      this.db.prepare("SELECT MIN(cuando) AS cuando FROM medidas_de_velocidad WHERE cuando >= ? LIMIT 1").bind(desde).first<{ cuando: string | null }>(),
     ]);
-    return { por_pantalla: pantallas.results, por_lugar: lugares.results };
+    return { primera: primera?.cuando ?? null, por_pantalla: pantallas.results, por_lugar: lugares.results };
   }
 
   /** Las medidas viejas se van (se mira primero si hay alguna: no se escribe en vano). */

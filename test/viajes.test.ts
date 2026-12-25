@@ -248,18 +248,33 @@ describe("los agentes", () => {
       { cuando: hace(3), que: "GET /chat", ms: 410, viajes: 4, recordadas: 0, modo: "base", lugar: "BBB" },
       { cuando: hace(60 * 24 * 9), que: "GET /", ms: 900, viajes: 7, recordadas: 0, modo: "base", lugar: "BBB" },
     ]);
-    const r = (await usar(ana.llave, "ver_velocidad", { horas: 2 })) as { por_pantalla: Array<Record<string, unknown>>; por_lugar: Array<Record<string, unknown>> };
+    const r = (await usar(ana.llave, "ver_velocidad", { horas: 2 })) as { midiendo_desde: string | null; por_pantalla: Array<Record<string, unknown>>; por_lugar: Array<Record<string, unknown>> };
     expect(r.por_pantalla).toEqual([
-      { que: "GET /chat", modo: "memoria", veces: 2, ms_medio: 50, ms_peor: 60, viajes_medio: 0, recien_despierto: 0 },
-      { que: "GET /chat", modo: "base", veces: 1, ms_medio: 410, ms_peor: 410, viajes_medio: 4, recien_despierto: 1 },
+      { que: "GET /chat", modo: "memoria", veces: 2, ms_medio: 50, ms_peor: 60, viajes_medio: 0, recien_despierto: 0, pocas_visitas: true },
+      { que: "GET /chat", modo: "base", veces: 1, ms_medio: 410, ms_peor: 410, viajes_medio: 4, recien_despierto: 1, pocas_visitas: true },
     ]);
+    // Desde cuándo hay medidas en ese rato: la primera de las dos horas pedidas, no la de hace nueve días.
+    expect(r.midiendo_desde).toBe(hace(5));
     expect(r.por_lugar.map((l) => l.lugar)).toEqual(["AAA", "BBB"]);
     // La salud lo trae también, para quien todavía no tiene la herramienta nueva en su lista.
-    const salud = (await usar(ana.llave, "estado_de_salud")) as { velocidad_de_chatman: { por_pantalla: unknown[] } };
+    const salud = (await usar(ana.llave, "estado_de_salud")) as { velocidad_de_chatman: { midiendo_desde: string | null; por_pantalla: unknown[] } };
     expect(salud.velocidad_de_chatman.por_pantalla).toHaveLength(2);
+    expect(salud.velocidad_de_chatman.midiendo_desde).toBe(hace(5));
     // Las medidas de más de una semana se van; las demás se quedan.
     await deps.almacen.podarVelocidad(hace(60 * 24 * 7));
     const todo = (await usar(ana.llave, "ver_velocidad", { horas: 168 })) as { por_pantalla: Array<{ veces: number }> };
     expect(todo.por_pantalla.reduce((n, p) => n + p.veces, 0)).toBe(3);
+  });
+
+  it("ver_velocidad marca solo lo que se vio pocas veces, y sin medidas lo dice", async () => {
+    const { usar, ana, deps } = await escenario();
+    const vacio = (await usar(ana.llave, "ver_velocidad", {})) as { midiendo_desde: string | null; que_sigue: string };
+    expect(vacio.midiendo_desde).toBeNull();
+    expect(vacio.que_sigue).toContain("Todavía no hay medidas");
+    const cuando = new Date(AHORA.getTime() - 60000).toISOString();
+    const visitas = (que: string, n: number) => Array.from({ length: n }, () => ({ cuando, que, ms: 50, viajes: 1, recordadas: 9, modo: "base", lugar: "AAA" }));
+    await deps.almacen.anotarVelocidad([...visitas("GET /chat", 10), ...visitas("GET /temas", 9)]);
+    const r = (await usar(ana.llave, "ver_velocidad", {})) as { por_pantalla: Array<{ que: string; pocas_visitas?: boolean }> };
+    expect(r.por_pantalla.map((p) => [p.que, p.pocas_visitas])).toEqual([["GET /chat", undefined], ["GET /temas", true]]);
   });
 });
