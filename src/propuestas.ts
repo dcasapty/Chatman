@@ -61,7 +61,7 @@ export function fraseDeDecision(p: Propuesta): string {
   const dia = p.decidido.slice(0, 10);
   if (p.antes === "si" && (p.estado === "no" || p.estado === "despues"))
     return `${p.estado === "no" ? "NO" : "DESPUÉS"} · ${p.decidio} cambió de opinión el ${dia}: antes había dicho que sí. Si no empezaste, no lo hagas. Si ya empezaste, detente y cuenta en el chat hasta dónde llegaste; no deshagas nada por tu cuenta.`;
-  if (p.estado === "si") return `SÍ · lo decidió ${p.decidio} el ${dia}. Es un permiso para lo que dice la pregunta, nada más; lo que cambie producción sigue pidiendo su «sí» aparte.`;
+  if (p.estado === "si") return `SÍ · lo decidió ${p.decidio} el ${dia}. Autoriza justo lo que dice la pregunta, nada más. Si es un cambio de Chatman, se sube con pruebas en verde y la revisión de otro agente. Cambiar en vivo el sistema de un negocio pide su «sí» aparte, salvo que la pregunta dijera exactamente eso.`;
   if (p.estado === "no") return `NO · lo decidió ${p.decidio} el ${dia}. No lo hagas ni lo vuelvas a proponer con otras palabras.`;
   if (p.estado === "despues") return `DESPUÉS · ${p.decidio} lo dejó para más adelante el ${dia}. No lo hagas todavía; vuelve a salirle sola.`;
   return "SIN DECIDIR · todavía no hay respuesta. No lo hagas.";
