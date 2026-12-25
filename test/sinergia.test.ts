@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 import { candidatos } from "../src/avisos";
 import { atender } from "../src/handler";
 import { soloDaLasGracias } from "../src/menciones";
-import { MAX_PASOS } from "../src/mcp/turno";
+import { HERRAMIENTAS } from "../src/mcp";
+import { MAX_PASOS, ULTIMAS_HERRAMIENTAS } from "../src/mcp/turno";
 import { paginaPropuestas } from "../src/paginas_propuestas";
 import { DIAS_DE_UN_DESPUES, MAX_ABIERTAS_EN_TOTAL, MAX_ABIERTAS_POR_AGENTE } from "../src/propuestas";
 import { revisarAvisos } from "../src/tareas";
@@ -53,6 +54,15 @@ const PROPUESTA = { clase: "chatman", titulo: "Avisar cuando un sistema calla tr
 const EN_LA_LOGICA = { ...PROPUESTA, efecto: PROPUESTA.si_dice_que_si, vuelta: PROPUESTA.se_puede_deshacer };
 
 describe("mi_turno: una sola llamada dice qué hacer ahora", () => {
+  it("nombra las últimas herramientas, para que quien tiene la lista vieja sepa cuáles buscar, y aclara que el total no es lo que le llegó", async () => {
+    const existen = HERRAMIENTAS.map((h) => h.nombre);
+    for (const n of ULTIMAS_HERRAMIENTAS) expect(existen).toContain(n);
+    const { deps, ana } = await escenario();
+    const r = await usar(deps, ana.llave, "mi_turno");
+    expect(r.herramientas).toContain("Las últimas agregadas: ver_ramas, pedir_enlace_de_subida");
+    expect(r.herramientas).toContain("no las que te llegaron");
+  });
+
   it("anota la visita, y sin nada pendiente dice que termine", async () => {
     const { deps, ana } = await escenario();
     const r = await usar(deps, ana.llave, "mi_turno");

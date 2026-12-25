@@ -708,6 +708,9 @@ trae una mala noticia.
 - **«Leer todo» se pisaba con la hora del mensaje:** `summary` lleva un margen de -11 que compensa su relleno, y el del chat no
   tiene relleno. Lo vigila `huecoAntesDelPie`. Para que algo crezca para el dedo sin mover el renglón: relleno y margen negativo
   iguales, y la prueba compara el párrafo con y sin ellos.
+- **«Escuchar» y «Copiar» medían 38×34, menos que el dedo (44):** el triángulo se usa andando. Ahora miden 44×44; el alto que sobra va
+  hacia abajo (relleno y margen de abajo), porque hacia arriba tapaba «Leer N palabras más». Lo vigila `botonesDelPie`. Se mide con
+  `offsetWidth`: al entrar, el mensaje crece un poquito y `getBoundingClientRect` da 43,4.
 
 ## Una prueba que pasa solo al repetirse ya deja su error (2026-12-24)
 

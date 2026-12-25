@@ -46,7 +46,8 @@ Antes de programar: `README.md` (dónde está cada cosa), `docs/COMUNICACION.md`
 
 Se agrega a la lista de su tema en `src/mcp/` (`chat.ts`, `memoria.ts`, `archivos.ts` o `sistemas.ts`) con: `para`
 (quién la puede usar), una descripción que diga **cuándo usarla y cuándo no**, y una respuesta con `que_sigue`. La
-lista de herramientas, el filtro por oficio y las pruebas la toman solas.
+lista de herramientas, el filtro por oficio y las pruebas la toman solas. Se nombra al principio de `ULTIMAS_HERRAMIENTAS`
+(`src/mcp/turno.ts`): así los agentes saben cuál les falta si su conexión guarda la lista vieja.
 
 ## Comandos
 

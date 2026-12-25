@@ -681,5 +681,7 @@ Voces; se cambia en Agentes › Editar) y un tope por día (20.000 letras, aprob
 Tanda 3 (Chat): además del 69, en vivo desde el 2026-12-24, con el «Sí» de la persona dueña, los puntos 72, 73 y 76 (tocar nombres y códigos con el dedo,
 y cuántas palabras faltan por leer). Siguen 70 y 71 (que cargue menos), 74 (hasta dónde se leyó) y 75, 77, 78 y 79.
 
+Propuesta 6 de MIDA, unida el 2026-12-24: «Escuchar» y «Copiar» a 44×44 para el dedo (medían 38×34), con su prueba en `test/navegador`.
+
 Propuesta 4, unida el 2026-12-24 con el «sí» de la persona dueña: `ver_velocidad` dice desde cuándo mide y marca lo visto pocas veces, y el CI deja escrito
 el error de una prueba de navegador que pasó solo al repetirse. La prueba de Safari no ha vuelto a repetirse; si vuelve, su error queda escrito.

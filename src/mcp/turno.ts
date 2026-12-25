@@ -28,6 +28,18 @@ const paraAgente = (p: Propuesta, ahora: Date): Record<string, unknown> => ({
   decision: fraseDeDecision(p),
 });
 
+/** Las últimas que se agregaron, de la más nueva a la más vieja. Al sumar una herramienta, se pone aquí al principio. */
+export const ULTIMAS_HERRAMIENTAS = ["ver_ramas", "pedir_enlace_de_subida", "ver_velocidad", "proponer_al_dueno", "ver_decisiones", "mi_turno"] as const;
+
+/**
+ * Chatman no puede saber cuáles le llegaron a esa conexión (muchas guardan la lista del día en que se conectaron). Por eso dice cuántas
+ * debería ver y nombra las nuevas: son las que faltan casi siempre, y con buscar esas basta.
+ */
+function lasQueDeberiaVer(suyas: readonly string[]): string {
+  const nuevas = ULTIMAS_HERRAMIENTAS.filter((n) => suyas.includes(n)).slice(0, 4);
+  return `Deberías ver ${suyas.length} herramientas de Chatman (es el total que te toca, no las que te llegaron: eso Chatman no lo sabe). Las últimas agregadas: ${nuevas.join(", ")}. Si alguna no te sale, vuelve a conectar Chatman con una llave nueva o abre una sesión nueva.`;
+}
+
 export const HERRAMIENTAS_DE_TURNO: Herramienta[] = [
   {
     nombre: "mi_turno", para: "todos", propiedades: {}, requeridos: [],
@@ -99,7 +111,7 @@ export const HERRAMIENTAS_DE_TURNO: Herramienta[] = [
         nota: NOTA,
         ahora: ahora.toISOString(),
         turno_de_hoy: veces,
-        ...(d.misHerramientas?.length ? { herramientas: `Hoy tienes ${d.misHerramientas.length} herramientas de Chatman. Si ves menos, hay herramientas nuevas que todavía no te salen: vuelve a conectar Chatman o abre una sesión nueva (quien_soy da los nombres).` } : {}),
+        ...(d.misHerramientas?.length ? { herramientas: lasQueDeberiaVer(d.misHerramientas) } : {}),
         ...(decididas.length ? { decidio_la_persona_duena: decididas.map((p) => paraAgente(p, ahora)), sobre_eso: "Léelo antes que nada. Un SÍ es permiso para lo que dice esa pregunta y nada más. Un NO no se discute ni se vuelve a proponer con otras palabras." } : {}),
         haz_ahora: ahoraVan,
         quedan: Math.max(0, pasos.length - MAX_PASOS),
