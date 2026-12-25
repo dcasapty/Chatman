@@ -76,8 +76,14 @@ jobs:
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           LLAVE_GITHUB: ${{ secrets.LLAVE_GITHUB }}
+          LLAVE_ELEVENLABS: ${{ secrets.LLAVE_ELEVENLABS }}
           CHATMAN_DOMINIO: ${{ vars.CHATMAN_DOMINIO }}
         run: node scripts/preparar_despliegue.mjs "$MODO"
+      - name: Probar la llave de las voces
+        if: inputs.accion == 'revisar'
+        env:
+          LLAVE_ELEVENLABS: ${{ secrets.LLAVE_ELEVENLABS }}
+        run: node scripts/probar_voces.mjs
       - name: Punto de regreso de la base
         if: inputs.accion == 'desplegar'
         env:

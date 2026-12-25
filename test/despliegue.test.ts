@@ -5,6 +5,8 @@ import { describe, expect, it } from "vitest";
 import { cliente, leerJsonc, preparar } from "../scripts/preparar_despliegue.mjs";
 // @ts-expect-error: guion de Node, sin tipos.
 import { comprobar } from "../scripts/comprobar_en_vivo.mjs";
+// @ts-expect-error: guion de Node, sin tipos.
+import { probarVoces } from "../scripts/probar_voces.mjs";
 import { atender } from "../src/handler";
 import { depsDePrueba } from "./datos";
 
@@ -107,5 +109,25 @@ describe("el despliegue", () => {
     expect((await comprobar("https://chatman.example", "otra", traer, async () => {}, 2))[0]).toContain("versión abc");
     const abierto = (u: string, o: RequestInit) => (u.endsWith("/mcp") ? Promise.resolve(new Response("{}")) : traer(u, o));
     expect(await comprobar("https://chatman.example", "abc", abierto, async () => {}, 2)).toEqual(["El conector atiende SIN llave: contestó 200."]);
+  });
+});
+
+describe("probar la llave de las voces", () => {
+  const LLAVE = "llave-inventada-de-voces";
+  const red = (abierta: number, cerrada: number) => async (url: string) => {
+    if (url.includes("/shared-voices")) return Response.json({ voices: [{ voice_id: "cerrada", free_users_allowed: false }, { voice_id: "abierta", free_users_allowed: true }] });
+    if (url.includes("/voices")) return Response.json({ voices: [] });
+    const estado = url.includes("/abierta?") ? abierta : cerrada;
+    return estado === 200 ? new Response(new Uint8Array(900)) : Response.json({ detail: { status: "payment_required", message: `no con ${LLAVE}` } }, { status: estado });
+  };
+
+  it("dice cuál sale y cuál no, sin enseñar la llave ni el texto que mandó el otro lado", async () => {
+    const dice = await probarVoces(LLAVE, red(200, 402), () => 0);
+    expect(dice).toEqual(["La llave sirve para ver las voces.", "De la biblioteca, abierta a cuentas gratis: SÍ sale (900 bytes, 0 ms).", "De la biblioteca, solo para cuentas con plan: NO sale: 402 payment_required."]);
+    expect(dice.join()).not.toContain(LLAVE);
+  });
+
+  it("sin llave no pregunta nada", async () => {
+    expect(await probarVoces("", () => { throw new Error("no debía preguntar"); })).toHaveLength(1);
   });
 });
