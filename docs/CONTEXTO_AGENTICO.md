@@ -727,3 +727,14 @@ trae una mala noticia.
   no fuera igual a nadie.
 - **Arreglo:** `archivosDistintos` (`src/almacen.ts`) lo cuenta dentro de la base con `json_each`, y lo que más cambia va primero. Traer las listas de
   archivos para contarlas aquí pesaba cientos de miles de letras: pasaba el tope de lo que la capa recuerda y la pantalla habría vuelto a ser lenta.
+
+## Abrir un tema: siete viajes en fila (2026-12-25)
+
+- **Falla:** la primera vez que se abría un tema, medio segundo esperando a la base (7 a 11 viajes en vivo). La capa junta lo que se pide a la
+  vez, pero aquí cada consulta esperaba a la anterior sin necesitarla.
+- **Arreglo:** `verHilo` y `chat.hilo` piden juntas todas las que no dependen de los mensajes. Quedan tres viajes: la instantánea, lo del tema y lo
+  que citan sus mensajes. Lo vigila `test/viajes.test.ts`.
+- **Cuidado:** marcar como vistas las menciones va a la vez que leerlas; si marcó alguna, se vuelven a leer, para que la página no diga
+  «no lo ha visto» de quien la está viendo.
+- **La voz no se arregla así:** de los 3,5 segundos, casi 3 son la voz haciéndose. Guardar el audio después de responder lo haría dos veces: el
+  iPhone pide el mismo archivo por tramos y la segunda petición llega antes de que esté guardado.

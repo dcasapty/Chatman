@@ -331,17 +331,21 @@ export function archivados(deps: Deps): Sistema[] {
 
 export async function verHilo(id: number, deps: Deps, yo: Persona, extra: { error?: string; borrador?: string; traer?: string } = {}): Promise<Response> {
   const { error = "" } = extra;
-  const dato = Number.isInteger(id) && id > 0 ? await deps.chat.hilo(id) : null;
+  if (!Number.isInteger(id) || id <= 0) return html(paginaNoEncontrada(), 404);
+  // Todo lo que no depende de los mensajes viaja con ellos: abrir un tema eran siete viajes seguidos a la base (medio segundo).
+  const [dato, marco, leidas, directorio, recientes, lecturas, agentes, fichas, adjuntos, guardado] = await Promise.all([
+    deps.chat.hilo(id), yo.id || yo.rol === "dueno" ? deps.chat.menciones.marcarVistas(yo, id, deps.ahora()) : false, deps.chat.menciones.deHilo(id),
+    deps.chat.menciones.directorio(), deps.chat.menciones.recientes(id), deps.chat.lecturas([id]), deps.chat.agentes(), deps.almacen.ultimasFichas(), deps.media.deHilo(id),
+    extra.borrador === undefined ? deps.borradores.leer(yo.id, `hilo:${id}`, deps.ahora()) : null,
+  ]);
   if (!dato) return html(paginaNoEncontrada(), 404);
   const refs = dato.mensajes.flatMap((m) => referencias(m.texto));
   // «Citar» llega en la dirección: se trae también, para enseñar qué se está citando.
   const citada = /^(tema|mensaje|captura|leccion):(\d{1,9})$/.exec(extra.traer ?? "");
   const cita = citada ? { clase: citada[1] as ClaseDeReferencia, id: Number(citada[2]) } : undefined;
-  if (yo.id || yo.rol === "dueno") await deps.chat.menciones.marcarVistas(yo, id, deps.ahora());
-  const [menciones, traidos, directorio, recientes, lecturas, agentes, fichas, adjuntos] = await Promise.all([
-    deps.chat.menciones.deHilo(id), deps.chat.menciones.traer(cita ? [...refs, cita] : refs), deps.chat.menciones.directorio(), deps.chat.menciones.recientes(id), deps.chat.lecturas([id]), deps.chat.agentes(), deps.almacen.ultimasFichas(), deps.media.deHilo(id),
+  const [menciones, traidos, conocidos] = await Promise.all([
+    marco ? deps.chat.menciones.deHilo(id) : leidas, deps.chat.menciones.traer(cita ? [...refs, cita] : refs), deps.almacen.commitsCitados(dato.mensajes.map((m) => m.commit_ref)),
   ]);
-  const conocidos = await deps.almacen.commitsCitados(dato.mensajes.map((m) => m.commit_ref));
   const commits = new Map(fichas.map((f) => [f.sistema, f.commit_sha.slice(0, 12)]));
   // El comienzo de cada archivo de texto, para leerlo sin abrirlo.
   const textos = new Map<number, string>();
@@ -354,7 +358,6 @@ export async function verHilo(id: number, deps: Deps, yo: Persona, extra: { erro
         if (bytes) textos.set(a.id, new TextDecoder().decode(bytes) + (a.bytes > 4000 ? "\n…" : ""));
       }),
   );
-  const guardado = extra.borrador === undefined ? await deps.borradores.leer(yo.id, `hilo:${id}`, deps.ahora()) : null;
   return html(
     paginaHilo({ oye: yo.rol === "dueno" && deps.voz.disponible, sinEnviar: guardado !== null, faltanArchivos: guardado?.archivos === 1, envio: crypto.randomUUID(), menciones, traidos, directorio, recientes, cita: cita && traidos.get(claveDe(cita)), borrador: extra.borrador ?? guardado?.texto ?? "", sistemas: deps.sistemas, archivados: archivados(deps), conocidos, ...dato, lecturas, agentes, commits, ahora: deps.ahora(), error, yo: yo.nombre, escribe: puedeEscribir(yo), conMedia: deps.media.disponible, adjuntos, textos }),
     error ? 400 : 200,

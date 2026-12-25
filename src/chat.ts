@@ -491,9 +491,16 @@ export class Chat {
    * ahí; con `ultimos` trae solo el primero (la pregunta) y los últimos N. `total` dice cuántos hay en realidad.
    */
   async hilo(id: number, o: { despuesDe?: number; limite?: number; ultimos?: number } = {}): Promise<{ hilo: Hilo; mensajes: Mensaje[]; total: number } | null> {
-    const hilo = await this.db.prepare("SELECT * FROM hilos WHERE id = ?").bind(id).first<Hilo>();
+    const limite = Math.min(400, Math.max(1, o.limite ?? 400));
+    const pagina = () => this.db.prepare("SELECT * FROM mensajes WHERE hilo = ? AND id > ? ORDER BY id LIMIT ?").bind(id, o.despuesDe ?? 0, limite).all<Mensaje>();
+    // Juntas: ninguna espera a la otra, y así es un solo viaje a la base. Con `ultimos` la página depende de cuántos haya.
+    const [hilo, cuenta, primera] = await Promise.all([
+      this.db.prepare("SELECT * FROM hilos WHERE id = ?").bind(id).first<Hilo>(),
+      this.db.prepare("SELECT COUNT(*) AS n FROM mensajes WHERE hilo = ?").bind(id).first<{ n: number }>(),
+      o.ultimos ? null : pagina(),
+    ]);
     if (!hilo) return null;
-    const total = (await this.db.prepare("SELECT COUNT(*) AS n FROM mensajes WHERE hilo = ?").bind(id).first<{ n: number }>())?.n ?? 0;
+    const total = cuenta?.n ?? 0;
     if (o.ultimos && total > o.ultimos + 1) {
       const { results } = await this.db
         .prepare("SELECT * FROM (SELECT * FROM mensajes WHERE hilo = ?1 ORDER BY id LIMIT 1) UNION SELECT * FROM (SELECT * FROM mensajes WHERE hilo = ?1 ORDER BY id DESC LIMIT ?2) ORDER BY id")
@@ -501,9 +508,7 @@ export class Chat {
         .all<Mensaje>();
       return { hilo, mensajes: results, total };
     }
-    const limite = Math.min(400, Math.max(1, o.limite ?? 400));
-    const { results } = await this.db.prepare("SELECT * FROM mensajes WHERE hilo = ? AND id > ? ORDER BY id LIMIT ?").bind(id, o.despuesDe ?? 0, limite).all<Mensaje>();
-    return { hilo, mensajes: results, total };
+    return { hilo, mensajes: (primera ?? (await pagina())).results, total };
   }
 
   /**

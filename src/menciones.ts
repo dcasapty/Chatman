@@ -325,18 +325,20 @@ export class Menciones {
     return results.map((r) => ({ ...r, texto: corto(r.texto, 160) }));
   }
 
-  async marcarVistas(p: { id: number; rol: string }, hilo: number, ahora: Date): Promise<void> {
+  /** Dice si marcó alguna: quien ya leyó las menciones de ese tema tiene que volver a leerlas. */
+  async marcarVistas(p: { id: number; rol: string }, hilo: number, ahora: Date): Promise<boolean> {
     // Solo se escribe si hay algo sin ver: escribir en vano costaba un viaje en cada visita al tema y hacía olvidar
     // todo lo leído de las menciones (src/base_rapida.ts).
     const hay = await this.db
       .prepare("SELECT 1 AS hay FROM menciones WHERE hilo = ? AND clase = 'persona' AND visto = '' AND (quien = ? OR (? = 'dueno' AND quien = '0')) LIMIT 1")
       .bind(hilo, String(p.id), p.rol)
       .first();
-    if (!hay) return;
+    if (!hay) return false;
     await this.db
       .prepare("UPDATE menciones SET visto = ? WHERE hilo = ? AND clase = 'persona' AND visto = '' AND (quien = ? OR (? = 'dueno' AND quien = '0'))")
       .bind(ahora.toISOString(), hilo, String(p.id), p.rol)
       .run();
+    return true;
   }
 
   /** Se contestó a ese mensaje: deja de esperar. Solo ese; si otro preguntó en el mismo chat, sigue pendiente. */

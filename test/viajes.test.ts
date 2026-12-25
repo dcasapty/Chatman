@@ -92,6 +92,23 @@ async function escenario() {
 const PANTALLAS = ["/", "/chat", "/memoria", "/mejoras", "/ajustes", "/chat/hilo?id=1", "/temas", "/versiones", "/ramas", "/historial", "/agentes", "/propuestas", "/matriz", "/diferencias", "/sistemas", "/control", "/avisos", "/incidentes"];
 
 describe("el panel", () => {
+  it("abrir un tema por primera vez no son siete viajes en fila: lo que no depende de los mensajes viaja con ellos", async () => {
+    const { ver, usar, ana } = await escenario();
+    for (let i = 0; i < 2; i++) await usar(ana.llave, "abrir_hilo", { tipo: "pregunta", titulo: `Otro tema con mod_adjuntos, el ${i}`, texto: `Como en #tema1, @Beto, parte ${i}.`, para: "todos" });
+    await ver("/chat");
+    await ver("/chat/hilo?id=1");
+    // Su instantánea, todo lo del tema, y lo que citan sus mensajes.
+    expect(await ver("/chat/hilo?id=3")).toBeLessThanOrEqual(3);
+  });
+
+  it("y si ese tema te mencionaba, la misma página ya dice que lo leíste", async () => {
+    const { mirar, usar, ana } = await escenario();
+    await usar(ana.llave, "abrir_hilo", { tipo: "pregunta", titulo: "Una pregunta sobre mod_adjuntos", texto: "@Dueño, ¿lo dejamos así?", para: "todos" });
+    const { pagina } = await mirar("/chat/hilo?id=2");
+    expect(pagina).toContain("lo leyó, no ha contestado");
+    expect(pagina).not.toContain("no lo ha visto");
+  });
+
   it("volver a una pantalla ya vista no espera a la base", async () => {
     const { ver } = await escenario();
     for (const ruta of PANTALLAS) await ver(ruta);
