@@ -1,5 +1,6 @@
 /** El enrutador de Chatman. No depende de Cloudflare: recibe lo que necesita (`Deps`) y devuelve una respuesta.
  * Aquí solo se decide a quién le toca; cada tema vive en su archivo (http, entrada, ingesta_http, pantallas, acciones, tareas). */
+import { GUION_DE_VISTO, RUTA_DE_VISTO } from "./guion_visto";
 import { subir } from "./subida_http";
 import { atenderMcp } from "./mcp";
 import { autorizar, GALLETA_PEDIDO_BORRADA, oauthPublico, pedidoPendiente } from "./puerta_http";
@@ -33,8 +34,8 @@ async function mcp(peticion: Request, url: URL, base: Deps): Promise<Response> {
   return respuesta;
 }
 
-/** Los dos únicos guiones de Chatman, y los dos son de las notificaciones (src/push.ts). */
-const GUIONES: Readonly<Record<string, string>> = { "/avisos.js": GUION_DE_AVISOS, "/aparato.js": GUION_DEL_APARATO, "/chat.js": GUION_DEL_CHAT };
+/** Los únicos guiones de Chatman: los dos de las notificaciones (src/push.ts), el del chat y el que marca lo nuevo como visto. */
+const GUIONES: Readonly<Record<string, string>> = { "/avisos.js": GUION_DE_AVISOS, "/aparato.js": GUION_DEL_APARATO, "/chat.js": GUION_DEL_CHAT, "/visto.js": GUION_DE_VISTO };
 
 /** Las pantallas del menú: las que se dejan listas en memoria después de cada respuesta. */
 const PESTANAS = ["/", "/chat", "/memoria", "/mejoras", "/ajustes"];
@@ -96,7 +97,8 @@ function colaDeNovedad(pagina: string, url: URL, tardo: number): string {
 /** Lo que se hace con la respuesta del panel antes de entregarla. */
 async function alSalir(peticion: Request, base: Deps, url: URL, sesion: Sesion, respuesta: Response): Promise<Response> {
   if (peticion.method !== "GET") {
-    if (!base.escribio?.()) return respuesta;
+    // Marcar algo como leído no es «acabar de escribir»: la página siguiente sale de memoria, sin esperar.
+    if (!base.escribio?.() || url.pathname === "/chat/leido" || url.pathname === "/visto") return respuesta;
     const marcada = new Response(respuesta.body, respuesta);
     marcada.headers.append("Set-Cookie", GALLETA_RECIEN);
     return marcada;
@@ -166,7 +168,7 @@ async function porDentro(peticion: Request, base: Deps, url: URL, ruta: string, 
 
   if (ruta === "/icono.svg") return new Response(ICONO_SVG, { headers: { "Content-Type": "image/svg+xml", "Cache-Control": "public, max-age=86400", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'" } });
   if (ruta === "/logo.svg") return new Response(LOGO_SVG, { headers: { "Content-Type": "image/svg+xml", "Cache-Control": "public, max-age=86400", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'" } });
-  if (Object.hasOwn(GUIONES, ruta)) return new Response(GUIONES[ruta], { headers: { "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": `${url.pathname}${url.search}` === RUTA_DEL_GUION ? "public, max-age=31536000, immutable" : "no-cache", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'; img-src 'self'" } });
+  if (Object.hasOwn(GUIONES, ruta)) return new Response(GUIONES[ruta], { headers: { "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": `${url.pathname}${url.search}` === RUTA_DEL_GUION || `${url.pathname}${url.search}` === RUTA_DE_VISTO ? "public, max-age=31536000, immutable" : "no-cache", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'; img-src 'self'" } });
   if (Object.hasOwn(ICONOS_PNG, ruta)) return new Response(ICONOS_PNG[ruta](), { headers: { "Content-Type": "image/png", "Cache-Control": "public, max-age=86400", "X-Content-Type-Options": "nosniff" } });
   if (ruta === "/manifiesto.webmanifest") return new Response(MANIFIESTO, { headers: { "Content-Type": "application/manifest+json", "Cache-Control": "public, max-age=3600" } });
 

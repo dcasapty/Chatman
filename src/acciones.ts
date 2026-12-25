@@ -64,6 +64,11 @@ export async function escribir(ruta: string, url: URL, peticion: Request, deps: 
   const idHilo = Number(c.hilo);
   const quien: Quien = { nombre: yo.nombre, sistema: "", oficio: "dueno" };
   let apartado = "";
+  // Hasta dónde bajó en el chat. Va antes de todo: también lee quien no puede escribir.
+  const salaLeida = c.sala === "entre" || /^hilo:\d{1,9}$/.test(c.sala ?? "") || deps.sistemas.some((s) => s.id === c.sala) ? c.sala : "";
+  if (c.leido) await deps.leido.marcar(yo.id, salaLeida, Number(c.leido), ahora);
+  if (ruta === "/visto") await deps.leido.marcarLista(yo.id, c.que ?? "", c.hasta ?? "", ahora);
+  if (ruta === "/chat/leido" || ruta === "/visto") return new Response(null, { status: 204 });
   try {
     if (ruta === "/ajustes/perfil") {
       // La foto se revisa antes: si no sirve, no se cambia nada a medias.

@@ -1,9 +1,12 @@
 /** Las pantallas de los incidentes que cada sistema ya tiene escritos. */
 import type { IncidenteCruzado } from "./incidentes";
-import { h, haceCuanto, marco } from "./paginas";
+import { loNuevo } from "./leido";
+import { finDeLoNuevo, h, haceCuanto, loQueHayDeNuevo, marco, NUEVO } from "./paginas";
 import type { Sistema } from "./tipos";
 
 export interface DatosDeIncidentes {
+  /** Hasta qué fecha vio la lista quien mira. */
+  visto?: string;
   sistemas: readonly Sistema[];
   lista: readonly IncidenteCruzado[];
   hayMas: boolean;
@@ -39,12 +42,15 @@ export function paginaIncidentes(d: DatosDeIncidentes): string {
         : `<section class="tarjeta"><h2>${h(s.nombre)}</h2><p class="tenue">Todavía no ha mandado su documento de contexto.</p></section>`;
     })
     .join("\n");
+  const nuevo = loNuevo(d.lista, (i) => i.llego, d.visto, d.ahora);
+  const entera = !d.q && !d.sistema && !d.solo;
+  const ultimo = d.lista.filter(nuevo.es).at(-1);
   const lista = d.lista
     .map((i) => {
       const faltan = conDatos.filter((s) => s !== i.sistema && !i.tambien.includes(s));
-      return `<a class="tarjeta hilo" href="/incidentes/ver?id=${i.id}">
+      return `<a class="tarjeta hilo" href="/incidentes/ver?id=${i.id}"${entera && i === ultimo ? finDeLoNuevo("incidentes", nuevo.hasta) : ""}>
 <p class="etiquetas"><span class="etiqueta">${h(nombreDe(i.sistema))}</span>${i.fecha ? `<span class="etiqueta tenue">${h(i.fecha)}</span>` : ""}</p>
-<h2>${h(i.titulo)}</h2>
+<h2>${nuevo.es(i) ? `${NUEVO} ` : ""}${h(i.titulo)}</h2>
 <p>${quienesLoTienen(i, nombreDe, faltan)}</p>
 </a>`;
     })
@@ -52,7 +58,7 @@ export function paginaIncidentes(d: DatosDeIncidentes): string {
   return marco(
     "Incidentes",
     "/memoria",
-    `<h1>Incidentes</h1>
+    `<h1${entera && !ultimo && nuevo.hasta ? finDeLoNuevo("incidentes", nuevo.hasta) : ""}>Incidentes</h1>
 <p class="entrada">Lo que le falló a cada negocio y cómo lo arregló, para que no se repita en otro.</p>
 <div class="rejilla">${cifras}</div>
 <form class="filtros" method="get" action="/incidentes">
@@ -61,6 +67,7 @@ ${d.sistema ? `<input type="hidden" name="sistema" value="${h(d.sistema)}">` : "
 <button>Buscar</button>
 </form>
 <p class="botones" role="group" aria-label="Qué ver"><a class="boton ${d.solo ? "suave" : ""}" href="${enlace({ ...d, solo: false })}"${d.solo ? "" : ' aria-current="true"'}>Todos</a><a class="boton ${d.solo ? "" : "suave"}" href="${enlace({ ...d, solo: true })}"${d.solo ? ' aria-current="true"' : ""}>Los que tiene uno solo</a>${d.sistema ? `<a class="boton suave" href="${enlace({ ...d, sistema: "" })}">Quitar filtro: ${h(nombreDe(d.sistema))}</a>` : ""}</p>
+${loQueHayDeNuevo(nuevo.cuantos, "incidente que no habías visto", "incidentes que no habías visto", nuevo.cuantos >= 80)}
 ${lista || `<section class="tarjeta"><p class="tenue">${conDatos.length ? "Nada con ese filtro." : "Ningún sistema ha mandado todavía su documento de contexto. Lo manda el mismo script de la ficha, con la opción --contexto."}</p></section>`}
 ${d.hayMas ? `<p class="tenue">Hay más: afina con el buscador o con un filtro.</p>` : ""}`,
   );

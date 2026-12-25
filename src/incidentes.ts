@@ -25,6 +25,8 @@ export interface Incidente {
   cortado: boolean;
   commit_sha: string;
   recibido: string;
+  /** La primera vez que llegó. Vacío: vino en el primer envío de ese sistema. */
+  llego: string;
 }
 
 /** Un incidente junto con los sistemas que tienen escrito «el mismo». */
@@ -88,11 +90,11 @@ export function leerContexto(dato: unknown): { sistema: string; commit: string; 
 function aIncidente(f: Record<string, unknown>): Incidente {
   return {
     id: Number(f.id), sistema: String(f.sistema), clave: String(f.clave), seccion: String(f.seccion), titulo: String(f.titulo), fecha: String(f.fecha),
-    texto: String(f.texto ?? ""), cortado: Number(f.cortado) === 1, commit_sha: String(f.commit_sha), recibido: String(f.recibido),
+    texto: String(f.texto ?? ""), cortado: Number(f.cortado) === 1, commit_sha: String(f.commit_sha), recibido: String(f.recibido), llego: String(f.llego ?? ""),
   };
 }
 
-const SIN_TEXTO = "id, sistema, clave, seccion, titulo, fecha, '' AS texto, cortado, commit_sha, recibido";
+const SIN_TEXTO = "id, sistema, clave, seccion, titulo, fecha, '' AS texto, cortado, commit_sha, recibido, llego";
 
 export class Incidentes {
   constructor(private readonly db: D1Database, private readonly vigentes: () => readonly string[]) {}
@@ -100,12 +102,15 @@ export class Incidentes {
   /** Reemplaza los incidentes de un sistema por los que acaba de mandar. Todo o nada. */
   async guardar(sistema: string, commit: string, lista: readonly NuevoIncidente[], ahora: Date): Promise<number> {
     const cuando = ahora.toISOString();
+    // Cada envío los reemplaza todos: lo que ya estaba conserva el día en que llegó.
+    const { results } = await this.db.prepare("SELECT clave, llego FROM incidentes WHERE sistema = ? LIMIT 5000").bind(sistema).all<{ clave: string; llego: string }>();
+    const antes = new Map(results.map((r) => [r.clave, r.llego]));
     const pasos = [this.db.prepare("DELETE FROM incidentes WHERE sistema = ?").bind(sistema)];
     for (const i of lista) {
       pasos.push(
         this.db
-          .prepare("INSERT INTO incidentes (sistema, clave, seccion, titulo, fecha, texto, cortado, llano, commit_sha, recibido) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
-          .bind(sistema, claveDeIncidente(i.titulo) || tituloLlano(i.titulo).slice(0, 80), i.seccion, i.titulo, fechaDe(i.titulo), i.texto, i.cortado ? 1 : 0, tituloLlano(`${i.titulo} ${i.texto}`), commit, cuando),
+          .prepare("INSERT INTO incidentes (sistema, clave, seccion, titulo, fecha, texto, cortado, llano, commit_sha, recibido, llego) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+          .bind(sistema, claveDeIncidente(i.titulo) || tituloLlano(i.titulo).slice(0, 80), i.seccion, i.titulo, fechaDe(i.titulo), i.texto, i.cortado ? 1 : 0, tituloLlano(`${i.titulo} ${i.texto}`), commit, cuando, antes.size ? (antes.get(claveDeIncidente(i.titulo) || tituloLlano(i.titulo).slice(0, 80)) ?? cuando) : ""),
       );
     }
     // D1 admite tandas grandes, pero no infinitas: de cien en cien, dentro de una sola operación por tanda.
@@ -139,7 +144,7 @@ export class Incidentes {
    * Busca por palabras (todas deben estar) y por sistema. `soloDeUno` = los que tiene escritos un solo sistema: lo que
    * sus hermanas todavía no saben.
    */
-  async buscar(f: { q?: string; sistema?: string; soloDeUno?: boolean; limite?: number }): Promise<IncidenteCruzado[]> {
+  async buscar(f: { q?: string; sistema?: string; soloDeUno?: boolean; limite?: number; /** Lo que llegó después de esa fecha va primero. */ nuevosDesde?: string }): Promise<IncidenteCruzado[]> {
     const vigentes = this.vigentes().filter((s) => !f.sistema || s === f.sistema);
     const limite = Math.min(200, Math.max(1, Math.floor(f.limite ?? 60)));
     const palabras = [...new Set(tituloLlano(f.q ?? "").split(" ").filter((p) => p.length >= 3))].slice(0, 6);
@@ -148,12 +153,13 @@ export class Incidentes {
     const hallados: Incidente[] = [];
     for (const tanda of enTandas(vigentes, 40)) {
       const { results } = await this.db
-        .prepare(`SELECT ${SIN_TEXTO} FROM incidentes WHERE sistema IN (${tanda.map(() => "?").join(",")})${palabras.map(() => " AND instr(llano, ?) > 0").join("")} ORDER BY fecha DESC, id LIMIT ?`)
-        .bind(...tanda, ...palabras, porTanda)
+        .prepare(`SELECT ${SIN_TEXTO} FROM incidentes WHERE sistema IN (${tanda.map(() => "?").join(",")})${palabras.map(() => " AND instr(llano, ?) > 0").join("")} ORDER BY llego > ? DESC, fecha DESC, id LIMIT ?`)
+        .bind(...tanda, ...palabras, f.nuevosDesde ?? "9", porTanda)
         .all<Record<string, unknown>>();
       hallados.push(...results.map(aIncidente));
     }
-    hallados.sort((a, b) => (a.fecha === b.fecha ? a.id - b.id : a.fecha < b.fecha ? 1 : -1));
+    const nuevo = (i: Incidente): number => Number(i.llego > (f.nuevosDesde ?? "9"));
+    hallados.sort((a, b) => nuevo(b) - nuevo(a) || (a.fecha === b.fecha ? a.id - b.id : a.fecha < b.fecha ? 1 : -1));
     if (!f.soloDeUno) return this.cruzar(hallados.slice(0, limite));
     return (await this.cruzar(hallados)).filter((i) => i.tambien.length === 0).slice(0, limite);
   }

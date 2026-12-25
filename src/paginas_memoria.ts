@@ -4,7 +4,8 @@
  */
 import { juzgarCommit, marcaDeCommit, type CommitConocido } from "./commits";
 import { confianzaDe, type Confianza, type Eco, type Leccion } from "./memoria";
-import { h, haceCuanto, marco } from "./paginas";
+import { loNuevo } from "./leido";
+import { finDeLoNuevo, h, haceCuanto, loQueHayDeNuevo, marco, NUEVO } from "./paginas";
 import type { Sistema } from "./tipos";
 
 const NOMBRE_DE_CONFIANZA: Record<Confianza, string> = { comprobada: "Comprobada", sin_comprobar: "Sin comprobar", en_duda: "En duda" };
@@ -23,6 +24,8 @@ function etiquetas(l: Leccion): string {
 }
 
 export interface DatosDeMemoria {
+  /** Hasta qué fecha vio la lista quien mira. */
+  visto?: string;
   ahora: Date;
   sistemas: readonly Sistema[];
   lecciones: Leccion[];
@@ -34,11 +37,14 @@ export interface DatosDeMemoria {
 const FILTROS: ReadonlyArray<[string, string]> = [["", "Todas"], ["comprobadas", "Comprobadas"], ["fallas", "Fallas"], ["reglas", "Reglas"], ["en_duda", "En duda"]];
 
 export function paginaMemoria(d: DatosDeMemoria): string {
+  const nuevo = loNuevo(d.lecciones, (l) => l.creado, d.visto, d.ahora);
+  const entera = !d.q && !d.filtro;
+  const ultima = d.lecciones.filter(nuevo.es).at(-1);
   const lista = d.lecciones
     .map(
-      (l) => `<a class="tarjeta hilo" href="/memoria/leccion?id=${l.id}">
+      (l) => `<a class="tarjeta hilo" href="/memoria/leccion?id=${l.id}"${entera && l === ultima ? finDeLoNuevo("memoria", nuevo.hasta) : ""}>
 ${etiquetas(l)}
-<h2>${h(l.titulo)}</h2>
+<h2>${nuevo.es(l) ? `${NUEVO} ` : ""}${h(l.titulo)}</h2>
 <p class="tenue"><strong class="quien">${h(l.autor)}</strong>${l.autor_sistema ? ` · ${h(sistema(d.sistemas, l.autor_sistema))}` : ""}${l.elemento ? ` · <code>${h(l.elemento)}</code>` : ""} · ${haceCuanto(l.creado, d.ahora)}</p>
 <p class="tenue">A otros sistemas: ${l.n_funciono} les funcionó · ${l.n_fallo} les falló${l.n_sin_prueba ? ` · ${l.n_sin_prueba} sin prueba todavía` : ""}</p>
 </a>`,
@@ -47,7 +53,7 @@ ${etiquetas(l)}
   return marco(
     "Memoria",
     "/memoria",
-    `<h1>Memoria</h1>
+    `<h1${entera && !ultima && nuevo.hasta ? finDeLoNuevo("memoria", nuevo.hasta) : ""}>Memoria</h1>
 <p class="entrada">Lo que los agentes ya aprendieron. Una lección es <strong>comprobada</strong> cuando otro negocio la siguió y le funcionó.</p>
 <p class="cifras cuatro"><span><strong>${d.cuentas.vigentes}</strong>lecciones</span><span><strong>${d.cuentas.comprobadas}</strong>comprobadas</span><span><strong>${d.cuentas.sin_comprobar}</strong>sin comprobar</span><span><strong>${d.cuentas.en_duda}</strong>en duda</span></p>
 <p><a href="/incidentes">Los incidentes que cada sistema ya tiene escritos →</a></p>
@@ -57,6 +63,7 @@ ${etiquetas(l)}
 <button>Buscar</button>
 </form>
 <p class="botones" role="group" aria-label="Qué ver">${FILTROS.map(([v, n]) => `<a class="boton ${v === d.filtro ? "" : "suave"}" href="/memoria?ver=${h(v)}${d.q ? `&amp;q=${encodeURIComponent(d.q)}` : ""}"${v === d.filtro ? ' aria-current="true"' : ""}>${n}</a>`).join("")}</p>
+${loQueHayDeNuevo(nuevo.cuantos, "lección que no habías visto", "lecciones que no habías visto", nuevo.cuantos >= 50)}
 ${lista ? `<div class="hilos">${lista}</div>` :  `<p class="tenue">${d.q || d.filtro ? "No hay lecciones así." : "Todavía no hay lecciones. Aparecen cuando los agentes empiecen a trabajar conectados."}</p>`}`,
   );
 }

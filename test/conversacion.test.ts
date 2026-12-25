@@ -157,7 +157,7 @@ describe("el chat continuo", () => {
     while (ruta && paginas.length < 10) {
       const p: string = await ver(ruta);
       paginas.unshift([...p.matchAll(/<p class="cuerpo">mensaje numero (\d+)\.<\/p>/g)].map((x) => Number(x[1])));
-      expect(p.includes("Ir a lo último")).toBe(ruta !== "/chat");
+      expect(p.includes(">Ir a lo último<")).toBe(ruta !== "/chat");
       const antes = /antes=(\d+)/.exec(p);
       ruta = antes && `/chat?antes=${antes[1]}`;
     }

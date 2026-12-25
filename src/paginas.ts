@@ -5,6 +5,7 @@ import { avatar } from "./avatar";
 import type { Agente } from "./chat";
 import type { MencionPendiente } from "./menciones";
 import { compararArchivos, type Estado, type Fila, type Resumen } from "./comparar";
+import type { Novedades } from "./leido";
 import type { Sistema } from "./tipos";
 import type { Propuesta } from "./propuestas";
 import type { Asistencia } from "./turno";
@@ -90,6 +91,7 @@ function diasDesde(iso: string, ahora: Date): number {
 const TRAZOS: Record<string, string> = {
   inicio: '<path d="M4 11l8-6 8 6v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/>',
   mejoras: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.6.5.9 1.2.9 2V16h5.4v-.2c0-.8.3-1.5.9-2A6 6 0 0 0 12 3z"/>',
+  bajar: '<path d="M12 5v14M6 13l6 6 6-6"/>',
   enviar: '<path d="M4 12l16-8-6 16-3-7z"/>',
   oir: '<path d="M7.5 5l11 7-11 7z"/>',
   pausa: '<path d="M8.5 5.5v13M15.5 5.5v13"/>',
@@ -130,7 +132,8 @@ export const sinReflejo = (pagina: string): string => pagina.replace(/<div class
 function reflejo(cuerpo: string): string {
   // Ni en el chat ni donde hay un guion (Avisos): ahí la pantalla cambia sola, la copia no calzaría y el guion correría dos veces.
   if (cuerpo.includes('class="charla') || cuerpo.includes("<script")) return "";
-  const dibujo = cuerpo.replace(/<[a-z][^>]*>/g, (e) => e.replace(/ (?:id|for|name|form|action|formaction|autofocus|required)(?:="[^"]*")?(?=[\s>])/g, ""));
+  // Donde la página lleva su guion, la copia lleva una pieza vacía: así las dos tienen las mismas y se acomodan igual.
+  const dibujo = cuerpo.replace("<!--guion-->", "<template></template>").replace(/<[a-z][^>]*>/g, (e) => e.replace(/ (?:id|for|name|form|action|formaction|autofocus|required)(?:="[^"]*")?(?=[\s>])/g, ""));
   return `<div class="reflejo-marco">${RITMO}<div class="reflejo" aria-hidden="true" inert><div class="reflejo-lente"><div class="reflejo-agua"><div class="reflejo-ventana"><div class="reflejo-hoja"><header class="cabecera"><span class="marca">Chatman</span></header><main>${dibujo}</main></div></div></div></div></div>${FIN_RITMO}</div><!--fin-reflejo-->`;
 }
 
@@ -153,6 +156,11 @@ const VUELTA: Record<string, [ruta: string, nombre: string]> = {
 export function filaQueSeAbre(f: { id?: string; cara?: string; nombre: string; apoyo: string; estado?: string; dentro: string; abierta?: boolean }): string {
   return `<details class="fila"${f.id ? ` id="${f.id}"` : ""}${f.abierta ? " open" : ""}><summary>${f.cara ?? ""}<span class="fila-texto"><strong>${f.nombre}</strong><small>${f.apoyo}</small></span>${f.estado ? `<span class="fila-estado">${f.estado}</span>` : ""}</summary><div class="fila-dentro">${f.dentro}</div></details>`;
 }
+
+/** Lo que esta persona no había visto. `fin`: es lo último de lo nuevo; al llegar ahí se da por visto (src/guion_visto.ts). */
+export const NUEVO = '<span class="es-nuevo">Nuevo</span>';
+export const finDeLoNuevo = (que: string, hasta: string): string => ` data-visto="${que}" data-hasta="${h(hasta)}"`;
+export const loQueHayDeNuevo = (n: number, uno: string, varios: string, mas = false): string => (n ? `<p class="hay-nuevo" role="status">${n}${mas ? "+" : ""} ${n === 1 && !mas ? uno : varios}</p>` : "");
 
 /** Filas que llevan a otra pantalla. */
 export function menu(filas: ReadonlyArray<[ruta: string, nombre: string, apoyo: string]>): string {
@@ -330,6 +338,9 @@ export function paginaNoEncontrada(): string {
 // ------------------------------------------------------------------ Inicio
 
 export interface DatosDeInicio {
+  /** Lo que esta persona no ha visto: mensajes por tema, y cuánto en cada lista. */
+  sinLeer?: ReadonlyMap<number, number>;
+  novedades?: Novedades;
   sistemas: readonly Sistema[];
   fichas: readonly UltimaFicha[];
   salud: readonly Salud[];
@@ -452,6 +463,22 @@ function deUnVistazo(d: DatosDeInicio): string {
   ]);
 }
 
+/** Todo lo que llegó desde la última vez que miró, junto y con un toque para ir a verlo. */
+function loNuevoParaTi(d: DatosDeInicio): string {
+  if (!d.sinLeer || !d.novedades) return "";
+  const mensajes = [...d.sinLeer.values()].reduce((a, b) => a + b, 0);
+  const n = d.novedades;
+  const fila = (cuantos: number, ruta: string, uno: string, varios: string, donde: string): Array<[string, string, string]> => (cuantos ? [[ruta, `${cuantos} ${cuantos === 1 ? uno : varios}`, donde]] : []);
+  const filas = [
+    ...fila(mensajes, "/chat", "mensaje sin leer", "mensajes sin leer", d.sinLeer.size === 1 ? "En el chat. Se abre donde quedaste" : `En ${d.sinLeer.size} conversaciones. El chat se abre donde quedaste`),
+    ...fila(n.mejoras, "/mejoras", "mejora nueva", "mejoras nuevas", "Lo que proponen los agentes"),
+    ...fila(n.memoria, "/memoria", "lección nueva", "lecciones nuevas", "Lo que aprendieron"),
+    ...fila(n.incidentes, "/incidentes", "incidente nuevo", "incidentes nuevos", "Lo que falló y cómo se arregló"),
+    ...fila(n.versiones, "/versiones#bitacora", "cambio nuevo", "cambios nuevos", "Lo que se hizo en tus negocios"),
+  ];
+  return filas.length ? `<section class="tarjeta lo-nuevo"><h2>Nuevo para ti</h2>${menu(filas)}</section>` : `<p class="nadie-espera"><span class="punto verde" aria-hidden="true"></span>Estás al día: ya viste todo lo nuevo.</p>`;
+}
+
 export function paginaInicio(d: DatosDeInicio): string {
   if (!d.sistemas.length) {
     return marco("Inicio", "/", `<section class="tarjeta"><h1>Todavía no hay sistemas</h1><p>Suma el primero y Chatman le da su llave para mandar su ficha.</p><a class="boton" href="/sistemas">Sumar un sistema</a></section>`);
@@ -465,6 +492,7 @@ ${deUnVistazo(d)}
 ${recienContestada(d.contestada)}
 ${d.propuestas?.length ? tarjetaDePropuesta({ propuestas: d.propuestas, sistemas: d.sistemas, agentes: d.agentes ?? [], esDueno: !!d.esDueno, ahora: d.ahora }) : ""}
 ${teEsperan(d)}
+${loNuevoParaTi(d)}
 <section class="tarjeta negocios"><h2>Tus negocios</h2>
 ${d.sistemas.map((s) => filaDeNegocio(s, d)).join("\n")}
 </section>

@@ -739,9 +739,36 @@ trae una mala noticia.
 - **La voz no se arregla así:** de los 3,5 segundos, casi 3 son la voz haciéndose. Guardar el audio después de responder lo haría dos veces: el
   iPhone pide el mismo archivo por tramos y la segunda petición llega antes de que esté guardado.
 
+## El chat abría en lo último y se perdía el hilo (2026-12-25)
+
+- **Falla:** quien volvía al día siguiente caía en el último mensaje y tenía que subir a buscar dónde había quedado. La marca de lectura
+  existía solo para los agentes (`lecturas`).
+- **Arreglo:** `leido_por_persona` (por persona y sala) y `src/leido.ts`. La marca la manda el guion del chat según lo que de verdad
+  pasó por la pantalla: ni abrir la página ni prepararla por adelantado cuenta como leer. Solo avanza, y nunca pasa del último mensaje real.
+- **Trampas:** (1) la ventana es `column-reverse`, así que `scrollTop` es 0 abajo y negativo hacia arriba; (2) el guion va justo después
+  de la conversación y sin `defer`: con `defer` se veía el salto desde lo último; (3) al crecer la caja de escribir o cargar una foto el
+  lugar se corre: se vuelve a poner hasta que la persona toca; (4) lo que una persona escribe a medio leer queda al final, no a la vista:
+  por eso la página le dice «Se envió»; (5) el envío lleva también hasta dónde leyó, porque la otra petición puede llegar después.
+
+## «Nuevo» en todas las pantallas (2026-12-25)
+
+- **Qué hace:** un tema se abre en lo primero sin leer, la lista de temas dice cuántos trae cada uno, y Memoria, Mejoras, Incidentes y
+  Versiones marcan «Nuevo» lo que llegó después de lo último que esa persona vio (`visto_por_persona`). Inicio lo junta.
+- **Lo leído vale en todas partes:** un mensaje está leído si se leyó en su tema, en su sala o en el chat completo (`leidoEn`).
+- **Cuándo se da por visto:** al llegar al último de los nuevos y quedarse un segundo (`src/guion_visto.ts`), no al abrir la página. Con un
+  filtro puesto no se marca nada: el filtro esconde cosas. Sin nada nuevo, la página va sin guion.
+- **Trampas:** (1) un enlace directo a un mensaje (`#m45`) deja arriba cosas sin leer: solo cuenta desde que se pasa por la primera; (2) los
+  incidentes se borran y se vuelven a escribir en cada envío, y un cambio de GitHub trae la fecha en que se hizo: «nuevo» se mide con
+  `llego`, el día en que Chatman lo supo; (3) la primera carga de un sistema no es novedad (`llego` vacío); (4) marcar como leído no
+  pone la galleta de «acaba de escribir»: si la pusiera, la pantalla siguiente dejaría de salir de memoria y se sentiría lenta; (5) en el
+  celular se desplaza `main` y no el documento: el aviso de desplazamiento se escucha con `capture`.
+
 ## El chat traía 60 mensajes de una vez (2026-12-25)
 
 - **Falla:** unas 20 pantallas del celular que casi nunca se miran, y todas se dibujaban antes de poder leer lo último.
 - **Arreglo:** trae 30 (`MENSAJES_EN_PANTALLA`); lo demás, en «Ver anteriores». Con 80 mensajes inventados y el procesador frenado 6 veces:
   196 → 108 KB, 1.783 → 1.022 piezas y 388 → 229 ms hasta quedar dibujada. Es de laboratorio; la del teléfono es «VISTO /chat» en `ver_velocidad`.
 - El conector no cambia: los agentes leen con su propio tope.
+- **Trampa que destapó una página más corta:** si los primeros 30 sin leer del chat ya se habían leído dentro de su tema, la página no traía
+  nada nuevo, se abría en lo último y lo de en medio quedaba saltado sin decirlo. Con 60 pasaba igual, pero menos. Ahora `verChat` sigue
+  hasta lo primero sin leer (hasta siete páginas). Lo cuida `test/leido.test.ts`.

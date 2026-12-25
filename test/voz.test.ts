@@ -209,7 +209,9 @@ describe("escuchar y copiar en cada mensaje", () => {
   it("el guion es propio, va una sola vez y el teléfono lo guarda", async () => {
     const { deps, ver } = await conChat();
     const html = await (await ver("/chat")).text();
-    expect(html.match(/<script[^>]*>/g)).toEqual([`<script src="${RUTA_DEL_GUION}" defer>`]);
+    expect(html.match(/<script[^>]*>/g)).toEqual([`<script src="${RUTA_DEL_GUION}">`]);
+    // Justo después de la conversación: así abre donde toca antes de pintarse.
+    expect(html.indexOf("<script")).toBeLessThan(html.indexOf('<form class="escribir"'));
     const r = await atender(new Request(`${BASE}${RUTA_DEL_GUION}`), deps);
     expect(r.headers.get("Cache-Control")).toContain("immutable");
     expect(() => new Function(GUION_DEL_CHAT)).not.toThrow();

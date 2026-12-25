@@ -687,3 +687,7 @@ Por revisar (MIDA, 2026-12-25): el punto 70, el chat trae 30 mensajes de una vez
 
 Propuesta 4, unida el 2026-12-24 con el «sí» de la persona dueña: `ver_velocidad` dice desde cuándo mide y marca lo visto pocas veces, y el CI deja escrito
 el error de una prueba de navegador que pasó solo al repetirse. La prueba de Safari no ha vuelto a repetirse; si vuelve, su error queda escrito.
+
+El chat se abre donde cada persona dejó de leer (2026-12-25, lo pidió la persona dueña): línea «N mensajes nuevos», botón que baja a
+lo último con lo que falta, y «Ver los que siguen» si no cabe en una página. Lo mismo dentro de cada tema,
+y «Nuevo» en Memoria, Mejoras, Incidentes y Versiones; Inicio lo junta en «Nuevo para ti» (el mismo día).

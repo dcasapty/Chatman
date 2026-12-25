@@ -414,6 +414,12 @@ main:has(.charla){padding-top:8px;padding-bottom:14px}
 .gente.chica{margin:0 -4px;padding:6px 4px 4px;gap:2px}.gente.chica :is(a,button){width:70px;gap:6px;padding:4px 2px;font-size:.7rem}.gente.chica :is(a,button) span:last-child{-webkit-line-clamp:1}
 .charla .ventana{flex:1 1 0;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column-reverse;border-radius:26px;background:var(--hueco);padding:0 12px;scrollbar-width:thin}
 .tira{flex:none;padding:12px 0}.charla .conversacion{margin:0;gap:12px}
+/* La línea de lo que falta por leer, y el botón que baja a lo último (sale al subir; con lo que queda por leer al lado). */
+.nuevos{scroll-margin-top:96px;align-self:stretch;display:flex;align-items:center;gap:12px;margin:10px 0 6px;color:var(--naranja);font-size:.82rem;font-weight:600}.nuevos::before,.nuevos::after{content:"";flex:1;height:1px;background:currentColor;opacity:.45}
+.al-final{position:sticky;bottom:8px;z-index:2;height:0;margin:0;display:flex;justify-content:flex-end;align-items:flex-end;visibility:hidden}.con-guion .lejos .al-final,.al-final:has(.ir,a){visibility:visible}
+.al-final>*{position:relative;display:grid;place-items:center;width:44px;height:44px;min-height:0;padding:0;border-radius:50%;background:var(--solido);color:var(--tinta)}.al-final .icono{width:22px;height:22px;margin:0}
+.al-final>[data-quedan]::after{content:attr(data-quedan);position:absolute;top:-7px;right:0;min-width:21px;height:21px;padding:0 6px;border-radius:999px;background:var(--naranja);color:var(--sobre-naranja);font-size:.75rem;font-weight:700;line-height:21px;text-align:center}
+.es-nuevo{color:var(--naranja);font-size:.8rem;font-weight:700;letter-spacing:0;white-space:nowrap}.hilo-texto p.es-nuevo{margin:3px 0 0}.hay-nuevo{margin:14px 0 6px;color:var(--naranja);font-size:.92rem;font-weight:600}
 .dia{align-self:center;margin:8px 0}.dia span{display:inline-block;padding:4px 14px;border-radius:999px;background:var(--liquido);color:var(--tenue);font-size:.78rem;font-weight:600}
 .charla .turno{max-width:min(660px,94%);gap:8px}.charla .turno.sigue{margin-top:-6px}.charla .turno .burbuja{padding:10px 15px 8px}.sin-cara{flex:none;width:36px}
 .charla .turno.sigue .burbuja{border-radius:22px}.charla .cuerpo{line-height:1.45}.charla .pie{margin-top:4px;font-size:.74rem;text-align:right}
