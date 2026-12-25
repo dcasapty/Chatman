@@ -440,9 +440,9 @@ export async function verMuestraDeVoz(url: URL, deps: Deps, yo: Persona, peticio
 
 const sinAudio = (porque = "La voz no salió. Prueba otra vez en un momento."): Response => new Response(porque, { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
 
-async function verVoces(deps: Deps): Promise<Response> {
-  const [agentes, gastado] = await Promise.all([deps.chat.agentes(), deps.voz.gastado(deps.ahora())]);
-  return html(paginaVoces({ disponible: deps.voz.disponible, agentes, gastado }));
+async function verVoces(deps: Deps, listo: boolean): Promise<Response> {
+  const [agentes, gastado, guardadas] = await Promise.all([deps.chat.agentes(), deps.voz.gastado(deps.ahora()), deps.voz.guardadas()]);
+  return html(paginaVoces({ disponible: deps.voz.disponible, agentes, gastado, guardadas, listo }));
 }
 
 /** Una parte de un mensaje, leída en voz alta. Si no se puede, el porqué va en palabras: el guion lo pone debajo del mensaje. */
@@ -550,7 +550,7 @@ export async function pantalla(ruta: string, url: URL, deps: Deps, yo: Persona):
   if (ruta === "/memoria") return verMemoria(url, deps, yo);
   if (ruta === "/memoria/leccion") return verLeccion(Number(url.searchParams.get("id")), deps, yo);
   if (ruta === "/ajustes") return verAjustes(deps, yo, url.searchParams.has("guardado") ? { aviso: "Guardado. Así te ven ahora." } : {});
-  if (ruta === "/voces") return yo.rol === "dueno" ? verVoces(deps) : redirigir("/ajustes");
+  if (ruta === "/voces") return yo.rol === "dueno" ? verVoces(deps, url.searchParams.has("listo")) : redirigir("/ajustes");
   if (ruta === "/escuchar") return redirigir("/chat");
   if (ruta === "/avisos") return verAvisos(deps, yo, url.searchParams.has("encendido") ? { aviso: "Listo: este aparato ya recibe los avisos. Manda uno de prueba para oírlo." } : {});
   if (ruta === "/control") return verControl(deps);

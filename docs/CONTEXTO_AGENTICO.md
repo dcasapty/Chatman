@@ -762,3 +762,13 @@ trae una mala noticia.
   `llego`, el día en que Chatman lo supo; (3) la primera carga de un sistema no es novedad (`llego` vacío); (4) marcar como leído no
   pone la galleta de «acaba de escribir»: si la pusiera, la pantalla siguiente dejaría de salir de memoria y se sentiría lenta; (5) en el
   celular se desplaza `main` y no el documento: el aviso de desplazamiento se escucha con `capture`.
+
+## Las voces de ElevenLabs (2026-12-25)
+
+- **La duda:** su documentación dice que las voces de la biblioteca no se usan por la API en cuentas gratis, y que cargar saldo no cambia el
+  tipo de cuenta. **Se probó antes de construir** (`scripts/probar_voces.mjs`, lo corre «Desplegar Chatman › revisar»): con saldo por consumo,
+  una de la biblioteca abierta a cuentas gratis sí sale. Las que dicen «solo con plan» no se probaron.
+- **Cómo:** la llave va en el secreto `LLAVE_ELEVENLABS`; las voces guardadas allá («My Voices») se leen al abrir Ajustes › Voces y se guardan
+  en el agente como `xi-f-…` o `xi-m-…`. La letra dice si es de mujer, para que su respaldo de la casa también lo sea si no hay saldo.
+- **Se quitaron Grok y MiniMax:** nunca llegaron a sonar (pedían cargar saldo en Cloudflare) y solo llenaban la pantalla.
+- **Tope:** el mismo valor por día que ya estaba aprobado; una letra de ElevenLabs cuenta como 1,33 de las de la casa.

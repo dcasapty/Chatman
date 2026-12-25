@@ -245,13 +245,20 @@ export async function escribir(ruta: string, url: URL, peticion: Request, deps: 
       const clave = foto ? await deps.media.guardarFoto(id, foto) : "";
       try {
         await deps.chat.editarAgente(id, { nombre: c.nombre ?? "", oficio: c.oficio ?? "" }, yo.nombre, ahora);
-        if (esVoz(c.voz)) await deps.chat.ponerVoz(id, c.voz);
         if (foto || c.quitar_foto === "1") await deps.media.borrarFoto(await deps.chat.ponerFoto(id, { clave, tipo: foto?.tipo ?? "" }, yo.nombre, ahora));
       } catch (error) {
         await deps.media.borrarFoto(clave); // no se usó
         throw error;
       }
       return redirigir(`/agentes#agente-${id}`);
+    }
+    if (ruta === "/voces") {
+      if (yo.rol !== "dueno") throw new Rechazo(SOLO_DUENO);
+      for (const a of await deps.chat.agentes()) {
+        const voz = c[`voz-${a.id}`];
+        if (esVoz(voz)) await deps.chat.ponerVoz(a.id, voz);
+      }
+      return redirigir("/voces?listo=1");
     }
     if (ruta === "/sistemas/nuevo") {
       const r = await deps.registro.crear({ nombre: c.nombre ?? "", id: c.id ?? "", salud_url: c.salud_url ?? "", repo: c.repo ?? "" }, yo.nombre, ahora);

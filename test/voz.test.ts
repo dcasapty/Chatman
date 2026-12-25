@@ -1,6 +1,7 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { SOLO_ADJUNTO, type MensajeEnChat } from "../src/chat";
 import { GUION_DEL_CHAT, RUTA_DEL_GUION } from "../src/guion_chat";
+import { elevenLabs } from "../src/elevenlabs";
 import { atender } from "../src/handler";
 import { enPartes, LETRAS_AL_DIA, loQueSeDice, paraOir, PARTES, servirAudio, Voz, vozDe } from "../src/voz";
 import { baseDePrueba } from "./d1";
@@ -57,46 +58,83 @@ describe("lo que se gasta", () => {
   });
 });
 
-describe("las voces de fuera", () => {
-  const pedidos: unknown[][] = [];
-  const locutor = (falla = false) => ({
-    run: async (...p: unknown[]) => {
-      pedidos.push(p);
-      if (String(p[0]).startsWith("@cf/")) return audio();
-      if (falla) throw new Error("sin saldo");
-      return { state: "Completed", result: { audio: "https://audio.example/a.mp3" } };
-    },
-  });
-  beforeEach(() => {
-    pedidos.length = 0;
-    vi.stubGlobal("fetch", async () => new Response(audio(3000) as BodyInit));
-  });
-  afterEach(() => vi.unstubAllGlobals());
+describe("las voces de ElevenLabs", () => {
+  const ID = "abcdefghij0123456789";
+  const LLAVE = "llave-inventada";
+  /** Un ElevenLabs de mentira: contesta lo que se le diga, en orden. */
+  function red(...respuestas: Array<() => Response>) {
+    const pedidos: Array<{ url: string; llave: string | null; cuerpo: unknown }> = [];
+    const traer = (async (url: string, o: RequestInit) => {
+      pedidos.push({ url, llave: new Headers(o.headers).get("xi-api-key"), cuerpo: o.body ? JSON.parse(String(o.body)) : null });
+      return (respuestas.shift() ?? (() => new Response(audio(3000) as BodyInit)))();
+    }) as unknown as typeof fetch;
+    return { pedidos, estudio: elevenLabs(LLAVE, traer, async () => {}) };
+  }
+  const casa = { run: async (_m: string, p: Record<string, unknown>) => (dichas.push(String(p.speaker)), audio()) };
+  const dichas: string[] = [];
+  beforeEach(() => void (dichas.length = 0));
+  const no = (estado: number, status: string) => () => Response.json({ detail: { status, message: "texto ajeno" } }, { status: estado });
 
-  it("se piden en español, sin dejar copia en el camino, y cuentan según lo que cuestan", async () => {
-    const voz = new Voz(baseDePrueba(), depositoDePrueba(), locutor());
-    expect(await voz.oir({ voz: "grok-rex", texto: "Hola a todos." }, AHORA)).toHaveLength(3000);
-    expect(pedidos).toEqual([["xai/grok-tts", { text: "Hola a todos.", voice_id: "rex", language: "es-MX" }, { gateway: { id: "default", collectLog: false } }]]);
-    expect(await voz.gastado(AHORA)).toBe(7);
-    await voz.oir({ voz: "chente", texto: "Hola a todos." }, AHORA);
-    expect(pedidos[1].slice(0, 2)).toEqual(["minimax/speech-2.8-turbo", expect.objectContaining({ voice_id: "Spanish_Comedian", format: "mp3" })]);
-    expect(await voz.gastado(AHORA)).toBe(7 + 26);
+  it("se piden en español, y cuentan para el tope según lo que cuestan", async () => {
+    const { pedidos, estudio } = red();
+    const voz = new Voz(baseDePrueba(), depositoDePrueba(), casa, estudio);
+    expect(await voz.oir({ voz: `xi-m-${ID}`, texto: "Hola a todos." }, AHORA)).toHaveLength(3000);
+    expect(pedidos).toHaveLength(1);
+    expect(pedidos[0]).toMatchObject({ llave: LLAVE, cuerpo: { text: "Hola a todos.", language_code: "es" } });
+    expect(pedidos[0].url).toContain(`/text-to-speech/${ID}?`);
+    expect([await voz.gastado(AHORA), voz.como]).toEqual([18, "eleven hecha"]);
   });
 
-  it("sin saldo, el mensaje lo lee su respaldo; la muestra no engaña y se queda callada", async () => {
-    const voz = new Voz(baseDePrueba(), depositoDePrueba(), locutor(true));
-    const d = { voz: "grok-ara", texto: "Hola a todos." } as const;
+  it("sin saldo lo lee una de la casa, de mujer si la suya lo era; la muestra no engaña y se queda callada", async () => {
+    const { estudio } = red(no(401, "quota_exceeded"), no(401, "quota_exceeded"), no(401, "quota_exceeded"));
+    const voz = new Voz(baseDePrueba(), depositoDePrueba(), casa, estudio);
+    const d = { voz: `xi-f-${ID}`, texto: "Hola a todos." } as const;
     expect(await voz.clip(d, AHORA)).toBeNull();
-    expect(voz.como).toBe("grok falló: sin saldo");
     expect(await voz.gastado(AHORA)).toBe(0);
     expect(await voz.oir(d, AHORA)).toHaveLength(2000);
-    expect(pedidos.at(-1)?.[1]).toMatchObject({ speaker: "celeste" });
-    expect(await voz.gastado(AHORA)).toBe(13);
+    expect(voz.como).toBe("eleven falló: quota_exceeded");
+    await voz.oir({ ...d, voz: `xi-m-${ID}` }, AHORA);
+    expect(dichas[0]).toBe("celeste");
+    expect(["sirio", "javier", "aquila"]).toContain(dichas[1]);
   });
 
-  it("solo se recoge de una dirección segura", async () => {
-    const voz = new Voz(baseDePrueba(), depositoDePrueba(), { run: async () => ({ result: { audio: "http://audio.example/a.mp3" } }) });
-    expect(await voz.clip({ voz: "grok-leo", texto: "Hola." }, AHORA)).toBeNull();
+  it("si está ocupada espera y vuelve a pedir, sin quedarse insistiendo", async () => {
+    const ocupada = no(429, "too_many_concurrent_requests");
+    const una = red(ocupada);
+    expect(await una.estudio.hacer(ID, "Hola.")).toHaveLength(3000);
+    const siempre = red(ocupada, ocupada, ocupada, ocupada);
+    await expect(siempre.estudio.hacer(ID, "Hola.")).rejects.toThrow("too_many_concurrent_requests");
+    expect(siempre.pedidos).toHaveLength(3);
+  });
+
+  const mias = () => Response.json({ voices: [
+    { voice_id: ID, name: "Tomás <b>", category: "professional", labels: { accent: "mexican", gender: "male" } },
+    { voice_id: "zyxwvutsrq9876543210", name: "Lía", category: "professional", labels: { accent: "colombian", gender: "female" } },
+    { voice_id: "defabrica0123456789a", name: "Roger", category: "premade" },
+    { voice_id: "../malo", name: "Mala" },
+  ] });
+
+  it("en Voces salen solas las guardadas, y se reparten entre los agentes de una vez", async () => {
+    const { estudio } = red(mias, mias, no(401, "invalid_api_key"));
+    const base = depsDePrueba();
+    const deps = { ...base, voz: new Voz((base.voz as unknown as { db: D1Database }).db, depositoDePrueba(), casa, estudio) };
+    const { agente: ana } = await deps.chat.crearAgente({ nombre: "Ana", sistema: "alfa", oficio: "programa" }, AHORA);
+    const { agente: beto } = await deps.chat.crearAgente({ nombre: "Beto", sistema: "alfa", oficio: "programa" }, AHORA);
+    const { ver, mandar } = await panel(deps);
+    const html = await (await ver("/voces")).text();
+    expect(html).toContain("Tomás &lt;b&gt;");
+    expect(html).toContain("México");
+    expect(html).not.toMatch(/Roger|malo|llave-inventada/);
+    const r = await mandar("/voces", { [`voz-${ana.id}`]: "xi-f-zyxwvutsrq9876543210", [`voz-${beto.id}`]: "inventada" });
+    expect(r.headers.get("Location")).toBe("/voces?listo=1");
+    expect((await deps.chat.agente(ana.id))!.voz).toBe("xi-f-zyxwvutsrq9876543210");
+    expect((await deps.chat.agente(beto.id))!.voz).toBe("");
+    expect(await (await ver("/voces?listo=1")).text()).toMatch(/xi-f-zyxwvutsrq9876543210" selected/);
+    // La llave dejó de servir: se dice, y la voz de Ana no se pierde si se guarda.
+    const roto = await (await ver("/voces")).text();
+    expect(roto).toContain("ya no acepta la llave");
+    expect(roto).toContain('<option value="xi-f-zyxwvutsrq9876543210" selected>La que tiene hoy</option>');
+    expect(roto).not.toContain("texto ajeno");
   });
 });
 
@@ -192,13 +230,13 @@ describe("escuchar y copiar en cada mensaje", () => {
     expect((await ver("/escuchar")).headers.get("Location")).toBe("/chat");
   });
 
-  it("se cambia la voz de un agente al editarlo", async () => {
+  it("la voz se escoge en Voces: al editar un agente está el camino, y no se toca", async () => {
     const deps = depsDePrueba();
     const { agente } = await deps.chat.crearAgente({ nombre: "Ana", sistema: "alfa", oficio: "programa" }, AHORA);
-    const { mandar } = await panel(deps);
-    await mandar("/agentes/editar", { id: String(agente.id), nombre: "Ana", oficio: "programa", voz: "javier" });
-    expect((await deps.chat.agente(agente.id))!.voz).toBe("javier");
-    await mandar("/agentes/editar", { id: String(agente.id), nombre: "Ana", oficio: "programa", voz: "inventada" });
+    const { ver, mandar } = await panel(deps);
+    await mandar("/voces", { [`voz-${agente.id}`]: "javier" });
+    expect(await (await ver(`/agentes/editar?id=${agente.id}`)).text()).toContain('href="/voces"');
+    await mandar("/agentes/editar", { id: String(agente.id), nombre: "Ana", oficio: "programa", voz: "sirio" });
     expect((await deps.chat.agente(agente.id))!.voz).toBe("javier");
   });
 
