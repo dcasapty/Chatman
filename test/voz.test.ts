@@ -132,6 +132,22 @@ describe("las voces de ElevenLabs", () => {
     expect([de(stacy.id).slice(0, 5), de(grok.id), de(ana.id)]).toEqual(["xi-f-", `xi-m-${ID}`, ""]);
   });
 
+  it("dos agentes cruzan sus voces, y repetirlo no las devuelve", async () => {
+    const sql = readFileSync("migrations/0034_cruzar_dos_voces.sql", "utf8");
+    const deps = depsDePrueba();
+    const db = (deps.voz as unknown as { db: D1Database }).db;
+    const [calmada, viva] = ["xi-m-k1LcwPlB8fqtr2BOqzNo", "xi-m-JIfdwGbJNfJKbPNRYqP2"];
+    const { agente: brian } = await deps.chat.crearAgente({ nombre: "C´BRIAN", sistema: "alfa", oficio: "programa" }, AHORA);
+    const { agente: grok } = await deps.chat.crearAgente({ nombre: "GROK", sistema: "alfa", oficio: "programa" }, AHORA);
+    await deps.chat.ponerVoz(brian.id, viva);
+    await deps.chat.ponerVoz(grok.id, calmada);
+    for (let i = 0; i < 2; i++) {
+      await db.prepare(sql.slice(sql.indexOf("UPDATE"), sql.indexOf(";", sql.indexOf("UPDATE")))).run();
+      const { results } = await db.prepare("SELECT voz FROM agentes ORDER BY id LIMIT 5").all<{ voz: string }>();
+      expect(results.map((r) => r.voz)).toEqual([calmada, viva]);
+    }
+  });
+
   it("en Voces salen solas las guardadas, y se reparten entre los agentes de una vez", async () => {
     const { estudio } = red(mias, mias, no(401, "invalid_api_key"));
     const base = depsDePrueba();
