@@ -256,7 +256,7 @@ describe("la pantalla y la herramienta", () => {
     const deps = await preparar(g);
     await leer(deps, g);
     const t = await panel(deps, "/ramas?sistema=alfa");
-    for (const x of ["<strong>6</strong> sin unir", "<strong>1</strong> quieta", "<strong>4</strong> ya unidas", "Choca con la principal", "Sus pruebas fallan", "Solo cambia documentos", "De mantenimiento", "no une ni borra"]) expect(t, x).toContain(x);
+    for (const x of ['<span class="cuenta">6 sin unir</span>', "<b>1</b> quieta", "<b>4</b> ya unidas", "<b>4 de 12</b> ya se unieron (33 %)", "Choca con la principal", "Sus pruebas fallan", "Solo cambia documentos", "De mantenimiento", "no une ni borra"]) expect(t, x).toContain(x);
     expect(t).not.toMatch(/action="\/ramas|method="post"[^>]*ramas/);
     expect(await panel(deps, "/versiones")).toContain('<a href="/ramas?sistema=alfa">6 ramas sin unir</a>');
     expect(await panel(deps, "/ramas?sistema=no-existe")).toContain("sin unir");

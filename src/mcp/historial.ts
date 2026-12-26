@@ -1,14 +1,17 @@
 /** El historial de los repositorios: qué se hizo, quién, qué archivos tocó, qué había en vivo y quién fue primero. */
-import { Rechazo } from "../chat";
+import { esDeLaCasa, Rechazo } from "../chat";
 import { fechaCorta, hastaDonde, limitesDelDia, MAX_ARCHIVOS } from "../historial";
 import { CLASES_DE_CAMBIO, enlaceDe, ES_UNION, lector, SIN_LEER, type CambioDeRepo, type ClaseDeCambio } from "../repos";
-import { repartir, type Rama } from "../ramas";
+import { entraA, quienLleva, repartir, type Rama } from "../ramas";
 import { entero, hace, NOTA, sistemaValido, texto, type Args, type DepsMcp, type Herramienta } from "./base";
 
 const CORTO = 12;
 const LETRAS_POR_PARTE = 6000;
 const MAX_ARCHIVOS_A_LA_VEZ = 400;
 /** Las explicaciones se piden a GitHub en el momento: unas cuantas cada 15 minutos entre todos los agentes, y otras tantas para el panel. */
+const RAMAS_POR_PAGINA = 100;
+/** Lo que Chatman guarda de un repositorio (diez páginas de GitHub). */
+const MAX_RAMAS = 1000;
 const EXPLICACIONES = { con: 100, sin: 8, minutos: 15 };
 
 export interface Explicacion {
@@ -154,32 +157,82 @@ export const HERRAMIENTAS_DE_HISTORIAL: Herramienta[] = [
     propiedades: {
       sistema: { type: "string", description: "De cuál. Sin él, el tuyo.", sistemas: true },
       ver: { type: "string", description: "sin_unir (por defecto): las que tienen trabajo que no está en la principal. todas: también las ya unidas, las descartadas y las copias guardadas.", enum: ["sin_unir", "todas"] },
+      responsable: { type: "string", description: "Solo las que lleva este agente (su nombre exacto). «nadie» = las que no tienen responsable." },
+      pagina: { type: "integer", description: "Si la respuesta dice hay_mas, pide la 2, la 3…" },
     },
-    descripcion: "LAS RAMAS DE UN REPOSITORIO: cuáles esperan unirse, cuáles tienen trabajo suelto, cuáles se quedaron quietas, cuáles ya entraron a la principal, y a qué versiones estables se puede volver. Úsala antes de abrir una rama (puede que alguien ya esté en eso) y antes de borrar una. Para lo que hay en vivo hoy, ver_versiones.",
+    descripcion: "LAS RAMAS DE UN REPOSITORIO: cuáles esperan unirse, cuáles tienen trabajo suelto, cuáles se quedaron quietas, cuáles ya entraron a la principal, QUIÉN LLEVA cada una (el agente responsable) y a qué versiones estables se puede volver. Úsala antes de abrir una rama (puede que alguien ya esté en eso) y antes de borrar una. Si una es tuya y no lo dice, decláralo con llevar_rama. Para lo que hay en vivo hoy, ver_versiones.",
     hacer: async (a, q, d) => {
       const sistema = texto(a, "sistema") || !q.sistema ? sistemaValido(a, "sistema", d) : q.sistema;
       const ver = texto(a, "ver") || "sin_unir";
       if (ver !== "sin_unir" && ver !== "todas") throw new Rechazo("«ver» es una de: sin_unir, todas.");
       const s = d.sistemas.find((x) => x.id === sistema);
       if (!s?.repo) throw new Rechazo("Ese sistema no tiene repositorio puesto. Lo pone la persona dueña en Ajustes › Negocios.");
-      const [[r], salidas] = await Promise.all([d.ramas.de([sistema]), d.ramas.salidas(sistema)]);
-      if (!r.leido) return { nota: NOTA, sistema, ojo: "Todavía no se han leído sus ramas: se leen solas cada hora. Vuelve a preguntar después." };
+      const [[leido], salidas, agentes] = await Promise.all([d.ramas.de([sistema]), d.ramas.salidas(sistema), d.chat.agentes()]);
+      if (!leido.leido) return { nota: NOTA, sistema, ojo: "Todavía no se han leído sus ramas: se leen solas cada hora. Vuelve a preguntar después." };
       const ahora = d.ahora();
+      const entra = entraA(agentes, ahora);
+      const de = texto(a, "responsable");
+      const pagina = entero(a, "pagina", 1, 1, 100);
+      const r = { ...leido, ramas: de ? leido.ramas.filter((x) => (de.toLowerCase() === "nadie" ? !x.responsable : x.responsable.toLowerCase() === de.toLowerCase())) : leido.ramas };
       const g = repartir(r.ramas, ahora);
+      const cortadas: string[] = [];
+      /** Nada se corta en silencio: de cada lista va una página, y se dice cuáles siguen. */
+      const parte = <T>(clave: string, lista: readonly T[]): T[] => {
+        if (lista.length > pagina * RAMAS_POR_PAGINA) cortadas.push(`${clave} (${lista.length})`);
+        return lista.slice((pagina - 1) * RAMAS_POR_PAGINA, pagina * RAMAS_POR_PAGINA);
+      };
+      const lleva = (x: Rama): Record<string, unknown> => {
+        const q = quienLleva(x, entra);
+        return q.clase === "nadie" || q.clase === "robot" ? { sin_responsable: q.frase } : { responsable: q.nombre, responsable_como: q.clase === "dicho" ? "lo declaró con llevar_rama" : q.clase === "chat" ? "se dedujo del chat: nadie lo ha confirmado" : "ya no entra a Chatman: hay que darle otro responsable", ...(x.responsable_antes && q.clase === "dicho" ? { relevo_a: x.responsable_antes } : {}) };
+      };
       const una = (x: Rama): Record<string, unknown> => ({
-        rama: x.nombre, texto_del_repositorio: x.titulo, ultimo_cambio: x.cuando, hace: hace(x.cuando, ahora), commit: x.sha.slice(0, CORTO), ...(x.autor ? { firmo: x.autor } : {}),
+        rama: x.nombre, ...lleva(x), texto_del_repositorio: x.titulo, ultimo_cambio: x.cuando, hace: x.cuando ? hace(x.cuando, ahora) : "sin fecha", commit: x.sha.slice(0, CORTO), ...(x.autor ? { firmo: x.autor } : {}),
         ...(x.propuesta ? { propuesta: `#${x.propuesta} de GitHub${x.dentro ? " (de otra rama que la lleva dentro)" : ""}` } : {}), ...(x.borrador ? { en_borrador: true } : {}), ...(x.pruebas ? { pruebas: x.pruebas } : {}),
         ...(x.choca ? { choca_con_la_principal: true } : {}), ...(x.archivos >= 0 ? { archivos_distintos: x.archivos >= 300 ? "300 o más" : x.archivos, solo_documentos: !!x.notas } : {}),
       });
+      const listas = {
+        esperan_unirse: parte("esperan_unirse", [...g.esperan, ...g.robot]).map(una), con_trabajo_sin_unir: parte("con_trabajo_sin_unir", g.sinUnir).map(una), quietas: parte("quietas", g.quietas).map(una),
+        ...(g.porMirar.length ? { falta_mirar: `${g.porMirar.length} ramas todavía no se han mirado: ${g.porMirar.map((x) => x.nombre).slice(0, 20).join(", ")}${g.porMirar.length > 20 ? "…" : ""}` } : {}),
+        ...(ver === "todas" ? { ya_unidas: parte("ya_unidas", g.unidas).map((x) => ({ rama: x.nombre, ...lleva(x), ...(x.propuesta ? { entro_con: `#${x.propuesta} de GitHub` } : {}) })), cerradas_sin_unir: parte("cerradas_sin_unir", g.cerradas).map(una), copias_guardadas: parte("copias_guardadas", g.guardadas).map(una) } : { ya_unidas: g.unidas.length, cerradas_sin_unir: g.cerradas.length, copias_guardadas: g.guardadas.length }),
+      };
+      const total = leido.ramas.length;
+      const unidas = leido.ramas.filter((x) => x.estado === "unida").length;
       return {
         nota: NOTA, sistema, principal: r.principal, leido: hace(r.leido, ahora),
-        esperan_unirse: [...g.esperan, ...g.robot].map(una), con_trabajo_sin_unir: g.sinUnir.map(una), quietas: g.quietas.map(una),
-        ...(g.porMirar.length ? { falta_mirar: `${g.porMirar.length} ramas todavía no se han mirado: ${g.porMirar.map((x) => x.nombre).slice(0, 20).join(", ")}` } : {}),
-        ...(ver === "todas" ? { ya_unidas: g.unidas.map((x) => ({ rama: x.nombre, ...(x.propuesta ? { entro_con: `#${x.propuesta} de GitHub` } : {}) })), cerradas_sin_unir: g.cerradas.map(una), copias_guardadas: g.guardadas.map(una) } : { ya_unidas: g.unidas.length, cerradas_sin_unir: g.cerradas.length, copias_guardadas: g.guardadas.length }),
+        en_resumen: `${total} ramas además de la principal; ${unidas} ya se unieron (${total ? Math.round((unidas / total) * 100) : 0} %).${total >= MAX_RAMAS ? ` Chatman guarda hasta ${MAX_RAMAS} por repositorio: puede haber más en GitHub.` : ""}`,
+        ...(de ? { solo_las_de: de } : {}),
+        ...listas,
+        ...(cortadas.length ? { hay_mas: `Van ${RAMAS_POR_PAGINA} por lista (página ${pagina}). Siguen en la página ${pagina + 1}: ${cortadas.join(", ")}.` } : {}),
         estables: r.estables.filter((e) => e.propia).map((e) => ({ nombre: e.nombre, fecha: e.fecha, commit: e.commit_ref, texto_del_repositorio: e.que_trae })),
         ...(r.estables.some((e) => !e.propia) ? { estables_ajenas: `${r.estables.filter((e) => !e.propia).map((e) => e.nombre).join(", ")}: su código no está en este repositorio (vinieron en la copia de la que nació). No sirven para volver aquí.` } : {}),
         en_produccion: salidas.map((x) => ({ commit: x.commit.slice(0, CORTO), texto_del_repositorio: x.titulo || "(no está en la rama principal)", desde: x.desde, ...(x.hasta ? { hasta: x.hasta } : { es_la_de_ahora: true }) })),
         ojo: "Chatman solo mira: no une ni borra. Borrar una rama o volver a una versión anterior lo decide la persona dueña; volver puede perder datos que la versión vieja no conoce.",
+      };
+    },
+  },
+  {
+    nombre: "llevar_rama", para: "programa", requeridos: ["rama"],
+    propiedades: {
+      rama: { type: "string", description: "El nombre de la rama tal cual está en GitHub. Ejemplo: tarea/arreglo-del-arranque." },
+      sistema: { type: "string", description: "De cuál repositorio. Sin él, el tuyo. Solo uno donde trabajas o estás invitado.", sistemas: true },
+      soltar: { type: "boolean", description: "true = ya no la llevas (la terminaste, la dejaste o se la pasas a otro)." },
+    },
+    descripcion:
+      "«ESTA RAMA LA LLEVO YO»: deja dicho que eres quien trabaja en una rama, para que la persona dueña vea un responsable en cada una y otro agente no la toque ni la borre sin preguntarte. Úsala al abrir una rama o al seguir la de otro (si otro la tenía, quedas tú y se anota a quién relevaste). Con soltar: true la dejas. NO la uses para una rama que solo miraste, ni para la principal, ni en un repositorio donde no trabajas. No une, no borra y no cambia nada en GitHub.",
+    hacer: async (a, q, d) => {
+      const sistema = sistemaValido(a, "sistema", d, q.sistema);
+      if (!esDeLaCasa(q, sistema)) throw new Rechazo("Solo puedes llevar ramas de un negocio donde trabajas o estás invitado (quien_soy te dice cuáles). Si la rama es de otro, avísale a su agente en el chat.");
+      if (!d.sistemas.find((x) => x.id === sistema)?.repo) throw new Rechazo("Ese sistema no tiene repositorio puesto. Lo pone la persona dueña en Ajustes › Negocios.");
+      if (a.soltar !== undefined && typeof a.soltar !== "boolean") throw new Rechazo("«soltar» es true o false.");
+      const r = await d.ramas.llevar(q, sistema, texto(a, "rama", 300), a.soltar === true, d.ahora());
+      if (a.soltar === true) return { soltada: true, sistema, rama: r.rama.nombre, que_sigue: "Quedó sin responsable. Si la tomará otro agente, dile en el chat que la declare con llevar_rama. Si ya no sirve, dilo en el chat: borrarla lo decide la persona dueña." };
+      return {
+        la_llevas: true, sistema, rama: r.rama.nombre,
+        ...(r.yaEra ? { ya_era_tuya: true } : {}),
+        ...(r.relevo ? { relevaste_a: r.relevo, ojo: `La tenía declarada ${r.relevo}: quedó anotado que la relevaste. Avísale en el chat para que no trabajen los dos en lo mismo.` } : {}),
+        ...(r.nueva ? { ojo: "Chatman todavía no ha visto esa rama en GitHub (lee cada hora). Quedó apuntada a tu nombre; si en la próxima lectura no existe con ese nombre exacto, se quita sola." } : {}),
+        ...(r.rama.estado === "unida" ? { ojo: "Esa rama ya se unió a la principal. Si no le vas a agregar nada, suéltala con soltar: true." } : {}),
+        que_sigue: "Trabaja en ella. Al terminar: cuando se una a la principal, Chatman lo verá solo. Si la dejas sin terminar: llevar_rama con soltar: true, y cuenta en el chat hasta dónde llegaste.",
       };
     },
   },
