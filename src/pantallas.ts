@@ -125,9 +125,10 @@ export async function verIncidentes(url: URL, deps: Deps, yo: Persona): Promise<
   const pedido = url.searchParams.get("sistema") ?? "";
   const sistema = deps.sistemas.some((s) => s.id === pedido) ? pedido : "";
   const solo = url.searchParams.get("solo") === "1";
+  const produccion = !solo && url.searchParams.get("produccion") === "1";
   const visto = (await deps.leido.vistos(yo.id)).get("incidentes");
-  const [lista, cuentas] = await Promise.all([deps.incidentes.buscar({ q, sistema, soloDeUno: solo, limite: 81, nuevosDesde: visto }), deps.incidentes.cuentas()]);
-  return conVisto(paginaIncidentes({ visto, sistemas: deps.sistemas, lista: lista.slice(0, 80), hayMas: lista.length > 80, cuentas, q, sistema, solo, ahora: deps.ahora() }));
+  const [lista, cuentas] = await Promise.all([deps.incidentes.buscar({ q, sistema, soloDeUno: solo, produccion, limite: 81, nuevosDesde: visto }), deps.incidentes.cuentas()]);
+  return conVisto(paginaIncidentes({ visto, sistemas: deps.sistemas, lista: lista.slice(0, 80), hayMas: lista.length > 80, cuentas, q, sistema, solo, produccion, todos: url.searchParams.get("todos") === "1", ahora: deps.ahora() }));
 }
 
 export async function verAvisos(deps: Deps, yo: Persona, extra: { aviso?: string; error?: string } = {}): Promise<Response> {

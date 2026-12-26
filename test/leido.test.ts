@@ -252,6 +252,19 @@ describe("lo nuevo en las listas", () => {
     expect(await ver("/incidentes")).not.toContain('class="es-nuevo"');
   });
 
+  it("Incidentes: lo nuevo sale completo aunque pase de los que caben de entrada; si no, se daría por visto sin verse", async () => {
+    const { deps, ver } = await escenario(0);
+    const i = (titulo: string) => ({ titulo, seccion: "", texto: `${titulo}. Se arregló.`, cortado: false });
+    const viejos = [i("Falla de siempre")];
+    await deps.incidentes.guardar("alfa", "abc1234", viejos, new Date(AHORA.getTime() - 9000));
+    await ver("/incidentes");
+    await deps.incidentes.guardar("alfa", "abc1235", [...viejos, ...Array.from({ length: 25 }, (_, n) => i(`Falla recién llegada ${n + 1}`))], new Date(AHORA.getTime() - 5000));
+    const p = await ver("/incidentes");
+    expect(p.match(/class="es-nuevo"/g)).toHaveLength(25);
+    expect(p).toContain("Ver 1 más");
+    expect(marca(p).que).toBe("incidentes");
+  });
+
   it("Versiones: es nuevo lo que llegó después, aunque se hiciera antes; la carga de lo viejo no es novedad", async () => {
     const { deps, ver, enviar } = await escenario(0);
     await deps.registro.cargar(AHORA);

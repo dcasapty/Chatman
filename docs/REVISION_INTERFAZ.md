@@ -124,21 +124,21 @@ Referencias: listas mejor que tarjetas para recorrer con la vista (Nielsen Norma
 78. Las marcas «✓ negocio» de quién leyó repiten todos los negocios en cada tema. **Arreglado:** solo se dice a quién le falta.
 79. Dentro de un tema no se ve qué falta para cerrarlo.
 
-## Tanda 4 · pendiente
+## Tanda 4 · arreglada (2026-12-26)
 
 ### Memoria, Mejoras e Incidentes
 
-80. Incidentes mide 15,7 pantallas en una sola lista.
-81. El detalle de un incidente muestra el texto con marcas (`**`) y letra de máquina.
-82. Incidentes no dice cuál es más grave.
-83. Mejoras muestra columnas vacías con «Nada aquí».
-84. Mejoras pone «Aprobar» y «Descartar» uno debajo del otro.
-85. Mejoras no muestra cuántos negocios ya la tienen de un vistazo.
-86. Memoria muestra el nombre técnico de la pieza antes que para qué sirve.
-87. «A otros sistemas: 0 les funcionó · 0 les falló» sale aunque nadie la haya probado.
-88. La lección muestra «modelo» y «commit», que no ayudan a decidir.
-89. Memoria pone los filtros en dos filas.
-90. La lección y el tema por dentro todavía tienen huecos de 14 y 26, fuera de la escala.
+80. Incidentes mide 15,7 pantallas en una sola lista. **Arreglado:** salen 20 y un botón para el resto; de 14,9 a 2,7 pantallas con datos de prueba.
+81. El detalle de un incidente muestra el texto con marcas (`**`) y letra de máquina. **Arreglado.**
+82. Incidentes no dice cuál es más grave. **Arreglado:** se señala y se filtra lo que su equipo anotó entre lo que falló en producción; no hay otra señal en los documentos.
+83. Mejoras muestra columnas vacías con «Nada aquí». **Arreglado.**
+84. Mejoras pone «Aprobar» y «Descartar» uno debajo del otro. **Arreglado.**
+85. Mejoras no muestra cuántos negocios ya la tienen de un vistazo. **Arreglado.**
+86. Memoria muestra el nombre técnico de la pieza antes que para qué sirve. **Arreglado.**
+87. «A otros sistemas: 0 les funcionó · 0 les falló» sale aunque nadie la haya probado. **Arreglado.**
+88. La lección muestra «modelo» y «commit», que no ayudan a decidir. **Arreglado:** van plegados en «Para quien programa».
+89. Memoria pone los filtros en dos filas. **Arreglado.**
+90. La lección y el tema por dentro todavía tienen huecos de 14 y 26, fuera de la escala. **Arreglado.**
 
 ## Tanda 5 · pendiente
 

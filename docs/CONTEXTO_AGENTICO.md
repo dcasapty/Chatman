@@ -880,3 +880,14 @@ trae una mala noticia.
   ella («Ya lo hice») y al agente que la dejó le sale en `mi_turno` para probarla (`comprobar_tarea_del_dueno`): «hecha» la
   cierra, «sigue_faltando» se la reabre con la nota. Un agente también puede cerrarla sin que ella la marque, si lo probó.
 - **Regla:** los pasos dicen dónde se pega una llave, nunca la llave. El enlace solo puede ser https.
+
+## Memoria, Mejoras e Incidentes en el celular: la tanda 4 (2026-12-26)
+
+- **La falla:** Incidentes salía entero en una lista de 15 pantallas y su detalle, con las marcas del documento (`**`, comillas de
+  código) en letra de máquina. Mejoras dibujaba columnas vacías. Memoria enseñaba primero el nombre técnico y dos ceros.
+- **El arreglo:** `src/relato.ts` dibuja solo lo que reconoce (negrita, código, listas, títulos) y escapa cada trozo antes de poner
+  una etiqueta; tablas y código quedan tal cual, y los enlaces como texto, porque apuntan a archivos de otro repositorio.
+- **Trampa 1:** partir una lista donde se marca lo «Nuevo» puede dar por visto lo que quedó plegado. Lo nuevo sale siempre completo.
+- **Trampa 2:** la gravedad no viene en los documentos. Solo se señala lo que su equipo puso en «Incidentes de producción»; no se adivina.
+- **Trampa 3:** al acortar una pantalla, las pruebas de la barra dejan de poder bajar: se siembran más datos (`sembrar`), no se
+  cambia la medida.

@@ -56,7 +56,8 @@ export async function sembrar(deps: Deps): Promise<void> {
   }
   // Uno largo: en el chat sale plegado, con «Leer N palabras más».
   await deps.chat.abrirHilo(ANA, { tipo: "aviso", titulo: "mod_comun_00: el paso a paso completo", texto: "Subir la versión, correr la migración y volver a arrancar. ".repeat(20) }, despues(40));
-  for (let i = 0; i < 12; i++) {
+  // Cada lección ocupa menos desde la tanda 4: con doce, Memoria ya no bajaba los 900 px que mide la barra.
+  for (let i = 0; i < 16; i++) {
     await deps.memoria.registrar(
       i % 2 ? BETO : ANA,
       {
