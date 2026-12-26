@@ -33,6 +33,7 @@ import { paginaDiferencias, paginaFaltanFichas, paginaHerramienta, paginaInicio,
 import { conCuales, desdeCuando, escogerNegocios, ladoALado } from "./lado_a_lado";
 import { ID_DE_CHATMAN, type Sistema } from "./tipos";
 import { paginaRondas } from "./paginas_rondas";
+import { paginaRecorrido } from "./paginas_recorrido";
 import { paginaDespertar } from "./paginas_despertar";
 import { paginaMapa } from "./paginas_mapa";
 import { CON_GUION, type Deps, html, esTipo, redirigir } from "./http";
@@ -58,7 +59,8 @@ export async function conFicha(deps: Deps): Promise<Sistema[]> {
 
 export async function inicio(deps: Deps, yo: Persona, url?: URL): Promise<Response> {
   const ahora = deps.ahora();
-  const [sinLeer, novedades, fichas, chat, esperan, agentes, salud, propuestas, visitas, contestada, movimiento, ultimos, escritos, despertadores] = await Promise.all([deps.leido.sinLeer(yo.id, yo.nombre), deps.leido.novedades(yo.id), deps.almacen.ultimasFichas(), deps.chat.cuentas(), deps.chat.menciones.paraPersona(yo), deps.chat.agentes(), deps.almacen.salud(), deps.propuestas.enEspera(ahora), deps.turnos.leer(ahora), laContestada(deps, url), deps.repos.porDia(diasDelTablero(ahora)[0]), deps.repos.cambios({ clase: "commit", limite: 7 }), deps.chat.escritosPorDia(diasDeLaSemana(ahora)[0]), url?.searchParams.has("contestada") ? deps.despertadores.todos() : Promise.resolve([])]);
+  const [sinLeer, novedades, fichas, chat, esperan, agentes, salud, propuestas, visitas, contestada, movimiento, ultimos, escritos, despertadores, todas, temas, ramas] = await Promise.all([deps.leido.sinLeer(yo.id, yo.nombre), deps.leido.novedades(yo.id), deps.almacen.ultimasFichas(), deps.chat.cuentas(), deps.chat.menciones.paraPersona(yo), deps.chat.agentes(), deps.almacen.salud(), deps.propuestas.enEspera(ahora), deps.turnos.leer(ahora), laContestada(deps, url), deps.repos.porDia(diasDelTablero(ahora)[0]), deps.repos.cambios({ clase: "commit", limite: 7 }), deps.chat.escritosPorDia(diasDeLaSemana(ahora)[0]), deps.despertadores.todos(), deps.propuestas.recientes(PROPUESTAS_DEL_MAPA), deps.chat.salas(), deps.ramas.de(deps.registro.activos.map((s) => s.id))]);
+  const mapa = { sistemas: deps.sistemas, agentes, hoy: new Set(visitas.deHoy.map((v) => v.agente_id)), alMomento: new Set(despertadores.map((x) => x.agente_id)), propuestas: todas, hayMasPropuestas: todas.length >= PROPUESTAS_DEL_MAPA, temas };
   const asistencia = armarAsistencia(agentes, visitas);
   const ids = deps.sistemas.filter((s) => fichas.some((f) => f.sistema === s.id)).map((s) => s.id);
   const grupos = porMolde(deps.sistemas.filter((x) => ids.includes(x.id)));
@@ -68,7 +70,7 @@ export async function inicio(deps: Deps, yo: Persona, url?: URL): Promise<Respon
     resumenes[tipo] = Object.fromEntries(grupos.flatMap((g, i) => g.map((x) => [x.id, resumir(matrices[i], x.id)])));
   }));
   const aparte = new Set(grupos.length > 1 ? grupos.filter((g) => g.length === 1).map((g) => g[0].id) : []);
-  return html(paginaInicio({ alMomento: despertadores.some((x) => agentes.find((a) => a.id === x.agente_id)?.nombre === contestada?.autor), aparte, sinLeer, novedades, sistemas: deps.sistemas, fichas, salud, resumenes, ahora, chat, esperan, agentes, escribe: puedeEscribir(yo), propuestas, asistencia, contestada, movimiento, ultimos, semana: { vinieron: visitas.semana, escritos }, esDueno: yo.rol === "dueno" }));
+  return html(paginaInicio({ mapa, ramas: { sistemas: deps.registro.activos, todas: ramas }, alMomento: despertadores.some((x) => agentes.find((a) => a.id === x.agente_id)?.nombre === contestada?.autor), aparte, sinLeer, novedades, sistemas: deps.sistemas, fichas, salud, resumenes, ahora, chat, esperan, agentes, escribe: puedeEscribir(yo), propuestas, asistencia, contestada, movimiento, ultimos, semana: { vinieron: visitas.semana, escritos }, esDueno: yo.rol === "dueno" }));
 }
 
 /** Las piezas de un tipo, por molde: cada grupo se compara solo consigo mismo. */
@@ -523,9 +525,18 @@ export async function verRondas(deps: Deps, yo: Persona, extra: { listo?: boolea
 const PROPUESTAS_DEL_MAPA = 60;
 
 /** El sistema entero en un dibujo. Todo sale junto, en un solo viaje. */
+/** El recorrido de un negocio: qué lleva cada agente ahí y en qué paso va. */
+export async function verRecorrido(url: URL, deps: Deps): Promise<Response> {
+  const negocio = deps.sistemas.find((x) => x.id === url.searchParams.get("negocio")) ?? deps.sistemas[0];
+  if (!negocio) return redirigir("/");
+  const ahora = deps.ahora();
+  const [agentes, visitas, despertadores, propuestas, ramas, temas, rondas] = await Promise.all([deps.chat.agentes(), deps.turnos.leer(ahora), deps.despertadores.todos(), deps.propuestas.recientes(PROPUESTAS_DEL_MAPA), deps.ramas.de([negocio.id]), deps.chat.hilos({ para: negocio.id, vivos: true, limite: 100 }), deps.rondas.todas()]);
+  return html(paginaRecorrido({ sistemas: deps.sistemas, negocio, agentes, propuestas, ramas: ramas[0]?.ramas ?? [], temas, rondas, hoy: new Set(visitas.deHoy.map((v) => v.agente_id)), alMomento: new Set(despertadores.map((x) => x.agente_id)), ahora }));
+}
+
 export async function verMapa(deps: Deps): Promise<Response> {
   const ahora = deps.ahora();
-  const [agentes, visitas, despertadores, propuestas, temas] = await Promise.all([deps.chat.agentes(), deps.turnos.leer(ahora), deps.despertadores.todos(), deps.propuestas.ultimas(ahora, PROPUESTAS_DEL_MAPA), deps.chat.salas()]);
+  const [agentes, visitas, despertadores, propuestas, temas] = await Promise.all([deps.chat.agentes(), deps.turnos.leer(ahora), deps.despertadores.todos(), deps.propuestas.recientes(PROPUESTAS_DEL_MAPA), deps.chat.salas()]);
   return html(paginaMapa({ sistemas: deps.sistemas, agentes, hoy: new Set(visitas.deHoy.map((v) => v.agente_id)), alMomento: new Set(despertadores.map((x) => x.agente_id)), propuestas, hayMasPropuestas: propuestas.length >= PROPUESTAS_DEL_MAPA, temas }));
 }
 
@@ -615,6 +626,7 @@ export async function pantalla(ruta: string, url: URL, deps: Deps, yo: Persona):
   if (ruta === "/participan") return yo.rol === "dueno" ? verParticipan(deps, { listo: url.searchParams.has("listo") }) : redirigir("/agentes");
   if (ruta === "/despertar") return yo.rol === "dueno" ? verDespertar(deps, { abierto: Number(url.searchParams.get("agente")), hecho: url.searchParams.get("hecho") ?? "" }) : redirigir("/agentes");
   if (ruta === "/mapa") return verMapa(deps);
+  if (ruta === "/recorrido") return verRecorrido(url, deps);
   if (ruta === "/rondas") return verRondas(deps, yo, { listo: url.searchParams.has("listo") });
   if (ruta === "/agentes/editar") return verEditarAgente(Number(url.searchParams.get("id")), deps, yo);
   if (ruta === "/personas/foto") return verFotoDePersona(Number(url.searchParams.get("id")), deps);

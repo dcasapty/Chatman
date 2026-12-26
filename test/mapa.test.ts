@@ -36,8 +36,8 @@ describe("el mapa", () => {
     for (const forma of FORMAS) {
       const svg = dibujo(pagina, forma);
       expect([...svg.matchAll(/data-negocio="([^"]+)"/g)].map((m) => m[1])).toEqual(["chatman", "alfa", "beta"]);
-      expect(svg).toContain('<a class="mapa-negocio casa" href="/chat?sala=chatman"');
-      expect(svg).toContain('<a class="mapa-negocio" href="/chat?sala=alfa"');
+      expect(svg).toContain('<a class="mapa-negocio casa" href="/recorrido?negocio=chatman"');
+      expect(svg).toContain('<a class="mapa-negocio" href="/recorrido?negocio=alfa"');
       expect([...svg.matchAll(/href="\/agentes#agente-(\d+)"/g)].map((m) => m[1]).sort()).toEqual(["1", "2"]);
       expect(svg).not.toContain("Quien se fue");
     }
@@ -95,12 +95,12 @@ describe("el mapa", () => {
       expect(svg.match(/<a /g)!.length).toBe(svg.match(/<a [^>]*tabindex="-1"/g)!.length);
     }
     const lista = /<details class="leyenda mapa-lista">[\s\S]*?<\/details>/.exec(pagina)![0];
-    expect(lista).toContain('<a href="/chat?sala=alfa">Alfa</a>: 2 esperan tu sí · 0 en camino · 3 temas abiertos');
-    expect(lista).toContain('<a href="/chat?sala=chatman">Chatman</a>: 0 esperan tu sí · 1 en camino · 1 tema abierto');
+    expect(lista).toContain('<a href="/recorrido?negocio=alfa">Alfa</a>: 2 esperan tu sí · 0 en camino · 3 temas abiertos');
+    expect(lista).toContain('<a href="/recorrido?negocio=chatman">Chatman</a>: 0 esperan tu sí · 1 en camino · 1 tema abierto');
     expect(lista).toContain('<li><a href="/agentes#agente-1">Ana</a> · vino hoy</li>');
     expect(lista).toContain('<li><a href="/agentes#agente-2">Beto</a> · se le despierta al momento</li>');
     // En Beta: Beto es de ahí y Ana está invitada.
-    expect(/sala=beta[\s\S]*?<\/ul>/.exec(lista)![0]).toContain('<li><a href="/agentes#agente-1">Ana</a> · invitado · vino hoy</li>');
+    expect(/negocio=beta[\s\S]*?<\/ul>/.exec(lista)![0]).toContain('<li><a href="/agentes#agente-1">Ana</a> · invitado · vino hoy</li>');
     expect(lista).not.toContain("tabindex");
   });
 
@@ -322,7 +322,7 @@ describe("en el panel", () => {
     // Arriba, el camino en chico, con lo que no ha salido.
     expect(pagina).toMatch(/<div class="camino chico"[^>]*><a class="camino-paso esperan" href="\/propuestas"><b>1<\/b>/);
     expect(pagina).toContain("1 no ha salido");
-    expect(pagina).toContain('<a href="/chat?sala=alfa">Alfa</a>: 1 espera tu sí · 1 en camino · 1 tema abierto');
+    expect(pagina).toContain('<a href="/recorrido?negocio=alfa">Alfa</a>: 1 espera tu sí · 1 en camino · 1 tema abierto');
   });
 
   it("«Por aprobar» lleva el camino arriba, con el paso en el que se está marcado", async () => {
@@ -355,7 +355,10 @@ describe("en el panel", () => {
   it("Inicio lleva al mapa, lo primero de «Ver más»; y la barra sigue con sus ocho entradas, sin el mapa", async () => {
     const { ver } = await escenario();
     const inicio = await ver("/");
-    expect(inicio).toMatch(/<h2>Ver más<\/h2><ul class="filas"><li><a class="fila" href="\/mapa"><span class="fila-texto"><strong>Mapa<\/strong>/);
+    // El mapa ya no se busca: está dibujado en Inicio, antes de lo que hay que leer.
+    expect(inicio).toContain('<div class="mapa">');
+    expect(inicio.indexOf('<div class="mapa">')).toBeLessThan(inicio.indexOf("Tus negocios</h2>"));
+    expect(inicio).toContain('href="/recorrido?negocio=alfa"');
     const barra = /<nav aria-label="Principal">[\s\S]*?<\/nav>/.exec(inicio)![0];
     expect([...barra.matchAll(/<li[^>]*><a href="([^"]+)"/g)].map((m) => m[1])).toEqual(["/", "/chat", "/memoria", "/agentes", "/mejoras", "/matriz", "/versiones", "/ajustes"]);
     expect(barra).not.toContain("/mapa");

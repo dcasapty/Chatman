@@ -1,4 +1,8 @@
 /** Las pantallas del panel: HTML armado en el servidor, sin JavaScript. Todo texto que viene de fuera se escapa. */
+import { cuerpoDelMapa, type DatosDelMapa } from "./paginas_mapa";
+import { ramasDeUnVistazo } from "./paginas_ramas";
+import type { RamasDe } from "./ramas";
+import type { SistemaGuardado } from "./sistemas";
 import { LENTES, RUTA_ESTILOS } from "./estilos";
 import type { HerramientaGuardada, PiezaConArchivos, Salud, UltimaFicha } from "./almacen";
 import { avatar } from "./avatar";
@@ -371,6 +375,9 @@ export interface DatosDeInicio {
   propuestas?: readonly Propuesta[];
   /** La propuesta que se acaba de contestar: se confirma y se puede cambiar. */
   contestada?: Propuesta;
+  /** Los dibujos de Inicio: el mapa y las barras de ramas. */
+  mapa?: DatosDelMapa;
+  ramas?: { sistemas: readonly SistemaGuardado[]; todas: readonly RamasDe[] };
   /** Al agente de lo recién contestado se le despierta en el momento. */
   alMomento?: boolean;
   /** Quién vino hoy y quién falta. */
@@ -508,7 +515,9 @@ export function paginaInicio(d: DatosDeInicio): string {
 ${deUnVistazo(d)}
 <div class="lo-principal">
 ${recienContestada(d.contestada, d.alMomento)}
+${d.mapa ? `<section class="tarjeta" aria-label="Tus negocios y sus agentes"><h2>El mapa</h2><p class="tenue">Toca un negocio para ver su recorrido.</p>${cuerpoDelMapa(d.mapa)}</section>` : ""}
 ${d.propuestas?.length ? tarjetaDePropuesta({ propuestas: d.propuestas, sistemas: d.sistemas, agentes: d.agentes ?? [], esDueno: !!d.esDueno, ahora: d.ahora }) : ""}
+${d.ramas ? ramasDeUnVistazo({ sistemas: d.ramas.sistemas, todas: d.ramas.todas, ahora: d.ahora, titulo: `<h2><a href="/ramas">Trabajo terminado y por unir</a></h2>` }) : ""}
 ${teEsperan(d)}
 ${loNuevoParaTi(d)}
 <section class="tarjeta negocios"><h2>Tus negocios</h2>
@@ -519,7 +528,6 @@ ${movimiento(d.sistemas, d.movimiento ?? [], d.ahora)}
 ${d.asistencia ? equipoALaVista(d.asistencia, (a) => estaCerca(a, d.ahora), d.ahora, d.semana) : ""}
 ${loUltimo(d.ultimos ?? [], d.sistemas, d.ahora)}
 <section class="tarjeta ver-mas"><h2>Ver más</h2>${menu([
-      ["/mapa", "Mapa", "Tus negocios y sus agentes, en un dibujo"],
       ["/rondas", "Plan de trabajo", "Quién trabaja en cada negocio y a qué hora"],
       ["/historial", "Historial", "Todo lo que se ha hecho, desde el primer día"],
       ["/versiones", "Versiones", "Qué está funcionando y qué espera"],

@@ -89,7 +89,7 @@ async function escenario() {
   return { deps, otroProceso, procesoNuevo, ana, beto, usar, ver, mirar, decir, viajes };
 }
 
-const PANTALLAS = ["/", "/chat", "/memoria", "/mejoras", "/ajustes", "/chat/hilo?id=1", "/temas", "/versiones", "/ramas", "/historial", "/agentes", "/propuestas", "/mapa", "/matriz", "/diferencias", "/sistemas", "/control", "/avisos", "/incidentes"];
+const PANTALLAS = ["/", "/recorrido?negocio=alfa", "/chat", "/memoria", "/mejoras", "/ajustes", "/chat/hilo?id=1", "/temas", "/versiones", "/ramas", "/historial", "/agentes", "/propuestas", "/mapa", "/matriz", "/diferencias", "/sistemas", "/control", "/avisos", "/incidentes"];
 
 describe("el panel", () => {
   it("abrir un tema por primera vez no son siete viajes en fila: lo que no depende de los mensajes viaja con ellos", async () => {

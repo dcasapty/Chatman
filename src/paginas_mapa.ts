@@ -148,7 +148,7 @@ function dibujo(m: Mapa, d: DatosDelMapa, f: Forma): string {
     const y = (centro.get(g.s.id) ?? 0) - ALTO_DE_NEGOCIO / 2;
     const x = f.negocioX;
     const paso = (f.negocioAncho - 20) / 3;
-    return `<a class="mapa-negocio${g.s.id === ID_DE_CHATMAN ? " casa" : ""}" href="/chat?sala=${encodeURIComponent(g.s.id)}" tabindex="-1" data-negocio="${h(g.s.id)}"><rect x="${x}" y="${n(y)}" width="${f.negocioAncho}" height="${ALTO_DE_NEGOCIO}" rx="12"/><text class="mapa-nombre" x="${x + 14}" y="${n(y + 27)}">${h(corta(g.s.nombre, f.letrasDeNegocio))}</text>${cuenta(x + 20, y + 49, g.esperan, "esperan", bola, "esperan tu sí")}${cuenta(x + 20 + paso, y + 49, g.camino, "en-camino", flecha, "en camino")}${cuenta(x + 20 + paso * 2, y + 49, g.temas, "temas", globo, "temas abiertos")}</a>`;
+    return `<a class="mapa-negocio${g.s.id === ID_DE_CHATMAN ? " casa" : ""}" href="/recorrido?negocio=${encodeURIComponent(g.s.id)}" tabindex="-1" data-negocio="${h(g.s.id)}"><rect x="${x}" y="${n(y)}" width="${f.negocioAncho}" height="${ALTO_DE_NEGOCIO}" rx="12"/><text class="mapa-nombre" x="${x + 14}" y="${n(y + 27)}">${h(corta(g.s.nombre, f.letrasDeNegocio))}</text>${cuenta(x + 20, y + 49, g.esperan, "esperan", bola, "esperan tu sí")}${cuenta(x + 20 + paso, y + 49, g.camino, "en-camino", flecha, "en camino")}${cuenta(x + 20 + paso * 2, y + 49, g.temas, "temas", globo, "temas abiertos")}</a>`;
   });
 
   const nombreAlLado = (p: Puesto, texto: string, clase = "mapa-quien"): string =>
@@ -189,23 +189,24 @@ function lista(m: Mapa, d: DatosDelMapa): string {
   const marcas = (a: Agente): string => `${d.hoy.has(a.id) ? " · vino hoy" : ""}${d.alMomento.has(a.id) ? " · se le despierta al momento" : ""}`;
   const persona = (a: Agente, invitado = false): string => `<li><a href="/agentes#agente-${a.id}">${h(a.nombre)}</a>${invitado ? " · invitado" : ""}${marcas(a)}</li>`;
   return `<details class="leyenda mapa-lista"><summary>Lo mismo, en lista</summary><ul>${m.negocios
-    .map((g) => `<li><a href="/chat?sala=${encodeURIComponent(g.s.id)}">${h(g.s.nombre)}</a>: ${cuantos(g.esperan, "espera", "esperan")} tu sí · ${g.camino} en camino · ${cuantos(g.temas, "tema abierto", "temas abiertos")}${g.suyos.length + g.invitados.length ? `<ul>${g.suyos.map((a) => persona(a)).join("")}${g.invitados.map((a) => persona(a, true)).join("")}</ul>` : `<ul><li>Sin agentes</li></ul>`}</li>`)
+    .map((g) => `<li><a href="/recorrido?negocio=${encodeURIComponent(g.s.id)}">${h(g.s.nombre)}</a>: ${cuantos(g.esperan, "espera", "esperan")} tu sí · ${g.camino} en camino · ${cuantos(g.temas, "tema abierto", "temas abiertos")}${g.suyos.length + g.invitados.length ? `<ul>${g.suyos.map((a) => persona(a)).join("")}${g.invitados.map((a) => persona(a, true)).join("")}</ul>` : `<ul><li>Sin agentes</li></ul>`}</li>`)
     .join("")}${m.sueltos.length ? `<li>Sin negocio<ul>${m.sueltos.map((a) => persona(a)).join("")}</ul></li>` : ""}</ul></details>`;
 }
 
-export function paginaMapa(d: DatosDelMapa): string {
+/** El dibujo entero, sin título: va en su pantalla y en Inicio. */
+export function cuerpoDelMapa(d: DatosDelMapa): string {
   const m = armarMapa(d);
   const hay = m.negocios.length > 0 || m.activos.length > 0;
-  return marco(
-    "Mapa",
-    "/",
-    `<h1>Mapa</h1>
-<p class="entrada">Tus negocios y quién trabaja en cada uno. Toca uno para abrirlo.</p>
-${caminoDeAprobaciones(cuentasDePropuestas(d.propuestas), "ninguno", true)}
+  return `${caminoDeAprobaciones(cuentasDePropuestas(d.propuestas), "ninguno", true)}
 ${d.hayMasPropuestas ? `<p class="tenue">Las cuentas salen de las últimas ${d.propuestas.length} propuestas: hay más antiguas.</p>` : ""}
 ${hay ? `<div class="mapa">${FORMAS.map((f) => dibujo(m, d, f)).join("")}</div>
 ${claves(m, d)}
 ${m.negocios.length ? "" : `<p class="tenue">Todavía no hay ningún negocio. Se agregan en <a href="/sistemas">Sistemas</a>.</p>`}${m.activos.length ? "" : `<p class="tenue">Todavía no hay agentes. Se crean en <a href="/agentes">Agentes</a>.</p>`}
-${lista(m, d)}` : `<p class="nadie-espera">Todavía no hay negocios ni agentes. Se agregan en <a href="/sistemas">Sistemas</a> y en <a href="/agentes">Agentes</a>.</p>`}`,
-  );
+${lista(m, d)}` : `<p class="nadie-espera">Todavía no hay negocios ni agentes. Se agregan en <a href="/sistemas">Sistemas</a> y en <a href="/agentes">Agentes</a>.</p>`}`;
+}
+
+export function paginaMapa(d: DatosDelMapa): string {
+  return marco("Mapa", "/", `<h1>Mapa</h1>
+<p class="entrada">Tus negocios y quién trabaja en cada uno. Toca un negocio para ver su recorrido.</p>
+${cuerpoDelMapa(d)}`);
 }

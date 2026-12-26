@@ -909,6 +909,20 @@ a.mirada:hover{text-decoration:none;background:var(--toque)}a.mirada strong{colo
 .mapa-claves{display:flex;flex-wrap:wrap;gap:6px 16px;list-style:none;margin:0 0 12px;padding:0;color:var(--tenue);font-size:.82rem}
 .mapa-claves li{display:inline-flex;align-items:center;gap:6px}
 .mapa-lista li ul{margin:2px 0 8px;padding-left:16px}
+/* ---- EL RECORRIDO DE UN NEGOCIO: cada cosa en su vía ---- */
+.cosas{list-style:none;margin:6px 0 0;padding:0}.cosas li{margin:0}
+.cosa{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;align-items:center;min-height:56px;padding:10px 0;color:var(--tinta)}.cosa:hover{text-decoration:none}
+.cosa-nombre{min-width:0;display:flex;flex-direction:column}.cosa-nombre small{color:var(--tenue);font-size:.78rem}.cosa-nombre strong{font-weight:550;overflow-wrap:anywhere}
+.cosa-freno{grid-column:1/-1;color:var(--naranja);font-size:.86rem}
+.via{display:inline-flex;align-items:center;gap:0;flex:none}
+.via i{position:relative;display:block;width:12px;height:12px;border-radius:50%;background:var(--toque);margin-left:22px}.via i:first-child{margin-left:0}
+.via i+i{box-shadow:-13px 0 0 -4.5px var(--toque),-21px 0 0 -4.5px var(--toque),-17px 0 0 -4.5px var(--toque)}
+.via i.pasado{background:var(--agua)}.via i.pasado+i{box-shadow:-13px 0 0 -4.5px var(--agua),-21px 0 0 -4.5px var(--agua),-17px 0 0 -4.5px var(--agua)}
+.via i.aqui{width:18px;height:18px;background:var(--agua)}.via.frenada i.aqui{background:var(--naranja)}
+.via b{display:none}.via i.aqui b{display:block;position:absolute;top:22px;right:-4px;white-space:nowrap;font-size:.74rem;font-weight:500;line-height:1;color:var(--tenue);font-style:normal}
+.cosa .via{margin-bottom:16px}.via.llego i.aqui b{color:var(--agua)}
+.via-claves{list-style:none;display:flex;flex-wrap:wrap;gap:8px 22px;margin:0 0 6px;padding:0;color:var(--tenue);font-size:.86rem}.via-claves li{display:flex;align-items:center;gap:8px;margin:0}
+.de-agente .ficha{display:flex;gap:12px;align-items:center}.de-agente .ficha p{margin:0}
 `;
 
 /**

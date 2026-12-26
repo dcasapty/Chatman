@@ -13,6 +13,7 @@ debate los cambios de todos sus negocios; los agentes se coordinan solos. **La b
 | 4 | **Menciones**: al escribir `@` sale la lista y se completa | Chat y temas | hecha |
 | 5 | **Herramientas sin reconectar**: `usar_herramienta` llama a cualquiera por su nombre | Agentes | hecha |
 | 6 | Memoria con icono de cerebro; «Comparar» y «Versiones» explicadas con una frase y un dibujo | Todo el panel | hecha |
+| 6b | **Inicio es el tablero**: el mapa y las barras de ramas van ahí, primero. **Recorrido** de cada negocio (`/recorrido`): qué lleva cada agente y en qué paso va cada permiso, rama y tema | Inicio; tocar un negocio en el mapa | hecha |
 | 7 | Gráficas de avance por semana (qué se aprobó, qué se terminó, quién vino) | Inicio | sigue |
 | 8 | El mapa con los temas y debates vivos entre agentes (quién espera a quién) | `/mapa` | sigue |
 | 9 | Inicio del celular más visual: menos filas, más cifras | Inicio | sigue |

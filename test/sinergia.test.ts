@@ -190,7 +190,7 @@ describe("quién vino y quién falta", () => {
     await usar(deps, ana.llave, "mi_turno");
     const inicio = await ver("/");
     // Ana acaba de pasar; Beto no ha venido.
-    expect(inicio.match(/Aquí ahora|Vino hoy/g)).toHaveLength(1);
+    expect(/<h2>Tu equipo<\/h2>[\s\S]*?<\/section>/.exec(inicio)![0].match(/Aquí ahora|Vino hoy/g)).toHaveLength(1);
     expect(inicio).toContain("Todavía no viene");
   });
 });

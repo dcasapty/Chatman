@@ -41,7 +41,7 @@ function barra(t: readonly Tramo[]): string {
   return `<span class="apilada" aria-hidden="true">${con.map(([clase, n]) => `<i class="${clase} peso${Math.max(1, porCiento(n, total))}"></i>`).join("")}</span><span class="claves">${con.map(([clase, n, una, varias]) => `<span class="${clase}"><b>${n}</b> ${n === 1 ? una : varias}</span>`).join("")}</span>`;
 }
 
-function deUnVistazo(d: { sistemas: readonly SistemaGuardado[]; elegido: SistemaGuardado; todas: readonly RamasDe[]; ahora: Date }): string {
+export function ramasDeUnVistazo(d: { sistemas: readonly SistemaGuardado[]; elegido?: SistemaGuardado; todas: readonly RamasDe[]; ahora: Date; titulo?: string }): string {
   const de = (id: string): RamasDe => d.todas.find((r) => r.sistema === id)!;
   const leidos = d.sistemas.filter((s) => de(s.id).leido);
   const sinLeer = d.sistemas.length - leidos.length;
@@ -57,7 +57,7 @@ function deUnVistazo(d: { sistemas: readonly SistemaGuardado[]; elegido: Sistema
         : `<span class="avance-nombre"><strong>${h(s.nombre)}</strong><span><b>${n} de ${r.ramas.length}</b> ya se ${n === 1 ? "unió" : "unieron"} (${porCiento(n, r.ramas.length)} %)</span></span>${barra(tramos(r.ramas, d.ahora))}`;
     return `<li><a class="avance" href="/ramas?sistema=${encodeURIComponent(s.id)}#sus-ramas"${s === d.elegido ? ' aria-current="true"' : ""}>${cuerpo}</a></li>`;
   };
-  return `<section class="tarjeta" aria-label="Cuántas ramas ya se unieron">
+  return `<section class="tarjeta" aria-label="Cuántas ramas ya se unieron">${d.titulo ?? ""}
 ${leidos.length ? `<p class="total-ramas"><strong>${porCiento(unidas, juntas.length)} %</strong><span>En todos: <b>${cuantas(juntas.length, "rama", "ramas")}</b>, <b>${cuantas(unidas, "ya unida", "ya unidas")}</b></span></p>${d.sistemas.length > 1 && juntas.length ? `<p class="de-todos">${barra(tramos(juntas, d.ahora))}</p>` : ""}` : ""}
 ${sinLeer && leidos.length ? `<p class="tenue">Falta leer ${cuantas(sinLeer, "negocio", "negocios")}: no ${sinLeer === 1 ? "entra" : "entran"} en la cuenta.</p>` : ""}
 <ul class="avances">${d.sistemas.map(uno).join("")}</ul></section>`;
@@ -172,7 +172,7 @@ export function paginaRamas(d: { sistemas: readonly SistemaGuardado[]; elegido?:
     "/versiones",
     `<h1>Ramas</h1>
 <p class="entrada">Una rama es una copia aparte donde se trabaja sin tocar lo principal. Cuando se termina, se une. Toca un negocio para ver las suyas.</p>
-${deUnVistazo({ sistemas: d.sistemas, elegido: s, todas: d.todas, ahora: d.ahora })}
+${ramasDeUnVistazo({ sistemas: d.sistemas, elegido: s, todas: d.todas, ahora: d.ahora })}
 <h2 class="aparte" id="sus-ramas">${h(s.nombre)}${entero.leido ? ` <span class="cuenta">${sinUnir} sin unir</span>` : ""}</h2>
 ${s.repo_fallo ? `<p class="aviso">La última lectura falló: ${h(s.repo_fallo)}. Esto es lo último que se supo.</p>` : ""}
 ${!entero.leido ? `<section class="tarjeta"><p>Todavía no se han leído sus ramas. Se leen solas cada hora.</p></section>` : `

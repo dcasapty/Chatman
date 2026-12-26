@@ -135,6 +135,11 @@ export class Propuestas {
     return results.map((p) => (p.estado === "espera" ? p : { ...p, estado: "espera", decidio: "", decidido: "", vuelve: "" }));
   }
 
+  /** Las últimas, para dibujar: no despierta las de «después» (eso lo hace cada hora), así cabe en un solo viaje con lo demás. */
+  async recientes(limite = 60): Promise<Propuesta[]> {
+    return (await this.db.prepare("SELECT * FROM propuestas ORDER BY id DESC LIMIT ?").bind(limite).all<Propuesta>()).results;
+  }
+
   /** Las últimas, decididas o no, la más nueva primero. */
   async ultimas(ahora: Date, limite = 40): Promise<Propuesta[]> {
     await this.despertar(ahora);
