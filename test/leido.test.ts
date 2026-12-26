@@ -111,6 +111,19 @@ describe("el chat se abre donde dejaste de leer", () => {
     expect(await primero("", ids[2])).toBeUndefined();
   });
 
+  // La escribió C´BRIAN al revisar la propuesta 9: sin ella, quitar cualquiera de estas dos reglas no rompía nada.
+  it("lo primero sin leer no es una anotación de estado, y un tema de equipo sin sistema de autor cuenta en la sala de ese equipo", async () => {
+    const { deps, ids, hilo } = await escenario(1);
+    const db = (deps.leido as unknown as { db: D1Database }).db;
+    const poner = async (en: number, clase: string) => (await db.prepare("INSERT INTO mensajes (hilo, autor, autor_sistema, autor_oficio, clase, texto, cuando) VALUES (?, 'Ana', 'alfa', 'programa', ?, 'x', ?) RETURNING id").bind(en, clase, AHORA.toISOString()).first<{ id: number }>())!.id;
+    await poner(hilo, "evento");
+    const { hilo: suyo } = await deps.chat.decir(ANA, { sala: "alfa", texto: "Del equipo" }, AHORA);
+    await db.prepare("UPDATE hilos SET autor_sistema = '' WHERE id = ?").bind(suyo).run();
+    const equipo = await poner(suyo, "mensaje");
+    expect(await deps.leido.primeroSinLeer(0, "Dueño", "", ids[0])).toBe(equipo - 1);
+    expect(await deps.leido.primeroSinLeer(0, "Dueño", "alfa", equipo - 1)).toBe(equipo);
+  });
+
   it("«Responder» abre en ese mensaje; si escribes a medio leer, sigues donde ibas y te dice que se envió", async () => {
     const { ids, ver, enviar } = await escenario(150);
     expect(lugar(await ver(`/chat?traer=mensaje:${ids[4]}`)).abre).toBe(`m${ids[4]}`);
