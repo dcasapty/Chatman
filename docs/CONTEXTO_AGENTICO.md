@@ -864,3 +864,8 @@ trae una mala noticia.
 - **La falla:** al entrar, nada mandaba. Seis cajas de cifras del mismo tamaño, la misma cuenta («por aprobar») tres veces, y las secciones una tras otra sin decir cuál importa.
 - **El arreglo:** arriba, solo lo que pide algo (botones naranjas; si no hay, «Nada espera por ti ahora») y una línea tranquila con lo demás. Debajo, cuatro zonas numeradas (`zona()` en `src/paginas.ts`): 1 Para decidir, 2 Tu equipo ahora, 3 Tus negocios, 4 Tu gente. El camino de las aprobaciones sale una sola vez (`sinCamino` en el mapa).
 - **Falta:** el mismo orden en las demás pantallas.
+
+## «Llegué al límite» con saldo en ElevenLabs (2026-12-26)
+
+- **La falla:** con saldo de sobra en ElevenLabs, a mediodía el chat decía «Se llegó al tope de voz de hoy». El tope era de Chatman (`LETRAS_AL_DIA` = 20.000, pensado para las voces gratis), no de ElevenLabs, y el mensaje no lo decía.
+- **El arreglo:** el freno sube a 100.000 (unas 75.000 letras de ElevenLabs, cerca de 3 dólares como mucho al día) y el aviso dice que es Chatman cuidando el saldo.

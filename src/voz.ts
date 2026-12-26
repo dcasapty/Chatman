@@ -45,10 +45,11 @@ function respaldoDe(v: VozDeFuera): VozDeLaCasa {
 export const vozDe = (a: Pick<Agente, "id" | "voz"> | undefined): NombreDeVoz => (a && esVoz(a.voz) ? a.voz : POR_DEFECTO[(a?.id ?? 0) % POR_DEFECTO.length]);
 
 /**
- * Cloudflare regala unas 3.600 letras al día y cobra el resto en su cuenta de pago. Este tope lo aceptó la persona dueña (2026-12-24):
- * unos 45 mensajes al día. El día cambia a las 00:00 UTC.
+ * El freno del día. No es un límite de ElevenLabs: lo pone Chatman para que una falla no gaste todo el saldo en una tarde.
+ * La persona dueña paga las voces de ElevenLabs por consumo y pidió que no la frene al escuchar (2026-12-26): son unas
+ * 75.000 letras de ElevenLabs, cerca de 3 dólares como mucho en un día. El día cambia a las 00:00 UTC.
  */
-export const LETRAS_AL_DIA = 20_000;
+export const LETRAS_AL_DIA = 100_000;
 /**
  * Un mensaje largo va por partes que crecen. No suena nada hasta que una parte está hecha entera. Medido en vivo: se hacen unas 45 letras
  * por segundo y se hablan unas 15. Mientras suena una se hace la que sigue, así que cada una puede medir, como mucho, unas dos veces y

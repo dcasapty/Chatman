@@ -499,7 +499,7 @@ export async function verVozDeMensaje(url: URL, deps: Deps, yo: Persona, peticio
   // La cabecera es para el medidor (src/index.ts): no sale de aquí.
   const medida = `${parte ? "sigue" : "primera"} ${deps.voz.como}`;
   if (audio) return conMedida(servirAudio(audio, peticion), medida);
-  return conMedida((await deps.voz.sinCupo(dicho, deps.ahora())) ? sinAudio("Se llegó al tope de voz de hoy. Vuelve a las 7 de la noche, hora de Panamá.") : sinAudio(), medida);
+  return conMedida((await deps.voz.sinCupo(dicho, deps.ahora())) ? sinAudio("Chatman frenó la voz por hoy para cuidar tu saldo: ya se leyó muchísimo. Vuelve a las 7 de la noche, hora de Panamá.") : sinAudio(), medida);
 }
 /** Una cabecera no admite tildes: va codificada. */
 const conMedida = (r: Response, medida: string): Response => (r.headers.set("X-Medida", encodeURIComponent(medida)), r);
