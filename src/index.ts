@@ -26,6 +26,7 @@ import { Ramas } from "./ramas";
 import { Mejoras } from "./mejoras";
 import { Turnos } from "./turno";
 import { Propuestas } from "./propuestas";
+import { Encargos } from "./encargos";
 import { Respaldo } from "./respaldo";
 import { leerSistemas } from "./tipos";
 
@@ -119,6 +120,7 @@ function deps(env: Env): Deps {
     turnos: new Turnos(env.DB),
     rondas: new Rondas(env.DB),
     propuestas: new Propuestas(env.DB),
+    encargos: new Encargos(env.DB),
     despertadores: new Despertadores(env.DB, env.SECRETO_SESION || undefined, (e, o) => fetch(e, o)),
     llaveGithub: env.LLAVE_GITHUB || undefined,
     decisiones: new Decisiones(env.DB, new Almacen(env.DB)),

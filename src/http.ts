@@ -20,6 +20,7 @@ import type { Ramas } from "./ramas";
 import type { Mejoras } from "./mejoras";
 import type { Turnos } from "./turno";
 import type { Propuestas } from "./propuestas";
+import type { Encargos } from "./encargos";
 import type { Respaldo } from "./respaldo";
 import type { Borradores } from "./borradores";
 import type { Leido } from "./leido";
@@ -101,6 +102,8 @@ export interface Deps {
   /** A qué hora trabaja cada agente en qué negocio. */
   rondas: Rondas;
   propuestas: Propuestas;
+  /** Lo que la persona dueña tiene que hacer con sus manos. */
+  encargos: Encargos;
   /** Para que un agente empiece en el momento en que se le aprueba algo. */
   despertadores: Despertadores;
   /** Opcional (secreto LLAVE_GITHUB): solo para que GitHub deje preguntar más seguido. */

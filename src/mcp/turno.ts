@@ -32,7 +32,7 @@ const paraAgente = (p: Propuesta, ahora: Date): Record<string, unknown> => ({
 });
 
 /** Las últimas que se agregaron, de la más nueva a la más vieja. Al sumar una herramienta, se pone aquí al principio. */
-export const ULTIMAS_HERRAMIENTAS = ["usar_herramienta", "llevar_rama", "informar_resultado", "ver_ramas", "pedir_enlace_de_subida", "ver_velocidad", "proponer_al_dueno", "ver_decisiones", "mi_turno"] as const;
+export const ULTIMAS_HERRAMIENTAS = ["dejar_tarea_al_dueno", "comprobar_tarea_del_dueno", "ver_tareas_del_dueno", "usar_herramienta", "llevar_rama", "informar_resultado", "ver_ramas", "pedir_enlace_de_subida", "ver_velocidad", "proponer_al_dueno", "ver_decisiones", "mi_turno"] as const;
 
 /**
  * Chatman no puede saber cuáles le llegaron a esa conexión (muchas guardan la lista del día en que se conectaron). Por eso dice cuántas
@@ -55,7 +55,7 @@ export const HERRAMIENTAS_DE_TURNO: Herramienta[] = [
       if (veces > MAX_TURNOS_AL_DIA)
         return { nota: NOTA, nada_nuevo: `Ya pediste tu turno ${veces} veces hoy. Es demasiado: revisa cada cuánto corre tu tarea programada (una vez por hora es el máximo útil).`, haz_ahora: [], que_sigue: "Termina la sesión." };
       const escribe = q.oficio !== "lee";
-      const [decididas, dePersonas, menciones, mio, resueltos, mejoras, pendientes, misPropuestas, porHacer, rondas, agentes] = await Promise.all([
+      const [decididas, dePersonas, menciones, mio, resueltos, mejoras, pendientes, misPropuestas, porHacer, rondas, agentes, tareasHechas] = await Promise.all([
         d.propuestas.sinLeer(yo),
         escribe ? d.chat.menciones.sinContestar(q, ahora) : Promise.resolve([]),
         d.chat.menciones.paraAgente(q, ahora),
@@ -66,6 +66,7 @@ export const HERRAMIENTAS_DE_TURNO: Herramienta[] = [
         escribe ? d.propuestas.abiertasDe(q.nombre) : Promise.resolve([]),
         escribe ? d.propuestas.porHacer(q.nombre) : Promise.resolve([]),
         d.rondas.todas(), d.chat.agentes(),
+        escribe ? d.encargos.porComprobar(q.nombre) : Promise.resolve([]),
       ]);
       const plan = escribe ? planDe(q, rondas, agentes, d.sistemas, ahora) : {};
       const pasos: Paso[] = [];
@@ -83,6 +84,12 @@ export const HERRAMIENTAS_DE_TURNO: Herramienta[] = [
         pasos.push({
           haz: yaEntregada(p) ? `La propuesta #${p.id}, ya aprobada, se te entregó ${hace(p.entregada!, ahora)}. Si la estás haciendo en esta misma sesión, termínala y cuéntala con informar_resultado. Si la tomó otra sesión tuya, no la hagas dos veces: sigue con lo demás.` : `La persona dueña ya aprobó la propuesta #${p.id} y falta hacerla${p.salio === "mal" ? " (el último intento salió mal)" : ""}. Hazla ahora, hasta donde dice la decisión, sin volver a preguntar. Al terminar: informar_resultado. Si algo te lo impide, dilo ahí mismo con «mal».`,
           herramienta: "ver_decisiones", argumentos: { propuesta: p.id }, texto_del_agente: p.titulo,
+        });
+      // La persona dueña dice que ya hizo algo que este agente le dejó: se comprueba antes de darlo por bueno.
+      for (const e of tareasHechas)
+        pasos.push({
+          haz: `La persona dueña dice que ya hizo la tarea #${e.id} que le dejaste. Pruébalo de verdad y dilo con comprobar_tarea_del_dueno: «hecha» si quedó, «sigue_faltando» con lo que falta si no.`,
+          herramienta: "comprobar_tarea_del_dueno", argumentos: { tarea: e.id }, texto_del_agente: e.titulo,
         });
       // 1. Quién espera su respuesta, por su nombre primero.
       for (const m of menciones) {
@@ -178,6 +185,43 @@ export const HERRAMIENTAS_DE_TURNO: Herramienta[] = [
     hacer: async (a, q, d) => {
       const p = await d.propuestas.informar(quienEs(q), Number(a.propuesta), { salio: a.salio, resultado: a.resultado }, d.ahora());
       return { guardado: true, propuesta: p.id, que_sigue: p.salio === "bien" ? "La persona dueña ya lo ve como hecho. Si aprendiste algo, registrar_leccion." : "La persona dueña ve qué lo impide. El permiso sigue en pie: cuando se destrabe, termínalo y vuelve a informar." };
+    },
+  },
+  {
+    nombre: "dejar_tarea_al_dueno", para: "escribe", requeridos: ["titulo", "pasos"],
+    propiedades: {
+      titulo: { type: "string", description: "Qué tiene que hacer, en pocas palabras y sin jerga (8 a 90). Ejemplo: «Apuntar los repositorios en la tarea de las 14:20»." },
+      pasos: { type: "string", description: "Los pasos, uno por línea, con el nombre exacto de cada botón (20 a 700). Di DÓNDE se pega una llave, nunca la llave." },
+      enlace: { type: "string", description: "La dirección https donde se hace, si hay una. Sin llaves ni datos dentro." },
+      cuenta: { type: "string", description: "El nombre del agente en cuya cuenta o aplicación se hace. Por defecto, tú." },
+      negocio: { type: "string", description: "El negocio al que le sirve. Por defecto, el tuyo." },
+    },
+    descripcion: "Úsala cuando algo NO lo puedes hacer tú ni se resuelve con un sí o un no: la persona dueña tiene que tocarlo con sus manos (apuntar un repositorio en una tarea programada, reconectar una aplicación, pegar una llave en GitHub, aprobar algo en otra página). Le sale en «Tus tareas» con los pasos. NO la uses para pedir permiso (eso es proponer_al_dueno) ni para preguntar (eso va en el chat). Antes mira ver_tareas_del_dueno: puede que ya esté.",
+    hacer: async (a, q, d) => {
+      const { encargo, nuevo } = await d.encargos.pedir(quienEs(q), { titulo: a.titulo, pasos: a.pasos, enlace: a.enlace, cuenta: a.cuenta, negocio: a.negocio }, d.ahora());
+      return { guardado: nuevo, tarea: encargo.id, ...(nuevo ? {} : { ya_estaba: "Esa tarea ya existía y sigue sin hacer: no se duplicó." }), que_sigue: "La persona dueña la ve en «Tus tareas». Cuando diga que la hizo, te sale en mi_turno para que la compruebes con comprobar_tarea_del_dueno. No la des por hecha sin probarla." };
+    },
+  },
+  {
+    nombre: "comprobar_tarea_del_dueno", para: "escribe", requeridos: ["tarea", "resultado", "nota"],
+    propiedades: {
+      tarea: { type: "integer", description: "El número de la tarea." },
+      resultado: { type: "string", enum: ["hecha", "sigue_faltando"], description: "«hecha»: lo probaste y quedó. «sigue_faltando»: lo probaste y todavía no; la tarea se le vuelve a abrir." },
+      nota: { type: "string", description: "Qué probaste y qué viste, en palabras sencillas (12 a 300). Si sigue faltando: qué falta exactamente." },
+    },
+    descripcion: "Cierra una tarea de la persona dueña porque COMPROBASTE que quedó (aunque ella no la haya marcado), o se la reabres porque la marcó y no quedó. Úsala después de probar de verdad: escribir en el repositorio, llamar la herramienta, mirar el resultado. No la uses por lo que alguien dijo.",
+    hacer: async (a, q, d) => {
+      const e = await d.encargos.comprobar(quienEs(q), Number(a.tarea), { resultado: a.resultado, nota: a.nota }, d.ahora());
+      return { guardado: true, tarea: e.id, estado: e.estado, que_sigue: e.estado === "hecha" ? "Quedó cerrada y la persona dueña lo ve." : "Se le volvió a abrir con tu nota. Si hace falta explicarle más, díselo en el chat en palabras sencillas." };
+    },
+  },
+  {
+    nombre: "ver_tareas_del_dueno", para: "todos", requeridos: [],
+    propiedades: {},
+    descripcion: "Lo que la persona dueña tiene pendiente de hacer con sus manos, y lo que ya hizo en estos días. Úsala antes de dejarle una tarea (puede que ya esté) y para saber si algo tuyo espera por ella.",
+    hacer: async (_a, _q, d) => {
+      const lista = await d.encargos.ultimas(40);
+      return { tareas: lista.map((e) => ({ tarea: e.id, estado: e.estado === "falta" ? "falta" : e.estado === "no" ? "dijo que no la hará" : e.comprobada ? "hecha y comprobada" : "ella dice que la hizo; falta comprobar", cuenta: e.cuenta, negocio: e.negocio, la_dejo: e.autor, texto_del_agente: `${e.titulo} · ${e.pasos}`, ...(e.nota ? { nota: e.nota } : {}) })), que_sigue: "Si una dice «falta comprobar» y la dejaste tú, pruébala y usa comprobar_tarea_del_dueno." };
     },
   },
   {

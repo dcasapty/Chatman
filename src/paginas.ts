@@ -1,4 +1,6 @@
 /** Las pantallas del panel: HTML armado en el servidor, sin JavaScript. Todo texto que viene de fuera se escapa. */
+import type { Encargo } from "./encargos";
+import { tarjetaDeEncargo } from "./paginas_encargos";
 import { cuerpoDelMapa, type DatosDelMapa } from "./paginas_mapa";
 import { ramasDeUnVistazo } from "./paginas_ramas";
 import type { RamasDe } from "./ramas";
@@ -377,6 +379,8 @@ export interface DatosDeInicio {
   contestada?: Propuesta;
   /** Los dibujos de Inicio: el mapa y las barras de ramas. */
   mapa?: DatosDelMapa;
+  /** Lo que la persona dueña tiene que hacer con sus manos y todavía falta. */
+  encargos?: readonly Encargo[];
   ramas?: { sistemas: readonly SistemaGuardado[]; todas: readonly RamasDe[] };
   /** Al agente de lo recién contestado se le despierta en el momento. */
   alMomento?: boolean;
@@ -484,8 +488,10 @@ function deUnVistazo(d: DatosDeInicio): string {
   const aprobar = d.esDueno ? d.propuestas?.length ?? 0 : 0;
   const preguntas = d.esperan?.length ?? 0;
   const urgentes = d.chat?.urgentes ?? 0;
+  const tareas = d.esDueno ? d.encargos?.length ?? 0 : 0;
   const piden: Array<[string, string, string]> = [
     ...(aprobar ? [["/propuestas", String(aprobar), "por aprobar"] as [string, string, string]] : []),
+    ...(tareas ? [["/tareas", String(tareas), tareas === 1 ? "tarea tuya" : "tareas tuyas"] as [string, string, string]] : []),
     ...(preguntas ? [["/temas", preguntas > 20 ? "20+" : String(preguntas), preguntas === 1 ? "pregunta para ti" : "preguntas para ti"] as [string, string, string]] : []),
     ...(urgentes ? [["/temas", String(urgentes), urgentes === 1 ? "urgente" : "urgentes"] as [string, string, string]] : []),
   ];
@@ -496,6 +502,15 @@ function deUnVistazo(d: DatosDeInicio): string {
   ];
   return `<div class="pulso llano" role="navigation" aria-label="De un vistazo">${piden.length ? `<p class="piden">${piden.map(([a, valor, nombre]) => `<a class="llama" href="${a}"><strong>${valor}</strong> ${nombre}</a>`).join("")}</p>` : `<p class="piden en-orden"><span class="punto verde" aria-hidden="true"></span> Nada espera por ti ahora.</p>`}
 ${calma.length ? `<p class="calma">${calma.join('<span aria-hidden="true"> · </span>')}</p>` : ""}</div>`;
+}
+
+/** Lo que solo puede hacer ella: la primera entera, y cuántas más hay. */
+function tusTareas(d: DatosDeInicio): string {
+  const lista = d.encargos ?? [];
+  if (!lista.length || !d.esDueno) return "";
+  return `<section class="tarjeta tus-tareas"><h2>${lista.length === 1 ? "1 tarea tuya" : `${lista.length} tareas tuyas`} <span class="tenue">· lo que solo puedes hacer tú</span></h2>
+${tarjetaDeEncargo(lista[0], { agentes: d.agentes ?? [], sistemas: d.sistemas, esDueno: true, ahora: d.ahora }, "inicio")}
+${lista.length > 1 ? `<p><a href="/tareas">Ver las otras ${lista.length - 1} →</a></p>` : ""}</section>`;
 }
 
 const zona = (numero: number, nombre: string, apoyo: string): string => `<h2 class="zona"><b>${numero}</b><span>${nombre}</span><small>${apoyo}</small></h2>`;
@@ -530,6 +545,7 @@ ${zona(1, "Para decidir", "Lo que espera por ti")}
 ${recienContestada(d.contestada, d.alMomento)}
 ${d.mapa && d.esDueno ? caminoDeAprobaciones(cuentasDePropuestas(d.mapa.propuestas), "ninguno", true) : ""}
 ${d.propuestas?.length ? tarjetaDePropuesta({ propuestas: d.propuestas, sistemas: d.sistemas, agentes: d.agentes ?? [], esDueno: !!d.esDueno, ahora: d.ahora }) : ""}
+${tusTareas(d)}
 ${teEsperan(d)}
 ${zona(2, "Tu equipo, ahora", "Quién trabaja en qué")}
 ${d.mapa ? `<section class="tarjeta" aria-label="Tus negocios y sus agentes"><h2>El mapa</h2>${cuerpoDelMapa({ ...d.mapa, sinCamino: true })}</section>` : ""}

@@ -174,6 +174,11 @@ export async function escribir(ruta: string, url: URL, peticion: Request, deps: 
       }
       return redirigir(c.volver === "propuestas" ? `/propuestas?contestada=${Number(c.id)}` : `/?contestada=${Number(c.id)}`);
     }
+    if (ruta === "/tareas/marcar") {
+      if (yo.rol !== "dueno") throw new Rechazo("Marcar una tarea lo hace solo quien tiene rol de dueño.");
+      await deps.encargos.marcar(yo.nombre, Number(c.id), c.que ?? "", ahora);
+      return redirigir(c.volver === "inicio" ? "/" : "/tareas");
+    }
     if (ruta === "/agentes/ritmo") {
       await deps.turnos.ponerRitmo(Number(c.id), c.ritmo ?? "", yo.nombre, ahora);
       return redirigir(`/agentes#agente-${Number(c.id)}`);

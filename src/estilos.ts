@@ -949,6 +949,13 @@ h2.zona{display:flex;align-items:center;gap:10px;margin:38px 0 4px;font-size:.78
 .zona span{color:var(--tinta);font-weight:650}.zona small{font-size:inherit;text-transform:none;letter-spacing:0}
 .tablero-de-inicio :is(.lo-principal,.al-lado)>.zona:first-child{margin-top:22px}
 .zona+.tarjeta,.zona+.camino+.tarjeta{border-top:0;padding-top:10px}.zona+.camino{margin-top:12px}
+/* ---- TUS TAREAS: lo que la persona dueña hace con sus manos ---- */
+.encargo{padding:14px 0 18px}.encargo+.encargo{border-top:1px solid var(--raya)}
+.encargo h3{margin:0 0 8px;font-size:1.08rem;line-height:1.3;text-transform:none;letter-spacing:0;color:var(--tinta)}
+.encargo .ficha{display:flex;gap:10px;align-items:center;margin:0 0 8px}.encargo .ficha p{margin:0}
+.encargo .pasos{margin:6px 0 10px;padding-left:22px;line-height:1.5}.encargo .pasos li{margin:3px 0}
+.encargo .botones{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}.encargo .botones form{margin:0}
+.tus-tareas h2 .tenue{font-weight:400;font-size:.86rem}
 `;
 
 /**

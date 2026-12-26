@@ -8,6 +8,7 @@ import type { Rondas } from "../rondas";
 import type { Uso } from "../uso";
 import type { Turnos } from "../turno";
 import type { Propuestas } from "../propuestas";
+import type { Encargos } from "../encargos";
 import type { Mejoras } from "../mejoras";
 import type { Repos } from "../repos";
 import type { Historial } from "../historial";
@@ -56,6 +57,7 @@ export interface DepsMcp {
   rondas: Rondas;
   /** Lo que se le pide decidir a la persona dueña. */
   propuestas: Propuestas;
+  encargos: Encargos;
   repos: Repos;
   historial: Historial;
   ramas: Ramas;

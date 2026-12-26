@@ -869,3 +869,14 @@ trae una mala noticia.
 
 - **La falla:** con saldo de sobra en ElevenLabs, a mediodía el chat decía «Se llegó al tope de voz de hoy». El tope era de Chatman (`LETRAS_AL_DIA` = 20.000, pensado para las voces gratis), no de ElevenLabs, y el mensaje no lo decía.
 - **El arreglo:** el freno sube a 100.000 (unas 75.000 letras de ElevenLabs, cerca de 3 dólares como mucho al día) y el aviso dice que es Chatman cuidando el saldo.
+
+## Lo que la persona dueña hace con sus manos no cabía en ningún lado (2026-12-26)
+
+- **La falla:** para que el despertar pudiera escribir había que apuntar repositorios en las tareas programadas de cada Claude, y
+  reconectar el conector de un agente. Eso se lo dije a la persona dueña en un chat aparte: en Chatman no quedaba en ninguna
+  lista, y «Por aprobar» solo sabe de sí o no.
+- **La causa:** `propuestas` modela una decisión. Una tarea manual no se decide: se hace, y alguien tiene que comprobar que quedó.
+- **El arreglo:** `src/encargos.ts` («Tus tareas», `/tareas`, migración 0040). La deja un agente (`dejar_tarea_al_dueno`), la marca
+  ella («Ya lo hice») y al agente que la dejó le sale en `mi_turno` para probarla (`comprobar_tarea_del_dueno`): «hecha» la
+  cierra, «sigue_faltando» se la reabre con la nota. Un agente también puede cerrarla sin que ella la marque, si lo probó.
+- **Regla:** los pasos dicen dónde se pega una llave, nunca la llave. El enlace solo puede ser https.

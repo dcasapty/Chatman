@@ -25,6 +25,7 @@ import { Ramas } from "../src/ramas";
 import { Mejoras } from "../src/mejoras";
 import { Turnos } from "../src/turno";
 import { Propuestas } from "../src/propuestas";
+import { Encargos } from "../src/encargos";
 import { Respaldo } from "../src/respaldo";
 import type { Sistema } from "../src/tipos";
 import { baseDePrueba } from "./d1";
@@ -125,6 +126,7 @@ export function depsDePrueba(cambios: Partial<Deps> = {}, cruda: D1Database = ba
     turnos: new Turnos(base),
     rondas: new Rondas(base),
     propuestas: new Propuestas(base),
+    encargos: new Encargos(base),
     despertadores: new Despertadores(base, "secreto-de-sesion-de-prueba-0123456789-abcdef", async () => { throw new Error("sin red en las pruebas"); }),
     decisiones: new Decisiones(base, new Almacen(base)),
     borradores: new Borradores(base),
