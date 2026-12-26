@@ -1,5 +1,5 @@
 /** El chat se abre donde cada persona dejó de leer, como en cualquier mensajería. */
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { atender } from "../src/handler";
 import type { Quien } from "../src/chat";
 import { AHORA, CLAVE, depsDePrueba } from "./datos";
@@ -76,6 +76,39 @@ describe("el chat se abre donde dejaste de leer", () => {
     const p = await ver("/chat");
     expect(lugar(p)).toMatchObject({ abre: "nuevos", nuevo: ids[70] });
     expect(p).toContain(`id="m${ids[69]}"`);
+  });
+
+  it("con muchas páginas ya leídas dentro de su tema también abre en la primera sin leer, y sin ir página por página", async () => {
+    const { deps, ids, ver, enviar, hilo } = await escenario(300);
+    await enviar("/chat/leido", { sala: `hilo:${hilo}`, leido: String(ids[239]) });
+    const corriente = vi.spyOn(deps.chat, "corriente");
+    for (const ruta of ["/chat", "/chat?sala=entre"]) {
+      corriente.mockClear();
+      const p = await ver(ruta);
+      expect(lugar(p), ruta).toMatchObject({ abre: "nuevos", nuevo: ids[240] });
+      expect(p).toContain(`id="m${ids[239]}"`);
+      expect(p).toContain("Ver los que siguen");
+      // Lo último, lo que tocaba y lo primero sin leer: no crece con lo que haya de por medio.
+      expect(corriente.mock.calls.length, ruta).toBeLessThanOrEqual(5);
+    }
+  });
+
+  it("lo primero sin leer se busca con las mismas reglas que lo «nuevo»: ni lo propio, ni otra sala, ni lo leído en la suya", async () => {
+    const { deps, ids, hilo } = await escenario(3);
+    const { mensaje: mio } = await deps.chat.decir(DUENO, { sala: "todos", texto: "Lo mío no cuenta" }, AHORA);
+    const { mensaje: equipo } = await deps.chat.decir(ANA, { sala: "alfa", texto: "Esto va en la sala del equipo" }, AHORA);
+    const primero = (sala: string, hasta: number) => deps.leido.primeroSinLeer(0, "Dueño", sala, hasta);
+    expect(await primero("", 0)).toBe(ids[0]);
+    expect(await primero("entre", ids[2])).toBeUndefined();
+    expect(await primero("", ids[2])).toBe(equipo);
+    expect(await primero("alfa", 0)).toBe(equipo);
+    expect(await primero("beta", 0)).toBeUndefined();
+    expect(mio).toBeLessThan(equipo);
+    // Leído dentro del tema: tampoco cuenta. Y lo leído en la sala del equipo no vuelve a salir al mirar todo.
+    await deps.leido.marcar(0, `hilo:${hilo}`, ids[1], AHORA);
+    expect(await primero("", 0)).toBe(ids[2]);
+    await deps.leido.marcar(0, "alfa", equipo, AHORA);
+    expect(await primero("", ids[2])).toBeUndefined();
   });
 
   it("«Responder» abre en ese mensaje; si escribes a medio leer, sigues donde ibas y te dice que se envió", async () => {

@@ -342,16 +342,11 @@ export async function verChat(url: URL, deps: Deps, yo: Persona, extra: { error?
     // Hay más de lo que cabe en una página: se empieza por ahí, con un poco de lo anterior, y al final sale «Ver los que siguen».
     const siguientes = (despuesDe: number) => deps.chat.corriente({ sala, despuesDe, limite: MENSAJES_EN_PANTALLA });
     const anteriores = (antesDe: number) => deps.chat.corriente({ sala, antesDe, limite: 4 });
-    let [previos, nuevos] = await Promise.all([anteriores(aqui), siguientes(aqui - 1)]);
-    let desdeCual = aqui;
-    // Una página entera ya leída dentro de sus temas: se sigue hasta lo primero sin leer. Sin esto se abría en lo último y lo de en medio
-    // quedaba saltado sin decirlo.
-    for (let i = 0; i < 6 && !cita && nuevos.hayMas && !nuevos.mensajes.some(esNuevo); i++) {
-      desdeCual = nuevos.mensajes.at(-1)!.id + 1;
-      nuevos = await siguientes(desdeCual - 1);
-    }
+    // Lo primero sin leer viaja con la página: casi siempre cae en ella. Si todo lo que trae ya se leyó dentro de sus temas, se abre donde
+    // diga esa consulta, sin importar cuántos mensajes haya de por medio.
+    let [previos, nuevos, primero] = await Promise.all([anteriores(aqui), siguientes(aqui - 1), cita ? undefined : deps.leido.primeroSinLeer(yo.id, yo.nombre, sala, hasta ?? 0)]);
+    if (primero && !nuevos.mensajes.some(esNuevo)) [previos, nuevos] = await Promise.all([anteriores(primero), siguientes(primero - 1)]);
     const hay = nuevos.mensajes.some(esNuevo);
-    if (hay && desdeCual !== aqui) previos = await anteriores(desdeCual);
     if (cita || hay) ({ mensajes, hayMas, siguen } = { mensajes: [...previos.mensajes, ...nuevos.mensajes], hayMas: previos.hayMas, siguen: nuevos.hayMas });
   }
   const nuevos = mensajes.filter(esNuevo);
