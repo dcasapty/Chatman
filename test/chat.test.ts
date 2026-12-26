@@ -307,8 +307,7 @@ describe("el chat y los agentes en el panel", () => {
     expect(lista).toContain("El &lt;script&gt; del arranque falla");
     expect(lista).not.toContain("<script>");
     expect(lista).toContain("Por comprobar");
-    expect(lista).toContain("○ Beta");
-    expect(lista).toContain("✓ Alfa");
+    expect(lista).toContain("Falta que lo lea: Beta");
 
     expect((await enviar(deps, cookie, "/chat/responder", { hilo: String(id), texto: "Gracias, lo pruebo." })).status).toBe(303);
     expect((await enviar(deps, cookie, "/chat/accion", { hilo: String(id), accion: "comprobar_si", texto: "" })).status).toBe(303);

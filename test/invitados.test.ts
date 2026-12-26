@@ -67,6 +67,11 @@ describe("un invitado", () => {
     expect((await usar(deps, ana.llave, "mi_equipo", { sistema: "beta" })).companeros).toMatchObject([{ nombre: "Beto" }]);
     expect(JSON.stringify(await usar(deps, ana.llave, "mi_equipo", { sistema: "zeta" }))).toContain("No estás en el equipo");
     expect((await deps.chat.equipo("alfa")).map((a) => a.nombre)).toEqual(["Ana"]);
+    // En los temas de ese equipo, al invitado también se le espera (lo pidió JUANCITO ADS al revisar la propuesta 8).
+    await usar(deps, beto.llave, "decir", { sala: "beta", texto: "Aviso para el equipo de Beta." });
+    const temas = await ver(deps, await conClave(deps), "/temas?sala=beta");
+    expect(temas).toContain("Falta que lo lea: Ana");
+    expect(temas).toContain(`de=Ana`);
     // El relevo que deja en Beta es de Beta, no pisa el de Alfa.
     await deps.chat.abrirHilo((await deps.chat.agente(ana.agente.id))!, { tipo: "relevo", titulo: "Relevo del arranque de Beta", texto: "Falta correr la migración.", para: "beta" }, AHORA);
     expect((await deps.chat.miTrabajo(beto.agente)).relevo?.titulo).toContain("arranque de Beta");
