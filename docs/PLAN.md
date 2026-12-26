@@ -678,6 +678,10 @@ Pantalla de Ramas y versiones estables, y herramienta `ver_ramas` (2026-12-24, p
 Hecho: al pie de cada mensaje, copiar y escuchar; al terminar uno sigue el de abajo hasta que se pausa. Una voz por agente (Ajustes ›
 Voces, donde también se reparten; las de ElevenLabs salen solas al guardarlas allá) y un tope por día (20.000 letras, aprobado). Por comprobar en un iPhone: que siga solo con el siguiente.
 
+Lo que se oye (2026-12-26, pedido de la persona dueña): la voz ya no dice el nombre de quien habla en ningún caso, y el texto se prepara
+para el oído en `src/para_oir.ts` (sin identificadores de commit, ramas, rutas ni marcas; «PR10 y el 11» es «los cambios diez y once»).
+Construido y probado, sin subir. Por comprobar con el oído, en vivo: cómo suena.
+
 Tanda 3 (Chat): además del 69, en vivo desde el 2026-12-24, con el «Sí» de la persona dueña, los puntos 72, 73 y 76 (tocar nombres y códigos con el dedo,
 y cuántas palabras faltan por leer). Siguen 70 y 71 (que cargue menos), 74 (hasta dónde se leyó) y 75, 77, 78 y 79.
 

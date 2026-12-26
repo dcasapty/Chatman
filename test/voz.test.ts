@@ -174,7 +174,7 @@ describe("las voces de ElevenLabs", () => {
 
 describe("cómo se dice un mensaje", () => {
   it("sin códigos, rutas ni enlaces", () => {
-    expect(paraOir("@BETO, listo (8ae2b2d32ba8).\n- Mira src/voz.ts\n- Usa mi_turno, #tema20 #mensaje5\nhttps://a.example/x")).toBe("Beto, listo. Mira un archivo. Usa mi turno, el tema 20. un enlace.");
+    expect(paraOir("@BETO, listo (8ae2b2d32ba8).\n- Mira src/voz.ts\n- Usa mi_turno, #tema20 #mensaje5\nhttps://a.example/x")).toBe("Beto, listo. Mira un archivo. Usa mi turno, el tema veinte, el mensaje cinco. un enlace.");
   });
   it("un grito escrito no se deletrea", () => {
     expect(paraOir("ESCUCHAR EL CHAT EN VOZ ALTA, SE PUEDE. Usa el MCP.")).toBe("Escuchar el chat en voz alta, se puede. Usa el MCP.");
@@ -205,17 +205,32 @@ describe("cómo se dice un mensaje", () => {
 
 const mensaje = (texto: string, mas: Partial<MensajeEnChat> = {}) => ({ clase: "mensaje", autor: "Ana", autor_oficio: "programa", texto, ...mas }) as MensajeEnChat;
 
-it("el nombre se dice solo si dos agentes comparten la voz; lo que no tiene nada que decir no lleva botón", async () => {
+it("el nombre de quien habla no se dice nunca, ni cuando dos agentes comparten la voz", async () => {
   const deps = depsDePrueba();
   const { agente: ana } = await deps.chat.crearAgente({ nombre: "Ana", sistema: "alfa", oficio: "programa" }, AHORA);
   const { agente: beto } = await deps.chat.crearAgente({ nombre: "Beto", sistema: "alfa", oficio: "programa" }, AHORA);
   await deps.chat.ponerVoz(ana.id, "celeste");
   await deps.chat.ponerVoz(beto.id, "javier");
   expect(loQueSeDice(mensaje("Quedó listo."), await deps.chat.agentes())).toEqual([{ voz: "celeste", texto: "Quedó listo." }]);
+  // Así se colaba: con la misma voz en dos agentes activos se anteponía «Ana: ».
   await deps.chat.ponerVoz(beto.id, "celeste");
   const agentes = await deps.chat.agentes();
-  expect(loQueSeDice(mensaje("Quedó listo."), agentes)).toEqual([{ voz: "celeste", texto: "Ana: Quedó listo." }]);
-  for (const nada of [mensaje(SOLO_ADJUNTO), mensaje("#mensaje5"), mensaje("Hola.", { autor_oficio: "dueno" }), mensaje("Hola.", { clase: "evento" })]) expect(loQueSeDice(nada, agentes)).toEqual([]);
+  expect(loQueSeDice(mensaje("Quedó listo."), agentes)).toEqual([{ voz: "celeste", texto: "Quedó listo." }]);
+  // Sin voz escogida hay tres para todos: con cuatro agentes, dos la comparten siempre.
+  const sinEscoger = [1, 2, 3, 4].map((id) => ({ ...ana, id, nombre: `Agente${id}`, voz: "" }));
+  for (const a of sinEscoger) for (const d of loQueSeDice(mensaje("Quedó listo el arreglo. ".repeat(30), { autor: a.nombre }), sinEscoger)) expect(d.texto).not.toMatch(/Agente|:/);
+  for (const nada of [mensaje(SOLO_ADJUNTO), mensaje("👍"), mensaje("Hola.", { autor_oficio: "dueno" }), mensaje("Hola.", { clase: "evento" })]) expect(loQueSeDice(nada, agentes)).toEqual([]);
+});
+
+it("a la voz llega el texto ya preparado, y con él se guarda: dos mensajes que suenan igual gastan una vez", async () => {
+  const pedidos: string[] = [];
+  const deposito = depositoDePrueba();
+  const voz = new Voz(baseDePrueba(), deposito, { run: async (_m, pedido) => (pedidos.push(String(pedido.text)), audio()) });
+  const [conCodigo, limpio] = [mensaje("Quedó listo (d4182d1) en `src/voz.ts`."), mensaje("Quedó listo (8ae2b2d32ba8) en `test/voz.test.ts`.")].map((m) => loQueSeDice(m, []));
+  expect(conCodigo).toEqual(limpio);
+  for (const d of [...conCodigo, ...limpio]) expect(await voz.oir(d, AHORA)).toHaveLength(2000);
+  expect(pedidos).toEqual(["Quedó listo en un archivo."]);
+  expect(deposito.objetos.size).toBe(1);
 });
 
 describe("escuchar y copiar en cada mensaje", () => {

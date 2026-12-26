@@ -703,7 +703,14 @@ trae una mala noticia.
   ElevenLabs no se pusieron: su documentación dice que se retiran el 2026-12-31. Falta oírlas en vivo con saldo.
 - Tres palabras seguidas en mayúsculas se pasan a minúsculas: la voz las deletreaba.
 - Las latinas de hombre son tres (`sirio`, `javier`, `aquila`) y las de España no gustaron: con más de tres agentes, alguna se repite. El
-  nombre de quien habla no se dice, salvo que dos agentes activos compartan voz (`loQueSeDice`).
+  nombre de quien habla no se dice NUNCA (`loQueSeDice`). **La falla (2026-12-26):** se decía «Ana: …» cuando dos agentes activos
+  compartían voz, y con tres voces de la casa eso era casi siempre: la persona dueña lo seguía oyendo. Se quitó la excepción.
+- **Lo que se manda a la voz se prepara en `src/para_oir.ts`** (`paraOir`, texto puro; la pantalla no cambia): un identificador de
+  commit se quita (o es «ese commit» tras una preposición), «PR10 y el 11» es «los cambios diez y once», una rama es «su rama»,
+  `#tema30` es «el tema treinta», el código entre comillas invertidas se lee si es un nombre sencillo y si no es «un archivo» o «un
+  código», y las marcas de formato se vuelven pausas. El audio se guarda por la huella del texto YA preparado (`claveDe`): un cambio
+  de reglas no sirve audio viejo del depósito. El teléfono sí guarda una hora lo que ya oyó (`max-age=3600` en `servirAudio`).
+  Trampa pisada: una expresión regular con `\p{L}` sin la bandera `u` no falla, compara letras sueltas («wrangler.jsonc» quedaba a medias).
 - Un audio se sirve por tramos (`servirAudio`): sin `Range`, un iPhone no lo reproduce. `wrangler dev` local no tiene Workers AI.
 - **«Leer todo» se pisaba con la hora del mensaje:** `summary` lleva un margen de -11 que compensa su relleno, y el del chat no
   tiene relleno. Lo vigila `huecoAntesDelPie`. Para que algo crezca para el dedo sin mover el renglón: relleno y margen negativo

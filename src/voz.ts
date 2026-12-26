@@ -11,6 +11,9 @@
 import { SOLO_ADJUNTO, type Agente, type MensajeEnChat } from "./chat";
 import type { Estudio, VozGuardada } from "./elevenlabs";
 import type { Deposito } from "./media";
+import { paraOir } from "./para_oir";
+
+export { paraOir };
 
 const MODELO_DE_LA_CASA = "@cf/deepgram/aura-2-es";
 /** Cuánto cuesta una letra de ElevenLabs frente a una de la casa (0,04 y 0,03 USD las mil). Así el tope del día vale lo mismo con cualquier voz. */
@@ -66,27 +69,6 @@ export interface Locutor {
 /** La muestra no dice el nombre de una de ElevenLabs: así vale igual aunque allá se lo cambien. */
 export const fraseDeMuestra = (v: NombreDeVoz): string => `Hola${esDeFuera(v) ? "" : `, soy ${VOCES[v].nombre}`}. Así te leería el chat: ya quedó listo el arreglo, y pasaron todas las pruebas.`;
 
-/** Tres palabras seguidas o más en mayúsculas son un grito escrito, no siglas: la voz las deletrearía. */
-const sinGritos = (t: string): string => t.replace(/(?<!\p{L})\p{Lu}+(?:[\s,]+\p{Lu}+){2,}(?!\p{L})/gu, (p) => p[0] + p.slice(1).toLowerCase());
-const hablado = (nombre: string): string => sinGritos(nombre).replace(/D´CASA/gi, "De Casa").replace(/C´BRIAN/gi, "Claude Brian").replace(/\p{Lu}{4,}/gu, (p) => p[0] + p.slice(1).toLowerCase());
-
-/** Un mensaje como se dice, no como se escribe: sin códigos, enlaces ni rutas. */
-export function paraOir(texto: string): string {
-  return hablado(texto)
-    .replace(/https?:\/\/\S+/g, "un enlace")
-    .replace(/#(?:mensaje|captura|leccion) ?\d+/gi, "")
-    .replace(/#tema ?(\d+)/gi, "el tema $1")
-    .replace(/\b(?:[\w.-]+\/)+[\w.-]+\.\w{1,5}\b/g, "un archivo")
-    .replace(/\(?\b(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}\b\)?/g, "")
-    .replace(/[`*@«»#[\]<>]/g, "")
-    .replace(/(\w)_(?=\w)/g, "$1 ")
-    .replace(/^\s*(?:[-•]|\d+[.)])\s+/gm, "")
-    .split("\n").map((l) => l.trim()).filter(Boolean).map((l) => (/[.:;,!?…]$/.test(l) ? l : `${l}.`)).join(" ")
-    .replace(/\s+([.,;:])/g, "$1")
-    .replace(/\s{2,}/g, " ")
-    .trim();
-}
-
 /** En partes que terminan en una frase completa. Si la primera es larga se corta en una coma; una larguísima, entre palabras. */
 export function enPartes(texto: string): string[] {
   const partes: string[] = [];
@@ -121,16 +103,15 @@ export interface Dicho {
 }
 
 /**
- * Un mensaje, en las partes en que se lee, con la voz de quien lo escribió. Vacío: no hay nada que leer. El nombre no se dice, porque la
- * voz ya dice quién es (pedido de la persona dueña); solo se dice si otro agente activo habla con la misma.
+ * Un mensaje, en las partes en que se lee, con la voz de quien lo escribió. Vacío: no hay nada que leer.
+ * El nombre de quien habla NO se dice nunca (pedido de la persona dueña): ni siquiera cuando dos agentes comparten la voz, que con tres
+ * voces de la casa y más de tres agentes era casi siempre. Lo que se manda a la voz es el texto ya preparado (`src/para_oir.ts`), y
+ * de él sale la huella con que se guarda el audio.
  */
 export function loQueSeDice(m: Pick<MensajeEnChat, "clase" | "autor" | "autor_oficio" | "texto">, agentes: readonly Agente[]): Dicho[] {
   if (m.clase !== "mensaje" || m.autor_oficio === "dueno" || m.texto === SOLO_ADJUNTO) return [];
   const voz = vozDe(agentes.find((a) => a.nombre === m.autor));
-  const texto = paraOir(m.texto);
-  if (!/[\p{L}\d]/u.test(texto)) return [];
-  const compartida = agentes.some((a) => a.activo && a.nombre !== m.autor && vozDe(a) === voz);
-  return enPartes(compartida ? `${hablado(m.autor)}: ${texto}` : texto).map((t) => ({ voz, texto: t }));
+  return enPartes(paraOir(m.texto)).map((t) => ({ voz, texto: t }));
 }
 
 /** Lo que cuenta para el tope: letras de la casa, o su equivalente en precio. */
