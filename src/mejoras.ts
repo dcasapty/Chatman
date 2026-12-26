@@ -36,6 +36,8 @@ export interface Mejora {
   creado: string;
   actualizado: string;
   decidio: string;
+  /** Quién la dio por hecha (la persona dueña), aunque algún negocio no lo haya dicho. Vacío: se cierra sola cuando todos la resuelven. */
+  cerro?: string;
   dicen: LoQueDice[];
   columna: Columna;
 }
@@ -43,8 +45,9 @@ export interface Mejora {
 const cuenta = (d: LoQueDice): boolean => d.postura === "lo_tengo" || d.postura === "resuelto";
 export const esComun = (dicen: readonly LoQueDice[]): boolean => dicen.filter(cuenta).length >= MINIMO_COMUN;
 
-export function columnaDe(estado: Mejora["estado"], dicen: readonly LoQueDice[]): Columna {
+export function columnaDe(estado: Mejora["estado"], dicen: readonly LoQueDice[], cerro = ""): Columna {
   if (estado === "descartada") return "descartada";
+  if (estado === "aprobada" && cerro) return "lista";
   if (estado === "aprobada") return dicen.some((d) => d.postura === "lo_tengo" || d.postura === "quiza") ? "en_marcha" : "lista";
   return esComun(dicen) ? "por_decidir" : "por_confirmar";
 }
@@ -71,7 +74,7 @@ export class Mejoras {
     }
     return results.map((m) => {
       const dicen = porMejora.get(m.id) ?? [];
-      return { ...m, dicen, columna: columnaDe(m.estado, dicen) };
+      return { ...m, dicen, columna: columnaDe(m.estado, dicen, m.cerro) };
     });
   }
 
@@ -133,6 +136,14 @@ export class Mejoras {
       this.db.prepare("UPDATE mejoras SET actualizado = ? WHERE id = ?").bind(cuando, id),
     ]);
     return await this.una(id);
+  }
+
+  /** La persona dueña la da por hecha (o la reabre): sale de «Aprobadas» aunque un negocio no lo haya dicho. */
+  async cerrar(quien: string, id: number, abrir: boolean, ahora: Date): Promise<void> {
+    const m = await this.una(id);
+    if (m.estado !== "aprobada") throw new Rechazo("Solo se da por hecha una mejora aprobada.");
+    const hecho = await this.db.prepare("UPDATE mejoras SET cerro = ?, actualizado = ? WHERE id = ? AND estado = 'aprobada' AND cerro = ? RETURNING id").bind(abrir ? "" : quien.slice(0, 60), ahora.toISOString(), id, m.cerro ?? "").first();
+    if (!hecho) throw new Rechazo("Alguien la cambió mientras decidías. Mírala otra vez.");
   }
 
   /** Lo decide la persona dueña. No se aprueba lo que solo le pasa a un sistema. */

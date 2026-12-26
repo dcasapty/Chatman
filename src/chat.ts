@@ -210,7 +210,7 @@ export const DONDE_FIRMA: ReadonlyArray<[tabla: string, columna: string, extra: 
   ["mejoras", "autor", " AND autor_oficio <> 'dueno'"], ["mejora_sistemas", "autor", ""],
   ["propuestas", "autor", ""], ["propuesta_vistas", "agente", ""],
   ["ramas", "responsable", ""], ["ramas", "responsable_antes", ""],
-  ["encargos", "autor", ""], ["encargos", "cuenta", ""], ["encargos", "hecha_por", ""],
+  ["encargos", "autor", ""], ["encargos", "cuenta", ""], ["encargos", "hecha_por", ""], ["empujes", "agente", ""],
 ];
 
 function esUno<T extends string>(lista: readonly T[], valor: unknown): valor is T {

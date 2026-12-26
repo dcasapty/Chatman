@@ -6,9 +6,9 @@ import type { Sistema } from "./tipos";
 
 const COLUMNAS: Array<[Columna, string, string]> = [
   ["por_decidir", "Para decidir", "Las viven dos sistemas o más. Falta tu decisión."],
-  ["en_marcha", "Aprobadas", "Ya dijiste que sí. Faltan en algún sistema."],
+  ["en_marcha", "Aprobadas", "Ya dijiste que sí. Falta algún negocio."],
   ["por_confirmar", "Por confirmar", "Por ahora las vive un solo sistema. Si nadie más la tiene, no va aquí: se resuelve en su equipo."],
-  ["lista", "Hechas", "Cada sistema que opinó ya la tiene, o no le aplica."],
+  ["lista", "Hechas", "Ya la tienen todos, o la diste por hecha."],
 ];
 const DICE: Record<LoQueDice["postura"], [string, string]> = { lo_tengo: ["alerta", "lo tiene"], resuelto: ["bien", "resuelto"], no_aplica: ["tenue", "no aplica"], quiza: ["tenue", "quizá, falta que lo confirme"] };
 
@@ -23,11 +23,28 @@ export function paginaMejoras(d: { visto?: string; mejoras: readonly Mejora[]; s
     const commit = x?.commit_ref ? (s.repo ? ` <a href="https://github.com/${h(s.repo)}/commit/${h(x.commit_ref)}" target="_blank" rel="noopener"><code>${h(x.commit_ref.slice(0, 8))}</code></a>` : ` <code>${h(x.commit_ref.slice(0, 8))}</code>`) : "";
     return `<li><strong>${h(s.nombre)}</strong><span><span class="${clase}">${dice}</span>${commit}${x?.nota ? `<span class="tenue nota">${h(x.nota)}</span>` : ""}</span></li>`;
   };
+  /** De los negocios a los que les toca (dijeron que lo tienen, que quizá, o que ya lo resolvieron), cuántos ya lo resolvieron. */
+  const avance = (m: Mejora): { hechos: number; total: number; faltan: string[] } => {
+    const tocan = m.dicen.filter((x) => x.postura !== "no_aplica");
+    const nombre = (id: string): string => d.sistemas.find((s) => s.id === id)?.nombre ?? id;
+    return { hechos: tocan.filter((x) => x.postura === "resuelto").length, total: tocan.length, faltan: tocan.filter((x) => x.postura !== "resuelto").map((x) => nombre(x.sistema)) };
+  };
   const tarjeta = (m: Mejora): string => {
     const boton = (que: string, texto: string, suave = false): string => `<button name="que" value="${que}"${suave ? ' class="suave"' : ""}>${texto}</button>`;
-    const botones = m.columna === "por_decidir" ? boton("aprobar", "Aprobar") + boton("descartar", "Descartar", true) : m.columna === "por_confirmar" ? boton("descartar", "Descartar", true) : boton("volver", "Volver a decidir", true);
-    return `<section class="tarjeta mejora" id="mejora-${m.id}"${m === ultima ? finDeLoNuevo("mejoras", nuevo.hasta) : ""}>
-<h3>${m.columna !== "descartada" && nuevo.es(m) ? `${NUEVO} ` : ""}${h(m.titulo)}</h3>
+    const botones = m.columna === "por_decidir" ? boton("aprobar", "Aprobar") + boton("descartar", "Descartar", true)
+      : m.columna === "por_confirmar" ? boton("descartar", "Descartar", true)
+      : m.columna === "en_marcha" ? boton("hecha", "Ya está hecha") + boton("volver", "Volver a decidir", true)
+      : m.cerro ? boton("reabrir", "Reabrirla", true) : boton("volver", "Volver a decidir", true);
+    const v = avance(m);
+    const lista = m.columna === "lista";
+    // De un vistazo: la barra y quién falta. El texto, solo al abrirla.
+    const resumen = lista
+      ? `<span class="mejora-va"><span class="punto verde" aria-hidden="true"></span> ${m.cerro ? `La diste por hecha` : "Todos la tienen"}</span>`
+      : m.columna !== "en_marcha"
+        ? `<span class="mejora-va tenue">${v.faltan.length ? `La tiene ${h(v.faltan.join(", "))}` : "Nadie ha dicho que la tiene"}</span>`
+      : `<span class="mejora-va"><span class="barrita" role="img" aria-label="${v.hechos} de ${v.total} negocios ya la resolvieron"><i class="de-${v.total ? Math.round((v.hechos / v.total) * 10) : 0}"></i></span> <span>${v.hechos} de ${v.total}</span>${v.faltan.length ? ` <span class="tenue">· falta ${h(v.faltan.join(", "))}</span>` : ""}</span>`;
+    return `<details class="mejora" id="mejora-${m.id}"${m === ultima ? finDeLoNuevo("mejoras", nuevo.hasta) : ""}>
+<summary><strong>${m.columna !== "descartada" && nuevo.es(m) ? `${NUEVO} ` : ""}${h(m.titulo)}</strong>${m.columna === "descartada" ? "" : resumen}</summary>
 <p><span class="rotulo">El problema</span>${h(m.problema)}</p>
 <p><span class="rotulo">Para todos</span>${h(m.solucion)}</p>
 <ul class="dicen">${d.sistemas.map((s) => fila(m, s)).join("")}</ul>
@@ -37,7 +54,7 @@ ${d.escribe && m.estado !== "descartada" ? `<details class="mas"><summary>Decir 
 <label>Sistema <select name="sistema">${d.sistemas.map((s) => `<option value="${h(s.id)}">${h(s.nombre)}</option>`).join("")}</select></label>
 <label>Qué pasa ahí <select name="postura"><option value="lo_tengo">Tiene ese problema</option><option value="resuelto">Ya está resuelto</option><option value="no_aplica">No le aplica</option></select></label>
 <label>Nota <input name="nota" maxlength="300" placeholder="Obligatoria si no le aplica"></label><button class="suave">Guardar</button></form></details>` : ""}
-</section>`;
+</details>`;
   };
   const visibles = COLUMNAS.map(([columna, nombre, que]) => {
     const suyas = d.mejoras.filter((m) => m.columna === columna);

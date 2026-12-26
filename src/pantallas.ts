@@ -35,6 +35,7 @@ import { ID_DE_CHATMAN, type Sistema } from "./tipos";
 import { paginaRondas } from "./paginas_rondas";
 import { estadoDelMapa, paginaRecorrido } from "./paginas_recorrido";
 import { paginaEncargos } from "./paginas_encargos";
+import { ultimoPorCosa } from "./empujes";
 import { paginaDespertar } from "./paginas_despertar";
 import { loQueMira, paginaMapa } from "./paginas_mapa";
 import type { RamasDe } from "./ramas";
@@ -529,12 +530,12 @@ const PROPUESTAS_DEL_MAPA = 60;
 
 /** El sistema entero en un dibujo. Todo sale junto, en un solo viaje. */
 /** El recorrido de un negocio: qué lleva cada agente ahí y en qué paso va. */
-export async function verRecorrido(url: URL, deps: Deps): Promise<Response> {
+export async function verRecorrido(url: URL, deps: Deps, yo?: Persona, error = ""): Promise<Response> {
   const negocio = deps.sistemas.find((x) => x.id === url.searchParams.get("negocio")) ?? deps.sistemas[0];
   if (!negocio) return redirigir("/");
   const ahora = deps.ahora();
-  const [agentes, visitas, despertadores, propuestas, ramas, temas, rondas] = await Promise.all([deps.chat.agentes(), deps.turnos.leer(ahora), deps.despertadores.todos(), deps.propuestas.recientes(PROPUESTAS_DEL_MAPA), deps.ramas.de([negocio.id]), deps.chat.hilos({ para: negocio.id, vivos: true, limite: 100 }), deps.rondas.todas()]);
-  return html(paginaRecorrido({ sistemas: deps.sistemas, negocio, agentes, propuestas, ramas: ramas[0]?.ramas ?? [], temas, rondas, hoy: new Set(visitas.deHoy.map((v) => v.agente_id)), alMomento: new Set(despertadores.map((x) => x.agente_id)), ahora }));
+  const [empujes, agentes, visitas, despertadores, propuestas, ramas, temas, rondas] = await Promise.all([deps.empujes.recientes(), deps.chat.agentes(), deps.turnos.leer(ahora), deps.despertadores.todos(), deps.propuestas.recientes(PROPUESTAS_DEL_MAPA), deps.ramas.de([negocio.id]), deps.chat.hilos({ para: negocio.id, vivos: true, limite: 100 }), deps.rondas.todas()]);
+  return html(paginaRecorrido({ sistemas: deps.sistemas, negocio, agentes, propuestas, ramas: ramas[0]?.ramas ?? [], temas, rondas, hoy: new Set(visitas.deHoy.map((v) => v.agente_id)), alMomento: new Set(despertadores.map((x) => x.agente_id)), ahora, esDueno: yo?.rol === "dueno", empujes: ultimoPorCosa(empujes), sesiones: new Map(despertadores.filter((x) => x.sesion).map((x) => [x.agente_id, x.sesion])), error }), error ? 400 : 200);
 }
 
 /** El estado de lo que se mira en el mapa. Solo entonces se leen los temas (un viaje más); sin mirar nada, no cuesta. */
@@ -638,7 +639,7 @@ export async function pantalla(ruta: string, url: URL, deps: Deps, yo: Persona):
   if (ruta === "/participan") return yo.rol === "dueno" ? verParticipan(deps, { listo: url.searchParams.has("listo") }) : redirigir("/agentes");
   if (ruta === "/despertar") return yo.rol === "dueno" ? verDespertar(deps, { abierto: Number(url.searchParams.get("agente")), hecho: url.searchParams.get("hecho") ?? "" }) : redirigir("/agentes");
   if (ruta === "/mapa") return verMapa(deps, url);
-  if (ruta === "/recorrido") return verRecorrido(url, deps);
+  if (ruta === "/recorrido") return verRecorrido(url, deps, yo);
   if (ruta === "/rondas") return verRondas(deps, yo, { listo: url.searchParams.has("listo") });
   if (ruta === "/agentes/editar") return verEditarAgente(Number(url.searchParams.get("id")), deps, yo);
   if (ruta === "/personas/foto") return verFotoDePersona(Number(url.searchParams.get("id")), deps);

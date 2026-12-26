@@ -21,6 +21,7 @@ import type { Mejoras } from "./mejoras";
 import type { Turnos } from "./turno";
 import type { Propuestas } from "./propuestas";
 import type { Encargos } from "./encargos";
+import type { Empujes } from "./empujes";
 import type { Respaldo } from "./respaldo";
 import type { Borradores } from "./borradores";
 import type { Leido } from "./leido";
@@ -104,6 +105,8 @@ export interface Deps {
   propuestas: Propuestas;
   /** Lo que la persona dueña tiene que hacer con sus manos. */
   encargos: Encargos;
+  /** «Que continúe»: lo que la persona dueña le pidió seguir a un agente. */
+  empujes: Empujes;
   /** Para que un agente empiece en el momento en que se le aprueba algo. */
   despertadores: Despertadores;
   /** Opcional (secreto LLAVE_GITHUB): solo para que GitHub deje preguntar más seguido. */

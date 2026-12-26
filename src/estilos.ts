@@ -163,10 +163,10 @@ label,fieldset,.rejilla>*{min-width:0;max-width:100%}label>select,label>input{wi
 .resumen{margin-top:26px}
 .paridad{display:flex;align-items:baseline;gap:10px;margin:0 0 10px;color:var(--tenue);font-size:.9rem}
 .paridad b{white-space:nowrap;font-size:2.2rem;font-weight:650;letter-spacing:-.04em;line-height:1;color:var(--tinta)}
-progress{display:block;width:100%;height:4px;appearance:none;-webkit-appearance:none;border:0;border-radius:99px;background:var(--raya);overflow:hidden}
-progress::-webkit-progress-bar{background:var(--raya);border-radius:99px}
-progress::-webkit-progress-value{background:var(--agua);border-radius:99px}
-progress::-moz-progress-bar{background:var(--agua);border-radius:99px}
+progress{display:block;width:100%;height:4px;appearance:none;-webkit-appearance:none;border:0;border-radius:999px;background:var(--raya);overflow:hidden}
+progress::-webkit-progress-bar{background:var(--raya);border-radius:999px}
+progress::-webkit-progress-value{background:var(--agua);border-radius:999px}
+progress::-moz-progress-bar{background:var(--agua);border-radius:999px}
 .cuentas{display:flex;flex-wrap:wrap;gap:2px 18px;margin:14px 0 0}
 .cuenta{display:inline-flex;align-items:baseline;gap:6px;color:var(--tinta);max-width:100%;white-space:nowrap;font-weight:600}
 a.cuenta{align-items:center;min-height:40px;padding:4px 0}
@@ -956,6 +956,20 @@ h2.zona{display:flex;align-items:center;gap:10px;margin:38px 0 4px;font-size:.78
 .encargo .pasos{margin:6px 0 10px;padding-left:22px;line-height:1.5}.encargo .pasos li{margin:3px 0}
 .encargo .botones{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}.encargo .botones form{margin:0}
 .tus-tareas h2 .tenue{font-weight:400;font-size:.86rem}
+/* ---- «QUE CONTINÚE»: pedirle a un agente que siga con una cosa ---- */
+.cosa-pedido{margin:-4px 0 8px;font-size:.86rem;color:var(--tenue);overflow-wrap:anywhere}
+.cosa-pide{margin:-2px 0 12px}.cosa-pide form,form.cosa-pide{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0}
+details.cosa-pide>summary{display:inline-block;cursor:pointer;color:var(--agua);font-size:.9rem;padding:8px 0;list-style:none}details.cosa-pide>summary::-webkit-details-marker{display:none}
+.cosa-pide button{padding:8px 16px;font-size:.9rem}
+.cosa-pide label{display:flex;gap:8px;align-items:center;margin:0}.cosa-pide select{width:auto;min-width:9rem}
+/* ---- MEJORAS EN UN RENGLÓN: el título, la barra de avance y quién falta; el texto, al abrirla ---- */
+details.mejora{border-top:1px solid var(--raya);padding:0}details.mejora:first-of-type{border-top:0}
+details.mejora>summary{display:flex;flex-direction:column;gap:6px;padding:14px 0;cursor:pointer;list-style:none;min-height:44px}details.mejora>summary::-webkit-details-marker{display:none}
+details.mejora>summary strong{font-weight:550;overflow-wrap:anywhere;color:var(--tinta)}details.mejora[open]>summary{padding-bottom:6px}
+details.mejora[open]{padding-bottom:14px}
+.mejora-va{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;font-size:.88rem;color:var(--tinta)}
+.barrita{display:inline-block;width:84px;height:8px;border-radius:999px;background:var(--toque);overflow:hidden;flex:none}.barrita i{display:block;height:100%;border-radius:999px;background:var(--agua);width:0}
+.barrita i.de-1{width:10%}.barrita i.de-2{width:20%}.barrita i.de-3{width:30%}.barrita i.de-4{width:40%}.barrita i.de-5{width:50%}.barrita i.de-6{width:60%}.barrita i.de-7{width:70%}.barrita i.de-8{width:80%}.barrita i.de-9{width:90%}.barrita i.de-10{width:100%}
 `;
 
 /**

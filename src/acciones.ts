@@ -10,7 +10,7 @@ import { lugarDe, rutaPropia } from "./borradores";
 import { MAX_BYTES_ENVIO, type Deps, esTipo, html, redirigir } from "./http";
 import { nombreDeAparato, porTodos } from "./push";
 import { galletaDeBarra } from "./sesion";
-import { elemento, verAvisos, verEditarAgente, verParticipan, verRondas, verDespertar, puedeEscribir, verChat, verMejoras, verTemas, verVersiones, verHilo, verAjustes, verAgentes, verSistemas, verLeccion, verPropuestas } from "./pantallas";
+import { elemento, verAvisos, verEditarAgente, verParticipan, verRondas, verDespertar, puedeEscribir, verChat, verMejoras, verTemas, verVersiones, verHilo, verAjustes, verAgentes, verSistemas, verLeccion, verPropuestas, verEncargos, verRecorrido } from "./pantallas";
 
 export interface Subido {
   nombre: string;
@@ -191,8 +191,52 @@ export async function escribir(ruta: string, url: URL, peticion: Request, deps: 
       await deps.mejoras.opinar(quien, Number(c.id), { sistema: c.sistema, postura: c.postura, nota: c.nota }, ahora);
       return redirigir(`/mejoras#mejora-${Number(c.id)}`);
     }
+    if (ruta === "/continuar") {
+      if (yo.rol !== "dueno") throw new Rechazo("Pedirle a un agente que continúe lo hace solo quien tiene rol de dueño.");
+      const volver = /^\/[a-z][\w\-/?=&%#.]*$/i.test(c.volver ?? "") ? c.volver : "/";
+      const agentes = await deps.chat.agentes();
+      // El título y a quién le toca salen de la base, nunca del formulario.
+      let titulo = "";
+      let suyo = "";
+      if (c.clase === "tema") {
+        const t = (await deps.chat.hilo(Number(c.ref), { limite: 1 }))?.hilo;
+        if (!t) throw new Rechazo("Ese tema ya no existe.");
+        titulo = t.titulo;
+        suyo = t.tomado_por || t.resuelto_por || t.autor;
+      } else if (c.clase === "rama") {
+        const corte = (c.ref ?? "").indexOf(":");
+        const [sistema, nombre] = [(c.ref ?? "").slice(0, corte), (c.ref ?? "").slice(corte + 1)];
+        const r = (await deps.ramas.de([sistema]))[0]?.ramas.find((x) => x.nombre === nombre);
+        if (!r) throw new Rechazo("Esa rama ya no está. Puede que la hayan unido o borrado.");
+        titulo = r.titulo || r.nombre;
+        suyo = r.responsable;
+      } else if (c.clase === "permiso") {
+        const p = await deps.propuestas.una(Number(c.ref));
+        if (!p) throw new Rechazo("Ese permiso ya no existe.");
+        titulo = p.titulo;
+        suyo = p.autor;
+      } else if (c.clase === "mejora") {
+        const m = (await deps.mejoras.lista({ id: Number(c.ref) }))[0];
+        if (!m) throw new Rechazo("Esa mejora ya no existe.");
+        titulo = m.titulo;
+      } else throw new Rechazo("Eso no se le puede pedir a un agente desde aquí.");
+      const a = agentes.find((x) => x.activo && x.nombre === (c.agente || suyo));
+      if (!a) throw new Rechazo(c.agente || suyo ? `${c.agente || suyo} ya no tiene acceso. Escoge a otro agente.` : "Eso no tiene responsable todavía: escoge a quién se lo pides.");
+      const { nuevo } = await deps.empujes.pedir(yo.nombre, { clase: c.clase, ref: c.ref ?? "", titulo, agente: a.nombre }, ahora);
+      // Una rama sin dueño queda a nombre de quien se le pidió.
+      if (c.clase === "rama" && !suyo) {
+        const corte = c.ref.indexOf(":");
+        await deps.ramas.llevar({ nombre: a.nombre }, c.ref.slice(0, corte), c.ref.slice(corte + 1), false, ahora).catch(() => undefined);
+      }
+      if (nuevo) await alFondo(deps, deps.despertadores.llamar(a.id, ahora), "despertar al agente");
+      return redirigir(volver);
+    }
     if (ruta === "/mejoras/decidir") {
       if (yo.rol !== "dueno") throw new Rechazo("Aprobar o descartar una mejora lo hace solo quien tiene rol de dueño.");
+      if (c.que === "hecha" || c.que === "reabrir") {
+        await deps.mejoras.cerrar(yo.nombre, Number(c.id), c.que === "reabrir", ahora);
+        return redirigir(`/mejoras#mejora-${Number(c.id)}`);
+      }
       await deps.mejoras.decidir(yo.nombre, Number(c.id), c.que ?? "", ahora);
       return redirigir(`/mejoras#mejora-${Number(c.id)}`);
     }
@@ -370,6 +414,8 @@ export async function escribir(ruta: string, url: URL, peticion: Request, deps: 
     if (ruta === "/chat/nuevo") return verTemas(url, deps, yo, error.message);
     if (ruta === "/chat/decir" || (ruta === "/chat/ir" && !c.hilo)) return verChat(new URL(`/chat?${new URLSearchParams({ sala: c.sala ?? "", ...(c.responde ? { traer: `mensaje:${c.responde}` } : {}) })}`, url), deps, yo, { error: error.message, borrador: c.texto });
     if (ruta.startsWith("/propuestas/")) return verPropuestas(deps, yo, error.message);
+    if (ruta.startsWith("/tareas")) return verEncargos(deps, yo, error.message);
+    if (ruta === "/continuar") return verRecorrido(new URL(/^\/recorrido\?/.test(c.volver ?? "") ? c.volver : "/recorrido", url), deps, yo, error.message);
     if (ruta.startsWith("/mejoras/")) return verMejoras(url, deps, yo, { error: error.message, ...(ruta === "/mejoras/nueva" ? { borrador: c } : {}) });
     if (ruta === "/versiones/leer") return verVersiones(url, deps, yo, { error: error.message });
     return verHilo(idHilo, deps, yo, { error: error.message, borrador: ruta === "/chat/responder" || ruta === "/chat/ir" ? c.texto : "" });

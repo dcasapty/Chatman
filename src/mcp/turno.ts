@@ -22,6 +22,8 @@ interface Paso {
   texto_del_agente?: string;
   /** Lo que escribió alguien desde el panel: también se comprueba quién lo dijo antes de tocar producción. */
   dijo_la_persona?: string;
+  /** El número del «Que continúe» que trae este paso: va en responder_pedido. */
+  pedido?: number;
 }
 
 const paraAgente = (p: Propuesta, ahora: Date): Record<string, unknown> => ({
@@ -32,7 +34,7 @@ const paraAgente = (p: Propuesta, ahora: Date): Record<string, unknown> => ({
 });
 
 /** Las últimas que se agregaron, de la más nueva a la más vieja. Al sumar una herramienta, se pone aquí al principio. */
-export const ULTIMAS_HERRAMIENTAS = ["dejar_tarea_al_dueno", "comprobar_tarea_del_dueno", "ver_tareas_del_dueno", "usar_herramienta", "llevar_rama", "informar_resultado", "ver_ramas", "pedir_enlace_de_subida", "ver_velocidad", "proponer_al_dueno", "ver_decisiones", "mi_turno"] as const;
+export const ULTIMAS_HERRAMIENTAS = ["responder_pedido", "dejar_tarea_al_dueno", "comprobar_tarea_del_dueno", "ver_tareas_del_dueno", "usar_herramienta", "llevar_rama", "informar_resultado", "ver_ramas", "pedir_enlace_de_subida", "ver_velocidad", "proponer_al_dueno", "ver_decisiones", "mi_turno"] as const;
 
 /**
  * Chatman no puede saber cuáles le llegaron a esa conexión (muchas guardan la lista del día en que se conectaron). Por eso dice cuántas
@@ -55,7 +57,7 @@ export const HERRAMIENTAS_DE_TURNO: Herramienta[] = [
       if (veces > MAX_TURNOS_AL_DIA)
         return { nota: NOTA, nada_nuevo: `Ya pediste tu turno ${veces} veces hoy. Es demasiado: revisa cada cuánto corre tu tarea programada (una vez por hora es el máximo útil).`, haz_ahora: [], que_sigue: "Termina la sesión." };
       const escribe = q.oficio !== "lee";
-      const [decididas, dePersonas, menciones, mio, resueltos, mejoras, pendientes, misPropuestas, porHacer, rondas, agentes, tareasHechas] = await Promise.all([
+      const [decididas, dePersonas, menciones, mio, resueltos, mejoras, pendientes, misPropuestas, porHacer, rondas, agentes, tareasHechas, pedidos] = await Promise.all([
         d.propuestas.sinLeer(yo),
         escribe ? d.chat.menciones.sinContestar(q, ahora) : Promise.resolve([]),
         d.chat.menciones.paraAgente(q, ahora),
@@ -67,10 +69,18 @@ export const HERRAMIENTAS_DE_TURNO: Herramienta[] = [
         escribe ? d.propuestas.porHacer(q.nombre) : Promise.resolve([]),
         d.rondas.todas(), d.chat.agentes(),
         escribe ? d.encargos.porComprobar(q.nombre) : Promise.resolve([]),
+        escribe ? d.empujes.pendientesDe(q.nombre, ahora) : Promise.resolve([]),
       ]);
       const plan = escribe ? planDe(q, rondas, agentes, d.sistemas, ahora) : {};
       const pasos: Paso[] = [];
       const yaVa = new Set<number>();
+      // Antes que nada: lo que la persona dueña señaló y le pidió seguir. Sale en cada visita hasta que contesta.
+      for (const e of pedidos)
+        pasos.push({
+          haz: `${e.pidio}, la persona dueña, te pide que CONTINÚES con esto (${e.clase}). Hazlo en esta visita hasta donde puedas sin un permiso nuevo: lo que haga falta aprobar, pídelo con proponer_al_dueno. Al terminar, o si algo lo impide, dilo con responder_pedido (pedido ${e.id}) en una frase sencilla.`,
+          herramienta: e.clase === "tema" ? "ver_hilo" : e.clase === "rama" ? "ver_ramas" : e.clase === "mejora" ? "ver_mejoras" : "ver_decisiones",
+          argumentos: e.clase === "tema" ? { hilo: Number(e.ref) } : e.clase === "permiso" ? { propuesta: Number(e.ref) } : {}, texto_del_agente: e.titulo, pedido: e.id,
+        });
       // 0. Lo que dijo una persona sin nombrar a nadie: le toca al primero que llegue.
       for (const m of dePersonas)
         pasos.push({
@@ -117,6 +127,9 @@ export const HERRAMIENTAS_DE_TURNO: Herramienta[] = [
         pasos.push({ haz: `${h.resuelto_por} dice que lo arregló y falta que OTRO lo compruebe. Si puedes probarlo en tu sistema, pruébalo y di el resultado con comprobar_hilo. Si no puedes, sáltalo: no digas que funciona sin haberlo probado.`, herramienta: "ver_hilo", argumentos: { hilo: h.id }, texto_del_agente: h.titulo });
       }
       // 4. Mejoras comunes donde falta la palabra de su sistema.
+      // Lo aprobado que su negocio sigue sin resolver: así una mejora llega a «Hechas» y no se queda para siempre en «Aprobadas».
+      for (const m of mejoras.filter((x) => x.columna === "en_marcha" && x.dicen.some((s) => s.sistema === q.sistema && s.postura === "lo_tengo")).slice(0, 3))
+        pasos.push({ haz: `La persona dueña ya APROBÓ esta mejora y tu negocio sigue con el problema. Si ya lo arreglaste, dilo con opinar_mejora (postura «resuelto» y su commit): así pasa a Hechas. Si no, di en la nota cómo va y qué falta.`, herramienta: "opinar_mejora", argumentos: { mejora: m.id }, texto_del_agente: `#${m.id} ${m.titulo}` });
       for (const m of mejoras.filter((x) => x.estado !== "descartada" && !x.dicen.some((s) => s.sistema === q.sistema && s.postura !== "quiza")).slice(0, 6))
         pasos.push({ haz: `Falta que tu sistema diga si le pasa esto. Compruébalo en tu repositorio y dilo con opinar_mejora (lo_tengo, resuelto con su commit, o no_aplica con el porqué).`, herramienta: "ver_mejoras", argumentos: {}, texto_del_agente: `#${m.id} ${m.titulo}` });
       // 5. Lo no leído.
@@ -126,7 +139,7 @@ export const HERRAMIENTAS_DE_TURNO: Herramienta[] = [
         pasos.push({ haz: "Tema con mensajes que no has leído. Ábrelo (eso lo marca como leído) y contesta solo si te toca.", herramienta: "ver_hilo", argumentos: { hilo: h.id }, texto_del_agente: h.titulo });
       }
       const ahoraVan = pasos.slice(0, MAX_PASOS).map((p, i) => ({ paso: i + 1, ...p }));
-      await Promise.all([d.propuestas.marcarVistas(yo, decididas.map((p) => p.id), ahora), d.propuestas.marcarEntregadas(porHacer.filter((p) => !yaEntregada(p)).map((p) => p.id), ahora)]);
+      await Promise.all([d.propuestas.marcarVistas(yo, decididas.map((p) => p.id), ahora), d.propuestas.marcarEntregadas(porHacer.filter((p) => !yaEntregada(p)).map((p) => p.id), ahora), d.empujes.marcarEntregados(pedidos.filter((e) => !e.entregado).map((e) => e.id), ahora)]);
       const nada = !ahoraVan.length && !decididas.length;
       return {
         nota: NOTA,
@@ -185,6 +198,18 @@ export const HERRAMIENTAS_DE_TURNO: Herramienta[] = [
     hacer: async (a, q, d) => {
       const p = await d.propuestas.informar(quienEs(q), Number(a.propuesta), { salio: a.salio, resultado: a.resultado }, d.ahora());
       return { guardado: true, propuesta: p.id, que_sigue: p.salio === "bien" ? "La persona dueña ya lo ve como hecho. Si aprendiste algo, registrar_leccion." : "La persona dueña ve qué lo impide. El permiso sigue en pie: cuando se destrabe, termínalo y vuelve a informar." };
+    },
+  },
+  {
+    nombre: "responder_pedido", para: "escribe", requeridos: ["pedido", "respuesta"],
+    propiedades: {
+      pedido: { type: "integer", description: "El número del pedido, como sale en mi_turno." },
+      respuesta: { type: "string", description: "Qué hiciste, o qué lo impide y qué hace falta, en una frase sencilla y sin códigos (12 a 300). La lee la persona dueña junto a esa cosa." },
+    },
+    descripcion: "Contesta un «Que continúe» de la persona dueña: ella señaló una rama, un tema, un permiso o una mejora y te pidió seguir. Úsala cuando avanzaste o cuando algo te frena; mientras no la uses, ese pedido te sale primero en cada visita. No es para pedir permiso (proponer_al_dueno) ni para dejarle una tarea (dejar_tarea_al_dueno).",
+    hacer: async (a, q, d) => {
+      const e = await d.empujes.contestar(quienEs(q), Number(a.pedido), a.respuesta, d.ahora());
+      return { guardado: true, pedido: e.id, que_sigue: "La persona dueña lo ve junto a esa cosa. Si quedó algo pendiente, déjalo dicho en su tema con el nombre de quien sigue." };
     },
   },
   {

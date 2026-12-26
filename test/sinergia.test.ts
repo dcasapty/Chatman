@@ -59,7 +59,8 @@ describe("mi_turno: una sola llamada dice qué hacer ahora", () => {
     for (const n of ULTIMAS_HERRAMIENTAS) expect(existen).toContain(n);
     const { deps, ana } = await escenario();
     const r = await usar(deps, ana.llave, "mi_turno");
-    expect(r.herramientas).toContain("Las últimas agregadas: dejar_tarea_al_dueno, comprobar_tarea_del_dueno, ver_tareas_del_dueno");
+    // Las tres primeras de la lista: así sumar una herramienta no rompe esta prueba.
+    expect(r.herramientas).toContain(`Las últimas agregadas: ${ULTIMAS_HERRAMIENTAS.slice(0, 3).join(", ")}`);
     expect(r.herramientas).toContain("no las que te llegaron");
   });
 

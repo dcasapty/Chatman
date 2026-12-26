@@ -9,6 +9,7 @@ import type { Uso } from "../uso";
 import type { Turnos } from "../turno";
 import type { Propuestas } from "../propuestas";
 import type { Encargos } from "../encargos";
+import type { Empujes } from "../empujes";
 import type { Mejoras } from "../mejoras";
 import type { Repos } from "../repos";
 import type { Historial } from "../historial";
@@ -58,6 +59,7 @@ export interface DepsMcp {
   /** Lo que se le pide decidir a la persona dueña. */
   propuestas: Propuestas;
   encargos: Encargos;
+  empujes: Empujes;
   repos: Repos;
   historial: Historial;
   ramas: Ramas;
