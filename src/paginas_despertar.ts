@@ -37,10 +37,10 @@ ${d.error ? `<p class="aviso alerta" role="alert">${h(d.error)}</p>` : ""}${d.av
 <p class="entrada">Cuando le dices que sí a un agente, Chatman lo despierta y empieza en ese instante. Se hace una sola vez por agente y solo sirve para los que son Claude. Los demás siguen en su hora de siempre.</p>
 <section class="tarjeta"><h2>Cómo se consigue</h2>
 <ol class="pasos"><li>Entra a <a href="https://claude.ai/code/routines" target="_blank" rel="noopener noreferrer">claude.ai/code/routines</a> <strong>con la cuenta de ese Claude</strong>.</li>
-<li>Abre la tarea que llama a Chatman y toca <strong>Edit</strong> (Editar).</li>
-<li>En <strong>Trigger</strong> toca <strong>+</strong> y escoge <strong>API</strong>.</li>
-<li>Copia la dirección (<strong>Fire URL</strong>) y pégala abajo, en su agente.</li>
-<li>Toca <strong>Generate token</strong>, copia la llave y pégala también. Claude la muestra una sola vez.</li>
+<li>Abre la tarea que llama a Chatman y toca <strong>Editar</strong>. Si la lista sale vacía, toca <strong>Mostrarlos</strong>: las que creó Claude salen escondidas.</li>
+<li>En <strong>Activador</strong>, toca el <strong>+</strong> de la derecha y escoge <strong>API</strong>.</li>
+<li>Copia la dirección, que empieza con https://api.anthropic.com, y pégala abajo, en su agente.</li>
+<li>Toca <strong>Generar token</strong>, copia la llave y pégala también. Claude la muestra una sola vez.</li>
 <li>Toca <strong>Guardar</strong> y luego <strong>Despertarlo ahora</strong>, para probar. «Ver lo que hace» se abre con la cuenta de ese Claude.</li></ol>
 <p class="tenue">Esa llave solo sirve para arrancar esa tarea: no lee nada de esa cuenta. Aquí se guarda cifrada y no se vuelve a mostrar. Cada vez que despierta gasta del plan de ese Claude, como si lo abrieras tú.</p></section>
 <section class="tarjeta"><h2>Tus agentes</h2>${activos.map(fila).join("\n") || "<p>Todavía no hay agentes.</p>"}</section>`,

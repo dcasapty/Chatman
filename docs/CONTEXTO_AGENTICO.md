@@ -825,4 +825,6 @@ trae una mala noticia.
   aparta la fila antes de llamar, y no se llama a quien ya viene. `propuestas.entregada` evita que dos sesiones hagan lo mismo.
 - **La llave** va cifrada con `SECRETO_SESION` (AES-GCM, atada al agente). Si se cambia ese secreto hay que pegarla otra vez, y la pantalla lo dice.
 - **El `text`** le llega a Claude como dato no fiable: el trabajo lo manda la instrucción guardada en la tarea, que tiene que llamar a `mi_turno`.
-- **Sin comprobar:** contra Claude de verdad, hasta que la persona dueña conecte la primera llave; y qué hace con una tarea atada a una sesión fija.
+- **Comprobado contra Claude (2026-12-26):** la primera llamada real contestó 200 y la tarea quedó como corrida en ese segundo. Con una tarea atada
+  a una sesión fija no llega un enlace que enseñar. Sin comprobar todavía: que la sesión haga el trabajo tras un «sí» real.
+- **Las tareas que crea un Claude salen escondidas** en claude.ai/code/routines: hay que tocar «Mostrarlos». Se le dice a la persona.
