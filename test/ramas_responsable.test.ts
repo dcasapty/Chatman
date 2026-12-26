@@ -293,3 +293,15 @@ describe("los casos enredados se dicen claro", () => {
     expect((await panel(deps, "/ramas?sistema=alfa&de=Nadie%20Asi")).match(/<details class="fila"><summary><span class="avatar/g)).toHaveLength(6);
   });
 });
+
+describe("un agente que cambia de nombre sigue llevando sus ramas", () => {
+  it("la rama pasa a su nombre nuevo, también donde decía quién la llevaba antes", async () => {
+    const deps = depsDePrueba();
+    const ana = (await deps.chat.crearAgente({ nombre: "Ana", sistema: "alfa", oficio: "programa" }, AHORA)).agente;
+    const db = (deps.chat as unknown as { db: D1Database }).db;
+    await db.prepare("INSERT INTO ramas (sistema, nombre, sha, estado, responsable, responsable_por, responsable_antes, cuando) VALUES ('alfa', 'tarea/a', ?, 'siguio', 'Ana', 'dicho', '', ?), ('alfa', 'tarea/b', ?, 'siguio', 'Beto', 'dicho', 'Ana', ?)").bind(sha(7), hace(1), sha(8), hace(1)).run();
+    await deps.chat.editarAgente(ana.id, { nombre: "Ana Dos", oficio: "programa" }, "Dueño", AHORA);
+    const { results } = await db.prepare("SELECT nombre, responsable, responsable_antes FROM ramas WHERE sistema = 'alfa' ORDER BY nombre LIMIT 5").all();
+    expect(results).toEqual([{ nombre: "tarea/a", responsable: "Ana Dos", responsable_antes: "" }, { nombre: "tarea/b", responsable: "Beto", responsable_antes: "Ana Dos" }]);
+  });
+});
