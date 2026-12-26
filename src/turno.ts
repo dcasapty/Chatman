@@ -92,7 +92,7 @@ export class Turnos {
   /** Lo que hay anotado: la última visita de cada agente y las de los últimos siete días. Las dos lecturas van a la vez. */
   async leer(ahora: Date): Promise<VisitasLeidas> {
     const hoy = diaDePanama(ahora);
-    const desde = diaDePanama(new Date(ahora.getTime() - 6 * 86400000));
+    const desde = diaDePanama(new Date(ahora.getTime() - 13 * 86400000));
     const [ultimas, semana] = await Promise.all([
       this.db.prepare("SELECT agente_id, MAX(dia) AS dia, MAX(ultima) AS ultima FROM visitas GROUP BY agente_id LIMIT 500").all<{ agente_id: number; dia: string; ultima: string }>(),
       this.db.prepare("SELECT agente_id, dia, veces FROM visitas WHERE dia >= ? ORDER BY dia DESC LIMIT 2000").bind(desde).all<{ agente_id: number; dia: string; veces: number }>(),

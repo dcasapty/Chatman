@@ -887,3 +887,17 @@ trae una mala noticia.
   ella («Ya lo hice») y al agente que la dejó le sale en `mi_turno` para probarla (`comprobar_tarea_del_dueno`): «hecha» la
   cierra, «sigue_faltando» se la reabre con la nota. Un agente también puede cerrarla sin que ella la marque, si lo probó.
 - **Regla:** los pasos dicen dónde se pega una llave, nunca la llave. El enlace solo puede ser https.
+
+## Un título escondido corre el reflejo de la barra (2026-12-26)
+
+- **Falla:** al quitar el título visible de Inicio se dejó un `<h1 class="oculto">`. La prueba «la copia calza con la página» falló en todas las alturas.
+- **Causa:** dentro del reflejo de la barra todo es `position:static!important`. Lo que en la página está fuera del flujo (`.oculto` es `absolute`) en la copia ocupa su renglón y corre todo lo demás.
+- **Arreglo:** sin elemento escondido; el nombre de la pantalla va en `aria-label` del contenedor. Regla: nada nuevo `absolute` dentro de `main` sin correr `npm run test:navegador`.
+
+## «Que continúe», mejoras que se cierran e Inicio con lo frenado (2026-12-26)
+
+- **Que continúe** (`src/empujes.ts`, `/continuar`): la persona dueña señala una rama, tema o permiso en el recorrido; al agente le sale primero en `mi_turno` hasta que contesta con `responder_pedido`. El título y el destinatario salen de la base, nunca del formulario.
+- **Mejoras:** una aprobada le sale en `mi_turno` a cada agente cuyo negocio sigue con `lo_tengo`; la persona puede darla por hecha (`mejoras.cerro`). En pantalla, un renglón con barra de avance (anchos por clase `de-N`: la CSP no deja estilos en línea).
+- **Inicio:** sin título ni glosario; «Tu equipo» en filas con 14 cuadros por agente; lo frenado de todos los negocios arriba (lo grave una por una, las ramas quietas en un renglón por negocio); el porcentaje de parecido bajó dentro de cada negocio, junto a sus puertas (recorrido, chat, ramas, GitHub).
+- **Trampa de prueba:** `depsDePrueba()` corre con el reloj fijo `AHORA`; sembrar fechas con `Date.now()` da «hace 4 días» donde se esperaba 9.
+- **Voz:** `src/para_oir.ts` quita códigos y los dice en palabras; ya no se antepone el nombre de quien habla.

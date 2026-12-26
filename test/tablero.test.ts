@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { atender } from "../src/handler";
 import { ESTILOS } from "../src/estilos";
-import { diasDeLaSemana, diasDelTablero, movimiento, semanaDelEquipo } from "../src/tablero";
+import { diasDeLaSemana, diasDelTablero, equipoALaVista, movimiento } from "../src/tablero";
 import { AHORA, CLAVE, depsDePrueba } from "./datos";
 import { Repos } from "../src/repos";
 import { baseDePrueba } from "./d1";
@@ -47,14 +47,24 @@ describe("Inicio en pantalla ancha", () => {
     expect(Object.fromEntries(filas.map((f) => [f.dia, f.n]))).toEqual({ "2026-12-19": 1, "2026-12-20": 2 });
   });
 
-  it("la semana del equipo: el número es lo que escribió, un aro si solo vino a leer y un punto si no vino", () => {
-    const dias = diasDeLaSemana(AHORA);
-    const html = semanaDelEquipo([{ id: 1, nombre: "Ana" }, { id: 2, nombre: "Beto" }] as Agente[], { vinieron: [{ agente_id: 1, dia: dias[6] }, { agente_id: 2, dia: dias[5] }], escritos: [{ autor: "Ana", dia: dias[6], n: 16 }, { autor: "Ana", dia: dias[0], n: 1 }] }, AHORA);
-    expect(html).toContain('<b class="t4">16</b>');
-    expect(html).toContain('<b class="t1">1</b>');
-    expect(html.match(/Vino a leer"/g)).toHaveLength(1);
-    expect(html.match(/No vino"/g)).toHaveLength(5 + 6);
-    expect(html).toContain(">hoy</th>");
+  it("el equipo en filas: un cuadro por día, más lleno si escribió más, con aro si solo leyó, y tocar a alguien lleva a lo suyo", () => {
+    const dias = diasDelTablero(AHORA);
+    const ana = { id: 1, nombre: "Ana", sistema: "alfa", oficio: "programa" } as Agente;
+    const beto = { id: 2, nombre: "Beto", sistema: "beta", oficio: "programa" } as Agente;
+    const html = equipoALaVista(
+      [{ agente: ana, hoy: true, falta: 0, ultima: AHORA.toISOString() }, { agente: beto, hoy: false, falta: 0, ultima: "" }] as never,
+      () => false,
+      AHORA,
+      { vinieron: [{ agente_id: 1, dia: dias[13] }, { agente_id: 2, dia: dias[12] }], escritos: [{ autor: "Ana", dia: dias[13], n: 16 }, { autor: "Ana", dia: dias[0], n: 1 }] },
+    );
+    expect(html.match(/<span class="casillas"/g)).toHaveLength(2);
+    expect(html).toContain('aria-label="Últimos 14 días: vino 2, escribió 17 mensajes"');
+    expect(html).toContain('aria-label="Últimos 14 días: vino 1, escribió 0 mensajes"');
+    expect(html.match(/<i class="n4">/g)).toHaveLength(1);
+    expect(html.match(/<i class="n1">/g)).toHaveLength(1);
+    expect(html.match(/<i class="leyo">/g)).toHaveLength(1);
+    expect(html.match(/<i class="">/g)).toHaveLength(28 - 3);
+    expect(html).toContain('href="/?mira=agente-1#mapa"');
   });
 
   it("lo escrito se cuenta por día de Panamá, y lo de una persona no cuenta como de un agente", async () => {
@@ -76,5 +86,36 @@ describe("Inicio en pantalla ancha", () => {
     expect(ESTILOS).toContain("\n.reflejo,.solo-escritorio,.destello{display:none}");
     expect(ESTILOS).toContain("@media (min-width:1101px){\n.solo-escritorio{display:block}");
     expect(await panel(depsDePrueba(), "/chat")).toContain('class="de-que solo-escritorio"');
+  });
+});
+
+describe("Inicio: lo frenado de todos los negocios, a la vista", () => {
+  it("lo grave sale una por una con su negocio y su responsable; las ramas quietas, en un renglón por negocio", async () => {
+    const deps = depsDePrueba();
+    const db = (deps as any).registro.db;
+    const hace = (dias: number): string => new Date(AHORA.getTime() - dias * 86400000).toISOString();
+    const rama = (nombre: string, pruebas: string, responsable: string, dias: number) =>
+      db.prepare("INSERT INTO ramas (sistema, nombre, sha, titulo, estado, pruebas, responsable, responsable_por, responsable_antes, cuando) VALUES ('alfa', ?, ?, ?, 'siguio', ?, ?, 'dicho', '', ?)").bind(nombre, nombre.padEnd(40, "0"), `Arreglo ${nombre}`, pruebas, responsable, hace(dias)).run();
+    await rama("tarea/rota", "mal", "Ana", 1);
+    for (const n of ["a", "b", "c"]) await rama(`tarea/vieja-${n}`, "", "", 9);
+    await db.prepare("INSERT INTO ramas_leidas (sistema, principal, leido) VALUES ('alfa', 'main', ?)").bind(hace(0)).run();
+    const inicio = await panel(deps, "/");
+    expect(inicio).toContain('aria-label="Lo que está frenado"');
+    expect(inicio).toContain("4 cosas frenadas");
+    expect(inicio).toContain("Sus pruebas fallan");
+    expect(inicio).toContain("<small>Alfa · Ana</small>");
+    expect(inicio).toContain("<strong>3 ramas quietas</strong>");
+    expect(inicio.match(/Quieta hace/g)).toBeNull();
+    // Y la fila del negocio lo dice sin abrirla, con sus puertas dentro.
+    expect(inicio).toContain('<b class="alerta">4</b><br>con freno');
+    expect(inicio).toContain('href="/recorrido?negocio=alfa">Su recorrido</a>');
+    expect(inicio).toContain('href="/ramas?sistema=alfa">Sus ramas</a>');
+  });
+
+  it("sin nada frenado no hay sección, y el título y el glosario que sobraban ya no están", async () => {
+    const inicio = await panel(depsDePrueba(), "/");
+    expect(inicio).not.toContain('aria-label="Lo que está frenado"');
+    expect(inicio).not.toContain("¿Cómo va todo?");
+    expect(inicio).not.toContain("Qué significa cada palabra");
   });
 });

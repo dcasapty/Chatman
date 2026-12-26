@@ -3,6 +3,7 @@ import type { Encargo } from "./encargos";
 import { tarjetaDeEncargo } from "./paginas_encargos";
 import { cuerpoDelMapa, type DatosDelMapa } from "./paginas_mapa";
 import { ramasDeUnVistazo } from "./paginas_ramas";
+import { cosasDe, type Cosa } from "./paginas_recorrido";
 import type { RamasDe } from "./ramas";
 import type { SistemaGuardado } from "./sistemas";
 import { LENTES, RUTA_ESTILOS } from "./estilos";
@@ -464,12 +465,16 @@ function filaDeNegocio(s: Sistema, d: DatosDeInicio): string {
   const aplica = suyos.reduce((n, r) => n + r.total - r.porEstado.no_aplica, 0);
   const alDia = aplica ? Math.round(((total("igual") + total("unica")) * 100) / aplica) : 100;
   const vieja = ficha && diasDesde(ficha.recibida, d.ahora) > DIAS_FICHA_VIEJA;
+  const frenos = frenosDe(s, d).length;
+  // Todo lo de ese negocio, a un toque: lo que antes había que ir a buscar pantalla por pantalla.
+  const puertas = `<p class="botones puertas"><a class="boton suave chico" href="/recorrido?negocio=${encodeURIComponent(s.id)}">Su recorrido</a><a class="boton suave chico" href="/chat?sala=${encodeURIComponent(s.id)}">Su chat</a><a class="boton suave chico" href="/ramas?sistema=${encodeURIComponent(s.id)}">Sus ramas</a>${s.repo ? `<a class="boton suave chico" href="https://github.com/${h(s.repo)}" target="_blank" rel="noopener noreferrer">En GitHub</a>` : ""}</p>`;
+  const parecido = !suyos.length ? "" : d.aparte?.has(s.id) ? `<p class="dato">Hecho de otra manera: no se compara con las tiendas.</p>` : `<p class="dato"><b>${alDia}%</b> igual a los demás negocios. <a href="/matriz">Comparar</a></p>`;
   return filaQueSeAbre({
     id: `negocio-${h(s.id)}`,
     nombre: h(s.nombre),
     apoyo: `<span class="punto ${punto}" aria-hidden="true"></span> ${texto}${s.id === ID_DE_CHATMAN ? "Lo mejoran todos los agentes" : !ficha ? " · sin reporte todavía" : vieja ? " · <strong>su reporte está viejo</strong>" : ""}`,
-    estado: !suyos.length ? "" : d.aparte?.has(s.id) ? "Hecho de<br>otra manera" : `<b>${alDia}%</b><br>igual a los demás`,
-    dentro: s.id === ID_DE_CHATMAN ? `<p class="dato">Es esta misma aplicación. <a href="/chat?sala=chatman">Ver su chat</a> · <a href="/rondas#plan-chatman">Ver quién lo trabaja y a qué hora</a></p>` : `<p class="dato">${salud && s.salud_url ? `Se revisó si está en línea ${h(haceCuanto(salud.cuando, d.ahora))}.` : s.salud_url ? "Se revisa cada hora." : `Para saber si está en línea, pon su dirección en <a href="/sistemas">Negocios</a>.`}</p>
+    estado: frenos ? `<b class="alerta">${frenos}</b><br>con freno` : s.id === ID_DE_CHATMAN || ficha ? "Sin<br>frenos" : "",
+    dentro: s.id === ID_DE_CHATMAN ? `${puertas}<p class="dato">Es esta misma aplicación. <a href="/rondas#plan-chatman">Ver quién lo trabaja y a qué hora</a></p>` : `${puertas}${parecido}<p class="dato">${salud && s.salud_url ? `Se revisó si está en línea ${h(haceCuanto(salud.cuando, d.ahora))}.` : s.salud_url ? "Se revisa cada hora." : `Para saber si está en línea, pon su dirección en <a href="/sistemas">Negocios</a>.`}</p>
 ${lineaDeFicha(ficha, d.ahora)}
 ${TIPOS.map(([tipo, nombre]) => lineaDeResumen(s.id, tipo, nombre, d.resumenes[tipo]?.[s.id], d.aparte?.has(s.id))).join("")}
 ${detalleTecnico(ficha, salud)}`,
@@ -513,6 +518,30 @@ ${tarjetaDeEncargo(lista[0], { agentes: d.agentes ?? [], sistemas: d.sistemas, e
 ${lista.length > 1 ? `<p><a href="/tareas">Ver las otras ${lista.length - 1} →</a></p>` : ""}</section>`;
 }
 
+/** Lo que es de ella contestar ya sale en «Para decidir»: aquí va lo que frena a un agente. */
+const frenosDe = (s: Sistema, d: DatosDeInicio): Cosa[] =>
+  cosasDe({ negocio: s, propuestas: d.mapa?.propuestas ?? [], ramas: d.ramas?.todas.find((r) => r.sistema === s.id)?.ramas ?? [], temas: [], ahora: d.ahora }).filter((c) => c.freno && c.freno !== "Espera tu sí" && c.freno !== "Lo dejaste para después");
+
+const MAX_FRENOS_EN_INICIO = 6;
+/**
+ * Lo frenado de TODOS los negocios, sin entrar a cada uno. Lo que de verdad frena (pruebas que fallan, un choque, algo
+ * que no salió, un arreglo sin comprobar) va una por una; las ramas que solo están quietas se cuentan en un renglón por
+ * negocio: una por una eran doce renglones iguales que tapaban lo grave.
+ */
+function loFrenado(d: DatosDeInicio): string {
+  const todo = d.sistemas.flatMap((s) => frenosDe(s, d).map((c) => ({ s, c })));
+  if (!todo.length) return "";
+  const esQuieta = (c: Cosa): boolean => c.freno.startsWith("Quieta");
+  const graves = todo.filter((x) => !esQuieta(x.c)).sort((a, b) => b.c.cuando.localeCompare(a.c.cuando));
+  const quietas = d.sistemas.map((s) => ({ s, n: todo.filter((x) => x.s.id === s.id && esQuieta(x.c)).length })).filter((x) => x.n);
+  return `<section class="tarjeta frenos" aria-label="Lo que está frenado"><h2><span class="punto ambar" aria-hidden="true"></span> ${todo.length === 1 ? "1 cosa frenada" : `${todo.length} cosas frenadas`}</h2><ul class="cosas">${graves
+    .slice(0, MAX_FRENOS_EN_INICIO)
+    .map(({ s, c }) => `<li><a class="cosa" href="/recorrido?negocio=${encodeURIComponent(s.id)}"><span class="cosa-nombre"><small>${h(s.nombre)} · ${h(c.de || "sin responsable")}</small><strong>${h(c.titulo)}</strong></span><span class="cosa-freno">${h(c.freno)}</span></a></li>`)
+    .join("")}${quietas
+    .map(({ s, n }) => `<li><a class="cosa" href="/recorrido?negocio=${encodeURIComponent(s.id)}"><span class="cosa-nombre"><small>${h(s.nombre)}</small><strong>${n === 1 ? "1 rama quieta" : `${n} ramas quietas`}</strong></span><span class="cosa-freno">Sin unir y nadie ${n === 1 ? "la" : "las"} toca hace una semana o más</span></a></li>`)
+    .join("")}</ul>${graves.length > MAX_FRENOS_EN_INICIO ? `<p class="tenue">Y ${graves.length - MAX_FRENOS_EN_INICIO} más: entra al recorrido de cada negocio.</p>` : ""}</section>`;
+}
+
 const zona = (numero: number, nombre: string, apoyo: string): string => `<h2 class="zona"><b>${numero}</b><span>${nombre}</span><small>${apoyo}</small></h2>`;
 
 /** Todo lo que llegó desde la última vez que miró, junto y con un toque para ir a verlo. */
@@ -538,7 +567,7 @@ export function paginaInicio(d: DatosDeInicio): string {
   return marco(
     "Inicio",
     "/",
-    `<div class="tablero-de-inicio"><h1>¿Cómo va todo?</h1>
+    `<div class="tablero-de-inicio" role="region" aria-label="Inicio">
 ${deUnVistazo(d)}
 <div class="lo-principal">
 ${zona(1, "Para decidir", "Lo que espera por ti")}
@@ -548,6 +577,7 @@ ${d.propuestas?.length ? tarjetaDePropuesta({ propuestas: d.propuestas, sistemas
 ${tusTareas(d)}
 ${teEsperan(d)}
 ${zona(2, "Tu equipo, ahora", "Quién trabaja en qué")}
+${loFrenado(d)}
 ${d.mapa ? `<section class="tarjeta" aria-label="Tus negocios y sus agentes"><h2>El mapa</h2>${cuerpoDelMapa({ ...d.mapa, sinCamino: true })}</section>` : ""}
 ${loNuevoParaTi(d)}
 ${zona(3, "Tus negocios", "Cómo va cada uno")}
@@ -567,7 +597,7 @@ ${loUltimo(d.ultimos ?? [], d.sistemas, d.ahora)}
       ["/matriz", "Comparar negocios", "Escoge dos o más y míralos lado a lado"],
     ])}</section>
 </div>
-${palabras()}</div>`,
+</div>`,
   );
 }
 

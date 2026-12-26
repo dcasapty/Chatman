@@ -244,6 +244,8 @@ describe("se entiende y se alcanza con el dedo", () => {
     const { deps, pedir, entrar } = escenario();
     await atender(enviarFicha(deps, "alfa", ficha("alfa", [modulo("mod_ejemplo", "1.0", { "a.py": "1" })])), deps);
     await entrar();
-    for (const ruta of ["/", "/versiones", "/matriz"]) expect((await pedir(ruta)).texto).toContain("Qué significa cada palabra");
+    // Inicio ya no la lleva: la persona dueña pidió quitarla de ahí (no la lee) y dejarle el espacio a los gráficos.
+    for (const ruta of ["/versiones", "/matriz"]) expect((await pedir(ruta)).texto).toContain("Qué significa cada palabra");
+    expect((await pedir("/")).texto).not.toContain("Qué significa cada palabra");
   });
 });

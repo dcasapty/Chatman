@@ -57,45 +57,36 @@ export function movimiento(sistemas: readonly Sistema[], filas: readonly Movimie
     .join("")}</div></section>`;
 }
 
-const INICIAL = ["D", "L", "M", "M", "J", "V", "S"] as const;
-const NOMBRE_DEL_DIA = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"] as const;
-const diaDeLaSemana = (dia: string): number => new Date(`${dia}T12:00:00Z`).getUTCDay();
-
-/** La semana dibujada: un círculo por día, más grande cuanto más escribió. Así se ve de un golpe quién viene seguido y quién no. */
-export function semanaDelEquipo(agentes: readonly Agente[], s: SemanaDelEquipo, ahora: Date): string {
-  const dias = diasDeLaSemana(ahora);
-  const escritos = new Map(s.escritos.map((e) => [JSON.stringify([e.autor, e.dia]), e.n]));
-  const vino = new Set(s.vinieron.map((v) => `${v.agente_id} ${v.dia}`));
-  const de = (a: Agente, dia: string): number => escritos.get(JSON.stringify([a.nombre, dia])) ?? 0;
-  const tope = Math.max(1, ...agentes.flatMap((a) => dias.map((d) => de(a, d))));
-  return `<h3>La semana de cada uno</h3><table class="semana"><thead><tr><th scope="col">Agente</th>${dias
-    .map((d, i) => `<th scope="col" aria-label="${i === 6 ? "hoy" : NOMBRE_DEL_DIA[diaDeLaSemana(d)]}">${i === 6 ? "hoy" : INICIAL[diaDeLaSemana(d)]}</th>`)
-    .join("")}</tr></thead><tbody>${agentes
-    .map(
-      (a) =>
-        `<tr><th scope="row">${h(a.nombre)}</th>${dias
-          .map((d) => {
-            const n = de(a, d);
-            if (n) return `<td><b class="t${Math.ceil(Math.sqrt(n / tope) * 4)}">${n}</b></td>`;
-            return vino.has(`${a.id} ${d}`) ? '<td><i class="leyo" role="img" aria-label="Vino a leer"></i></td>' : '<td><i role="img" aria-label="No vino"></i></td>';
-          })
-          .join("")}</tr>`,
-    )
-    .join("")}</tbody></table><p class="tenue">El número son los mensajes que escribió ese día. Un aro: vino a leer. Un punto: no vino.</p>`;
-}
-
-/** El equipo entero a la vista: quién está ahora mismo, quién vino hoy y quién falta. */
+/**
+ * El equipo, compacto: una fila por agente con su cara, cómo está, y un cuadro por cada uno de los últimos días (como la
+ * cuadrícula de actividad de GitHub): más lleno cuanto más escribió; un aro si solo vino a leer. Tocar a alguien lleva a lo que lleva.
+ */
 export function equipoALaVista(asistencia: readonly Asistencia[], cerca: (a: Agente) => boolean, ahora: Date, semana?: SemanaDelEquipo): string {
   if (!asistencia.length) return "";
   const orden = (a: Asistencia): number => (cerca(a.agente) ? 0 : a.hoy ? 1 : a.falta ? 3 : 2);
-  return `<section class="tarjeta tu-equipo"><h2>Tu equipo</h2><ul class="presentes">${[...asistencia]
+  const dias = diasDelTablero(ahora);
+  const escritos = new Map((semana?.escritos ?? []).map((e) => [JSON.stringify([e.autor, e.dia]), e.n]));
+  const vino = new Set((semana?.vinieron ?? []).map((v) => `${v.agente_id} ${v.dia}`));
+  const de = (a: Agente, dia: string): number => escritos.get(JSON.stringify([a.nombre, dia])) ?? 0;
+  const tope = Math.max(1, ...asistencia.flatMap((x) => dias.map((d) => de(x.agente, d))));
+  const casillas = (a: Agente): string => {
+    const mensajes = dias.reduce((n, d) => n + de(a, d), 0);
+    const vinoDias = dias.filter((d) => de(a, d) || vino.has(`${a.id} ${d}`)).length;
+    return `<span class="casillas" role="img" aria-label="Últimos ${dias.length} días: vino ${vinoDias}, escribió ${mensajes} ${mensajes === 1 ? "mensaje" : "mensajes"}">${dias
+      .map((d) => {
+        const n = de(a, d);
+        return `<i class="${n ? `n${Math.ceil(Math.sqrt(n / tope) * 4)}` : vino.has(`${a.id} ${d}`) ? "leyo" : ""}"></i>`;
+      })
+      .join("")}</span>`;
+  };
+  return `<section class="tarjeta tu-equipo"><h2>Tu equipo</h2><ul class="presentes en-filas">${[...asistencia]
     .sort((a, b) => orden(a) - orden(b) || a.agente.nombre.localeCompare(b.agente.nombre))
     .map((a) => {
       const aqui = cerca(a.agente);
       const como = aqui ? '<span class="bien">Aquí ahora</span>' : a.hoy ? "Vino hoy" : a.falta ? `<span class="alerta">Falta hace ${a.falta} días</span>` : a.ultima ? `Vino ${h(haceCuanto(a.ultima, ahora))}` : "Todavía no viene";
-      return `<li${aqui ? ' class="aqui"' : a.hoy ? ' class="hoy"' : ""}><a class="pieza" href="/chat?de=${encodeURIComponent(a.agente.nombre)}">${avatar(a.agente.nombre, a.agente, aqui ? "cerca" : "")}<strong>${h(a.agente.nombre)}</strong><small>${como}</small></a></li>`;
+      return `<li${aqui ? ' class="aqui"' : a.hoy ? ' class="hoy"' : ""}><a class="pieza" href="/?mira=agente-${a.agente.id}#mapa">${avatar(a.agente.nombre, a.agente, aqui ? "cerca" : "")}<span><strong>${h(a.agente.nombre)}</strong><small>${como}</small></span></a>${semana ? casillas(a.agente) : ""}</li>`;
     })
-    .join("")}</ul>${semana ? semanaDelEquipo([...asistencia].sort((a, b) => orden(a) - orden(b) || a.agente.nombre.localeCompare(b.agente.nombre)).map((a) => a.agente), semana, ahora) : ""}</section>`;
+    .join("")}</ul>${semana ? `<p class="tenue">Un cuadro por día, el último es hoy. Más lleno: escribió más. Con aro: solo leyó.</p>` : ""}</section>`;
 }
 
 /** Las marcas de GitHub («[skip ci]», «(#184)») no le dicen nada a quien no programa. */

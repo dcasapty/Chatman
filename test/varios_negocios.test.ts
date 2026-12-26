@@ -42,7 +42,7 @@ describe("uno que no es Odoo", () => {
     expect(todo).not.toMatch(/Le falta a [^<]*Oficina Gama/);
     // En Inicio no se le pone un porcentaje contra nadie, y el de las tiendas no cambia por él.
     const inicio = await ver(deps, cookie, "/");
-    expect(inicio).toContain("Hecho de<br>otra manera");
+    expect(inicio).toContain("Hecho de otra manera: no se compara con las tiendas.");
     // Una pieza de Odoo no dice que a la oficina le falte.
     expect(await ver(deps, cookie, "/elemento?tipo=modulo&nombre=mod_extra")).not.toContain("Oficina Gama");
     const agente = (await deps.chat.crearAgente({ nombre: "Gala", sistema: "oficina_gama", oficio: "programa" }, AHORA)).llave;

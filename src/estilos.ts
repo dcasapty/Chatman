@@ -970,6 +970,21 @@ details.mejora[open]{padding-bottom:14px}
 .mejora-va{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;font-size:.88rem;color:var(--tinta)}
 .barrita{display:inline-block;width:84px;height:8px;border-radius:999px;background:var(--toque);overflow:hidden;flex:none}.barrita i{display:block;height:100%;border-radius:999px;background:var(--agua);width:0}
 .barrita i.de-1{width:10%}.barrita i.de-2{width:20%}.barrita i.de-3{width:30%}.barrita i.de-4{width:40%}.barrita i.de-5{width:50%}.barrita i.de-6{width:60%}.barrita i.de-7{width:70%}.barrita i.de-8{width:80%}.barrita i.de-9{width:90%}.barrita i.de-10{width:100%}
+/* ---- TU EQUIPO, COMPACTO: una fila por agente y un cuadro por día (como la actividad de GitHub) ---- */
+.presentes.en-filas{display:block;padding:4px 0 0;margin:0}
+.presentes.en-filas li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;min-height:48px}
+.presentes.en-filas a{flex-direction:row;align-items:center;gap:10px;text-align:left;min-width:0}
+.presentes.en-filas .avatar{width:32px;height:32px;font-size:.72rem;margin:0;flex:none}
+.presentes.en-filas a>span{display:flex;flex-direction:column;min-width:0}
+.presentes.en-filas strong{font-size:.9rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.presentes.en-filas .aqui a::before{top:calc(50% - 16px);left:0;width:32px;height:32px}
+.casillas{display:grid;grid-template-columns:repeat(14,9px);gap:3px;flex:none}
+.casillas i{display:block;width:9px;height:9px;background:var(--toque)}
+.casillas i.leyo{background:none;box-shadow:inset 0 0 0 1.5px var(--dibujo)}
+.casillas i.n1{background:var(--dibujo);opacity:.35}.casillas i.n2{background:var(--dibujo);opacity:.55}.casillas i.n3{background:var(--dibujo);opacity:.78}.casillas i.n4{background:var(--dibujo)}
+/* ---- LO FRENADO, EN INICIO, y las puertas de cada negocio ---- */
+.frenos h2{display:flex;align-items:center;gap:8px}.frenos .cosa{grid-template-columns:minmax(0,1fr)}.frenos .cosa-freno{grid-column:auto}
+.puertas{display:flex;flex-wrap:wrap;gap:8px;margin:2px 0 12px}
 `;
 
 /**

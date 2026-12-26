@@ -712,3 +712,12 @@ llave de cada Claude y probarlo de verdad. Las de otros proveedores no se han co
 - Falta: probarlo en un iPhone de verdad y con el motor de Safari (`NAVEGADOR=webkit npx vitest run --config vitest.navegador.config.ts -t "la arroba"`).
 
 «Tus tareas» (2026-12-26): lo que la persona dueña hace con sus manos, aparte de lo que aprueba. `/tareas`, en Inicio dentro de «Para decidir», y tres herramientas para los agentes. Falta: avisarle al teléfono cuando llega una tarea nueva.
+
+## Las 33 notas de la revisión del panel (2026-12-26)
+
+Regla de la persona dueña: el texto vive en el chat; lo demás es gráfico y se toca.
+
+- Hecho y en vivo: «Tus tareas»; «Que continúe»; mejoras en un renglón que llegan a Hechas; voz sin códigos ni nombres; Inicio sin título ni glosario, con lo frenado a la vista y «Tu equipo» compacto.
+- En marcha: chat con la forma de Claude (interruptor Temas/Salas/Agentes); mapa nuevo; enlaces de todo con todo (`enlaceAgente`, `enlaceNegocio`, `enlaceCommit`).
+- Con plan escrito y esperando decisiones: Alfred (`docs/ALFRED.md`, sección 11).
+- Falta: Memoria como biblioteca de soluciones; Ajustes agrupado; la temática de la cueva; el tono de STACY.
