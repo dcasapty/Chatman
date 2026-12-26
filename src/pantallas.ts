@@ -183,8 +183,8 @@ export async function verVersiones(url: URL, deps: Deps, yo: Persona, extra: { e
 export async function verRamas(url: URL, deps: Deps): Promise<Response> {
   const sistemas = deps.registro.activos.filter((s) => s.repo);
   const elegido = sistemas.find((s) => s.id === url.searchParams.get("sistema")) ?? sistemas[0];
-  const [todas, salidas] = await Promise.all([deps.ramas.de(sistemas.map((s) => s.id)), elegido ? deps.ramas.salidas(elegido.id) : Promise.resolve([])]);
-  return html(paginaRamas({ sistemas, elegido, todas, salidas, ahora: deps.ahora() }));
+  const [todas, salidas, agentes] = await Promise.all([deps.ramas.de(sistemas.map((s) => s.id)), elegido ? deps.ramas.salidas(elegido.id) : Promise.resolve([]), deps.chat.agentes()]);
+  return html(paginaRamas({ sistemas, elegido, todas, salidas, agentes, de: url.searchParams.get("de") ?? "", ahora: deps.ahora() }));
 }
 
 export async function verHistorial(url: URL, deps: Deps): Promise<Response> {

@@ -59,7 +59,7 @@ describe("mi_turno: una sola llamada dice qué hacer ahora", () => {
     for (const n of ULTIMAS_HERRAMIENTAS) expect(existen).toContain(n);
     const { deps, ana } = await escenario();
     const r = await usar(deps, ana.llave, "mi_turno");
-    expect(r.herramientas).toContain("Las últimas agregadas: informar_resultado, ver_ramas");
+    expect(r.herramientas).toContain("Las últimas agregadas: llevar_rama, informar_resultado, ver_ramas");
     expect(r.herramientas).toContain("no las que te llegaron");
   });
 

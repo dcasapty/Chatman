@@ -32,7 +32,7 @@ const paraAgente = (p: Propuesta, ahora: Date): Record<string, unknown> => ({
 });
 
 /** Las últimas que se agregaron, de la más nueva a la más vieja. Al sumar una herramienta, se pone aquí al principio. */
-export const ULTIMAS_HERRAMIENTAS = ["informar_resultado", "ver_ramas", "pedir_enlace_de_subida", "ver_velocidad", "proponer_al_dueno", "ver_decisiones", "mi_turno"] as const;
+export const ULTIMAS_HERRAMIENTAS = ["llevar_rama", "informar_resultado", "ver_ramas", "pedir_enlace_de_subida", "ver_velocidad", "proponer_al_dueno", "ver_decisiones", "mi_turno"] as const;
 
 /**
  * Chatman no puede saber cuáles le llegaron a esa conexión (muchas guardan la lista del día en que se conectaron). Por eso dice cuántas

@@ -751,6 +751,29 @@ ${Array.from({ length: 20 }, (_, i) => `.l${i + 1}{width:${(i + 1) * 5}%}`).join
 @media (max-width:640px){.matriz.cabe{table-layout:fixed;width:100%;min-width:0}.matriz.cabe :is(th,td){padding:10px 6px 10px 0;overflow-wrap:anywhere;font-size:.8rem;line-height:1.35}.matriz.cabe tbody th{font-size:.86rem}.matriz.cabe thead th:first-child{width:37%}.matriz.cabe .chip{font-size:.72rem;padding:0;white-space:normal}.matriz.cabe .codigo{font-size:.68rem}}
 .areas h3{margin:0 0 4px;font-size:.95rem}.areas h3 span{font-weight:400;color:var(--tenue)}.areas section+section{margin-top:22px}.areas ul{list-style:none;margin:0;padding:0;columns:150px;column-gap:clamp(18px,3vw,48px);font-size:.9rem;line-height:1.35}.areas li{border-top:1px solid var(--linea);break-inside:avoid}.areas li a{display:block;padding:9px 0;color:var(--tinta)}.areas small{display:block;color:var(--tenue)}.areas small.alerta{color:var(--naranja)}
 .sin-respuesta{margin:6px 0 0;font-size:.82rem}
+/* RAMAS, DE UN VISTAZO (2026-12-26). Una barra por negocio, partida en tramos: cuántas ya se unieron y qué pasa con las demás.
+   Debajo de cada barra va cada tramo con su número y su nombre: el color nunca va solo. Los anchos salen de .peso1 … .peso100. */
+.total-ramas{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin:0 0 8px;color:var(--tenue)}
+.total-ramas strong{font-size:2rem;font-weight:650;letter-spacing:-.03em;line-height:1;color:var(--agua);white-space:nowrap}.total-ramas b{color:var(--tinta)}
+.de-todos{margin:0 0 12px}
+.avances{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:0 clamp(24px,3vw,56px)}
+.avance{display:block;min-height:44px;padding:12px 0;border-top:1px solid var(--linea);color:var(--tinta)}.avance:hover{text-decoration:none}
+.avance[aria-current=true]{padding-left:12px;box-shadow:inset 3px 0 0 var(--tinta)}
+.avance-nombre{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 12px}
+.avance-nombre strong{min-width:0;overflow-wrap:anywhere}.avance-nombre span{font-size:.85rem;color:var(--tenue)}.avance-nombre b{font-size:1.1rem;color:var(--tinta)}
+.apilada{display:flex;gap:2px;height:14px;margin:8px 0;border-radius:999px;overflow:hidden;background:var(--toque)}
+.apilada i{display:block;min-width:5px;height:100%;background:var(--toque)}
+.claves{display:flex;flex-wrap:wrap;gap:2px 14px;font-size:.82rem;line-height:1.5;color:var(--tenue)}
+.claves span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}.claves b{color:var(--tinta)}
+.claves span::before{content:"";flex:none;width:10px;height:10px;border-radius:50%;background:var(--toque)}
+.apilada .s-unida,.claves .s-unida::before{background:var(--dibujo)}
+.apilada .s-espera,.claves .s-espera::before{background:var(--boton)}
+.apilada .s-trabajo,.claves .s-trabajo::before{background:var(--tinta)}
+.apilada .s-quieta,.claves .s-quieta::before{background:color-mix(in srgb,var(--boton) 45%,var(--fondo))}
+.apilada .s-cerrada,.claves .s-cerrada::before{background:color-mix(in srgb,var(--tinta) 35%,var(--fondo))}
+${Array.from({ length: 100 }, (_, i) => `.peso${i + 1}{flex:${i + 1} 1 0}`).join("")}
+.avatar.nadie{background:var(--toque);color:var(--apagado)}
+.fila-dentro code,.atrasos code{overflow-wrap:anywhere}
 /* ESCRITORIO (2026-12-24). El dueño: «que se utilice toda la pantalla, absolutamente toda». La hoja va de lado a lado, Inicio es
    un tablero de dos columnas y el chat, tres: salas y agentes, la conversación, y de qué se habla. Lo que solo existe aquí
    lleva .solo-escritorio: en el celular ni se dibuja. */
