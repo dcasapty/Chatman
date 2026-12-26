@@ -34,14 +34,14 @@ const BARRA: Caja = { x: 22, y: ALTO - 22 - 60, ancho: 346, alto: 60 };
 const CHICA = 0.84;
 
 const PESTANAS: Array<[ruta: string, nombre: string]> = [["/", "Inicio"], ["/chat", "Chat"], ["/memoria", "Memoria"], ["/mejoras", "Mejoras"], ["/ajustes", "Ajustes"]];
-const OTRAS = ["/agentes", "/matriz", "/versiones", "/sistemas", "/historial", "/ramas", "/temas", "/diferencias", "/incidentes", "/control", "/avisos", "/chat/hilo?id=1", "/memoria/leccion?id=1", "/elemento?tipo=modulo&nombre=mod_comun_00"];
+const OTRAS = ["/agentes", "/mapa", "/matriz", "/versiones", "/sistemas", "/historial", "/ramas", "/temas", "/diferencias", "/incidentes", "/control", "/avisos", "/chat/hilo?id=1", "/memoria/leccion?id=1", "/elemento?tipo=modulo&nombre=mod_comun_00"];
 const TODAS = [...PESTANAS.map(([ruta]) => ruta), ...OTRAS];
 /** En el chat nada pasa por debajo de la barra: no lleva copia, no baja la hoja y la barra no se achica. */
 const CON_CHARLA = ["/chat"];
 /** Sin la copia detrás de la barra: el chat, y Avisos porque lleva un guion (correría dos veces). Ahí queda el vidrio. */
 const SIN_COPIA = [...CON_CHARLA, "/avisos"];
 /** Pantallas largas con los datos sembrados: aquí sí hay qué bajar. */
-const LARGAS = ["/", "/memoria", "/mejoras", "/ajustes", "/agentes", "/matriz", "/versiones", "/ramas", "/temas", "/chat/hilo?id=1"];
+const LARGAS = ["/", "/memoria", "/mejoras", "/ajustes", "/agentes", "/mapa", "/matriz", "/versiones", "/ramas", "/temas", "/chat/hilo?id=1"];
 // Las que caben enteras: no hay nada que bajar, y la copia es más baja que la pantalla.
 const CORTAS = ["/sistemas", "/propuestas"];
 

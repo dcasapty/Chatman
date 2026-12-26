@@ -98,7 +98,7 @@ const TRAZOS: Record<string, string> = {
   copiar: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5.5 15A1.5 1.5 0 0 1 4 13.5V5.5A1.5 1.5 0 0 1 5.5 4h8A1.5 1.5 0 0 1 15 5.5"/>',
   listo: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
   chat: '<path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-5 4v-4H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/>',
-  memoria: '<path d="M5 5.5A1.5 1.5 0 0 1 6.5 4H12v15H6.5A1.5 1.5 0 0 0 5 20.5zM19 5.5A1.5 1.5 0 0 0 17.5 4H12v15h5.5a1.5 1.5 0 0 1 1.5 1.5z"/><path d="M8 8h1.5M8 11h1.5M14.5 8H16M14.5 11H16"/>',
+  memoria: '<path d="M12 5.4c-.5-1.3-1.7-2-3-1.9-1.6.1-2.7 1.4-2.6 2.9-1.5.3-2.6 1.6-2.5 3.2 0 .8.3 1.5.9 2-.9.7-1.3 1.8-1.1 2.9.3 1.4 1.5 2.4 2.9 2.4.2 1.6 1.6 2.8 3.2 2.6 1.2-.1 2.2-1 2.2-2.3zM12 5.4c.5-1.3 1.7-2 3-1.9 1.6.1 2.7 1.4 2.6 2.9 1.5.3 2.6 1.6 2.5 3.2 0 .8-.3 1.5-.9 2 .9.7 1.3 1.8 1.1 2.9-.3 1.4-1.5 2.4-2.9 2.4-.2 1.6-1.6 2.8-3.2 2.6-1.2-.1-2.2-1-2.2-2.3"/><path d="M12 9.6c-1.2 0-2.2.6-2.7 1.6M12 14c1.2 0 2.2-.6 2.7-1.6M6.6 16.9c0-1 .5-1.8 1.3-2.2M17.4 6.4c0 1-.5 1.8-1.3 2.2"/>',
   agentes: '<circle cx="12" cy="8" r="3.5"/><path d="M5 20c.6-3.5 3.4-5.5 7-5.5s6.4 2 7 5.5"/>',
   matriz: '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',
   diferencias: '<path d="M7 20V4M17 4v16M3 8l4-4 4 4M13 16l4 4 4-4"/>',
@@ -110,6 +110,19 @@ const TRAZOS: Record<string, string> = {
 
 export function icono(nombre: string): string {
   return `<svg class="icono" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${TRAZOS[nombre] ?? ""}</svg>`;
+}
+
+const MIRADAS = {
+  comparar: ["/matriz", "Comparar", "matriz", "¿Qué tiene un negocio que al otro le falta?"],
+  versiones: ["/versiones", "Versiones", "versiones", "¿Qué se cambió y qué está funcionando hoy?"],
+} as const;
+
+/** Comparar y Versiones se confunden: dos fichas con su dibujo y una pregunta cada una. La de esta pantalla va marcada; la otra lleva allá. */
+export function dosMiradas(aqui: keyof typeof MIRADAS): string {
+  return `<div class="dos-miradas" role="navigation" aria-label="Comparar o Versiones">${(Object.keys(MIRADAS) as Array<keyof typeof MIRADAS>).map((k) => {
+    const [ruta, nombre, dibujo, pregunta] = MIRADAS[k];
+    return k === aqui ? `<span class="mirada" aria-current="page"><strong>${icono(dibujo)}${nombre}</strong>${pregunta}</span>` : `<a class="mirada" href="${ruta}"><strong>${icono(dibujo)}${nombre} →</strong>${pregunta}</a>`;
+  }).join("")}</div>`;
 }
 
 /** El lugar donde el enrutador pone a la persona que entró (su inicial, con enlace a sus ajustes). */
@@ -148,7 +161,7 @@ export const HUECO_DE_AVISOS = "<!--por-ti-->";
 /** A dónde se vuelve desde cada pantalla que no es una pestaña. Se pone solo: ninguna pantalla se queda sin salida. */
 const VUELTA: Record<string, [ruta: string, nombre: string]> = {
   Agentes: ["/ajustes", "Ajustes"], Sistemas: ["/ajustes", "Ajustes"], Avisos: ["/ajustes", "Ajustes"], Control: ["/ajustes", "Ajustes"],
-  Versiones: ["/", "Inicio"], Comparar: ["/", "Inicio"], Diferencias: ["/", "Inicio"], Propuestas: ["/", "Inicio"], "No encontrada": ["/", "Inicio"],
+  Versiones: ["/", "Inicio"], Comparar: ["/", "Inicio"], Diferencias: ["/", "Inicio"], Propuestas: ["/", "Inicio"], Mapa: ["/", "Inicio"], "No encontrada": ["/", "Inicio"],
   Historial: ["/versiones", "Versiones"], Ramas: ["/versiones", "Versiones"], Incidentes: ["/memoria", "Memoria"],
 };
 
@@ -506,6 +519,7 @@ ${movimiento(d.sistemas, d.movimiento ?? [], d.ahora)}
 ${d.asistencia ? equipoALaVista(d.asistencia, (a) => estaCerca(a, d.ahora), d.ahora, d.semana) : ""}
 ${loUltimo(d.ultimos ?? [], d.sistemas, d.ahora)}
 <section class="tarjeta ver-mas"><h2>Ver más</h2>${menu([
+      ["/mapa", "Mapa", "Tus negocios y sus agentes, en un dibujo"],
       ["/rondas", "Plan de trabajo", "Quién trabaja en cada negocio y a qué hora"],
       ["/historial", "Historial", "Todo lo que se ha hecho, desde el primer día"],
       ["/versiones", "Versiones", "Qué está funcionando y qué espera"],
@@ -630,6 +644,7 @@ ${TIPOS.filter(([t]) => porTipo[t].filas.length || d.grupos.length === 1).map(([
     "Comparar",
     "/matriz",
     `<h1>Comparar negocios</h1>
+${dosMiradas("comparar")}
 ${d.escoger}
 ${d.arriba}
 ${d.sinReporte.length ? `<p class="aviso" role="status">${h(enLista(d.sinReporte))} todavía no ${d.sinReporte.length === 1 ? "manda su reporte" : "mandan su reporte"}: sus piezas saldrán aquí solas cuando llegue.</p>` : ""}
@@ -662,6 +677,7 @@ ${categorias.length ? `<label>Área <select name="categoria">${opciones([["", "T
     "Comparar",
     "/matriz",
     `<h1>Quién tiene qué</h1>
+${dosMiradas("comparar")}
 ${escoger}
 ${atajosDeMatriz(f.tipo, {}, con)}
 ${formulario}
