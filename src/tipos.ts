@@ -36,6 +36,8 @@ export interface Herramienta {
 export interface Ficha {
   ficha_version: number;
   sistema: string;
+  /** «odoo» u «otro»; vacío si el script es viejo. */
+  molde: string;
   generada: string;
   commit: { sha: string; fecha: string; rama: string };
   piezas: Pieza[];
@@ -170,6 +172,7 @@ export function leerFicha(dato: unknown): Ficha {
     ficha_version: FICHA_VERSION,
     commits,
     sistema,
+    molde: dato.molde === "odoo" || dato.molde === "otro" ? dato.molde : "",
     generada: texto(dato.generada, 40),
     commit: { sha: shaValido(commit.sha), fecha: texto(commit.fecha, 40), rama: texto(commit.rama, 120) },
     piezas,
@@ -188,6 +191,8 @@ export interface Sistema {
   repo?: string;
   repo_leido?: string;
   repo_fallo?: string;
+  /** De qué está hecho, según su reporte: «odoo» (el mismo molde que las tiendas) u «otro». Vacío = todavía no lo dijo, y se toma por Odoo. */
+  molde?: string;
 }
 
 export function leerSistemas(crudo: string | undefined): Sistema[] {

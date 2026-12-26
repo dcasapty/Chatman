@@ -17,6 +17,7 @@ import datetime
 import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
 import urllib.error
@@ -143,6 +144,16 @@ def _manifiesto(carpeta):
     return valor if isinstance(valor, dict) else {}
 
 
+def _sin_repetir(herramientas):
+    """Un mismo nombre declarado dos veces (un módulo que amplía a otro): queda la última, y se anota en cuáles está."""
+    por_nombre = {}
+    for herramienta in herramientas:
+        anterior = por_nombre.get(herramienta['nombre'])
+        herramienta['modulos'] = sorted({*(anterior['modulos'] if anterior else []), herramienta['modulo']})
+        por_nombre[herramienta['nombre']] = herramienta
+    return [por_nombre[n] for n in sorted(por_nombre)]
+
+
 def leer_modulos(repo):
     """Los módulos propios (``addons/*`` con ``__manifest__.py``) y todas sus herramientas."""
     modulos, herramientas = [], []
@@ -170,13 +181,7 @@ def leer_modulos(repo):
         for ruta in archivos:
             if ruta.endswith('.py') and not ruta.startswith('tests/'):
                 herramientas.extend(herramientas_de_archivo(os.path.join(carpeta, ruta), nombre))
-    # Un mismo nombre declarado dos veces (un módulo que amplía a otro): queda la última, y se anota en cuáles está.
-    por_nombre = {}
-    for herramienta in herramientas:
-        anterior = por_nombre.get(herramienta['nombre'])
-        herramienta['modulos'] = sorted({*(anterior['modulos'] if anterior else []), herramienta['modulo']})
-        por_nombre[herramienta['nombre']] = herramienta
-    return modulos, [por_nombre[n] for n in sorted(por_nombre)]
+    return modulos, _sin_repetir(herramientas)
 
 
 def leer_componentes(repo):
@@ -201,6 +206,105 @@ def leer_componentes(repo):
             'n_migraciones': 0, 'archivos': archivos,
         })
     return componentes
+
+
+# ---------------------------------------------------------------- Un sistema que NO es Odoo (sin ``addons/``)
+
+# De un repositorio cualquiera solo cuentan sus archivos de código: así no viajan nombres de notas, clientes ni documentos.
+EXTENSIONES_DE_CODIGO = ('.js', '.mjs', '.cjs', '.ts', '.tsx', '.jsx', '.py', '.css', '.scss', '.sql', '.sh', '.go', '.rb', '.php', '.vue', '.svelte')
+CARPETAS_SIN_HERRAMIENTAS = {'test', 'tests', '__tests__', 'fixtures', 'public', 'assets', 'scripts', 'vendor', 'docs'}
+MAX_MODULOS = 300
+_NOMBRE_JS = re.compile(r"""\b(?:name|nombre):\s*(['"`])([a-z][a-z0-9_]{2,60})\1""")
+_CADENA_JS = r"""'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\.)*`"""
+_DESCRIPCION_JS = re.compile(r'\b(?:description|descripcion):\s*(?:(' + _CADENA_JS + r')|([A-Za-z_$][\w$]*))')
+_EJECUTA_JS = re.compile(r'\b(?:inputSchema|input_schema|esquema|parameters|parametros|ejecutar|execute|handler)\b')
+
+
+def _es_codigo(ruta):
+    return ruta.endswith(EXTENSIONES_DE_CODIGO) and not ruta.endswith(('.min.js', '.min.css'))
+
+
+def _es_prueba(ruta):
+    nombre = ruta.rsplit('/', 1)[-1]
+    return '.test.' in nombre or '.spec.' in nombre or nombre.startswith('test_')
+
+
+def _nombre_de_carpeta(carpeta):
+    limpio = re.sub(r'[^A-Za-z0-9_.-]+', '_', carpeta.replace('/', '.')).strip('._-')
+    return limpio[:80]
+
+
+def _texto_js(cadena):
+    return re.sub(r'\\(.)', r'\1', cadena[1:-1]) if cadena else ''
+
+
+def herramientas_de_javascript(fuente, modulo, categoria):
+    """Las herramientas que un archivo le declara a un asistente: ``{ name: 'x', description: '…', inputSchema: … }`` (o
+    en español). Se leen con patrones, sin ejecutar nada: una armada de otra manera no sale, y no se inventa."""
+    marcas = list(_NOMBRE_JS.finditer(fuente))
+    encontradas = []
+    for i, marca in enumerate(marcas):
+        fin = marcas[i + 1].start() if i + 1 < len(marcas) else len(fuente)
+        trozo = fuente[marca.start():min(fin, marca.start() + 6000)]
+        descripcion = _DESCRIPCION_JS.search(trozo[:1500])
+        # Un nombre a secas (un servidor, una etiqueta, un color) no es una herramienta: tiene que decir qué hace y cómo se usa.
+        if not descripcion or not _EJECUTA_JS.search(trozo):
+            continue
+        dicho = _texto_js(descripcion[1])
+        if descripcion[2]:
+            constante = re.search(r'\bconst\s+' + re.escape(descripcion[2]) + r'\s*=\s*(' + _CADENA_JS + ')', fuente)
+            dicho = _texto_js(constante[1]) if constante else ''
+        if not dicho.strip():
+            continue
+        lee = re.search(r"""\b(?:soloLectura|readOnlyHint|lee):\s*true|\balcance:\s*['"]lectura""", trozo)
+        encontradas.append({
+            'nombre': marca[2], 'descripcion': dicho[:MAX_TEXTO], 'nivel': 'lectura' if lee else 'sin_decir', 'categoria': categoria[:40],
+            'modulo': modulo, 'agentes': True, 'parametros': [], 'huella': _huella_de_bytes(trozo.encode('utf-8'))[:16],
+        })
+    return encontradas
+
+
+def leer_por_carpetas(repo):
+    """Un repositorio sin ``addons/``: sus módulos son sus carpetas de código (una con varias dentro se parte en ellas)."""
+    rutas = [r for r in _archivos_de(repo) if _es_codigo(r) and not any(p.startswith('.') for p in r.split('/'))]
+    segundas = {}
+    for ruta in rutas:
+        partes = ruta.split('/')
+        if len(partes) > 2:
+            segundas.setdefault(partes[0], set()).add(partes[1])
+
+    def carpeta_de(ruta):
+        partes = ruta.split('/')
+        if len(partes) == 1:
+            return ''
+        return '/'.join(partes[:2]) if len(partes) > 2 and len(segundas[partes[0]]) > 1 else partes[0]
+
+    grupos, herramientas = {}, []
+    for ruta in rutas:
+        with open(os.path.join(repo, ruta), 'rb') as f:
+            datos = f.read()
+        carpeta = carpeta_de(ruta)
+        nombre = _nombre_de_carpeta(carpeta) if carpeta else 'raiz'
+        if not nombre:
+            continue
+        propia = ruta[len(carpeta) + 1:] if carpeta else ruta
+        grupos.setdefault(nombre, {})[propia] = _huella_de_bytes(datos)[:12]
+        partes = ruta.split('/')
+        if ruta.endswith(('.js', '.mjs', '.cjs', '.ts')) and not _es_prueba(ruta) and not CARPETAS_SIN_HERRAMIENTAS.intersection(partes[:-1]):
+            tema = re.sub(r'[-_.](?:tools|mcp|core|herramientas)$', '', partes[-1].rsplit('.', 1)[0])
+            herramientas.extend(herramientas_de_javascript(datos.decode('utf-8', errors='replace'), nombre, tema))
+    modulos = []
+    for nombre in sorted(grupos)[:MAX_MODULOS]:
+        archivos = dict(sorted(grupos[nombre].items())[:MAX_ARCHIVOS_POR_PIEZA])
+        total = hashlib.sha256()
+        for ruta, huella in archivos.items():
+            total.update(f'{ruta}\0{huella}\n'.encode('utf-8'))
+        modulos.append({
+            'nombre': nombre, 'version': '', 'titulo': '', 'depende': [], 'huella': total.hexdigest()[:16], 'n_archivos': len(archivos),
+            'n_pruebas': sum(1 for r in archivos if _es_prueba(r)),
+            'n_migraciones': sum(1 for r in archivos if r.endswith('.sql') and ('migra' in r or 'migra' in nombre)), 'archivos': archivos,
+        })
+    return modulos, _sin_repetir(herramientas)
 
 
 def _git(repo, *argumentos):
@@ -230,16 +334,19 @@ def leer_commits(repo):
 
 
 def armar_ficha(sistema, repo, ahora=None):
-    modulos, herramientas = leer_modulos(repo)
+    # «odoo»: del mismo molde que las tiendas. «otro»: una aplicación distinta, que no se compara pieza a pieza con ellas.
+    es_odoo = os.path.isdir(os.path.join(repo, 'addons'))
+    modulos, herramientas = leer_modulos(repo) if es_odoo else leer_por_carpetas(repo)
     ahora = ahora or datetime.datetime.now(datetime.timezone.utc)
     return {
         'ficha_version': FICHA_VERSION,
         'sistema': sistema,
+        'molde': 'odoo' if es_odoo else 'otro',
         'generada': ahora.strftime('%Y-%m-%dT%H:%M:%SZ'),
         'commit': leer_commit(repo),
         'commits': leer_commits(repo),
         'modulos': modulos,
-        'componentes': leer_componentes(repo),
+        'componentes': leer_componentes(repo) if es_odoo else [],
         'herramientas': herramientas,
     }
 

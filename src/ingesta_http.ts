@@ -65,6 +65,7 @@ export async function ingesta(peticion: Request, idSistema: string, deps: Deps):
   };
   await sinFrenar("la comparación de la ficha", () => deps.uso.compararFicha(ficha, deps.ahora()));
   await deps.almacen.guardarFicha(ficha, deps.ahora().toISOString());
+  await sinFrenar("anotar de qué está hecho", () => deps.registro.ponerMolde(sistema.id, ficha.molde));
   await sinFrenar("la revisión de pruebas", () => deps.memoria.revisarPruebas(sistema.id));
   return json({
     ok: true,

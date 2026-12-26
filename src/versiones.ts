@@ -93,7 +93,9 @@ export function armarVersiones(d: {
     const ultimoDespliegue = d.despliegues.find((x) => x.sistema === sistema.id && x.version === vivo);
     const principal = ficha?.commit_sha ?? "";
     let estado: EstadoDeVersion = "sin_ficha";
-    if (ficha) estado = !vivo || !principal ? "sin_vivo" : mismoCommit(principal, vivo) ? "al_dia" : "por_desplegar";
+    // Hay quien dice «0.1.0» y no su commit: con eso no se puede saber si va al día.
+    const esCommit = /^[0-9a-f]{7,40}$/i.test(vivo);
+    if (ficha) estado = !esCommit || !principal ? "sin_vivo" : mismoCommit(principal, vivo) ? "al_dia" : "por_desplegar";
     // Lo que espera: las fichas más nuevas que la última que coincide con lo que está en vivo.
     let esperaDesde = "";
     let fichasEnEspera = 0;

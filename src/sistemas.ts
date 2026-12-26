@@ -66,7 +66,7 @@ export function saludValida(crudo: string): string {
 }
 
 function aGuardado(f: Record<string, unknown>): SistemaGuardado {
-  return { id: String(f.id), nombre: String(f.nombre), salud_url: String(f.salud_url), pista: String(f.llave_pista), creado: String(f.creado), archivado: String(f.archivado), repo: String(f.repo ?? ""), repo_leido: String(f.repo_leido ?? ""), repo_fallo: String(f.repo_fallo ?? "") };
+  return { id: String(f.id), nombre: String(f.nombre), salud_url: String(f.salud_url), pista: String(f.llave_pista), creado: String(f.creado), archivado: String(f.archivado), repo: String(f.repo ?? ""), repo_leido: String(f.repo_leido ?? ""), repo_fallo: String(f.repo_fallo ?? ""), molde: String(f.molde ?? "") };
 }
 
 export class Sistemas {
@@ -222,6 +222,12 @@ export class Sistemas {
     const hecho = await this.db.prepare("UPDATE sistemas SET archivado = '' WHERE id = ? AND archivado <> '' RETURNING id").bind(id).first();
     if (hecho) await (await this.anotar(id, "Volvió a estar activo. Necesita una llave de fichas nueva.", quien, ahora.toISOString())).run();
     await this.cargar(ahora);
+  }
+
+  /** De qué está hecho lo dice su propio reporte. Casi nunca cambia: solo se escribe si es otro. */
+  async ponerMolde(id: string, molde: string): Promise<void> {
+    if (!molde || (this.todos.find((s) => s.id === id)?.molde ?? "") === molde) return;
+    await this.db.prepare("UPDATE sistemas SET molde = ? WHERE id = ? AND molde <> ?").bind(molde, id, molde).run();
   }
 
   /** ¿Esta es la llave de fichas de este sistema? Un sistema archivado o sin llave nunca acierta. */

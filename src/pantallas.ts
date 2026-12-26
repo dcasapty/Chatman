@@ -28,8 +28,9 @@ import { esVoz, fraseDeMuestra, loQueSeDice, servirAudio } from "./voz";
 import type { MensajeEnChat } from "./chat";
 import { conVisto } from "./guion_visto";
 import { leidoEn } from "./leido";
-import { armarMatriz, compararArchivos, ESTADOS, resumir, sugerirAlias, type Estado, type Fila, type Resumen } from "./comparar";
-import { paginaDiferencias, paginaFaltanFichas, paginaHerramienta, paginaInicio, paginaMatriz, paginaMatrizEntera, paginaNoEncontrada, paginaPieza, seccionDecidir, TIPOS, type Cambian, type Tipo } from "./paginas";
+import { armarMatriz, compararArchivos, ESTADOS, porMolde, resumir, sugerirAlias, type Estado, type Fila, type Resumen } from "./comparar";
+import { paginaDiferencias, paginaFaltanFichas, paginaHerramienta, paginaInicio, paginaMatriz, paginaMatrizEntera, paginaNoEncontrada, paginaPieza, seccionDecidir, TIPOS, type Cambian, type GrupoComparado, type Tipo } from "./paginas";
+import { conCuales, desdeCuando, escogerNegocios, ladoALado } from "./lado_a_lado";
 import { type Sistema } from "./tipos";
 import { CON_GUION, type Deps, html, esTipo, redirigir } from "./http";
 
@@ -57,38 +58,56 @@ export async function inicio(deps: Deps, yo: Persona, url?: URL): Promise<Respon
   const [sinLeer, novedades, fichas, chat, esperan, agentes, salud, propuestas, visitas, contestada, movimiento, ultimos, escritos] = await Promise.all([deps.leido.sinLeer(yo.id, yo.nombre), deps.leido.novedades(yo.id), deps.almacen.ultimasFichas(), deps.chat.cuentas(), deps.chat.menciones.paraPersona(yo), deps.chat.agentes(), deps.almacen.salud(), deps.propuestas.enEspera(ahora), deps.turnos.leer(ahora), laContestada(deps, url), deps.repos.porDia(diasDelTablero(ahora)[0]), deps.repos.cambios({ clase: "commit", limite: 7 }), deps.chat.escritosPorDia(diasDeLaSemana(ahora)[0])]);
   const asistencia = armarAsistencia(agentes, visitas);
   const ids = deps.sistemas.filter((s) => fichas.some((f) => f.sistema === s.id)).map((s) => s.id);
-  const matrices = await Promise.all(TIPOS.map(([tipo]) => matrizDe(tipo, deps, ids)));
+  const grupos = porMolde(deps.sistemas.filter((x) => ids.includes(x.id)));
   const resumenes = {} as Record<Tipo, Record<string, Resumen>>;
-  TIPOS.forEach(([tipo], i) => {
-    resumenes[tipo] = Object.fromEntries(ids.map((id) => [id, resumir(matrices[i], id)]));
-  });
-  return html(paginaInicio({ sinLeer, novedades, sistemas: deps.sistemas, fichas, salud, resumenes, ahora, chat, esperan, agentes, escribe: puedeEscribir(yo), propuestas, asistencia, contestada, movimiento, ultimos, semana: { vinieron: visitas.semana, escritos }, esDueno: yo.rol === "dueno" }));
+  await Promise.all(TIPOS.map(async ([tipo]) => {
+    const matrices = await Promise.all(grupos.map((g) => matrizDe(tipo, deps, g.map((x) => x.id))));
+    resumenes[tipo] = Object.fromEntries(grupos.flatMap((g, i) => g.map((x) => [x.id, resumir(matrices[i], x.id)])));
+  }));
+  const aparte = new Set(grupos.length > 1 ? grupos.filter((g) => g.length === 1).map((g) => g[0].id) : []);
+  return html(paginaInicio({ aparte, sinLeer, novedades, sistemas: deps.sistemas, fichas, salud, resumenes, ahora, chat, esperan, agentes, escribe: puedeEscribir(yo), propuestas, asistencia, contestada, movimiento, ultimos, semana: { vinieron: visitas.semana, escritos }, esDueno: yo.rol === "dueno" }));
+}
+
+/** Las piezas de un tipo, por molde: cada grupo se compara solo consigo mismo. */
+async function gruposDe(tipo: Tipo, deps: Deps, grupos: ReadonlyArray<readonly Sistema[]>): Promise<GrupoComparado[]> {
+  return Promise.all(grupos.map(async (sistemas) => {
+    const ids = sistemas.map((s) => s.id);
+    const [filas, cambian] = await Promise.all([matrizDe(tipo, deps, ids), cambianEn(tipo, deps, ids)]);
+    return { sistemas, filas, cambian };
+  }));
 }
 
 export async function matriz(url: URL, deps: Deps): Promise<Response> {
   const p = url.searchParams;
   const tipo: Tipo = esTipo(p.get("tipo")) ? (p.get("tipo") as Tipo) : "modulo";
   const estado = p.get("estado") ?? "";
-  const sistema = p.get("sistema") ?? "";
-  const sistemas = await conFicha(deps);
-  if (!sistemas.length) return html(paginaFaltanFichas("/matriz"));
-  if (![...p.keys()].length) {
-    const ids = sistemas.map((s) => s.id);
-    const [matrices, cambian] = await Promise.all([Promise.all(TIPOS.map(([t]) => matrizDe(t, deps, ids))), Promise.all(TIPOS.map(([t]) => cambianEn(t, deps, ids)))]);
-    const porTipo = <T,>(cosas: T[]): Record<Tipo, T> => Object.fromEntries(TIPOS.map(([t], i) => [t, cosas[i]])) as Record<Tipo, T>;
-    return html(paginaMatrizEntera(sistemas, deps.sistemas.filter((s) => !ids.includes(s.id)), porTipo(matrices), porTipo(cambian)));
+  const pedidos = new Set(p.getAll("con"));
+  const elegidos = deps.sistemas.filter((s) => pedidos.has(s.id));
+  const vistos = elegidos.length ? elegidos : deps.sistemas;
+  const ahora = deps.ahora();
+  const [fichas, movimiento, ramas] = await Promise.all([deps.almacen.ultimasFichas(), deps.repos.porDia(desdeCuando(ahora)), deps.ramas.de(vistos.map((s) => s.id))]);
+  if (!deps.sistemas.some((s) => fichas.some((f) => f.sistema === s.id))) return html(paginaFaltanFichas("/matriz"));
+  const conReporte = vistos.filter((s) => fichas.some((f) => f.sistema === s.id));
+  const sistema = conReporte.some((s) => s.id === p.get("sistema")) ? p.get("sistema")! : "";
+  // Si se pregunta por uno, los de otro molde no pintan nada.
+  const grupos = porMolde(conReporte).filter((g) => !sistema || g.some((s) => s.id === sistema));
+  if (![...p.keys()].some((k) => k !== "con")) {
+    const porTipo = await Promise.all(TIPOS.map(([t]) => gruposDe(t, deps, grupos)));
+    return html(paginaMatrizEntera({
+      escoger: escogerNegocios(deps.sistemas, elegidos), con: conCuales(elegidos), sinReporte: vistos.filter((s) => !conReporte.includes(s)),
+      arriba: ladoALado({ sistemas: vistos, fichas, movimiento, ramas }),
+      grupos: grupos.map((sistemas, g) => ({ sistemas, porTipo: Object.fromEntries(TIPOS.map(([t], i) => [t, porTipo[i][g]])) as Record<Tipo, GrupoComparado> })),
+    }));
   }
-  const ids = sistemas.map((s) => s.id);
-  const [filas, cambian] = await Promise.all([matrizDe(tipo, deps, ids), cambianEn(tipo, deps, ids)]);
   return html(
-    paginaMatriz(sistemas, filas, cambian, {
+    paginaMatriz(await gruposDe(tipo, deps, grupos), {
       tipo,
       ver: p.get("ver") === "diferencias" ? "diferencias" : "todo",
-      sistema: sistemas.some((s) => s.id === sistema) ? sistema : "",
+      sistema,
       estado: (ESTADOS as readonly string[]).includes(estado) ? (estado as Estado) : "",
       q: (p.get("q") ?? "").slice(0, 80),
       categoria: (p.get("categoria") ?? "").slice(0, 40),
-    }),
+    }, elegidos, escogerNegocios(deps.sistemas, elegidos, `&amp;tipo=${tipo}`)),
   );
 }
 
@@ -249,16 +268,23 @@ export async function elemento(url: URL, deps: Deps, yo: Persona, error?: string
   let nombre = (p.get("nombre") ?? "").slice(0, 80);
   const tipo = p.get("tipo");
   if (!esTipo(tipo) || !nombre) return html(paginaNoEncontrada(), 404);
-  const sistemas = await conFicha(deps);
-  const filas = await matrizDe(tipo, deps, sistemas.map((s) => s.id));
+  let sistemas = await conFicha(deps);
+  let filas = await matrizDe(tipo, deps, sistemas.map((s) => s.id));
   // Un enlace viejo con el otro nombre lleva al principal.
   const principal = (await deps.almacen.alias(tipo)).get(nombre);
   if (principal && principal !== nombre) {
     if (!error) return redirigir(`/elemento?${new URLSearchParams({ tipo, nombre: principal })}`);
     nombre = principal; // con un error que enseñar no se redirige: se perdería el motivo
   }
-  const fila = filas.find((f) => f.clave === nombre);
+  let fila = filas.find((f) => f.clave === nombre);
   if (!fila) return html(paginaNoEncontrada(), 404);
+  // Solo los del molde de quien la tiene: a una aplicación distinta no «le falta» un módulo de Odoo.
+  const suyos = porMolde(sistemas).filter((g) => g.some((s) => !["falta", "no_aplica"].includes(fila!.celdas[s.id].estado))).flat();
+  if (suyos.length < sistemas.length) {
+    sistemas = suyos;
+    filas = await matrizDe(tipo, deps, sistemas.map((s) => s.id));
+    fila = filas.find((f) => f.clave === nombre)!;
+  }
   // Los nombres reales en cada sistema (por si hay alias).
   const nombres = [...new Set(Object.values(fila.celdas).map((c) => c.nombre).filter(Boolean))];
   const decidir = seccionDecidir({ tipo, nombre, sistemas, fila, otros: await deps.decisiones.otrosNombres(tipo, nombre), escribe: puedeEscribir(yo), error });
@@ -484,7 +510,7 @@ export async function verEditarAgente(id: number, deps: Deps, yo: Persona, extra
   if (yo.rol !== "dueno") return redirigir("/agentes");
   const agente = await deps.chat.agente(id);
   if (!agente) return html(paginaNoEncontrada(), 404);
-  return html(paginaEditarAgente({ agente, sistemas: deps.registro.todos, conMedia: deps.media.disponible, ...extra }), extra.error ? 400 : 200);
+  return html(paginaEditarAgente({ agente, sistemas: agente.sistema ? deps.registro.todos : deps.registro.activos, conMedia: deps.media.disponible, ...extra }), extra.error ? 400 : 200);
 }
 
 /** La foto de un agente. */

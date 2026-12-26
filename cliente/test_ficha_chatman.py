@@ -181,6 +181,40 @@ Qué pasó y cómo se arregló.
             self.assertEqual(len(contexto['incidentes']), 3)
 
 
+class NoEsOdoo(unittest.TestCase):
+    """Un repositorio sin ``addons/``: sus módulos son sus carpetas de código y sus herramientas salen de JavaScript."""
+
+    def ficha(self, repo):
+        escribir(repo, 'tareas-tools.mjs', "const LARGA = 'Dice cómo va\\'.';\nexport const TOOLS = [\n"
+                 "  { name: 'ver_tareas', description: 'Las tareas de hoy.', inputSchema: { type: 'object' } },\n"
+                 "  { name: 'ver_estado', descripcion: LARGA, soloLectura: true, ejecutar: () => 1 },\n"
+                 "  { name: 'etiqueta', color: 'azul' },\n  { name: 'sin_uso', description: 'No se puede llamar.' },\n];\n")
+        escribir(repo, 'nube/worker/index.js', 'export default {};\n')
+        escribir(repo, 'nube/tests/algo.test.mjs', "const x = { name: 'de_mentira', description: 'De prueba.', inputSchema: {} };\n")
+        escribir(repo, 'src/panel.js', 'export const a = 1;\n')
+        escribir(repo, 'notas/30-Clientes/persona inventada.md', '# privado\n')
+        return fc.armar_ficha('zeta', repo)
+
+    def test_sus_carpetas_son_modulos_y_se_leen_sus_herramientas(self):
+        with tempfile.TemporaryDirectory() as repo:
+            ficha = self.ficha(repo)
+            self.assertEqual(ficha['molde'], 'otro')
+            self.assertEqual([m['nombre'] for m in ficha['modulos']], ['nube.tests', 'nube.worker', 'raiz', 'src'])
+            self.assertEqual({m['nombre']: m['n_pruebas'] for m in ficha['modulos']}['nube.tests'], 1)
+            self.assertEqual([(h['nombre'], h['descripcion'], h['nivel']) for h in ficha['herramientas']],
+                             [('ver_estado', "Dice cómo va'.", 'lectura'), ('ver_tareas', 'Las tareas de hoy.', 'sin_decir')])
+
+    def test_no_viajan_nombres_de_notas_ni_de_clientes(self):
+        with tempfile.TemporaryDirectory() as repo:
+            self.assertNotIn('inventada', json.dumps(self.ficha(repo), ensure_ascii=False))
+
+    def test_una_tienda_de_odoo_sigue_igual(self):
+        with tempfile.TemporaryDirectory() as repo:
+            ficha = fc.armar_ficha('alfa', repo_de_prueba(repo))
+            self.assertEqual(ficha['molde'], 'odoo')
+            self.assertEqual([m['nombre'] for m in ficha['modulos']], ['mod_zeta'])
+
+
 class Commits(unittest.TestCase):
     def test_manda_los_commits_recientes_sin_mensaje_ni_autor(self):
         with tempfile.TemporaryDirectory() as repo:

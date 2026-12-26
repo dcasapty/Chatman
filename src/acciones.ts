@@ -244,7 +244,7 @@ export async function escribir(ruta: string, url: URL, peticion: Request, deps: 
       const foto = archivos[0] ? deps.media.prepararFoto(archivos[0].nombre, archivos[0].contenido) : null;
       const clave = foto ? await deps.media.guardarFoto(id, foto) : "";
       try {
-        await deps.chat.editarAgente(id, { nombre: c.nombre ?? "", oficio: c.oficio ?? "" }, yo.nombre, ahora);
+        await deps.chat.editarAgente(id, { nombre: c.nombre ?? "", oficio: c.oficio ?? "", sistema: c.sistema }, yo.nombre, ahora);
         if (foto || c.quitar_foto === "1") await deps.media.borrarFoto(await deps.chat.ponerFoto(id, { clave, tipo: foto?.tipo ?? "" }, yo.nombre, ahora));
       } catch (error) {
         await deps.media.borrarFoto(clave); // no se usó
@@ -263,12 +263,21 @@ export async function escribir(ruta: string, url: URL, peticion: Request, deps: 
     if (ruta === "/sistemas/nuevo") {
       const r = await deps.registro.crear({ nombre: c.nombre ?? "", id: c.id ?? "", salud_url: c.salud_url ?? "", repo: c.repo ?? "" }, yo.nombre, ahora);
       await leerYa(deps, r.sistema.id);
+      const suyo = Number(c.agente) ? await deps.chat.agente(Number(c.agente)) : null;
+      if (suyo && !suyo.sistema) await deps.chat.editarAgente(suyo.id, { nombre: suyo.nombre, oficio: suyo.oficio, sistema: r.sistema.id }, yo.nombre, ahora);
       return verSistemas(url, deps, yo, { llave: { sistema: r.sistema, llave: r.llave, nuevo: true } });
     }
     if (ruta === "/sistemas/editar") {
       await deps.registro.editar(c.id ?? "", { nombre: c.nombre ?? "", salud_url: c.salud_url ?? "", repo: c.repo }, yo.nombre, ahora);
       if (c.repo !== undefined) await leerYa(deps, c.id ?? "");
       return redirigir("/sistemas");
+    }
+    if (ruta === "/sistemas/agente") {
+      const agente = await deps.chat.agente(Number(c.agente));
+      if (!agente) throw new Rechazo("Ese agente no existe.");
+      if (!c.id) throw new Rechazo("Escoge en qué negocio va.");
+      await deps.chat.editarAgente(agente.id, { nombre: agente.nombre, oficio: agente.oficio, sistema: c.id }, yo.nombre, ahora);
+      return redirigir(`/sistemas#sistema-${encodeURIComponent(c.id)}`);
     }
     if (ruta === "/sistemas/llave") {
       const r = await deps.registro.renovarLlave(c.id ?? "", yo.nombre, ahora, c.vista ?? "");

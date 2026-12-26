@@ -358,8 +358,9 @@ ${campoDeFoto(d.conMedia)}
 ${a.foto ? `<label class="ancho casilla"><input type="checkbox" name="quitar_foto" value="1"> Quitar la foto y volver a las iniciales</label>` : ""}
 <label class="ancho">Nombre <input name="nombre" maxlength="40" required value="${h(d.nombre ?? a.nombre)}"></label>
 <label class="ancho">Oficio <select name="oficio">${opciones([["programa", "Programa (escribe todo)"], ["opera", "Opera (pregunta, reporta, confirma)"], ["lee", "Solo lee"]], d.oficio ?? a.oficio)}</select></label>
+${a.sistema ? "" : `<label class="ancho">Negocio <select name="sistema">${opciones([["", "Ninguno"], ...d.sistemas.map((s): [string, string] => [s.id, s.nombre])], "")}</select></label>`}
 <p class="ancho"><a href="/voces">Escoger su voz →</a></p>
-<p class="tenue ancho">Si cambias el nombre, también cambia en todo lo que ya escribió, y su llave sigue sirviendo.${a.sistema ? ` Trabaja para ${h(nombreDeSistema(d, a.sistema))}: eso no se cambia; si pasa a otro sistema, se crea otro agente.` : ""}</p>
+<p class="tenue ancho">Si cambias el nombre, también cambia en todo lo que ya escribió, y su llave sigue sirviendo.${a.sistema ? ` Trabaja para ${h(nombreDeSistema(d, a.sistema))}: eso no se cambia; para otro negocio se crea otro agente.` : " Una vez que le pongas negocio, no se cambia."}</p>
 <button>Guardar</button>
 </form></section>`,
   );
@@ -411,7 +412,8 @@ ${tarjetas ? `<div class="en-columnas">${tarjetas}</div>` : `<section class="tar
 <summary>Crear un agente</summary>
 <form method="post" action="/agentes/nuevo" enctype="multipart/form-data">
 <label class="ancho">Nombre <input name="nombre" maxlength="40" required placeholder="Como va a firmar en el chat"></label>
-<label>Sistema <select name="sistema">${opciones([["", "Ninguno"], ...d.sistemas.map((s): [string, string] => [s.id, s.nombre])], "")}</select></label>
+<label>Negocio <select name="sistema">${opciones([["", "Ninguno"], ...d.sistemas.map((s): [string, string] => [s.id, s.nombre])], "")}</select></label>
+<p class="tenue ancho">¿Su negocio no está? <a href="/sistemas">Súmalo primero</a>.</p>
 <label>Oficio <select name="oficio">${opciones([["programa", "Programa (escribe todo)"], ["opera", "Opera (pregunta, reporta, confirma)"], ["lee", "Solo lee"]], "programa")}</select></label>
 <label>La llave dura (días) <input name="dias" type="number" min="1" max="365" value="${DIAS_LLAVE}"></label>
 ${campoDeFoto(d.conMedia)}

@@ -1,7 +1,7 @@
 import { horaEnPunto } from "../base_rapida";
 /** Las herramientas de comparación: qué tiene cada sistema, en qué versión y cómo está su salud. */
 import { Rechazo } from "../chat";
-import { armarMatriz, resumir, type Fila } from "../comparar";
+import { armarMatriz, porMolde, resumir, type Fila } from "../comparar";
 import { armarVersiones } from "../versiones";
 import { hace, sistemaValido, texto, tipoDeElemento, P, type DepsMcp, type Herramienta } from "./base";
 
@@ -13,9 +13,11 @@ function conSuMedida({ primera, por_pantalla, por_lugar }: Awaited<ReturnType<De
   return { midiendo_desde: primera, por_pantalla: por_pantalla.map((p) => (p.veces < POCAS_VISITAS ? { ...p, pocas_visitas: true } : p)), por_lugar };
 }
 
-async function filas(tipo: string, d: DepsMcp): Promise<{ ids: string[]; filas: Fila[] }> {
+/** `de`: solo los del mismo molde que ese sistema. A una aplicación distinta no «le faltan» los módulos de Odoo. */
+async function filas(tipo: string, d: DepsMcp, de = ""): Promise<{ ids: string[]; filas: Fila[] }> {
   const llegaron = new Set((await d.almacen.ultimasFichas()).map((f) => f.sistema));
-  const ids = d.sistemas.filter((s) => llegaron.has(s.id)).map((s) => s.id);
+  const conReporte = d.sistemas.filter((s) => llegaron.has(s.id));
+  const ids = (de ? (porMolde(conReporte).find((g) => g.some((s) => s.id === de)) ?? []) : conReporte).map((s) => s.id);
   const [elementos, alias, noAplica] = await Promise.all([d.almacen.elementos(tipo as "modulo"), d.almacen.alias(tipo), d.almacen.noAplica(tipo)]);
   return { ids, filas: armarMatriz(ids, elementos, alias, noAplica) };
 }
@@ -88,8 +90,9 @@ export const HERRAMIENTAS_DE_SISTEMAS: Herramienta[] = [
     hacer: async (a, q, d) => {
       const tipo = tipoDeElemento(a);
       const sistema = sistemaValido(a, "sistema", d, q.sistema);
-      const { ids, filas: todas } = await filas(tipo, d);
+      const { ids, filas: todas } = await filas(tipo, d, sistema);
       if (!ids.includes(sistema)) throw new Rechazo(`El sistema «${sistema}» todavía no ha mandado su ficha: no hay con qué comparar. Sigue con tu trabajo.`);
+      if (ids.length === 1 && d.sistemas.length > 1) return { sistema, tipo, tiene: todas.length, no_hay_con_quien: "Es el único hecho así: los demás son otra clase de aplicación, y sus piezas no le «faltan».", que_sigue: "Si quieres ver qué tiene otro, usa comparar_sistemas. Una idea suya que te sirva se propone con proponer_mejora." };
       const de = (estado: string) => todas.filter((f) => f.celdas[sistema].estado === estado).map((f) => f.clave);
       const falta = hasta(de("falta"));
       return {
@@ -101,13 +104,30 @@ export const HERRAMIENTAS_DE_SISTEMAS: Herramienta[] = [
   },
   {
     nombre: "comparar_sistemas", para: "todos", requeridos: ["a", "b"],
-    propiedades: { a: { type: "string", description: "Un sistema.", sistemas: true }, b: { type: "string", description: "El otro.", sistemas: true }, tipo: P.tipo_elemento },
-    descripcion: "Dos sistemas lado a lado: qué tiene uno y no el otro, y qué tienen los dos pero distinto.",
+    propiedades: { a: { type: "string", description: "Un sistema.", sistemas: true }, b: { type: "string", description: "El otro.", sistemas: true }, y_tambien: { type: "string", description: "Para comparar más de dos a la vez: los demás identificadores, separados por comas." }, tipo: P.tipo_elemento },
+    descripcion: "Dos sistemas lado a lado: qué tiene uno y no el otro, y qué tienen los dos pero distinto. Con «y_tambien», tres o más: quién tiene cada pieza y a quién le falta.",
     hacer: async (a, _q, d) => {
       const tipo = tipoDeElemento(a);
       const x = sistemaValido(a, "a", d);
       const y = sistemaValido(a, "b", d);
       if (x === y) throw new Rechazo("Elige dos sistemas distintos.");
+      const mas = [...new Set(texto(a, "y_tambien", 300).split(",").map((s) => s.trim()).filter(Boolean))].filter((s) => s !== x && s !== y);
+      const raro = mas.find((s) => !d.sistemas.some((z) => z.id === s));
+      if (raro) throw new Rechazo(`«${raro}» no es un sistema. Los que hay: ${d.sistemas.map((s) => s.id).join(", ")}.`);
+      if (mas.length) {
+        const ids = [x, y, ...mas];
+        const llegaron = new Set((await d.almacen.ultimasFichas()).map((f) => f.sistema));
+        const con = ids.filter((s) => llegaron.has(s));
+        const juntas = armarMatriz(con, await d.almacen.elementos(tipo), await d.almacen.alias(tipo), await d.almacen.noAplica(tipo));
+        const quienes = (f: Fila, si: boolean) => con.filter((s) => ["falta", "no_aplica"].includes(f.celdas[s].estado) !== si);
+        const distintas = hasta(juntas.filter((f) => f.diferencia).map((f) => ({ nombre: f.clave, la_tienen: quienes(f, true), no_la_tienen: quienes(f, false), en_que_estado: Object.fromEntries(quienes(f, true).map((s) => [s, f.celdas[s].version ? `${f.celdas[s].estado} (${f.celdas[s].version})` : f.celdas[s].estado])) })));
+        return {
+          tipo, comparados: con, ...(con.length < ids.length ? { sin_reporte: ids.filter((s) => !llegaron.has(s)) } : {}),
+          ...(porMolde(d.sistemas.filter((s) => con.includes(s.id))).length > 1 ? { ojo_molde: "No están todos hechos de lo mismo: que a uno le falte una pieza del otro no quiere decir que la necesite." } : {}),
+          cuantas_tiene: Object.fromEntries(con.map((s) => [s, juntas.filter((f) => quienes(f, true).includes(s)).length])), iguales_en_todos: juntas.filter((f) => !f.diferencia).length,
+          no_iguales: distintas.lista, ...(distintas.ojo ? { ojo: distintas.ojo } : {}),
+        };
+      }
       const todas = armarMatriz([x, y], await d.almacen.elementos(tipo), await d.almacen.alias(tipo), await d.almacen.noAplica(tipo));
       const falta = (f: Fila, s: string) => f.celdas[s].estado === "falta" || f.celdas[s].estado === "no_aplica";
       return {

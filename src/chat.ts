@@ -277,20 +277,27 @@ export class Chat {
     await this.db.prepare("UPDATE agentes SET voz = ? WHERE id = ?").bind(voz, id).run();
   }
 
-  async editarAgente(id: number, datos: { nombre: string; oficio: string }, quien: string, ahora: Date): Promise<Agente> {
+  async editarAgente(id: number, datos: { nombre: string; oficio: string; sistema?: string }, quien: string, ahora: Date): Promise<Agente> {
     const antes = await this.agente(id);
     if (!antes) throw new Rechazo("Ese agente no existe.");
     if (!esUno(OFICIOS, datos.oficio)) throw new Rechazo("El oficio es «programa», «opera» o «lee».");
     const nombre = await this.nombreLibre(datos.nombre, id);
-    if (nombre === antes.nombre && datos.oficio === antes.oficio) return antes;
+    // Uno sin negocio se puede poner en el suyo. Del que ya tiene no se pasa a otro: lo que escribió lo dijo por ese.
+    const sistema = datos.sistema || antes.sistema;
+    if (sistema !== antes.sistema) {
+      if (antes.sistema) throw new Rechazo("Ese agente ya trabaja para un negocio, y eso no se cambia. Para otro negocio, crea otro agente.");
+      if (!this.sistemas().includes(sistema)) throw new Rechazo("Ese negocio no existe o está archivado.");
+    }
+    if (nombre === antes.nombre && datos.oficio === antes.oficio && sistema === antes.sistema) return antes;
     const cambios = [
       ...(nombre !== antes.nombre ? [`antes se llamaba «${antes.nombre}»`] : []),
+      ...(sistema !== antes.sistema ? [`ahora trabaja para «${sistema}»`] : []),
       ...(datos.oficio !== antes.oficio ? [`su oficio pasó de «${antes.oficio}» a «${datos.oficio}»`] : []),
     ];
     const pasos = [
       this.db
-        .prepare("UPDATE agentes SET nombre = ?, oficio = ?, nombres_antes = CASE WHEN nombre = ? THEN nombres_antes ELSE nombres_antes || ? END WHERE id = ? AND nombre = ? AND oficio = ?")
-        .bind(nombre, datos.oficio, nombre, `\n${antes.nombre.toLowerCase()}\n`, id, antes.nombre, antes.oficio),
+        .prepare("UPDATE agentes SET nombre = ?, oficio = ?, sistema = ?, nombres_antes = CASE WHEN nombre = ? THEN nombres_antes ELSE nombres_antes || ? END WHERE id = ? AND nombre = ? AND oficio = ? AND sistema = ?")
+        .bind(nombre, datos.oficio, sistema, nombre, `\n${antes.nombre.toLowerCase()}\n`, id, antes.nombre, antes.oficio, antes.sistema),
       this.db
         .prepare("INSERT INTO eventos_agente (agente, que, cuando) SELECT ?, ?, ? WHERE EXISTS (SELECT 1 FROM agentes WHERE id = ? AND nombre = ? AND oficio = ?)")
         .bind(nombre, `${quien} lo editó: ${cambios.join("; ")}.`, ahora.toISOString(), id, nombre, datos.oficio),

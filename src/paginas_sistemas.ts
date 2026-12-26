@@ -21,13 +21,15 @@ export interface DatosDeSistemas {
 
 /** Los pasos que faltan después de crear un sistema, con sus datos ya puestos. */
 function pasos(d: DatosDeSistemas, s: SistemaGuardado): string {
+  const gh = s.repo ? `https://github.com/${s.repo}` : "";
+  const enlace = (ruta: string, texto: string): string => (gh ? `<a href="${h(gh + ruta)}" target="_blank" rel="noopener">${texto}</a>` : `<strong>${texto}</strong>`);
   return `<ol class="pasos">
-<li>En el repositorio de <strong>${h(s.nombre)}</strong> en GitHub: <em>Settings › Secrets and variables › Actions › New repository secret</em> (en «Repository secrets», no en un environment). Nombre: <code>CHATMAN_LLAVE</code>. Valor: la llave de arriba.</li>
-<li>Ahí mismo, en la pestaña <em>Variables</em>: <code>CHATMAN_URL</code> con el valor <code>${h(d.origen)}</code>, y <code>CHATMAN_SISTEMA</code> con el valor <code>${h(s.id)}</code>. Hasta que existan, el envío está apagado.</li>
-<li>Si el repositorio es copia de un sistema hermano, ya trae el flujo «Ficha para Chatman»: ábrelo en <em>Actions</em> y dale a <em>Run workflow</em>. Si no, se copia de <code>cliente/ejemplos/chatman-ficha.yml</code>. Lo que hace es:<pre class="registro">python3 ficha_chatman.py --sistema ${h(s.id)} --repo . --enviar ${h(d.origen)}/ingesta --contexto</pre></li>
-<li>Cuando llegue la primera ficha, <strong>${h(s.nombre)}</strong> aparece solo en Inicio y en Comparar, ya comparado con los demás.</li>
-<li>Crea sus agentes en <a href="/agentes">Agentes</a>: cada uno con su propia llave.</li>
-</ol>`;
+<li><strong>Guarda la llave.</strong> Abre ${enlace("/settings/secrets/actions/new", "«New repository secret»")} en GitHub. En <em>Name</em> escribe <code>CHATMAN_LLAVE</code>, en <em>Secret</em> pega la llave de arriba y toca <em>Add secret</em>.</li>
+<li><strong>Pon la dirección.</strong> Abre ${enlace("/settings/variables/actions/new", "«New repository variable»")}. En <em>Name</em> escribe <code>CHATMAN_URL</code>, en <em>Value</em> pega <code>${h(d.origen)}</code> y toca <em>Add variable</em>.</li>
+<li><strong>Manda el primer reporte.</strong> Abre ${enlace("/actions/workflows/chatman-ficha.yml", "«Ficha para Chatman»")} y toca <em>Run workflow</em>. Si esa página no existe, todavía le falta ese archivo: pídeselo a su agente.</li>
+</ol>
+<details class="mas"><summary>Para quien programa</summary><p class="tenue">El archivo se copia de <code>cliente/ejemplos/chatman-ficha.yml</code> a <code>.github/workflows/</code>, con <code>${h(s.id)}</code> como sistema (o en la variable <code>CHATMAN_SISTEMA</code>). Sirve también si no es Odoo. Lo que hace es:</p><pre class="registro">python3 ficha_chatman.py --sistema ${h(s.id)} --repo . --enviar ${h(d.origen)}/ingesta --contexto</pre></details>
+<p class="tenue">Sus cambios, ramas y versiones se leen solos de su repositorio, sin llave. La llave es para saber qué tiene por dentro y compararlo con los demás.</p>`;
 }
 
 function tarjeta(d: DatosDeSistemas, s: SistemaGuardado): string {
@@ -68,6 +70,7 @@ ${acciones}`,
 
 export function paginaSistemas(d: DatosDeSistemas): string {
   const activos = d.sistemas.filter((s) => !s.archivado);
+  const sueltos = d.agentes.filter((a) => a.activo && !a.sistema);
   const archivados = d.sistemas.filter((s) => s.archivado);
   const nombre = (id: string): string => d.sistemas.find((s) => s.id === id)?.nombre ?? id;
   const recien = d.llave
@@ -87,12 +90,17 @@ ${pasos(d, d.llave.sistema)}
 <label class="ancho">Repositorio en GitHub <input name="repo" type="url" maxlength="200" required placeholder="https://github.com/cuenta/nombre"></label>
 <label>Identificador (opcional) <input name="id" maxlength="30" pattern="[a-z][a-z0-9_]{1,29}" placeholder="Sale solo del nombre" autocapitalize="none" autocomplete="off"></label>
 <label>Dirección de salud (opcional) <input name="salud_url" type="url" maxlength="200" placeholder="https://…/__edge/health"></label>
+${sueltos.length ? `<label class="ancho">Su agente (opcional) <select name="agente"><option value="">Ninguno por ahora</option>${sueltos.map((a) => `<option value="${a.id}">${h(a.nombre)}</option>`).join("")}</select></label>` : ""}
 <button>Crear y ver su llave</button>
 </form>
 <p class="tenue">El repositorio es obligatorio: de ahí sale la bitácora (cambios, pull requests, issues y despliegues). Debe ser público; si es privado, Chatman no lo puede leer.</p>
 <p class="tenue">El identificador es corto, en minúsculas y <strong>no se puede cambiar después</strong>: es como lo nombran los agentes. Hasta ${MAX_SISTEMAS} sistemas activos.</p>
 </details>`
     : `<p class="tenue">Sumar o archivar un sistema lo hace quien tiene rol de dueño.</p>`;
+  const sinNegocio =
+    d.esDueno && sueltos.length && activos.length
+      ? sueltos.map((a) => `<form class="aviso suelto" method="post" action="/sistemas/agente"><input type="hidden" name="agente" value="${a.id}"><p><strong class="quien">${h(a.nombre)}</strong> no tiene negocio. Si el suyo no está en la lista, súmalo aquí abajo.</p><label>Va en <select name="id" required><option value="">Escoge</option>${activos.map((s) => `<option value="${h(s.id)}">${h(s.nombre)}</option>`).join("")}</select></label><button class="suave">Ponerlo ahí</button></form>`).join("\n")
+      : "";
   return marco(
     "Sistemas",
     "/sistemas",
@@ -100,8 +108,9 @@ ${pasos(d, d.llave.sistema)}
 <p class="entrada">Toca uno para ver su llave o cambiar sus datos.</p>
 ${d.error ? `<p class="aviso" role="alert">${h(d.error)}</p>` : ""}
 ${recien}
-${activos.map((s) => tarjeta(d, s)).join("\n") || `<section class="tarjeta"><p>Todavía no hay negocios. Suma el primero aquí abajo.</p></section>`}
+${sinNegocio}
 ${crear}
+${activos.map((s) => tarjeta(d, s)).join("\n") || `<section class="tarjeta"><p>Todavía no hay negocios. Suma el primero aquí arriba.</p></section>`}
 ${
   archivados.length
     ? `<section class="tarjeta"><h2>Archivados</h2><ul class="libro">${archivados

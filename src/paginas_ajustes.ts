@@ -60,7 +60,7 @@ ${yo.id ? `<label class="ancho">Al entrar, abrir <select name="inicio">${opcione
   const mas = `<h2 class="seccion">Tu equipo</h2>
 ${menu([["/agentes", "Agentes", "Quién entra, su llave y cada cuánto viene"], ["/sistemas", "Negocios", "Sumar un cliente o cambiar sus datos"], ["/avisos", "Avisos al teléfono", "Qué te avisa Chatman y a dónde"], ...(yo.rol === "dueno" ? ([["/voces", "Voces", "Escúchalas y escoge quién te lee el chat"]] as Array<[string, string, string]>) : [])])}
 <h2 class="seccion">Revisar</h2>
-${menu([["/versiones", "Versiones", "Qué se hizo y qué está en vivo"], ["/historial", "Historial", "Todo lo que cambió, desde el primer día"], ["/matriz", "Quién tiene qué", "Las piezas de cada negocio, lado a lado"], ["/diferencias", "Comparar dos negocios", "Qué tiene uno que al otro le falta"], ["/control", "Uso y respaldo", "Quién pregunta antes de tocar, y la copia diaria"]])}`;
+${menu([["/versiones", "Versiones", "Qué se hizo y qué está en vivo"], ["/historial", "Historial", "Todo lo que cambió, desde el primer día"], ["/matriz", "Comparar negocios", "Escoge dos o más y míralos lado a lado"], ["/control", "Uso y respaldo", "Quién pregunta antes de tocar, y la copia diaria"]])}`;
 
   const estado = `<section class="tarjeta">
 <h2>Qué está conectado</h2>

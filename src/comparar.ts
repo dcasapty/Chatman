@@ -120,6 +120,16 @@ export function armarMatriz(
   return filas.sort((a, b) => a.clave.localeCompare(b.clave));
 }
 
+/**
+ * Los sistemas, juntos los que están hechos del mismo molde. Una aplicación distinta no se compara pieza a pieza con una tienda de Odoo:
+ * saldría que «le faltan» todos sus módulos, y no es verdad que los necesite.
+ */
+export function porMolde<T extends { molde?: string }>(sistemas: readonly T[]): T[][] {
+  const grupos = new Map<string, T[]>();
+  for (const s of sistemas) grupos.set(s.molde || "odoo", [...(grupos.get(s.molde || "odoo") ?? []), s]);
+  return [...grupos.values()];
+}
+
 export interface Resumen {
   total: number;
   porEstado: Record<Estado, number>;
