@@ -698,5 +698,5 @@ Falta: que su repositorio traiga el flujo «Ficha para Chatman» y que la person
 ## Un negocio para cada cosa, y Chatman el primero (2026-12-25)
 
 Hecho: Chatman como negocio, invitados, Plan de trabajo (rondas), aprobaciones con alcance y resultado.
-Sigue: que al aprobar se despierte al agente en el momento. Claude lo permite con una llave por tarea programada (disparador «API»,
-en vista previa); falta que la persona dueña lo quiera y cree las llaves. Las de otros proveedores no se han comprobado.
+Hecho también: al aprobar, Chatman despierta al agente (disparador «API» de Claude, en vista previa). Falta que la persona dueña cree la
+llave de cada Claude y probarlo de verdad. Las de otros proveedores no se han comprobado.

@@ -73,6 +73,8 @@ export interface Propuesta {
   salio?: Salida | "";
   resultado?: string;
   hecho?: string;
+  /** La última vez que `mi_turno` se la entregó al agente, ya aprobada. */
+  entregada?: string;
 }
 
 /** Ya tiene el sí y falta que alguien lo haga (o salió mal y hay que volver). */
@@ -193,7 +195,7 @@ export class Propuestas {
     const cuando = ahora.toISOString();
     const vuelve = respuesta === "despues" ? new Date(ahora.getTime() + DIAS_DE_UN_DESPUES * 86400000).toISOString() : "";
     const hecho = await this.db
-      .prepare("UPDATE propuestas SET estado = ?, decidio = ?, decidido = ?, vuelve = ?, antes = ? WHERE id = ? AND estado = ? AND salio <> 'bien' RETURNING *")
+      .prepare("UPDATE propuestas SET estado = ?, decidio = ?, decidido = ?, vuelve = ?, antes = ?, entregada = '' WHERE id = ? AND estado = ? AND salio <> 'bien' RETURNING *")
       .bind(respuesta, quien.slice(0, 60), cuando, vuelve, vista === "espera" ? "" : vista, id, vista)
       .first<Propuesta>();
     if (!hecho) throw new Rechazo(p.salio === "bien" ? "Eso ya se hizo: cambiar la respuesta no lo deshace. Pídele al agente en el chat que lo quite." : "Esa propuesta ya tenía respuesta. Mira cómo quedó.");
@@ -225,6 +227,11 @@ export class Propuestas {
     return (await this.db.prepare("SELECT * FROM propuestas WHERE autor = ? AND estado = 'si' AND salio <> 'bien' ORDER BY id LIMIT 5").bind(nombre).all<Propuesta>()).results;
   }
 
+  async marcarEntregadas(ids: readonly number[], ahora: Date): Promise<void> {
+    if (!ids.length) return;
+    await this.db.batch(ids.slice(0, 10).map((id) => this.db.prepare("UPDATE propuestas SET entregada = ? WHERE id = ? AND estado = 'si'").bind(ahora.toISOString(), id)));
+  }
+
   /** Lo que se contó desde ese momento: para avisar en el teléfono que quedó hecho, o que no salió. */
   async contadas(desde: string): Promise<Propuesta[]> {
     return (await this.db.prepare("SELECT * FROM propuestas WHERE hecho > ? AND salio <> '' ORDER BY id DESC LIMIT 10").bind(desde).all<Propuesta>()).results;
@@ -239,7 +246,7 @@ export class Propuestas {
     if (p.autor !== quien.nombre && !esDeLaCasa(quien, p.negocio || p.autor_sistema)) throw new Rechazo("Eso lo cuenta quien lo pidió, o alguien que participa en ese negocio.");
     if (p.estado !== "si") throw new Rechazo(`Esa propuesta no tiene un sí. ${fraseDeDecision(p)}`);
     const fila = await this.db
-      .prepare("UPDATE propuestas SET salio = ?, resultado = ?, hecho = ? WHERE id = ? AND estado = 'si' AND salio <> 'bien' RETURNING *")
+      .prepare("UPDATE propuestas SET salio = ?, resultado = ?, hecho = ?, entregada = '' WHERE id = ? AND estado = 'si' AND salio <> 'bien' RETURNING *")
       .bind(d.salio, resultado, ahora.toISOString(), id).first<Propuesta>();
     if (!fila) throw new Rechazo("Esa ya estaba contada como hecha, o la persona dueña acaba de cambiar su respuesta. Mírala con ver_decisiones.");
     return fila;

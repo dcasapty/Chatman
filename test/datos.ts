@@ -1,4 +1,5 @@
 /** Datos inventados para las pruebas: sistemas «Alfa», «Beta» y «Zeta». Nada viene de un negocio real. */
+import { Despertadores } from "../src/despertar";
 import { Rondas } from "../src/rondas";
 import { baseRapida, nuevaDespensa, type Espia } from "../src/base_rapida";
 import { Borradores } from "../src/borradores";
@@ -124,6 +125,7 @@ export function depsDePrueba(cambios: Partial<Deps> = {}, cruda: D1Database = ba
     turnos: new Turnos(base),
     rondas: new Rondas(base),
     propuestas: new Propuestas(base),
+    despertadores: new Despertadores(base, "secreto-de-sesion-de-prueba-0123456789-abcdef", async () => { throw new Error("sin red en las pruebas"); }),
     decisiones: new Decisiones(base, new Almacen(base)),
     borradores: new Borradores(base),
     leido: new Leido(base),

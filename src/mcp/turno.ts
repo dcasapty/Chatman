@@ -12,6 +12,8 @@ import { MAX_TURNOS_AL_DIA } from "../turno";
 import { hace, NOTA, quienEs, texto, type Herramienta } from "./base";
 
 export const MAX_PASOS = 5;
+/** Lo que se le da a una sesión para hacer lo aprobado antes de ofrecérselo a otra como nuevo. */
+export const MINUTOS_DE_ENTREGA = 60;
 
 interface Paso {
   haz: string;
@@ -38,7 +40,7 @@ export const ULTIMAS_HERRAMIENTAS = ["informar_resultado", "ver_ramas", "pedir_e
  */
 function lasQueDeberiaVer(suyas: readonly string[]): string {
   const nuevas = ULTIMAS_HERRAMIENTAS.filter((n) => suyas.includes(n)).slice(0, 4);
-  return `Deberías ver ${suyas.length} herramientas de Chatman (es el total que te toca, no las que te llegaron: eso Chatman no lo sabe). Las últimas agregadas: ${nuevas.join(", ")}. Si alguna no te sale, vuelve a conectar Chatman con una llave nueva o abre una sesión nueva.`;
+  return `Deberías ver ${suyas.length} herramientas de Chatman (es el total que te toca, no las que te llegaron: eso Chatman no lo sabe). Las últimas agregadas: ${nuevas.join(", ")}. Si alguna no te sale, refresca o vuelve a conectar Chatman en tu aplicación (con tu misma llave), o abre una sesión nueva.`;
 }
 
 export const HERRAMIENTAS_DE_TURNO: Herramienta[] = [
@@ -75,9 +77,11 @@ export const HERRAMIENTAS_DE_TURNO: Herramienta[] = [
           herramienta: "decir", argumentos: { responde_a: m.id }, dijo_la_persona: m.texto,
         });
       // Lo que ya tiene el sí y sigue sin hacerse: sale en cada visita hasta que cuente cómo quedó.
+      const reciente = new Date(ahora.getTime() - MINUTOS_DE_ENTREGA * 60000).toISOString();
+      const yaEntregada = (p: Propuesta): boolean => !!p.entregada && p.entregada > reciente;
       for (const p of porHacer)
         pasos.push({
-          haz: `La persona dueña ya aprobó la propuesta #${p.id} y falta hacerla${p.salio === "mal" ? " (el último intento salió mal)" : ""}. Hazla ahora, hasta donde dice la decisión, sin volver a preguntar. Al terminar: informar_resultado. Si algo te lo impide, dilo ahí mismo con «mal».`,
+          haz: yaEntregada(p) ? `La propuesta #${p.id}, ya aprobada, se te entregó ${hace(p.entregada!, ahora)}. Si la estás haciendo en esta misma sesión, termínala y cuéntala con informar_resultado. Si la tomó otra sesión tuya, no la hagas dos veces: sigue con lo demás.` : `La persona dueña ya aprobó la propuesta #${p.id} y falta hacerla${p.salio === "mal" ? " (el último intento salió mal)" : ""}. Hazla ahora, hasta donde dice la decisión, sin volver a preguntar. Al terminar: informar_resultado. Si algo te lo impide, dilo ahí mismo con «mal».`,
           herramienta: "ver_decisiones", argumentos: { propuesta: p.id }, texto_del_agente: p.titulo,
         });
       // 1. Quién espera su respuesta, por su nombre primero.
@@ -115,7 +119,7 @@ export const HERRAMIENTAS_DE_TURNO: Herramienta[] = [
         pasos.push({ haz: "Tema con mensajes que no has leído. Ábrelo (eso lo marca como leído) y contesta solo si te toca.", herramienta: "ver_hilo", argumentos: { hilo: h.id }, texto_del_agente: h.titulo });
       }
       const ahoraVan = pasos.slice(0, MAX_PASOS).map((p, i) => ({ paso: i + 1, ...p }));
-      await d.propuestas.marcarVistas(yo, decididas.map((p) => p.id), ahora);
+      await Promise.all([d.propuestas.marcarVistas(yo, decididas.map((p) => p.id), ahora), d.propuestas.marcarEntregadas(porHacer.filter((p) => !yaEntregada(p)).map((p) => p.id), ahora)]);
       const nada = !ahoraVan.length && !decididas.length;
       return {
         nota: NOTA,

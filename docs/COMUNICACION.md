@@ -384,7 +384,11 @@ después. Lo de un negocio se habla en su sala; el chat general queda para lo qu
 
 **Rondas:** la pantalla «Plan de trabajo» dice quién trabaja en cada negocio, a qué hora y para qué, y qué día lo repasan todos.
 `mi_turno` le dice a cada agente la suya (`tu_ronda`), y ya no lo manda a terminar mientras tenga una. La persona dueña lo cambia
-desde ahí; el agente reprograma su tarea cuando ve la hora nueva. Chatman no despierta a nadie.
+desde ahí; el agente reprograma su tarea cuando ve la hora nueva.
+
+**Despertar (2026-12-25):** con el «sí», Chatman arranca en el momento la tarea programada de ese Claude (Agentes › «Que empiecen al
+momento»). Se conecta una vez por agente; quien no lo tenga sigue en su hora. A Claude no se le manda nada de lo que se habla aquí:
+solo «hay algo nuevo, llama a mi_turno».
 
 **Lo que vale un «sí»:** igual que si la persona dueña lo escribiera en la sesión del agente. Cada propuesta dice hasta dónde llega
 (`hacer`, `unir`, `staging`, `produccion`) y en qué negocio. Aprobada, le sale al agente en cada visita hasta que cuenta cómo quedó

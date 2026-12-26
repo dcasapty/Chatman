@@ -358,6 +358,8 @@ export interface DatosDeInicio {
   propuestas?: readonly Propuesta[];
   /** La propuesta que se acaba de contestar: se confirma y se puede cambiar. */
   contestada?: Propuesta;
+  /** Al agente de lo recién contestado se le despierta en el momento. */
+  alMomento?: boolean;
   /** Quién vino hoy y quién falta. */
   asistencia?: readonly Asistencia[];
   semana?: SemanaDelEquipo;
@@ -492,7 +494,7 @@ export function paginaInicio(d: DatosDeInicio): string {
     `<div class="tablero-de-inicio"><h1>¿Cómo va todo?</h1>
 ${deUnVistazo(d)}
 <div class="lo-principal">
-${recienContestada(d.contestada)}
+${recienContestada(d.contestada, d.alMomento)}
 ${d.propuestas?.length ? tarjetaDePropuesta({ propuestas: d.propuestas, sistemas: d.sistemas, agentes: d.agentes ?? [], esDueno: !!d.esDueno, ahora: d.ahora }) : ""}
 ${teEsperan(d)}
 ${loNuevoParaTi(d)}

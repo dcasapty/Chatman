@@ -1,4 +1,5 @@
 /** Lo común de todas las respuestas: lo que recibe Chatman (`Deps`), los topes y las cabeceras de seguridad. */
+import type { Despertadores } from "./despertar";
 import type { Rondas } from "./rondas";
 import type { Voz } from "./voz";
 import type { Almacen } from "./almacen";
@@ -100,6 +101,8 @@ export interface Deps {
   /** A qué hora trabaja cada agente en qué negocio. */
   rondas: Rondas;
   propuestas: Propuestas;
+  /** Para que un agente empiece en el momento en que se le aprueba algo. */
+  despertadores: Despertadores;
   /** Opcional (secreto LLAVE_GITHUB): solo para que GitHub deje preguntar más seguido. */
   llaveGithub?: string;
   /** Otro canal además de las notificaciones propias (`push`): un bot de Telegram, si se configuró. */

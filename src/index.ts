@@ -1,4 +1,5 @@
 /** Entrada de Cloudflare: arma las dependencias con lo que da el entorno y llama al enrutador. */
+import { Despertadores } from "./despertar";
 import { Rondas } from "./rondas";
 import { baseRapida, nuevaDespensa } from "./base_rapida";
 import { Borradores } from "./borradores";
@@ -118,6 +119,7 @@ function deps(env: Env): Deps {
     turnos: new Turnos(env.DB),
     rondas: new Rondas(env.DB),
     propuestas: new Propuestas(env.DB),
+    despertadores: new Despertadores(env.DB, env.SECRETO_SESION || undefined, (e, o) => fetch(e, o)),
     llaveGithub: env.LLAVE_GITHUB || undefined,
     decisiones: new Decisiones(env.DB, new Almacen(env.DB)),
     borradores: new Borradores(env.DB),

@@ -418,7 +418,7 @@ ${a.activo ? `<form method="post" action="/agentes/quitar"><input type="hidden" 
     "/agentes",
     `<h1>Agentes</h1>
 <p class="entrada">Toca a uno para ver su llave, cada cuánto viene y quitarle el acceso.</p>
-${d.edita ? `<p class="botones"><a class="boton suave" href="/rondas">Plan de trabajo</a> <a class="boton suave" href="/participan">En qué negocios participa cada uno</a></p>` : ""}
+${d.edita ? `<p class="botones"><a class="boton suave" href="/rondas">Plan de trabajo</a> <a class="boton suave" href="/despertar">Que empiecen al momento</a> <a class="boton suave" href="/participan">En qué negocios participa cada uno</a></p>` : ""}
 ${d.error ? `<p class="aviso" role="alert">${h(d.error)}</p>` : ""}
 ${d.llave ? `<section class="tarjeta llave" role="status"><h2>Llave de ${h(d.llave.nombre)}</h2><p>Cópiala ahora: <strong>no se vuelve a mostrar</strong>. Se pega en la configuración del conector de ese agente.</p><p><code class="secreto">${h(d.llave.llave)}</code></p><p class="tenue">Dirección del conector: <code>${h(d.direccion)}</code> · cabecera <code>Authorization: Bearer &lt;la llave&gt;</code></p></section>` : ""}
 ${tarjetas ? `<div class="en-columnas">${tarjetas}</div>` : `<section class="tarjeta"><p>Todavía no hay agentes.</p></section>`}

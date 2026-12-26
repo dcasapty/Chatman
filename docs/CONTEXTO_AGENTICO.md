@@ -816,3 +816,13 @@ trae una mala noticia.
 - **Ojo:** `chatman` está en `RESERVADOS` (nadie lo crea a mano); lo crea la migración 0037. No manda ficha: se quita de Comparar.
 - **Al unir dos ramas**, las pruebas en verde no prueban que no se perdió nada de una (lo encontró JUANCITO ADS): se pone a propósito el
   renglón viejo y, si siguen en verde, falta una prueba.
+
+## Despertar a un agente al aprobarle algo (2026-12-25)
+
+- **Cómo:** `POST /v1/claude_code/routines/<trig_…>/fire`, con una llave por tarea que solo se crea a mano en claude.ai/code/routines
+  ([referencia](https://platform.claude.com/docs/en/api/claude-code/routines-fire)). Está en prueba: puede cambiar.
+- **Trampas:** cada llamada abre OTRA sesión y no hay forma de repetirla sin abrir dos. Por eso no se reintenta (ni al vencer el plazo), se
+  aparta la fila antes de llamar, y no se llama a quien ya viene. `propuestas.entregada` evita que dos sesiones hagan lo mismo.
+- **La llave** va cifrada con `SECRETO_SESION` (AES-GCM, atada al agente). Si se cambia ese secreto hay que pegarla otra vez, y la pantalla lo dice.
+- **El `text`** le llega a Claude como dato no fiable: el trabajo lo manda la instrucción guardada en la tarea, que tiene que llamar a `mi_turno`.
+- **Sin comprobar:** contra Claude de verdad, hasta que la persona dueña conecte la primera llave; y qué hace con una tarea atada a una sesión fija.

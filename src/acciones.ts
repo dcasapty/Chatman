@@ -10,7 +10,7 @@ import { lugarDe, rutaPropia } from "./borradores";
 import { MAX_BYTES_ENVIO, type Deps, esTipo, html, redirigir } from "./http";
 import { nombreDeAparato, porTodos } from "./push";
 import { galletaDeBarra } from "./sesion";
-import { elemento, verAvisos, verEditarAgente, verParticipan, verRondas, puedeEscribir, verChat, verMejoras, verTemas, verVersiones, verHilo, verAjustes, verAgentes, verSistemas, verLeccion, verPropuestas } from "./pantallas";
+import { elemento, verAvisos, verEditarAgente, verParticipan, verRondas, verDespertar, puedeEscribir, verChat, verMejoras, verTemas, verVersiones, verHilo, verAjustes, verAgentes, verSistemas, verLeccion, verPropuestas } from "./pantallas";
 
 export interface Subido {
   nombre: string;
@@ -23,6 +23,13 @@ async function leerYa(deps: Deps, sistema: string): Promise<void> {
   const tarea = revisarRepos(deps, sistema);
   if (deps.luego) deps.luego(tarea);
   else await tarea;
+}
+
+/** Lo que no debe hacer esperar a quien tocó el botón. Si falla, lo que ya se guardó sigue guardado. */
+async function alFondo(deps: Deps, tarea: Promise<unknown>, que: string): Promise<void> {
+  const segura = tarea.catch((error) => console.error(`chatman: no se pudo ${que}`, error instanceof Error ? error.message : error));
+  if (deps.luego) deps.luego(segura);
+  else await segura;
 }
 
 export async function campos(peticion: Request): Promise<{ c: Record<string, string>; archivos: Subido[] }> {
@@ -159,7 +166,12 @@ export async function escribir(ruta: string, url: URL, peticion: Request, deps: 
     }
     if (ruta === "/propuestas/decidir") {
       if (yo.rol !== "dueno") throw new Rechazo("Contestar una propuesta lo hace solo quien tiene rol de dueño.");
-      await deps.propuestas.decidir(yo.nombre, Number(c.id), c.que ?? "", ahora, c.vista || "espera");
+      const p = await deps.propuestas.decidir(yo.nombre, Number(c.id), c.que ?? "", ahora, c.vista || "espera");
+      // Con el «sí» empieza ya; con un arrepentimiento, se entera ya de que tiene que parar.
+      if (p.estado === "si" || p.antes === "si") {
+        const suyo = (await deps.chat.agentes()).find((a) => a.nombre === p.autor);
+        if (suyo) await alFondo(deps, deps.despertadores.llamar(suyo.id, ahora), "despertar al agente");
+      }
       return redirigir(c.volver === "propuestas" ? `/propuestas?contestada=${Number(c.id)}` : `/?contestada=${Number(c.id)}`);
     }
     if (ruta === "/agentes/ritmo") {
@@ -268,6 +280,14 @@ export async function escribir(ruta: string, url: URL, peticion: Request, deps: 
       if (ruta === "/rondas/repaso") await deps.rondas.ponerRepaso(c.sistema ?? "", Number(c.dia));
       return redirigir("/rondas?listo=1");
     }
+    if (ruta.startsWith("/despertar/")) {
+      if (yo.rol !== "dueno") throw new Rechazo(SOLO_DUENO);
+      const agente = await deps.chat.agente(Number(c.agente));
+      if (ruta === "/despertar/guardar") await deps.despertadores.guardar(agente, c.direccion ?? "", c.llave ?? "", yo.nombre, ahora);
+      else if (ruta === "/despertar/quitar") await deps.despertadores.quitar(agente, yo.nombre, ahora);
+      else if (ruta === "/despertar/ahora" && agente) await deps.despertadores.llamar(agente.id, ahora, true);
+      return redirigir(`/despertar?agente=${Number(c.agente)}&hecho=${ruta.slice(11)}`);
+    }
     if (ruta === "/voces") {
       if (yo.rol !== "dueno") throw new Rechazo(SOLO_DUENO);
       for (const a of await deps.chat.agentes()) {
@@ -337,6 +357,7 @@ export async function escribir(ruta: string, url: URL, peticion: Request, deps: 
     if (ruta.startsWith("/decidir/")) return elemento(new URL(`/elemento?${new URLSearchParams({ tipo: c.tipo ?? "", nombre: c.nombre ?? "" })}`, url), deps, yo, error.message);
     if (ruta.startsWith("/avisos")) return verAvisos(deps, yo, { error: error.message });
     if (ruta === "/memoria/retirar") return verLeccion(Number(c.id), deps, yo, error.message);
+    if (ruta.startsWith("/despertar/")) return verDespertar(deps, { error: error.message, abierto: Number(c.agente) });
     if (ruta.startsWith("/rondas")) return verRondas(deps, yo, { error: error.message });
     if (ruta === "/participan") return verParticipan(deps, { error: error.message });
     if (ruta.startsWith("/agentes")) return verAgentes(url, deps, { error: error.message });
