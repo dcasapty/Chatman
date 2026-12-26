@@ -515,7 +515,7 @@ export function paginaInicio(d: DatosDeInicio): string {
 ${deUnVistazo(d)}
 <div class="lo-principal">
 ${recienContestada(d.contestada, d.alMomento)}
-${d.mapa ? `<section class="tarjeta" aria-label="Tus negocios y sus agentes"><h2>El mapa</h2><p class="tenue">Toca un negocio para ver su recorrido.</p>${cuerpoDelMapa(d.mapa)}</section>` : ""}
+${d.mapa ? `<section class="tarjeta" aria-label="Tus negocios y sus agentes"><h2>El mapa</h2>${cuerpoDelMapa(d.mapa)}</section>` : ""}
 ${d.propuestas?.length ? tarjetaDePropuesta({ propuestas: d.propuestas, sistemas: d.sistemas, agentes: d.agentes ?? [], esDueno: !!d.esDueno, ahora: d.ahora }) : ""}
 ${d.ramas ? ramasDeUnVistazo({ sistemas: d.ramas.sistemas, todas: d.ramas.todas, ahora: d.ahora, titulo: `<h2><a href="/ramas">Trabajo terminado y por unir</a></h2>` }) : ""}
 ${teEsperan(d)}
