@@ -868,6 +868,47 @@ nav .logo:hover img{animation:saludar .6s ease-in-out}
    enciende para toda la máquina por ahorro o rendimiento, y a quien quería el agua se le apagaba sin decirle por qué. */
 html[data-barra="lisa"] :is(nav,.marca){background:var(--solido);-webkit-backdrop-filter:none;backdrop-filter:none}
 html[data-barra="lisa"] :is(.reflejo,.destello),html[data-barra="lisa"] nav::before,html[data-barra="lisa"] .marca::after{display:none}
+/* EL MAPA Y LOS DIBUJOS QUE EXPLICAN (la persona dueña: «mucho texto se me complica; me gusta ver nodos, flujos, porcentajes»).
+   El camino de lo que se aprueba: tres pasos que se tocan, con su número grande y una flecha entre ellos. */
+.camino{display:grid;grid-template-columns:minmax(0,1fr) 16px minmax(0,1fr) 16px minmax(0,1fr);align-items:stretch;gap:6px;margin:8px 0 20px;max-width:560px}
+.camino-paso{display:flex;flex-direction:column;justify-content:center;gap:3px;min-width:0;min-height:80px;padding:10px 12px 15px;border-radius:var(--r-campo);background:var(--velo);color:var(--tenue);font-size:.84rem;line-height:1.25}
+.camino-paso:hover{text-decoration:none;background-color:var(--toque)}
+.camino-paso b{font-size:1.9rem;font-weight:650;letter-spacing:-.03em;line-height:1;color:var(--tinta);font-variant-numeric:tabular-nums}
+.camino-paso.esperan b{color:var(--naranja)}.camino-paso.terminadas b{color:var(--agua)}.camino-paso.cero b{color:var(--apagado)}
+/* La raya de «estás aquí» es un fondo, no una pieza suelta: dentro de la copia de la barra nada va fuera de su sitio. */
+.camino-paso[aria-current=true]{color:var(--tinta);background:linear-gradient(var(--tinta),var(--tinta)) 50% calc(100% - 6px)/calc(100% - 24px) 3px no-repeat,var(--toque)}
+.camino-ojo{display:flex;align-items:center;font-size:.8rem;font-weight:600;color:var(--naranja)}.camino-ojo .punto{flex:none;margin-right:5px}
+.camino-flecha{align-self:center;color:var(--apagado)}
+@media (max-width:640px){.camino{gap:4px}.camino-paso{padding:10px 9px 15px;font-size:.8rem}}
+.camino.chico{max-width:440px;margin:0 0 16px}.camino.chico .camino-paso{min-height:58px;padding:7px 10px 12px;font-size:.8rem}.camino.chico b{font-size:1.35rem}
+/* Comparar frente a Versiones: dos fichas, la de esta pantalla marcada y la otra para ir. */
+.dos-miradas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0 0 20px;max-width:640px}
+.mirada{display:flex;flex-direction:column;gap:4px;min-width:0;min-height:44px;padding:12px 14px;border-radius:var(--r-campo);background:var(--velo);color:var(--tenue);font-size:.86rem;line-height:1.3}
+.mirada strong{display:flex;align-items:center;gap:8px;color:var(--tinta);font-size:.95rem}
+.mirada[aria-current=page]{background:var(--toque);color:var(--tinta)}
+a.mirada:hover{text-decoration:none;background:var(--toque)}a.mirada strong{color:var(--agua)}
+/* El mapa: un dibujo alto para el celular y uno ancho; se enseña el que cabe. Los colores, por las variables. */
+.mapa{margin:4px 0 12px}
+.mapa-dibujo{display:block;width:100%;height:auto;max-width:520px;margin:0 auto;fill:var(--tinta)}
+.mapa-dibujo.ancho{display:none;max-width:none}
+@media (min-width:900px){.mapa-dibujo.celular{display:none}.mapa-dibujo.ancho{display:block}}
+.mapa-linea{fill:none;stroke:var(--dibujo);stroke-width:1.6;stroke-linecap:round}
+.mapa-linea.invitado{stroke:var(--apagado);stroke-width:1.4;stroke-dasharray:1 5.5}
+.mapa-negocio rect{fill:var(--toque)}.mapa-negocio.casa rect{fill:color-mix(in srgb,var(--naranja) 20%,var(--fondo))}
+.mapa-negocio:hover,.mapa-agente:hover{text-decoration:none}.mapa-negocio:hover rect,.mapa-agente:hover .mapa-toque{fill:var(--pestana)}
+.mapa-nombre{font-size:14px;font-weight:650}
+.mapa-cuenta text{font-size:12.5px;font-weight:600;font-variant-numeric:tabular-nums;fill:var(--tinta)}.mapa-cuenta circle{fill:var(--apagado)}
+.mapa-cuenta.esperan:not(.cero) circle{fill:var(--boton)}.mapa-cuenta.esperan:not(.cero) text{fill:var(--naranja)}.mapa-cuenta.cero text{fill:var(--apagado)}
+.mapa-trazo{fill:none;stroke:var(--tenue);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.mapa-toque{fill:transparent}
+.mapa-cara{fill:color-mix(in srgb,var(--agua) 20%,var(--fondo))}.mapa-foto{clip-path:circle(50%)}.mapa-inicial{font-size:12px;font-weight:700;fill:var(--agua)}
+.mapa-quien{font-size:13.5px}.mapa-rotulo{font-size:12px;fill:var(--tenue)}
+.mapa-hoy{fill:var(--dibujo);stroke:var(--fondo);stroke-width:2}
+.mapa-rayo circle{fill:var(--fondo)}.mapa-rayo path{fill:var(--boton)}
+.mapa-agente.resto .mapa-cara{fill:var(--toque)}.mapa-agente.resto .mapa-inicial{fill:var(--tenue)}
+.mapa-claves{display:flex;flex-wrap:wrap;gap:6px 16px;list-style:none;margin:0 0 12px;padding:0;color:var(--tenue);font-size:.82rem}
+.mapa-claves li{display:inline-flex;align-items:center;gap:6px}
+.mapa-lista li ul{margin:2px 0 8px;padding-left:16px}
 `;
 
 /**

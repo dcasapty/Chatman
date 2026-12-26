@@ -1,5 +1,5 @@
 /** La pantalla de Versiones: qué hay en vivo, qué espera despliegue y quién va atrás. */
-import { finDeLoNuevo, h, haceCuanto, loQueHayDeNuevo, marco, NUEVO, palabras } from "./paginas";
+import { dosMiradas, finDeLoNuevo, h, haceCuanto, loQueHayDeNuevo, marco, NUEVO, palabras } from "./paginas";
 import { loNuevo } from "./leido";
 import { CLASES_DE_CAMBIO, enlaceDe, type CambioDeRepo, type ClaseDeCambio } from "./repos";
 import { repartir, type RamasDe } from "./ramas";
@@ -138,7 +138,8 @@ ${d.sucesos.length ? `<ul class="linea">${d.sucesos.map((s) => suceso(s, nombreD
     "Versiones",
     "/versiones",
     `<h1>Versiones</h1>
-<p class="entrada">Qué cambió en cada negocio, qué espera y qué ya está en vivo. Se lee solo, una vez por hora.</p>
+${dosMiradas("versiones")}
+<p class="entrada">Se lee solo, una vez por hora.</p>
 <p class="botones"><a class="boton suave" href="/ramas">Ramas y versiones estables</a><a class="boton suave" href="/historial">Historial completo</a></p>
 ${d.error ? `<p class="aviso" role="alert">${h(d.error)}</p>` : ""}
 <div class="rejilla">${d.repos.map((r) => tarjetaDeRepo(r, d.ahora, d.ramas.find((x) => x.sistema === r.sistema.id))).join("")}</div>

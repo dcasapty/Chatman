@@ -89,7 +89,7 @@ async function escenario() {
   return { deps, otroProceso, procesoNuevo, ana, beto, usar, ver, mirar, decir, viajes };
 }
 
-const PANTALLAS = ["/", "/chat", "/memoria", "/mejoras", "/ajustes", "/chat/hilo?id=1", "/temas", "/versiones", "/ramas", "/historial", "/agentes", "/propuestas", "/matriz", "/diferencias", "/sistemas", "/control", "/avisos", "/incidentes"];
+const PANTALLAS = ["/", "/chat", "/memoria", "/mejoras", "/ajustes", "/chat/hilo?id=1", "/temas", "/versiones", "/ramas", "/historial", "/agentes", "/propuestas", "/mapa", "/matriz", "/diferencias", "/sistemas", "/control", "/avisos", "/incidentes"];
 
 describe("el panel", () => {
   it("abrir un tema por primera vez no son siete viajes en fila: lo que no depende de los mensajes viaja con ellos", async () => {
@@ -121,6 +121,17 @@ describe("el panel", () => {
     for (const ruta of ["/", "/chat", "/memoria", "/mejoras", "/ajustes"]) await ver(ruta);
     await ver("/historial");
     for (const ruta of ["/chat", "/memoria", "/mejoras", "/ajustes", "/"]) expect(await ver(ruta), ruta).toBe(0);
+  });
+
+  it("el mapa junta cinco lecturas (agentes, visitas, despertadores, propuestas y salas) y aun así espera lo que una pantalla cualquiera", async () => {
+    const { ver, mirar, procesoNuevo } = await escenario();
+    // La primera vez de todas: su persona y sus sistemas, y todo lo del mapa junto.
+    expect(await ver("/mapa")).toBeLessThanOrEqual(4);
+    expect(await ver("/mapa")).toBe(0);
+    // Un proceso recién despierto la arma con su instantánea: un viaje.
+    const vista = await mirar("/mapa", {}, procesoNuevo());
+    expect(vista.espero).toBe(1);
+    expect(vista.pagina).toContain('class="mapa-dibujo celular"');
   });
 
   it("si un agente escribió, la página llega al instante y se corrige sola: nunca se queda lo viejo", async () => {

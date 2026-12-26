@@ -53,13 +53,31 @@ ${d.esDueno ? botones(primera, "inicio") : `<p class="tenue">La contesta quien t
 </section>`;
 }
 
+/** Cuántas hay en cada paso del camino. `mal`: de las que van en camino, las que el agente intentó y no salieron. */
+export interface CuentasDePropuestas { esperan: number; camino: number; terminadas: number; mal: number }
+export function cuentasDePropuestas(propuestas: readonly Propuesta[]): CuentasDePropuestas {
+  const camino = propuestas.filter(enCamino);
+  return { esperan: propuestas.filter((p) => p.estado === "espera").length, camino: camino.length, terminadas: propuestas.filter((p) => p.estado !== "espera" && !enCamino(p)).length, mal: camino.filter((p) => p.salio === "mal").length };
+}
+
+const FLECHA_DE_CAMINO = '<svg class="camino-flecha" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2 8h11M9 4l4 4-4 4"/></svg>';
+
+/**
+ * El camino de lo que se aprueba, dibujado: tres pasos con su número grande y una flecha entre ellos. Cada paso lleva a
+ * su lista. `puesto`: en cuál se está («ninguno» fuera de esa pantalla). `chico`: la versión del mapa.
+ */
+export function caminoDeAprobaciones(c: CuentasDePropuestas, puesto: "" | "camino" | "decididas" | "ninguno" = "ninguno", chico = false): string {
+  const paso = (clase: string, cuantas: number, texto: string, ruta: string, aqui: boolean, extra = ""): string =>
+    `<a class="camino-paso ${clase}${cuantas ? "" : " cero"}" href="${ruta}"${aqui ? ' aria-current="true"' : ""}><b>${cuantas}</b><span>${texto}</span>${extra}</a>`;
+  return `<div class="camino${chico ? " chico" : ""}" role="navigation" aria-label="El camino de lo que apruebas">${paso("esperan", c.esperan, "Esperan tu sí", "/propuestas", puesto === "")}${FLECHA_DE_CAMINO}${paso("en-camino", c.camino, "En camino", "/propuestas?ver=camino", puesto === "camino", c.mal ? `<small class="camino-ojo"><i class="punto ambar" aria-hidden="true"></i>${c.mal === 1 ? "1 no ha salido" : `${c.mal} no han salido`}</small>` : "")}${FLECHA_DE_CAMINO}${paso("terminadas", c.terminadas, "Terminadas", "/propuestas?ver=decididas", puesto === "decididas")}</div>`;
+}
+
 export function paginaPropuestas(d: { despertadores?: readonly Despertador[]; propuestas: readonly Propuesta[]; sistemas: readonly Sistema[]; agentes: readonly Agente[]; esDueno: boolean; ahora: Date; error?: string; contestada?: Propuesta; ver?: "camino" | "decididas" }): string {
   const suDespertador = (p?: Propuesta): Despertador | undefined => { const a = p && d.agentes.find((x) => x.nombre === p.autor); return a && d.despertadores?.find((x) => x.agente_id === a.id); };
   const llamada = (p: Propuesta): string => { const x = suDespertador(p); return enCamino(p) && x && x.ultimo >= p.decidido ? comoVaLaLlamada(x, d.ahora) : ""; };
   const enEspera = d.propuestas.filter((p) => p.estado === "espera").reverse();
   const camino = d.propuestas.filter(enCamino);
   const decididas = d.propuestas.filter((p) => p.estado !== "espera" && !enCamino(p)).sort((a, b) => b.decidido.localeCompare(a.decidido));
-  const filtro = (texto: string, n: number, ruta: string, puesto: boolean): string => `<a class="boton ${puesto ? "" : "suave"}" href="${ruta}"${puesto ? ' aria-current="true"' : ""}>${texto} <span class="cuenta">${n}</span></a>`;
   const abierta = (p: Propuesta): string => `<section class="tarjeta propuesta" id="propuesta-${p.id}">
 ${cuerpo(p, d.sistemas, d.agentes, d.ahora)}
 ${d.esDueno ? botones(p, "propuestas") : ""}
@@ -82,7 +100,7 @@ ${d.esDueno && p.salio !== "bien" ? `<p class="cambiar"><strong>Cambiar mi respu
     `<h1>Por aprobar</h1>
 ${recienContestada(d.contestada, !!suDespertador(d.contestada))}
 ${d.error ? `<p class="aviso alerta" role="alert">${h(d.error)}</p>` : ""}
-<div class="salas" role="navigation" aria-label="Cuáles ver">${filtro("Esperan", enEspera.length, "/propuestas", !d.ver)}${filtro("En camino", camino.length, "/propuestas?ver=camino", d.ver === "camino")}${filtro("Terminadas", decididas.length, "/propuestas?ver=decididas", d.ver === "decididas")}</div>
+${caminoDeAprobaciones({ esperan: enEspera.length, camino: camino.length, terminadas: decididas.length, mal: camino.filter((p) => p.salio === "mal").length }, d.ver ?? "")}
 ${d.ver === "camino"
       ? camino.length ? `<p class="entrada">Ya dijiste que sí. Cada agente cuenta aquí cómo quedó.${d.esDueno ? ` Para que empiece en ese instante y no en su próxima hora, <a href="/despertar">conéctalo aquí</a>.` : ""}</p>${camino.map(cerrada).join("\n")}` : `<p class="nadie-espera"><span class="punto verde" aria-hidden="true"></span>Todo lo que aprobaste ya está hecho.</p>`
       : d.ver === "decididas"

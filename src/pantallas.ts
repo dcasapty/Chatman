@@ -34,6 +34,7 @@ import { conCuales, desdeCuando, escogerNegocios, ladoALado } from "./lado_a_lad
 import { ID_DE_CHATMAN, type Sistema } from "./tipos";
 import { paginaRondas } from "./paginas_rondas";
 import { paginaDespertar } from "./paginas_despertar";
+import { paginaMapa } from "./paginas_mapa";
 import { CON_GUION, type Deps, html, esTipo, redirigir } from "./http";
 
 export async function matrizDe(tipo: Tipo, deps: Deps, sistemas: readonly string[]): Promise<Fila[]> {
@@ -518,6 +519,16 @@ export async function verRondas(deps: Deps, yo: Persona, extra: { listo?: boolea
   return html(paginaRondas({ sistemas: deps.sistemas, agentes, rondas, hoy: new Set(visitas.deHoy.map((v) => v.agente_id)), edita: yo.rol === "dueno", ahora: deps.ahora(), ...extra }), extra.error ? 400 : 200);
 }
 
+/** Hasta cuántas propuestas se cuentan en el mapa: las mismas que enseña «Por aprobar». */
+const PROPUESTAS_DEL_MAPA = 60;
+
+/** El sistema entero en un dibujo. Todo sale junto, en un solo viaje. */
+export async function verMapa(deps: Deps): Promise<Response> {
+  const ahora = deps.ahora();
+  const [agentes, visitas, despertadores, propuestas, temas] = await Promise.all([deps.chat.agentes(), deps.turnos.leer(ahora), deps.despertadores.todos(), deps.propuestas.ultimas(ahora, PROPUESTAS_DEL_MAPA), deps.chat.salas()]);
+  return html(paginaMapa({ sistemas: deps.sistemas, agentes, hoy: new Set(visitas.deHoy.map((v) => v.agente_id)), alMomento: new Set(despertadores.map((x) => x.agente_id)), propuestas, hayMasPropuestas: propuestas.length >= PROPUESTAS_DEL_MAPA, temas }));
+}
+
 const HECHO: Record<string, string> = { guardar: "Guardado. Toca «Despertarlo ahora» para probarlo.", quitar: "Quitado. Empezará en su próxima hora, como antes." };
 export async function verDespertar(deps: Deps, extra: { error?: string; abierto?: number; hecho?: string } = {}): Promise<Response> {
   const [agentes, despertadores] = await Promise.all([deps.chat.agentes(), deps.despertadores.todos()]);
@@ -603,6 +614,7 @@ export async function pantalla(ruta: string, url: URL, deps: Deps, yo: Persona):
   if (ruta === "/agentes") return verAgentes(url, deps, {}, yo);
   if (ruta === "/participan") return yo.rol === "dueno" ? verParticipan(deps, { listo: url.searchParams.has("listo") }) : redirigir("/agentes");
   if (ruta === "/despertar") return yo.rol === "dueno" ? verDespertar(deps, { abierto: Number(url.searchParams.get("agente")), hecho: url.searchParams.get("hecho") ?? "" }) : redirigir("/agentes");
+  if (ruta === "/mapa") return verMapa(deps);
   if (ruta === "/rondas") return verRondas(deps, yo, { listo: url.searchParams.has("listo") });
   if (ruta === "/agentes/editar") return verEditarAgente(Number(url.searchParams.get("id")), deps, yo);
   if (ruta === "/personas/foto") return verFotoDePersona(Number(url.searchParams.get("id")), deps);
