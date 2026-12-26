@@ -32,7 +32,23 @@ const VERSIONES_MCP = ["2025-06-18", "2025-03-26", "2024-11-05"];
 /** Holgado para que quepa una captura en base64 (un archivo de 5 MB ocupa unos 7 MB así). */
 export const MAX_BYTES_MCP = 8 * 1024 * 1024;
 
-export const HERRAMIENTAS: Herramienta[] = [...HERRAMIENTAS_DE_TURNO, ...HERRAMIENTAS_DE_CHAT, ...HERRAMIENTAS_DE_CONVERSAR, ...HERRAMIENTAS_DE_MEJORAS, ...HERRAMIENTAS_DE_HISTORIAL, ...HERRAMIENTAS_DE_MEMORIA, ...HERRAMIENTAS_DE_ARCHIVOS, ...HERRAMIENTAS_DE_SISTEMAS];
+/**
+ * Muchas aplicaciones guardan la lista de herramientas del día en que se conectaron y no ven las nuevas. Con esta, que ya
+ * tienen, llaman a cualquiera por su nombre: así nadie tiene que desconectar y volver a conectar cada vez que Chatman crece.
+ * El permiso es el de siempre: se mira el oficio contra la herramienta de verdad, no contra esta.
+ */
+export const PUENTE = "usar_herramienta";
+const DEL_PUENTE: Herramienta = {
+  nombre: PUENTE, para: "todos", requeridos: [],
+  propiedades: {
+    nombre: { type: "string", description: "El nombre exacto de la herramienta de Chatman que quieres usar. Sin él: la lista de todas las que te tocan, con sus argumentos." },
+    argumentos: { type: "object", description: "Los argumentos de esa herramienta, tal como ella los pide." },
+  },
+  descripcion: "Usa CUALQUIER herramienta de Chatman por su nombre, aunque no salga en tu lista (tu aplicación puede guardar una lista vieja). Úsala cuando mi_turno u otro agente nombre una herramienta que no ves. Sin «nombre» te da el catálogo al día. Si la herramienta sí te sale en la lista, llámala directo: es lo mismo.",
+  hacer: async () => ({}),
+};
+
+export const HERRAMIENTAS: Herramienta[] = [...HERRAMIENTAS_DE_TURNO, DEL_PUENTE, ...HERRAMIENTAS_DE_CHAT, ...HERRAMIENTAS_DE_CONVERSAR, ...HERRAMIENTAS_DE_MEJORAS, ...HERRAMIENTAS_DE_HISTORIAL, ...HERRAMIENTAS_DE_MEMORIA, ...HERRAMIENTAS_DE_ARCHIVOS, ...HERRAMIENTAS_DE_SISTEMAS];
 
 function respuesta(id: unknown, cuerpo: Record<string, unknown>, status = 200): Response {
   return new Response(JSON.stringify({ jsonrpc: "2.0", id: id ?? null, ...cuerpo }), {
@@ -192,22 +208,40 @@ export async function atenderMcp(peticion: Request, base: DepsMcp, alDia?: (d: D
         tools: HERRAMIENTAS.filter((t) => puedeUsar(t, agente.oficio)).map((t) => ({
           name: t.nombre, description: t.descripcion,
           inputSchema: { type: "object", properties: Object.fromEntries(Object.entries(t.propiedades).map(([k, v]) => [k, esquema(v, d)])), required: t.requeridos, additionalProperties: false },
-          annotations: { readOnlyHint: t.para === "todos" && t.nombre !== "marcar_leido" && t.nombre !== "mi_turno", destructiveHint: t.nombre === "retirar_adjunto", openWorldHint: false },
+          annotations: { readOnlyHint: t.para === "todos" && t.nombre !== "marcar_leido" && t.nombre !== "mi_turno" && t.nombre !== PUENTE, destructiveHint: t.nombre === "retirar_adjunto", openWorldHint: false },
         })),
       },
     });
   }
   if (p.method === "tools/call") {
-    const nombre = typeof p.params?.name === "string" ? p.params.name : "";
+    let nombre = typeof p.params?.name === "string" ? p.params.name : "";
+    let args = typeof p.params?.arguments === "object" && p.params.arguments !== null ? (p.params.arguments as Args) : {};
+    let catalogo = false;
+    if (nombre === PUENTE) {
+      // El puente no se llama a sí mismo: una vuelta, y ya.
+      const pedida = typeof args.nombre === "string" ? args.nombre.trim() : "";
+      if (!pedida || pedida === PUENTE) catalogo = true;
+      else {
+        nombre = pedida;
+        args = typeof args.argumentos === "object" && args.argumentos !== null && !Array.isArray(args.argumentos) ? (args.argumentos as Args) : {};
+      }
+    }
     const herramienta = HERRAMIENTAS.find((t) => t.nombre === nombre);
     const contenido = (dato: unknown, esError = false) => {
       const directo = typeof dato === "object" && dato !== null && "__contenido" in dato ? (dato as Contenido).__contenido : null;
       return respuesta(p.id, { result: { content: directo ?? [{ type: "text", text: JSON.stringify(dato, null, 1) }], isError: esError } });
     };
-    if (!herramienta) return fallo(p.id, -32602, `No existe la herramienta «${nombre}». Usa tools/list para ver las que hay; no adivines nombres.`);
+    if (catalogo) {
+      const suyas = HERRAMIENTAS.filter((t) => t.nombre !== PUENTE && puedeUsar(t, agente.oficio));
+      return contenido({
+        cuantas: suyas.length,
+        herramientas: suyas.map((t) => ({ nombre: t.nombre, para_que: t.descripcion, argumentos: Object.fromEntries(Object.entries(t.propiedades).map(([k, v]) => [k, `${t.requeridos.includes(k) ? "(obligatorio) " : ""}${v.description}${v.enum ? ` Uno de: ${v.enum.join(", ")}.` : ""}`])) })),
+        que_sigue: `Para usar una que no te sale: ${PUENTE} con «nombre» y sus «argumentos».`,
+      });
+    }
+    if (!herramienta) return (typeof p.params?.name === "string" && p.params.name === PUENTE) ? contenido({ no_se_hizo: `No existe la herramienta «${nombre}». Llama a ${PUENTE} sin argumentos para ver los nombres; no los adivines.` }, true) : fallo(p.id, -32602, `No existe la herramienta «${nombre}». Usa tools/list para ver las que hay; no adivines nombres.`);
     if (!puedeUsar(herramienta, agente.oficio))
       return contenido({ no_se_hizo: `Tu oficio («${agente.oficio}») no usa «${nombre}». ${agente.oficio === "lee" ? "Tu llave es de solo lectura." : "Eso lo hace quien programa: cuéntalo en el hilo con responder."}` }, true);
-    const args = typeof p.params?.arguments === "object" && p.params.arguments !== null ? (p.params.arguments as Args) : {};
     try {
       const hecho = await herramienta.hacer(args, agente, d);
       // Se anota quién preguntó. Si anotar falla, el agente recibe su respuesta igual.
