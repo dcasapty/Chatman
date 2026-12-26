@@ -28,7 +28,7 @@ Antes de programar: `README.md` (dónde está cada cosa), `docs/COMUNICACION.md`
    pueden llegar a la vez.
 9. **Toda consulta lleva tope** (`LIMIT`) y toda lista en `IN (…)` pasa por `enTandas`.
 10. **El panel no usa JavaScript ni recursos de terceros.** Únicas excepciones, pedidas por el dueño (2026-12-24): el guion del chat
-    (`src/guion_chat.ts`: escuchar, copiar y abrir donde se dejó de leer), el que da por visto lo nuevo de una lista (`src/guion_visto.ts`, solo si hay algo nuevo) y los dos de las notificaciones (`src/push.ts`). Cada uno, solo en su pantalla. Estilo: gris oscuro, naranja y aguamarina, vidrio líquido,
+    (`src/guion_chat.ts`: escuchar, copiar, abrir donde se dejó de leer y, desde el 2026-12-26, la lista de a quién mencionar al escribir «@»: va en el chat, en un tema y en Temas para quien puede escribir, con la lista puesta por el servidor en la página), el que da por visto lo nuevo de una lista (`src/guion_visto.ts`, solo si hay algo nuevo) y los dos de las notificaciones (`src/push.ts`). Cada uno, solo en su pantalla. Estilo: gris oscuro, naranja y aguamarina, vidrio líquido,
     sin bordes. Los colores salen de las variables de `src/estilos.ts`. En una pantalla donde se escribe, los enlaces pasan
     por `llevandoLoEscrito` (así no se pierde el texto).
 11. **Todo cambio lleva prueba.** Las migraciones no se editan después de subidas: se agrega otra. Una tabla nueva se

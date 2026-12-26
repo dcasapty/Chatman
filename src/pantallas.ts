@@ -305,7 +305,7 @@ export async function verTemas(url: URL, deps: Deps, yo: Persona, error = ""): P
   const filtros = { tipo: p.get("tipo") ?? "", estado: p.get("estado") ?? "", para: p.get("para") ?? "", de: (p.get("de") ?? "").slice(0, 40), q: (p.get("q") ?? "").slice(0, 80), sala };
   const hilos = await deps.chat.hilos({ ...(sala === "entre" ? { entreSistemas: true } : sala ? { equipo: sala } : {}), tipo: filtros.tipo, estado: filtros.estado, para: filtros.para, de: filtros.de, q: filtros.q, vivos: filtros.estado === "", limite: 80 });
   const [sinLeer, menciones, directorio, recientes, vistas, lecturas, agentes, pausa, salas] = await Promise.all([deps.leido.sinLeer(yo.id, yo.nombre), deps.chat.menciones.paraPersona(yo), deps.chat.menciones.directorio(), deps.chat.menciones.recientes(), deps.chat.vistas(hilos.map((x) => x.id)), deps.chat.lecturas(hilos.map((x) => x.id)), deps.chat.agentes(), deps.chat.enPausa(), deps.chat.salas()]);
-  return html(paginaChat({ sinLeer, menciones, directorio, recientes, sistemas: deps.sistemas, archivados: archivados(deps), hilos, vistas, lecturas, agentes, filtros, salas, pausa, ahora: deps.ahora(), error, escribe: puedeEscribir(yo), conMedia: deps.media.disponible }), error ? 400 : 200);
+  return html(paginaChat({ sinLeer, menciones, directorio, recientes, sistemas: deps.sistemas, archivados: archivados(deps), hilos, vistas, lecturas, agentes, filtros, salas, pausa, ahora: deps.ahora(), error, escribe: puedeEscribir(yo), conMedia: deps.media.disponible, mira: { nombre: yo.nombre, dueno: yo.rol === "dueno" } }), error ? 400 : 200, puedeEscribir(yo) ? CON_GUION : {});
 }
 
 /** Cuántos mensajes trae la pantalla del chat de una vez. Con 60 eran 20 pantallas del celular que casi nunca se miran; lo demás, en «Ver anteriores». */
@@ -366,7 +366,7 @@ export async function verChat(url: URL, deps: Deps, yo: Persona, extra: { error?
   return html(
     paginaConversacion({
       mensajes, hayMas, siguen, primerNuevo: nuevos[0]?.id ?? 0, nuevos: nuevos.length, leido: hasta ?? 0, antes, sala, de, sistemas: deps.sistemas, archivados: archivados(deps), agentes, menciones, pendientes, traidos, adjuntos, cierres, directorio, recientes,
-      cita: destino && cita ? traidos.get(claveDe(cita)) : undefined, destino, borrador: extra.borrador ?? guardado?.texto ?? "", sinEnviar: guardado !== null, faltanArchivos: guardado?.archivos === 1, envio: crypto.randomUUID(), error: extra.error ?? "", pausa, yo: yo.nombre, escribe: puedeEscribir(yo), oye: yo.rol === "dueno" && deps.voz.disponible, conMedia: deps.media.disponible, ahora,
+      cita: destino && cita ? traidos.get(claveDe(cita)) : undefined, destino, borrador: extra.borrador ?? guardado?.texto ?? "", sinEnviar: guardado !== null, faltanArchivos: guardado?.archivos === 1, envio: crypto.randomUUID(), error: extra.error ?? "", pausa, yo: yo.nombre, escribe: puedeEscribir(yo), oye: yo.rol === "dueno" && deps.voz.disponible, conMedia: deps.media.disponible, ahora, mira: { nombre: yo.nombre, dueno: yo.rol === "dueno" },
     }),
     extra.error ? 400 : 200,
     CON_GUION,
@@ -429,7 +429,7 @@ export async function verHilo(id: number, deps: Deps, yo: Persona, extra: { erro
       }),
   );
   return html(
-    paginaHilo({ primerNuevo: nuevos[0]?.id ?? 0, nuevos: nuevos.length, leido: Number.isFinite(hasta) ? hasta : 0, oye: yo.rol === "dueno" && deps.voz.disponible, sinEnviar: guardado !== null, faltanArchivos: guardado?.archivos === 1, envio: crypto.randomUUID(), menciones, traidos, directorio, recientes, cita: cita && traidos.get(claveDe(cita)), borrador: extra.borrador ?? guardado?.texto ?? "", sistemas: deps.sistemas, archivados: archivados(deps), conocidos, ...dato, lecturas, agentes, commits, ahora: deps.ahora(), error, yo: yo.nombre, escribe: puedeEscribir(yo), conMedia: deps.media.disponible, adjuntos, textos }),
+    paginaHilo({ primerNuevo: nuevos[0]?.id ?? 0, nuevos: nuevos.length, leido: Number.isFinite(hasta) ? hasta : 0, oye: yo.rol === "dueno" && deps.voz.disponible, sinEnviar: guardado !== null, faltanArchivos: guardado?.archivos === 1, envio: crypto.randomUUID(), menciones, traidos, directorio, recientes, cita: cita && traidos.get(claveDe(cita)), borrador: extra.borrador ?? guardado?.texto ?? "", sistemas: deps.sistemas, archivados: archivados(deps), conocidos, ...dato, lecturas, agentes, commits, ahora: deps.ahora(), error, yo: yo.nombre, escribe: puedeEscribir(yo), conMedia: deps.media.disponible, adjuntos, textos, mira: { nombre: yo.nombre, dueno: yo.rol === "dueno" } }),
     error ? 400 : 200,
     CON_GUION,
   );

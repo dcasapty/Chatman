@@ -2,6 +2,11 @@
  * El guion del chat: abre la conversación donde la persona dejó de leer, el triángulo que lee un mensaje, y el que lo copia. Es propio,
  * lo único que manda es hasta qué mensaje bajó, y solo va donde hay conversación (lo pidió la persona dueña el 2026-12-24 y el 25). Sin él, el chat funciona igual: los botones no se ven.
  *
+ * Y la arroba (lo pidió la persona dueña el 2026-12-26): al escribir «@» en una caja del chat (el chat, responder en un tema, tema
+ * nuevo) sale a quién se puede mencionar y se filtra mientras se escribe. La lista la pone el servidor en la página
+ * (`quienesEnArroba`, src/paginas_menciones.ts): no se pide nada a la red. Lo elegido se escribe como texto, igual que a mano, y
+ * lo lee `reconocer` (src/menciones.ts) como siempre: sin guion, escribir «@Nombre» sigue valiendo.
+ *
  * Como en WhatsApp: al terminar un mensaje empieza el de abajo, hasta que se pausa. Un solo `Audio` para todos: en un iPhone, solo el
  * que se encendió con el dedo puede seguir con el siguiente sin otro toque.
  *
@@ -12,6 +17,170 @@ export const GUION_DEL_CHAT = `(() => {
   const raiz = document.querySelector("body > main");
   if (!raiz) return;
   document.documentElement.classList.add("con-guion");
+  // ---- La arroba: al escribir «@» sale, encima de la caja, a quién se puede mencionar; se filtra al seguir escribiendo.
+  // La lista viene en la página (no se pide nada). Lo que se elige se escribe igual que a mano: el servidor lo lee como siempre.
+  {
+    const MAX = 30;
+    const ATRIBUTOS = ["role", "aria-expanded", "aria-controls", "aria-autocomplete", "aria-haspopup", "aria-activedescendant"];
+    let campo = null, caja = null, lista = null, resto = null, voz = null, quienes = null, vistos = [], activo = 0, desde = -1, cerrado = -1, tocando = false;
+    // Sin mayúsculas, tildes, espacios ni signos: «d casa» y «dcasa» son lo mismo.
+    const plano = (s) => s.normalize("NFD").toLowerCase().replace(/[^\\p{L}\\p{N}]+/gu, "");
+    const todos = () => {
+      if (quienes) return quienes;
+      const pieza = document.getElementById("arroba");
+      if (!pieza) return [];
+      quienes = [];
+      try {
+        for (const [n, d, i, f, c] of JSON.parse(pieza.dataset.quienes)) quienes.push({ n, d, i, f, c, p: plano(n), colas: n.split(/\\s+/).map((_, k, a) => plano(a.slice(k).join(""))) });
+      } catch {}
+      return quienes;
+    };
+    const abierta = () => !!caja && !caja.hidden;
+    const cerrar = () => {
+      if (!abierta()) return;
+      caja.hidden = true;
+      desde = -1;
+      for (const a of ATRIBUTOS) campo.removeAttribute(a);
+    };
+    const marcar = (k) => {
+      const filas = lista.children;
+      if (!filas.length) return;
+      activo = (k + filas.length) % filas.length;
+      for (let i = 0; i < filas.length; i++) filas[i].setAttribute("aria-selected", i === activo ? "true" : "false");
+      campo.setAttribute("aria-activedescendant", filas[activo].id);
+      const li = filas[activo];
+      if (li.offsetTop < caja.scrollTop) caja.scrollTop = li.offsetTop - 6;
+      else if (li.offsetTop + li.offsetHeight > caja.scrollTop + caja.clientHeight) caja.scrollTop = li.offsetTop + li.offsetHeight - caja.clientHeight + 6;
+    };
+    // Encima de la caja de escribir (el teclado del teléfono tapa lo de abajo), y nunca más alta que lo que queda a la vista.
+    const colocar = () => {
+      const f = campo.form.getBoundingClientRect(), t = campo.getBoundingClientRect();
+      const izquierda = f.width <= 480 ? 0 : t.left - f.left;
+      const techo = Math.max(raiz.getBoundingClientRect().top, window.visualViewport ? visualViewport.offsetTop : 0, 0);
+      caja.style.left = izquierda + "px";
+      caja.style.width = Math.min(440, f.width - izquierda) + "px";
+      caja.style.bottom = f.bottom - t.top + 6 + "px";
+      caja.style.maxHeight = Math.max(104, Math.min(300, t.top - techo - 14)) + "px";
+    };
+    const pintar = () => {
+      lista.replaceChildren(...vistos.slice(0, MAX).map((x, k) => {
+        const li = document.createElement("li");
+        li.id = "arroba-" + k;
+        li.dataset.k = k;
+        li.setAttribute("role", "option");
+        li.setAttribute("aria-label", x.n + ", " + x.d);
+        const cara = document.createElement("span");
+        cara.className = "avatar" + (x.c === "h" ? " humano" : "");
+        cara.setAttribute("aria-hidden", "true");
+        cara.textContent = x.i;
+        if (x.f) {
+          const foto = document.createElement("img");
+          foto.alt = "";
+          foto.src = x.f;
+          cara.append(foto);
+        }
+        const nombre = document.createElement("strong"), de = document.createElement("small"), texto = document.createElement("span");
+        nombre.textContent = x.n;
+        de.textContent = x.d;
+        texto.append(nombre, de);
+        li.append(cara, texto);
+        return li;
+      }));
+      const mas = vistos.length - MAX;
+      resto.hidden = mas <= 0;
+      resto.textContent = mas > 0 ? "Hay " + mas + " más: sigue escribiendo el nombre." : "";
+    };
+    const armar = () => {
+      caja = document.createElement("div");
+      caja.className = "arroba";
+      caja.hidden = true;
+      lista = document.createElement("ul");
+      lista.id = "arroba-lista";
+      lista.setAttribute("role", "listbox");
+      lista.setAttribute("aria-label", "A quién mencionar");
+      resto = document.createElement("p");
+      resto.className = "tenue";
+      voz = document.createElement("p");
+      voz.className = "oculto";
+      voz.setAttribute("role", "status");
+      caja.append(lista, resto);
+      // Tocar la lista no le quita el cursor a la caja de escribir (ni cierra el teclado).
+      caja.addEventListener("mousedown", (e) => e.preventDefault());
+      caja.addEventListener("pointerdown", () => (tocando = true));
+      for (const e of ["pointerup", "pointercancel"]) caja.addEventListener(e, () => setTimeout(() => { tocando = false; if (document.activeElement !== campo) cerrar(); }, 350));
+      caja.addEventListener("click", (e) => {
+        const li = e.target.closest("li[role=option]");
+        if (li) elegir(Number(li.dataset.k));
+      });
+    };
+    const elegir = (k) => {
+      const x = vistos[k];
+      if (!x || desde < 0) return;
+      const i = desde, fin = campo.selectionStart;
+      // Si ya seguía un espacio, se aprovecha: no quedan dos.
+      const yaHay = /^[ \\t]/.test(campo.value.slice(fin));
+      campo.focus();
+      campo.setRangeText("@" + x.n + (yaHay ? "" : " "), i, fin, "end");
+      if (yaHay) campo.setSelectionRange(campo.selectionStart + 1, campo.selectionStart + 1);
+      cerrar();
+      cerrado = i;
+      voz.textContent = "Mencionaste a " + x.n + ".";
+      campo.dispatchEvent(new Event("input", { bubbles: true }));
+    };
+    const mirar = (pegado) => {
+      const v = campo.value, c = campo.selectionStart;
+      const i = c === campo.selectionEnd ? v.lastIndexOf("@", c - 1) : -1;
+      const q = i < 0 ? "" : v.slice(i + 1, c);
+      // La misma regla del servidor: una «@» pegada a una letra, a un punto o a otra «@» (un correo, «a@b») no menciona a nadie.
+      if (i < 0 || q.length > 40 || /^\\s|[\\n@]/.test(q) || (i > 0 && /[\\p{L}\\p{N}_.@\\/+-]/u.test(v[i - 1]))) { cerrado = -1; return cerrar(); }
+      if (i === cerrado || pegado || !campo.form) return cerrar();
+      cerrado = -1;
+      const p = plano(q);
+      // Por el comienzo del nombre, por el de una de sus palabras o, con dos letras o más, por un pedazo de en medio.
+      const rango = (x) => (x.p.startsWith(p) ? 0 : x.colas.some((cola) => cola.startsWith(p)) ? 1 : p.length > 1 && x.p.includes(p) ? 2 : 3);
+      const hallados = !q ? todos() : !p ? [] : [0, 1, 2].flatMap((r) => todos().filter((x) => rango(x) === r));
+      // Nadie se llama así, o ya escribió el nombre entero y siguió de largo: se quita sola.
+      if (!hallados.length || (/\\s$/.test(q) && hallados.every((x) => x.p === p))) return cerrar();
+      if (!caja) armar();
+      if (caja.parentNode !== campo.form) {
+        campo.form.classList.add("con-arroba");
+        campo.form.append(caja, voz);
+      }
+      desde = i;
+      vistos = hallados;
+      pintar();
+      caja.hidden = false;
+      colocar();
+      caja.scrollTop = 0;
+      campo.setAttribute("role", "combobox");
+      campo.setAttribute("aria-expanded", "true");
+      campo.setAttribute("aria-controls", "arroba-lista");
+      campo.setAttribute("aria-autocomplete", "list");
+      campo.setAttribute("aria-haspopup", "listbox");
+      marcar(0);
+      const n = hallados.length;
+      voz.textContent = (n === 1 ? "1 nombre: " + hallados[0].n + "." : n + " nombres. Flechas para moverte.") + " Enter para elegir, Escape para cerrar.";
+    };
+    const esCampo = (e) => e.target instanceof HTMLTextAreaElement && "arroba" in e.target.dataset;
+    raiz.addEventListener("input", (e) => {
+      if (!esCampo(e)) return;
+      if (campo !== e.target) { if (campo) cerrar(); campo = e.target; cerrado = -1; }
+      mirar(e.inputType === "insertFromPaste" || e.inputType === "insertFromDrop");
+    });
+    // Si mueve el cursor con la lista abierta, la lista lo sigue (o se quita).
+    for (const e of ["click", "keyup"]) raiz.addEventListener(e, (x) => { if (abierta() && x.target === campo && (e === "click" || /^(Arrow(Left|Right)|Home|End)$/.test(x.key))) mirar(false); });
+    raiz.addEventListener("keydown", (e) => {
+      if (!abierta() || e.target !== campo || e.isComposing) return;
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") marcar(activo + (e.key === "ArrowDown" ? 1 : -1));
+      else if (e.key === "Enter" || (e.key === "Tab" && !e.shiftKey)) elegir(activo);
+      // Escape quita la lista y nada más: lo escrito se queda, y no vuelve a salir para esa misma «@».
+      else if (e.key === "Escape") { cerrado = desde; cerrar(); }
+      else return;
+      e.preventDefault();
+    });
+    raiz.addEventListener("focusout", (e) => { if (e.target === campo && !tocando) cerrar(); });
+    window.visualViewport?.addEventListener("resize", () => abierta() && colocar());
+  }
   // ---- Donde se quedó leyendo: se abre en lo primero que no ha visto, y se recuerda hasta dónde baja.
   // En el chat baja la ventana; dentro de un tema, la página entera.
   const caja = raiz.querySelector(".ventana");
@@ -208,5 +377,6 @@ export const RUTA_DEL_GUION = `/chat.js?v=${[...GUION_DEL_CHAT].reduce((n, c) =>
 /** La línea que separa lo leído de lo nuevo (0 = sin decir cuántos: hay más de los que caben). */
 export const lineaDeNuevos = (n: number): string => `<li class="nuevos" id="nuevos"><span>${!n ? "Mensajes nuevos" : n === 1 ? "1 mensaje nuevo" : `${n} mensajes nuevos`}</span></li>`;
 export const SITIO_DEL_GUION = "<!--guion-->";
-export const conGuionDelChat = (pagina: string): string =>
-  pagina.includes(SITIO_DEL_GUION) ? pagina.replace(SITIO_DEL_GUION, `<script src="${RUTA_DEL_GUION}"></script>`) : pagina.replace("</body>", `<script src="${RUTA_DEL_GUION}" defer></script>\n</body>`);
+/** `pieza`: lo que el guion lee de la página (la lista de la arroba). Va al final, fuera de la copia de la barra. */
+export const conGuionDelChat = (pagina: string, pieza = ""): string =>
+  (pagina.includes(SITIO_DEL_GUION) ? pagina.replace(SITIO_DEL_GUION, `<script src="${RUTA_DEL_GUION}"></script>`) : pagina.replace("</body>", `<script src="${RUTA_DEL_GUION}" defer></script>\n</body>`)).replace("</body>", `${pieza}</body>`);

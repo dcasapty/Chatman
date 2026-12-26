@@ -1,4 +1,5 @@
 /** Las notificaciones propias: que el cifrado sea el de la norma, que solo salgan a donde deben y que no molesten. Datos inventados. */
+import { RUTA_DEL_GUION } from "../src/guion_chat";
 import { describe, expect, it } from "vitest";
 import { avisoDeMensajes } from "../src/avisos";
 import { atender, revisarAvisos, type Deps } from "../src/handler";
@@ -180,11 +181,15 @@ it("con dos canales basta con que uno entregue; si fallan los dos, se dice", asy
 it("los guiones van solo en Avisos, en el chat y donde hay algo nuevo que dar por visto: ninguna otra pantalla lleva ni permite uno", async () => {
   const deps = depsDePrueba();
   const cookie = await conClave(deps);
-  for (const ruta of ["/", "/memoria", "/temas", "/mejoras", "/ajustes", "/agentes", "/versiones"]) {
+  for (const ruta of ["/", "/memoria", "/mejoras", "/ajustes", "/agentes", "/versiones"]) {
     const r = await atender(new Request(`${BASE}${ruta}`, { headers: { Cookie: cookie } }), deps);
     expect(r.headers.get("Content-Security-Policy"), ruta).not.toContain("script-src");
     expect(await r.text(), ruta).not.toContain("<script");
   }
+  // Temas es del chat: quien puede escribir un tema nuevo lleva el guion del chat (la arroba, 2026-12-26), y solo ese.
+  const temas = await atender(new Request(`${BASE}/temas`, { headers: { Cookie: cookie } }), deps);
+  expect(temas.headers.get("Content-Security-Policy")).toContain("script-src 'self'");
+  expect((await temas.text()).match(/<script[^>]*>/g)).toEqual([`<script src="${RUTA_DEL_GUION}" defer>`]);
   const r = await atender(new Request(`${BASE}/avisos`, { headers: { Cookie: cookie } }), deps);
   expect(r.headers.get("Content-Security-Policy")).toContain("script-src 'self'; connect-src 'self'; worker-src 'self'");
   const pagina = await r.text();

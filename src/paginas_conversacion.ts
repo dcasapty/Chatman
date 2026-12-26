@@ -9,7 +9,7 @@ import type { Adjunto } from "./media";
 import { soloDaLasGracias, type FilaDeMencion, type MencionPendiente, type Traido } from "./menciones";
 import { h, icono, llevandoLoEscrito, marco } from "./paginas";
 import { campoDeArchivos, estaCerca, nombreDeSistema, vistaDeAdjunto } from "./paginas_chat";
-import { cuerpo, dudas, estados, selector, tarjetas, teMencionan, type Elegibles } from "./paginas_menciones";
+import { CON_ARROBA, cuerpo, dudas, estados, piezaDeArroba, quienesEnArroba, selector, tarjetas, teMencionan, type Elegibles } from "./paginas_menciones";
 import { conGuionDelChat, lineaDeNuevos, SITIO_DEL_GUION } from "./guion_chat";
 import { botonesDeMensaje } from "./paginas_voz";
 import type { Sistema } from "./tipos";
@@ -208,7 +208,7 @@ ${d.cita ? `<input type="hidden" name="responde" value="${d.cita.id}"><div class
 ${quedoAlFinal ? `<p class="sin-enviar" role="status">Se envió. Quedó al final; sigues donde ibas leyendo.</p>` : ""}
 ${d.sinEnviar ? `<p class="sin-enviar" role="status">Sin enviar${d.cita ? "" : `: va para ${h(lugar)}`}.${d.faltanArchivos ? " Los archivos hay que volver a elegirlos." : ""}</p>` : ""}
 <p class="lleva-archivos">${icono("clip")} Van archivos con este mensaje. Toca + para verlos.</p>
-<div class="linea-de-escribir"><input type="checkbox" id="mas" class="oculto" aria-label="Mencionar, traer o adjuntar"><label for="mas" class="mas-cosas" title="Mencionar, traer o adjuntar" aria-hidden="true">+</label><textarea name="texto" rows="1" maxlength="4000" aria-label="${h(queEscribe)}" placeholder="${d.cita ? "Escribe tu respuesta" : h(queEscribe)}…">${h(d.borrador)}</textarea><button aria-label="Enviar">${icono("enviar")}</button></div>
+<div class="linea-de-escribir"><input type="checkbox" id="mas" class="oculto" aria-label="Mencionar, traer o adjuntar"><label for="mas" class="mas-cosas" title="Mencionar, traer o adjuntar" aria-hidden="true">+</label><textarea name="texto" rows="1" maxlength="4000"${CON_ARROBA} aria-label="${h(queEscribe)}" placeholder="${d.cita ? "Escribe tu respuesta" : h(queEscribe)}…">${h(d.borrador)}</textarea><button aria-label="Enviar">${icono("enviar")}</button></div>
 <div class="extras-dentro">${selector(d, d.agentes)}${campoDeArchivos(d.conMedia, true)}</div>
 </form>`
     : `<p class="tenue">Tu acceso es de lectura: puedes leer todo, pero no escribir.</p>`
@@ -216,5 +216,5 @@ ${d.sinEnviar ? `<p class="sin-enviar" role="status">Sin enviar${d.cita ? "" : `
 </div>${deQueSeHabla(d)}
 </div>`,
   );
-  return conGuionDelChat(d.escribe ? llevandoLoEscrito(pagina, "escribir") : pagina);
+  return conGuionDelChat(d.escribe ? llevandoLoEscrito(pagina, "escribir") : pagina, piezaDeArroba(pagina, quienesEnArroba(d, d.agentes, d.sistemas, d.sala)));
 }

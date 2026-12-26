@@ -5,7 +5,7 @@ import { loQueSeDice } from "./voz";
 import { juzgarCommit, marcaDeCommit, type CommitConocido } from "./commits";
 import { avatar, campoDeFoto } from "./avatar";
 import type { FilaDeMencion, MencionPendiente, Traido } from "./menciones";
-import { cuerpo, dudas, estados, selector, tarjetas, teMencionan, type Elegibles } from "./paginas_menciones";
+import { CON_ARROBA, cuerpo, dudas, estados, piezaDeArroba, quienesEnArroba, selector, tarjetas, teMencionan, type Elegibles } from "./paginas_menciones";
 import { claseDe, tamano, type Adjunto } from "./media";
 import { DIAS_LLAVE, esDeEquipo, esDeLaCasa, GRAVEDADES, SOLO_ADJUNTO, TIPOS_DE_HILO, type Agente, type EstadoDeHilo, type Gravedad, type Hilo, type Lectura, type Mensaje, type TipoDeHilo, type VistaDeHilo } from "./chat";
 import { filaQueSeAbre, h, haceCuanto, icono, marco, llevandoLoEscrito } from "./paginas";
@@ -135,7 +135,7 @@ function formularioNuevo(sistemas: readonly Sistema[], conMedia: boolean, sala: 
 <label>Para <select name="para">${opciones([["todos", "Todos los sistemas"], ...sistemas.map((s): [string, string] => [s.id, `Solo el equipo de ${s.nombre}`])], sala)}</select></label>
 <label>Gravedad <select name="gravedad">${opciones(GRAVEDADES.map((g) => [g, NOMBRE_DE_GRAVEDAD[g]]), "normal")}</select></label>
 <label class="ancho">Título <input name="titulo" maxlength="140" required placeholder="En una línea, de qué se trata"></label>
-<label class="ancho">Mensaje <textarea name="texto" rows="4" maxlength="4000" required></textarea></label>
+<label class="ancho">Mensaje <textarea name="texto" rows="4" maxlength="4000"${CON_ARROBA} required></textarea></label>
 ${elegir}
 ${campoDeArchivos(conMedia)}
 <button>Publicar</button>
@@ -187,7 +187,7 @@ ${elEquipo.length ? `<ul>${elEquipo.map((a) => `<li>${avatar(a.nombre, a)}<span>
         })
         .join("")}</div>`
     : "";
-  return marco(
+  const pagina = marco(
     "Temas",
     "/chat",
     `<p class="volver"><a href="/chat">← Al chat</a></p>
@@ -215,6 +215,8 @@ ${f.sala ? `<input type="hidden" name="sala" value="${h(f.sala)}">` : ""}
 </details>
 ${d.escribe ? formularioNuevo(d.sistemas, d.conMedia, d.sistemas.some((s) => s.id === f.sala) ? f.sala : "todos", selector(d, d.agentes)) : ""}`,
   );
+  // Solo quien puede escribir lleva el guion: es el que ofrece a quién mencionar al escribir «@» en el tema nuevo.
+  return d.escribe ? conGuionDelChat(pagina, piezaDeArroba(pagina, quienesEnArroba(d, d.agentes, d.sistemas, d.sistemas.some((s) => s.id === f.sala) ? f.sala : ""))) : pagina;
 }
 
 export interface DatosDeHilo extends Elegibles {
@@ -313,7 +315,7 @@ ${!d.escribe ? `<p class="tenue">Tu acceso es de lectura: puedes leer todo, pero
 <input type="hidden" name="hilo" value="${hilo.id}"><input type="hidden" name="envio" value="${h(d.envio)}"><input type="hidden" name="traia" value="${d.sinEnviar ? 1 : ""}">
 ${d.sinEnviar ? `<p class="sin-enviar" role="status">Sin enviar.${d.faltanArchivos ? " Los archivos hay que volver a elegirlos." : ""}</p>` : ""}
 <label>Tu mensaje (los agentes lo leerán como de ${h(d.yo)}, una persona)
-<textarea name="texto" rows="3" maxlength="4000" placeholder="@nombre para avisarle a alguien">${h(d.borrador)}</textarea></label>
+<textarea name="texto" rows="3" maxlength="4000"${CON_ARROBA} placeholder="@nombre para avisarle a alguien">${h(d.borrador)}</textarea></label>
 ${selector(d, d.agentes, d.cita)}
 ${campoDeArchivos(d.conMedia)}
 <div class="botones"><button>Enviar</button></div>
@@ -324,7 +326,7 @@ ${campoDeArchivos(d.conMedia)}
 <div class="botones">${acciones.join("")}</div>
 </form>`}`,
   );
-  return conGuionDelChat(escribiendo ? llevandoLoEscrito(pagina, "responder") : pagina);
+  return conGuionDelChat(escribiendo ? llevandoLoEscrito(pagina, "responder") : pagina, piezaDeArroba(pagina, quienesEnArroba(d, d.agentes, d.sistemas, hilo.para === "todos" ? "" : hilo.para)));
 }
 
 export interface DatosDeAgentes {

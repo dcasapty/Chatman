@@ -687,6 +687,19 @@ a.hilo{padding:12px 0}a.hilo:has(>.hilo-texto){display:flex;gap:12px}a.hilo>.ava
 .volver{margin:0 0 4px}
 /* Nada se sale de su formulario: lo que es más ancho (fotos, fichas) se desliza o baja de renglón adentro. */
 .nuevo form>*,.elegir,.fichas,.miniaturas{min-width:0;max-width:100%}.nuevo form :is(select,input,textarea){min-width:0;max-width:100%}
+/* La arroba: a quién mencionar, encima de la caja de escribir (la pone src/guion_chat.ts). Sin borde y sin desenfocar el fondo (eso es solo de la barra); cada fila mide 48 para el dedo y caben seis. */
+.con-arroba{position:relative}
+.arroba{position:absolute;z-index:6;box-sizing:border-box;max-height:300px;overflow-y:auto;overscroll-behavior:contain;padding:6px;border-radius:var(--r-burbuja);background:var(--solido);box-shadow:var(--gota),0 14px 40px rgba(0,0,0,.28)}
+.arroba[hidden],.arroba p[hidden]{display:none}
+.arroba ul{list-style:none;margin:0;padding:0}
+.arroba li{display:flex;align-items:center;gap:12px;min-height:48px;margin:0;padding:4px 12px 4px 8px;border-radius:var(--r-campo);color:var(--tinta);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.arroba li>span:last-child{display:flex;flex-direction:column;min-width:0;line-height:1.25}
+.arroba li :is(strong,small){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.arroba li strong{font-size:.95rem;font-weight:600}.arroba li small{font-size:.78rem;color:var(--tenue)}
+.arroba li[aria-selected=true]{background:var(--toque)}.arroba li[aria-selected=true] strong{color:var(--agua)}
+@media (hover:hover){.arroba li:hover{background:var(--toque)}}
+.arroba p{margin:6px 12px;font-size:.8rem}
+@media (forced-colors:active){.arroba{border:1px solid CanvasText}.arroba li[aria-selected=true]{outline:2px solid Highlight;outline-offset:-2px}}
 @media (max-width:640px){
 main{padding-left:16px;padding-right:16px}
 /* Letra: nada por debajo de 11,5. Dedo: lo que se toca mide 44; las salas y las caras del chat, 40, que van en fila. */
