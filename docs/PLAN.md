@@ -683,6 +683,8 @@ y cuántas palabras faltan por leer). Siguen 70 y 71 (que cargue menos), 74 (has
 
 Propuesta 6 de MIDA, unida el 2026-12-24: «Escuchar» y «Copiar» a 44×44 para el dedo (medían 38×34), con su prueba en `test/navegador`.
 
+Propuesta 7 de MIDA, unida el 2026-12-25 con el «sí» de la persona dueña: el punto 70, el chat trae 30 mensajes de una vez y no 60 (`MENSAJES_EN_PANTALLA`). Del 71 falta medirlo en el teléfono.
+
 Propuesta 4, unida el 2026-12-24 con el «sí» de la persona dueña: `ver_velocidad` dice desde cuándo mide y marca lo visto pocas veces, y el CI deja escrito
 el error de una prueba de navegador que pasó solo al repetirse. La prueba de Safari no ha vuelto a repetirse; si vuelve, su error queda escrito.
 

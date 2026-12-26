@@ -59,6 +59,8 @@ describe("el chat se abre donde dejaste de leer", () => {
     // Con un poco de lo anterior, para no perder de qué se hablaba.
     expect(p).toContain(`id="m${ids[7]}"`);
     expect(p).toContain("Ver los que siguen");
+    // 30 desde el primero sin leer y 4 de antes: también con mucho por leer, la página pesa la mitad que con 60.
+    expect([...p.matchAll(/<li class="turno/g)]).toHaveLength(34);
     const ultimoDeLaPagina = Math.max(...[...p.matchAll(/id="m(\d+)"/g)].map((x) => Number(x[1])));
     const dos = await ver(`/chat?desde=${ultimoDeLaPagina}`);
     expect(lugar(dos).nuevo).toBe(ultimoDeLaPagina + 1);
@@ -66,6 +68,14 @@ describe("el chat se abre donde dejaste de leer", () => {
     const fin = await ver("/chat?ultimo=1");
     expect(fin).toContain(`id="m${ids[149]}"`);
     expect(lugar(fin).abre).toBe("");
+  });
+
+  it("si una página entera ya se leyó dentro de su tema, se sigue hasta lo primero sin leer: nada queda saltado", async () => {
+    const { ids, ver, enviar, hilo } = await escenario(120);
+    await enviar("/chat/leido", { sala: `hilo:${hilo}`, leido: String(ids[69]) });
+    const p = await ver("/chat");
+    expect(lugar(p)).toMatchObject({ abre: "nuevos", nuevo: ids[70] });
+    expect(p).toContain(`id="m${ids[69]}"`);
   });
 
   it("«Responder» abre en ese mensaje; si escribes a medio leer, sigues donde ibas y te dice que se envió", async () => {

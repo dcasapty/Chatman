@@ -773,4 +773,14 @@ trae una mala noticia.
 - **Se quitaron Grok y MiniMax:** nunca llegaron a sonar (pedían cargar saldo en Cloudflare) y solo llenaban la pantalla.
 - **Tope:** el mismo valor por día que ya estaba aprobado; una letra de ElevenLabs cuenta como 1,33 de las de la casa.
 - **Medido con las seis escogidas** (desde GitHub, frase de unas 60 letras): unos 250 ms ya despiertas, hasta 600 la primera vez; por partes
-  empieza a llegar en unos 165 ms. Las de la casa tardaban más de 3 segundos. Falta verlo en el teléfono (`ver_velocidad`: «VISTO /oir»).
+  empieza a llegar en unos 165 ms. Las de la casa tardaban más de 3 segundos. En el teléfono, el primer día: del toque al sonido, 0,7 s de media (7 veces, la peor 2,4).
+
+## El chat traía 60 mensajes de una vez (2026-12-25)
+
+- **Falla:** unas 20 pantallas del celular que casi nunca se miran, y todas se dibujaban antes de poder leer lo último.
+- **Arreglo:** trae 30 (`MENSAJES_EN_PANTALLA`); lo demás, en «Ver anteriores». Con 80 mensajes inventados y el procesador frenado 6 veces:
+  196 → 108 KB, 1.783 → 1.022 piezas y 388 → 229 ms hasta quedar dibujada. Es de laboratorio; la del teléfono es «VISTO /chat» en `ver_velocidad`.
+- El conector no cambia: los agentes leen con su propio tope.
+- **Trampa que destapó una página más corta:** si los primeros 30 sin leer del chat ya se habían leído dentro de su tema, la página no traía
+  nada nuevo, se abría en lo último y lo de en medio quedaba saltado sin decirlo. Con 60 pasaba igual, pero menos. Ahora `verChat` sigue
+  hasta lo primero sin leer (hasta siete páginas). Lo cuida `test/leido.test.ts`.

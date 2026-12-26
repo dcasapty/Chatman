@@ -279,6 +279,9 @@ export async function verTemas(url: URL, deps: Deps, yo: Persona, error = ""): P
   return html(paginaChat({ sinLeer, menciones, directorio, recientes, sistemas: deps.sistemas, archivados: archivados(deps), hilos, vistas, lecturas, agentes, filtros, salas, pausa, ahora: deps.ahora(), error, escribe: puedeEscribir(yo), conMedia: deps.media.disponible }), error ? 400 : 200);
 }
 
+/** Cuántos mensajes trae la pantalla del chat de una vez. Con 60 eran 20 pantallas del celular que casi nunca se miran; lo demás, en «Ver anteriores». */
+export const MENSAJES_EN_PANTALLA = 30;
+
 /** El chat continuo: todo lo que se habla en una sala, en orden. */
 export async function verChat(url: URL, deps: Deps, yo: Persona, extra: { error?: string; borrador?: string } = {}): Promise<Response> {
   const p = url.searchParams;
@@ -292,7 +295,7 @@ export async function verChat(url: URL, deps: Deps, yo: Persona, extra: { error?
   // Se abre donde la persona dejó de leer. No aplica mirando hacia atrás, a un solo agente ni cuando pidió ir a lo último.
   const sigue = !antes && !de && p.get("ultimo") !== "1";
   const desdeAqui = /^\d{1,12}$/.test(p.get("desde") ?? "") ? Number(p.get("desde")) : 0;
-  const [ultimos, guardado, leido] = await Promise.all([deps.chat.corriente({ sala, de, antesDe: antes || undefined }), extra.borrador === undefined ? deps.borradores.leer(yo.id, "chat", ahora) : null, sigue ? deps.leido.de(yo.id) : null]);
+  const [ultimos, guardado, leido] = await Promise.all([deps.chat.corriente({ sala, de, antesDe: antes || undefined, limite: MENSAJES_EN_PANTALLA }), extra.borrador === undefined ? deps.borradores.leer(yo.id, "chat", ahora) : null, sigue ? deps.leido.de(yo.id) : null]);
   let { mensajes, hayMas } = ultimos;
   let siguen = false;
   const guardada = leido && Math.max(desdeAqui, leido.get("") ?? 0, sala ? (leido.get(sala) ?? 0) : 0);
@@ -305,8 +308,19 @@ export async function verChat(url: URL, deps: Deps, yo: Persona, extra: { error?
   const aqui = sigue ? (cita?.id ?? (hasta === undefined ? 0 : hasta + 1)) : 0;
   if (aqui && hayMas && mensajes[0].id > aqui) {
     // Hay más de lo que cabe en una página: se empieza por ahí, con un poco de lo anterior, y al final sale «Ver los que siguen».
-    const [previos, nuevos] = await Promise.all([deps.chat.corriente({ sala, antesDe: aqui, limite: 4 }), deps.chat.corriente({ sala, despuesDe: aqui - 1 })]);
-    if (cita || nuevos.mensajes.some(esNuevo)) ({ mensajes, hayMas, siguen } = { mensajes: [...previos.mensajes, ...nuevos.mensajes], hayMas: previos.hayMas, siguen: nuevos.hayMas });
+    const siguientes = (despuesDe: number) => deps.chat.corriente({ sala, despuesDe, limite: MENSAJES_EN_PANTALLA });
+    const anteriores = (antesDe: number) => deps.chat.corriente({ sala, antesDe, limite: 4 });
+    let [previos, nuevos] = await Promise.all([anteriores(aqui), siguientes(aqui - 1)]);
+    let desdeCual = aqui;
+    // Una página entera ya leída dentro de sus temas: se sigue hasta lo primero sin leer. Sin esto se abría en lo último y lo de en medio
+    // quedaba saltado sin decirlo.
+    for (let i = 0; i < 6 && !cita && nuevos.hayMas && !nuevos.mensajes.some(esNuevo); i++) {
+      desdeCual = nuevos.mensajes.at(-1)!.id + 1;
+      nuevos = await siguientes(desdeCual - 1);
+    }
+    const hay = nuevos.mensajes.some(esNuevo);
+    if (hay && desdeCual !== aqui) previos = await anteriores(desdeCual);
+    if (cita || hay) ({ mensajes, hayMas, siguen } = { mensajes: [...previos.mensajes, ...nuevos.mensajes], hayMas: previos.hayMas, siguen: nuevos.hayMas });
   }
   const nuevos = mensajes.filter(esNuevo);
   const ids = mensajes.map((m) => m.id);
