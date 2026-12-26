@@ -1,4 +1,6 @@
 name: Desplegar Chatman
+# El nombre de cada corrida dice cuál de las dos fue: antes salían iguales y se tomó una revisión por un despliegue.
+run-name: ${{ inputs.accion == 'desplegar' && 'DESPLEGAR (publica)' || 'Revisar (no publica nada)' }}
 
 # SOLO A MANO: Actions → «Desplegar Chatman» → Run workflow. Nada despliega solo.
 #   revisar    corre las pruebas y dice qué falta. No cambia nada en Cloudflare.

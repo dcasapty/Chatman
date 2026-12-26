@@ -130,3 +130,8 @@ describe("probar la llave de las voces", () => {
     expect(await probarVoces("", ["una"], () => { throw new Error("no debía preguntar"); })).toHaveLength(1);
   });
 });
+
+it("el nombre de la corrida dice si publica o si solo revisa", () => {
+  const flujo = readFileSync(".github/workflows/desplegar.yml", "utf8");
+  expect(flujo).toMatch(/^run-name: .*inputs\.accion == 'desplegar' && 'DESPLEGAR \(publica\)' \|\| 'Revisar \(no publica nada\)'/m);
+});
