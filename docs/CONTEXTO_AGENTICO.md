@@ -880,3 +880,12 @@ trae una mala noticia.
   ella («Ya lo hice») y al agente que la dejó le sale en `mi_turno` para probarla (`comprobar_tarea_del_dueno`): «hecha» la
   cierra, «sigue_faltando» se la reabre con la nota. Un agente también puede cerrarla sin que ella la marque, si lo probó.
 - **Regla:** los pasos dicen dónde se pega una llave, nunca la llave. El enlace solo puede ser https.
+
+## Dentro de un tema no se veía qué falta para cerrarlo (2026-12-26)
+
+- **La falla:** el estado iba al final de la línea «Lo abrió…», en gris, y solo si el tema estaba tomado o resuelto. En uno abierto no
+  se decía nada, y como un tema se abre por donde se dejó de leer, casi nadie veía esa línea.
+- **El arreglo:** `faltaParaCerrar` (`src/paginas_chat.ts`) dice en una frase quién lo tiene y qué sigue; `caminoDeCierre` dibuja los
+  tres pasos con el que toca marcado. La frase sale arriba y otra vez junto a los botones de decidir. No cuesta ningún viaje.
+- **Regla:** la frase repite lo que exige `chat.ts` (commit en problema y propuesta, comprueba otro). Si cambia allá, cambia aquí.
+  Una novedad, un aviso y el chat suelto de una sala (que es una novedad) no esperan cierre: ahí no sale.

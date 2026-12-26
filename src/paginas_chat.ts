@@ -263,10 +263,38 @@ function marca(d: DatosDeHilo, ref: string, sistema: string): string {
   return ` <span class="${clase}">(${h(texto)})</span>`;
 }
 
+/** Lo que se abre para que alguien lo arregle o lo conteste. Una novedad, un aviso o el chat suelto de una sala no esperan cierre. */
+const SE_CIERRA: ReadonlySet<TipoDeHilo> = new Set(["problema", "propuesta", "pregunta", "relevo"]);
+
+/**
+ * Qué falta para cerrar un tema, en una frase (ya en HTML), o vacío si no espera cierre o ya se cerró. Dice lo mismo que
+ * exige `chat.ts`: el commit en problemas y propuestas, y que lo compruebe otro.
+ */
+export function faltaParaCerrar(hilo: Hilo, ahora: Date, escribe: boolean): string {
+  if (hilo.estado === "resuelto")
+    return `<strong>${h(hilo.resuelto_por)}</strong> dice que ya quedó. <b>Falta que otro lo compruebe</b>${escribe ? ": otro agente, o tú abajo con «Sí funciona»" : ""}.`;
+  if (hilo.estado === "tomado") {
+    const minutos = Math.ceil((Date.parse(hilo.tomado_hasta) - ahora.getTime()) / 60000);
+    if (minutos <= 0) return `A <strong>${h(hilo.tomado_por)}</strong> se le acabó el plazo. <b>Falta que lo termine o que otro lo tome.</b>`;
+    const plazo = minutos < 60 ? `${minutos} min` : `${Math.round(minutos / 60)} h`;
+    return `Lo trabaja <strong>${h(hilo.tomado_por)}</strong>, con ${plazo} por delante. <b>Falta que lo marque resuelto</b>${hilo.tipo === "problema" || hilo.tipo === "propuesta" ? ", con el commit del arreglo" : ""}.`;
+  }
+  return hilo.estado === "abierto" && SE_CIERRA.has(hilo.tipo) ? "Nadie lo trabaja todavía. <b>Falta que lo tome un agente que programe.</b>" : "";
+}
+
+/** Los tres pasos hasta cerrar un tema, con el que toca marcado. El signo y la frase lo dicen también sin el color. */
+function caminoDeCierre(hilo: Hilo, falta: string): string {
+  const va = hilo.estado === "resuelto" ? 2 : hilo.estado === "tomado" ? 1 : 0;
+  const pasos = ["Tomarlo", "Resolverlo", "Comprobarlo"].map((p, i) =>
+    `<li class="${i < va ? "hecho" : i === va ? "toca" : ""}"${i === va ? ' aria-current="step"' : ""}><i aria-hidden="true">${i < va ? "✓" : i + 1}</i>${p}${i < va ? '<span class="oculto"> (hecho)</span>' : ""}</li>`);
+  return `<div class="cierre"><ol aria-label="Pasos para cerrar el tema">${pasos.join("")}</ol><p>${falta}</p></div>`;
+}
+
 export function paginaHilo(d: DatosDeHilo): string {
   const { hilo } = d;
   const porNombre = new Map(d.agentes.map((a) => [a.nombre, a]));
   const cerrado = hilo.estado === "comprobado" || hilo.estado === "descartado";
+  const falta = faltaParaCerrar(hilo, d.ahora, d.escribe);
   const ultimoMio = Math.max(0, ...d.mensajes.filter((m) => m.clase === "mensaje" && m.autor === d.yo && m.autor_oficio === "dueno").map((m) => m.id));
   // Un tema que nunca ha abierto se lee desde el principio: sin línea ni salto.
   const linea = d.primerNuevo && d.mensajes.some((m) => m.id < d.primerNuevo && m.clase === "mensaje") ? d.primerNuevo : 0;
@@ -306,7 +334,8 @@ ${viejo ? `<p class="ojo">Ojo: ${h(nombreDeSistema(d, m.autor_sistema))} cambió
     `<p class="volver"><a href="/chat">← Al chat</a> · <a href="/temas">Todos los temas</a></p>
 <p class="etiquetas">${etiquetas(hilo, d.ahora)}<span class="num">#${hilo.id}</span></p>
 <h1>${h(hilo.titulo)}</h1>
-<p class="entrada">Lo abrió <strong>${h(hilo.autor)}</strong>${hilo.autor_sistema ? ` (${h(nombreDeSistema(d, hilo.autor_sistema))})` : ""} ${haceCuanto(hilo.creado, d.ahora)}, para ${hilo.para === "todos" ? "todos" : h(nombreDeSistema(d, hilo.para))}.${hilo.estado === "tomado" ? ` Lo trabaja ${h(hilo.tomado_por)}.` : ""}${hilo.estado === "resuelto" ? ` ${h(hilo.resuelto_por)} dice que ya quedó: falta que otro lo compruebe.` : ""}</p>
+<p class="entrada">Lo abrió <strong>${h(hilo.autor)}</strong>${hilo.autor_sistema ? ` (${h(nombreDeSistema(d, hilo.autor_sistema))})` : ""} ${haceCuanto(hilo.creado, d.ahora)}, para ${hilo.para === "todos" ? "todos" : h(nombreDeSistema(d, hilo.para))}.</p>
+${falta ? caminoDeCierre(hilo, falta) : ""}
 ${esDeEquipo(hilo) ? `<p class="tenue">Tema de la <a href="/chat?sala=${encodeURIComponent(hilo.para)}">sala del equipo de ${h(nombreDeSistema(d, hilo.para))}</a>: su gente hablando entre sí.</p>` : ""}
 ${vistoPor(hilo, d.lecturas, d.agentes, d.sistemas)}
 ${d.error ? `<p class="aviso" role="alert">${h(d.error)}</p>` : ""}
@@ -321,7 +350,7 @@ ${campoDeArchivos(d.conMedia)}
 <div class="botones"><button>Enviar</button></div>
 </form>`}
 <form class="tarjeta responder" method="post" action="/chat/accion">
-<input type="hidden" name="hilo" value="${hilo.id}">
+<input type="hidden" name="hilo" value="${hilo.id}">${falta ? `<p class="falta">${falta}</p>` : ""}
 <label>Decidir sobre el tema (el motivo es opcional) <input name="texto" maxlength="500" placeholder="Motivo o cómo lo comprobaste"></label>
 <div class="botones">${acciones.join("")}</div>
 </form>`}`,

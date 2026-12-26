@@ -122,7 +122,7 @@ Referencias: listas mejor que tarjetas para recorrer con la vista (Nielsen Norma
 76. Un mensaje largo no dice cuánto falta antes de abrirlo. **Arreglado.**
 77. Temas muestra caras y salas (dos filas) antes del primer tema. **Arreglado:** las caras van en «Filtrar y buscar».
 78. Las marcas «✓ negocio» de quién leyó repiten todos los negocios en cada tema. **Arreglado:** solo se dice a quién le falta.
-79. Dentro de un tema no se ve qué falta para cerrarlo.
+79. Dentro de un tema no se ve qué falta para cerrarlo. **Arreglado:** los tres pasos con el que toca marcado, y la frase de lo que falta arriba y junto a los botones.
 
 ## Tanda 4 · pendiente
 

@@ -708,3 +708,5 @@ llave de cada Claude y probarlo de verdad. Las de otros proveedores no se han co
 - Falta: probarlo en un iPhone de verdad y con el motor de Safari (`NAVEGADOR=webkit npx vitest run --config vitest.navegador.config.ts -t "la arroba"`).
 
 «Tus tareas» (2026-12-26): lo que la persona dueña hace con sus manos, aparte de lo que aprueba. `/tareas`, en Inicio dentro de «Para decidir», y tres herramientas para los agentes. Falta: avisarle al teléfono cuando llega una tarea nueva.
+
+«Qué falta para cerrar» (2026-12-26): dentro de un tema, los tres pasos (tomarlo, resolverlo, comprobarlo) y la frase de lo que sigue, arriba y junto a los botones. Es el punto 79 de `docs/REVISION_INTERFAZ.md`.
