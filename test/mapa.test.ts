@@ -4,7 +4,7 @@ import type { Agente } from "../src/chat";
 import { ESTILOS } from "../src/estilos";
 import { atender } from "../src/handler";
 import { dosMiradas, icono, marco, sinReflejo } from "../src/paginas";
-import { armarMapa, MAX_A_LA_VISTA, paginaMapa, type DatosDelMapa } from "../src/paginas_mapa";
+import { armarMapa, loQueMira, MAX_A_LA_VISTA, paginaMapa, type DatosDelMapa } from "../src/paginas_mapa";
 import { caminoDeAprobaciones, cuentasDePropuestas } from "../src/paginas_propuestas";
 import type { Propuesta } from "../src/propuestas";
 import type { Sistema } from "../src/tipos";
@@ -17,9 +17,9 @@ const propuesta = (id: number, autor_sistema: string, estado: Propuesta["estado"
   ({ id, clase: "permiso", titulo: `Propuesta ${id}`, titulo_llano: `propuesta ${id}`, pregunta: "¿Lo hago?", motivo: "Hace falta.", pieza: "", autor: "Ana", autor_sistema, estado, decidio: "", creado: "", decidido: "", vuelve: "", ...mas });
 const datos = (d: Partial<DatosDelMapa>): DatosDelMapa => ({ sistemas: [], agentes: [], hoy: new Set(), alMomento: new Set(), propuestas: [], temas: new Map(), ...d });
 
-const dibujo = (pagina: string, forma: "celular" | "ancho"): string => new RegExp(`<svg class="mapa-dibujo ${forma}"[\\s\\S]*?</svg>`).exec(sinReflejo(pagina))?.[0] ?? "";
+const dibujo = (pagina: string, forma: "celular" | "ancho"): string => new RegExp(`<svg class="mapa-dibujo ${forma}(?: mirando)?"[\\s\\S]*?</svg>`).exec(sinReflejo(pagina))?.[0] ?? "";
 const lineas = (svg: string, clase: "suya" | "invitado"): string[] =>
-  [...svg.matchAll(new RegExp(`<path class="mapa-linea ${clase}" data-de="([^"]+)" data-a="([^"]+)"`, "g"))].map((m) => `${m[1]}>${m[2]}`).sort();
+  [...svg.matchAll(new RegExp(`<path class="mapa-linea ${clase}(?: vivo)?" data-de="([^"]+)" data-a="([^"]+)"`, "g"))].map((m) => `${m[1]}>${m[2]}`).sort();
 const FORMAS = ["celular", "ancho"] as const;
 
 const BASE_DE_TRES = datos({
@@ -30,15 +30,34 @@ const BASE_DE_TRES = datos({
   temas: new Map([["alfa", 3], ["chatman", 1]]),
 });
 
+async function escenario() {
+  const deps = depsDePrueba();
+  const db = (deps as any).registro.db;
+  await db.prepare("INSERT INTO sistemas (id, nombre, salud_url, creado, repo, molde, repaso) VALUES ('chatman', 'Chatman', '', '2026-01-01', 'cuenta/chatman', 'otro', 5)").run();
+  await deps.registro.cargar(AHORA);
+  deps.sistemas = deps.registro.activos;
+  const ana = await deps.chat.crearAgente({ nombre: "Ana", sistema: "alfa", oficio: "programa" }, AHORA);
+  const beto = await deps.chat.crearAgente({ nombre: "Beto", sistema: "beta", oficio: "programa" }, AHORA);
+  const base = "https://chatman.example";
+  const cookie = (await atender(new Request(`${base}/entrar`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: `clave=${CLAVE}` }), deps)).headers.get("Set-Cookie")!.split(";")[0];
+  const ver = async (ruta: string): Promise<string> => {
+    const r = await atender(new Request(`${base}${ruta}`, { headers: { Cookie: cookie } }), deps);
+    expect(r.status, ruta).toBe(200);
+    return sinReflejo(await r.text());
+  };
+  return { deps, db, ana, beto, ver };
+}
+
 describe("el mapa", () => {
   it("dibuja cada negocio (Chatman primero) y cada agente activo, con sus enlaces", () => {
     const pagina = paginaMapa(BASE_DE_TRES);
     for (const forma of FORMAS) {
       const svg = dibujo(pagina, forma);
       expect([...svg.matchAll(/data-negocio="([^"]+)"/g)].map((m) => m[1])).toEqual(["chatman", "alfa", "beta"]);
-      expect(svg).toContain('<a class="mapa-negocio casa" href="/recorrido?negocio=chatman"');
-      expect(svg).toContain('<a class="mapa-negocio" href="/recorrido?negocio=alfa"');
-      expect([...svg.matchAll(/href="\/agentes#agente-(\d+)"/g)].map((m) => m[1]).sort()).toEqual(["1", "2"]);
+      // Tocar uno lo enciende ahí mismo; no saca de la pantalla.
+      expect(svg).toContain('<a class="mapa-negocio casa" href="/mapa?mira=chatman#mapa"');
+      expect(svg).toContain('<a class="mapa-negocio" href="/mapa?mira=alfa#mapa"');
+      expect([...svg.matchAll(/href="\/mapa\?mira=agente-(\d+)#mapa"/g)].map((m) => m[1]).sort()).toEqual(["1", "2"]);
       expect(svg).not.toContain("Quien se fue");
     }
   });
@@ -48,9 +67,13 @@ describe("el mapa", () => {
     for (const forma of FORMAS) {
       const svg = dibujo(pagina, forma);
       expect(lineas(svg, "suya")).toEqual(["agente-1>alfa", "agente-2>beta"]);
-      expect(lineas(svg, "invitado")).toEqual(["agente-1>beta", "agente-1>chatman", "agente-2>chatman"]);
-      // Cada negocio con invitados saca un solo tronco por lado, del que cuelgan sus ramas.
-      expect([...svg.matchAll(/class="mapa-linea invitado tronco" data-a="([^"]+)"/g)].map((m) => m[1]).sort()).toEqual(forma === "celular" ? ["beta", "chatman"] : expect.arrayContaining(["beta", "chatman"]));
+      // Sin mirar nada no hay punteadas: con todos invitados a todo eran una madeja.
+      expect(lineas(svg, "invitado")).toEqual([]);
+      // Mirando un negocio salen las de ese negocio, de un solo tronco por lado; mirando un agente, las suyas.
+      const deChatman = dibujo(paginaMapa({ ...BASE_DE_TRES, mira: "chatman" }), forma);
+      expect(lineas(deChatman, "invitado")).toEqual(["agente-1>chatman", "agente-2>chatman"]);
+      expect([...new Set([...deChatman.matchAll(/class="mapa-linea invitado tronco vivo" data-a="([^"]+)"/g)].map((m) => m[1]))]).toEqual(["chatman"]);
+      expect(lineas(dibujo(paginaMapa({ ...BASE_DE_TRES, mira: "agente-1" }), forma), "invitado")).toEqual(["agente-1>beta", "agente-1>chatman"]);
     }
     // Llena o punteada lo decide la hoja, con sus variables.
     expect(ESTILOS).toMatch(/\.mapa-linea\{fill:none;stroke:var\(--dibujo\)/);
@@ -77,7 +100,8 @@ describe("el mapa", () => {
     expect(de(2)).toContain('class="mapa-rayo"');
     expect(de(2)).not.toContain('class="mapa-hoy"');
     // La leyenda solo explica las marcas que salen.
-    const pagina = sinReflejo(paginaMapa(BASE_DE_TRES));
+    const pagina = sinReflejo(paginaMapa({ ...BASE_DE_TRES, mira: "chatman" }));
+    expect(sinReflejo(paginaMapa(BASE_DE_TRES))).not.toContain("</svg>Invitado</li>");
     for (const texto of ["Esperan tu sí", "En camino", "Temas abiertos", "Su negocio", "Invitado", "Vino hoy", "Se le despierta al momento"]) expect(pagina).toContain(`</svg>${texto}</li>`);
     const sinMarcas = sinReflejo(paginaMapa({ ...BASE_DE_TRES, hoy: new Set(), alMomento: new Set() }));
     expect(sinMarcas).not.toContain("</svg>Vino hoy</li>");
@@ -131,7 +155,7 @@ describe("el mapa", () => {
     for (const forma of FORMAS) {
       const svg = dibujo(pagina, forma);
       expect(lineas(svg, "suya")).toEqual(["agente-1>alfa"]);
-      expect(lineas(svg, "invitado")).toEqual(["agente-2>beta"]);
+      expect(lineas(dibujo(sinReflejo(paginaMapa({ ...d, mira: "agente-2" })), forma), "invitado")).toEqual(["agente-2>beta"]);
       expect(svg).toContain(">Sin negocio</text>");
       expect(svg.match(/data-agente=/g)).toHaveLength(3);
     }
@@ -196,8 +220,9 @@ describe("el mapa", () => {
       expect(svg).toMatch(/data-resto="negocio0">[\s\S]*?>\+5<\/text>[\s\S]*?>5 más<\/text>/);
       expect(svg).toMatch(/data-resto="negocio1">[\s\S]*?>\+2<\/text>/);
       expect(lineas(svg, "suya")).toContain("resto-negocio0>negocio0");
-      expect(lineas(svg, "invitado")).toContain("resto-negocio0>chatman");
-      expect(lineas(svg, "invitado")).toContain("resto-negocio0>negocio9");
+      const mirando = (que: string): string => dibujo(sinReflejo(paginaMapa(datos({ sistemas, agentes, hoy: new Set([3, 12]), alMomento: new Set([3]), mira: que }))), forma);
+      expect(lineas(mirando("chatman"), "invitado")).toContain("resto-negocio0>chatman");
+      expect(lineas(mirando("negocio9"), "invitado")).toContain("resto-negocio0>negocio9");
       // Quien vino hoy va primero: no queda escondido en el «+N».
       expect(svg).toContain('data-agente="3"');
     }
@@ -277,23 +302,6 @@ describe("Comparar frente a Versiones", () => {
 });
 
 describe("en el panel", () => {
-  async function escenario() {
-    const deps = depsDePrueba();
-    const db = (deps as any).registro.db;
-    await db.prepare("INSERT INTO sistemas (id, nombre, salud_url, creado, repo, molde, repaso) VALUES ('chatman', 'Chatman', '', '2026-01-01', 'cuenta/chatman', 'otro', 5)").run();
-    await deps.registro.cargar(AHORA);
-    deps.sistemas = deps.registro.activos;
-    const ana = await deps.chat.crearAgente({ nombre: "Ana", sistema: "alfa", oficio: "programa" }, AHORA);
-    const beto = await deps.chat.crearAgente({ nombre: "Beto", sistema: "beta", oficio: "programa" }, AHORA);
-    const base = "https://chatman.example";
-    const cookie = (await atender(new Request(`${base}/entrar`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: `clave=${CLAVE}` }), deps)).headers.get("Set-Cookie")!.split(";")[0];
-    const ver = async (ruta: string): Promise<string> => {
-      const r = await atender(new Request(`${base}${ruta}`, { headers: { Cookie: cookie } }), deps);
-      expect(r.status, ruta).toBe(200);
-      return sinReflejo(await r.text());
-    };
-    return { deps, db, ana, beto, ver };
-  }
   const PIDE = { clase: "permiso", titulo: "Arreglar el arranque del módulo de prueba", pregunta: "¿Arreglo el arranque del módulo de prueba?", motivo: "Tarda el doble desde el último cambio que se subió.", efecto: "Lo arreglo hoy y arranca más rápido.", vuelta: "facil" } as const;
 
   it("/mapa junta lo de verdad: visitas de hoy, despertador, propuestas y temas de cada sala", async () => {
@@ -312,7 +320,8 @@ describe("en el panel", () => {
     const svg = dibujo(pagina, "celular");
     expect([...svg.matchAll(/data-negocio="([^"]+)"/g)].map((m) => m[1])).toEqual(["chatman", "alfa", "beta", "zeta"]);
     expect(lineas(svg, "suya")).toEqual([`agente-${ana.agente.id}>alfa`, `agente-${beto.agente.id}>beta`]);
-    expect(lineas(svg, "invitado")).toEqual([`agente-${ana.agente.id}>chatman`, `agente-${beto.agente.id}>chatman`]);
+    expect(lineas(svg, "invitado")).toEqual([]);
+    expect(lineas(dibujo(await ver("/mapa?mira=chatman"), "celular"), "invitado")).toEqual([`agente-${ana.agente.id}>chatman`, `agente-${beto.agente.id}>chatman`]);
     expect(new RegExp(`data-agente="${ana.agente.id}">[\\s\\S]*?</a>`).exec(svg)![0]).toContain('class="mapa-hoy"');
     expect(new RegExp(`data-agente="${beto.agente.id}">[\\s\\S]*?</a>`).exec(svg)![0]).toContain('class="mapa-rayo"');
     const alfa = /data-negocio="alfa">[\s\S]*?<\/a>/.exec(svg)![0];
@@ -356,9 +365,9 @@ describe("en el panel", () => {
     const { ver } = await escenario();
     const inicio = await ver("/");
     // El mapa ya no se busca: está dibujado en Inicio, antes de lo que hay que leer.
-    expect(inicio).toContain('<div class="mapa">');
-    expect(inicio.indexOf('<div class="mapa">')).toBeLessThan(inicio.indexOf("Tus negocios</h2>"));
-    expect(inicio).toContain('href="/recorrido?negocio=alfa"');
+    expect(inicio).toContain('<div class="mapa" id="mapa">');
+    expect(inicio.indexOf('<div class="mapa" id="mapa">')).toBeLessThan(inicio.indexOf("Tus negocios</h2>"));
+    expect(inicio).toContain('href="/?mira=alfa#mapa"');
     const barra = /<nav aria-label="Principal">[\s\S]*?<\/nav>/.exec(inicio)![0];
     expect([...barra.matchAll(/<li[^>]*><a href="([^"]+)"/g)].map((m) => m[1])).toEqual(["/", "/chat", "/memoria", "/agentes", "/mejoras", "/matriz", "/versiones", "/ajustes"]);
     expect(barra).not.toContain("/mapa");
@@ -374,5 +383,51 @@ describe("en el panel", () => {
     expect(dibujito).toContain("M12 5.4c-.5-1.3");
     expect(dibujito).toContain("M12 5.4c.5-1.3");
     expect(dibujito).not.toMatch(/fill="(?!none)/);
+  });
+});
+
+describe("mirar uno en el mapa", () => {
+  it("lo que se mira y lo que toca queda encendido; lo demás no; y tocarlo otra vez lo quita", () => {
+    for (const forma of FORMAS) {
+      const svg = dibujo(paginaMapa({ ...BASE_DE_TRES, mira: "beta", en: "/" }), forma);
+      expect(svg).toContain(`<svg class="mapa-dibujo ${forma} mirando"`);
+      expect(svg).toContain('<a class="mapa-negocio vivo mirado" href="/#mapa"');
+      expect(svg).toContain('<a class="mapa-negocio" href="/?mira=alfa#mapa"');
+      // Ana (invitada) y Beto (suyo) quedan encendidos; la línea llena de Ana a su propio negocio, no.
+      expect(svg).toContain('<a class="mapa-agente vivo" href="/?mira=agente-1#mapa"');
+      expect(svg).toContain('<a class="mapa-agente vivo" href="/?mira=agente-2#mapa"');
+      expect(svg).toContain('<path class="mapa-linea suya vivo" data-de="agente-2" data-a="beta"');
+      expect(svg).toContain('<path class="mapa-linea suya" data-de="agente-1" data-a="alfa"');
+      const deAna = dibujo(paginaMapa({ ...BASE_DE_TRES, mira: "agente-1" }), forma);
+      expect(deAna).toContain('<a class="mapa-agente vivo mirado" href="/mapa#mapa"');
+      expect(deAna).toContain('<a class="mapa-agente" href="/mapa?mira=agente-2#mapa"');
+      expect(deAna.match(/class="mapa-negocio[^"]* vivo/g)).toHaveLength(3);
+    }
+    expect(ESTILOS).toMatch(/\.mapa-dibujo\.mirando :is\(\.mapa-negocio,\.mapa-agente,\.mapa-linea\):not\(\.vivo\)\{opacity:/);
+  });
+
+  it("solo se mira lo que existe: un negocio, o un agente activo", () => {
+    const { sistemas, agentes } = BASE_DE_TRES;
+    expect(loQueMira("alfa", sistemas, agentes)).toBe("alfa");
+    expect(loQueMira("agente-1", sistemas, agentes)).toBe("agente-1");
+    for (const malo of ["", null, "inventado", "agente-3", "agente-99", 'alfa"><b>']) expect(loQueMira(malo, sistemas, agentes)).toBe("");
+  });
+
+  it("debajo del dibujo sale su estado: lo que lleva cada agente ahí, con su paso; y sin mirar nada no cuesta un viaje más", async () => {
+    const { deps, db, ana, ver } = await escenario();
+    await db.prepare("INSERT INTO ramas (sistema, nombre, sha, estado, responsable, responsable_por, titulo, cuando, pruebas) VALUES ('alfa', 'tarea/menu', ?, 'espera', 'Ana', 'dicho', 'El menú abre rápido', ?, 'mal')").bind("b".repeat(40), AHORA.toISOString()).run();
+    expect(await ver("/mapa")).toContain("Toca un negocio o un agente");
+    const deAlfa = /<section class="mapa-estado"[\s\S]*?<\/section>/.exec(await ver("/mapa?mira=alfa"))![0];
+    expect(deAlfa).toContain("<h2>Alfa</h2>");
+    expect(deAlfa).toContain("El menú abre rápido");
+    expect(deAlfa).toContain('aria-label="Paso 2 de 3: Espera unirse. Sus pruebas fallan"');
+    expect(deAlfa).toContain('href="/recorrido?negocio=alfa">Ver su recorrido completo</a>');
+    expect(deAlfa).toContain('href="/mapa#mapa">Quitar</a>');
+    const deAna = /<section class="mapa-estado"[\s\S]*?<\/section>/.exec(await ver(`/?mira=agente-${ana.agente.id}`))![0];
+    expect(deAna).toContain("<h2>Ana</h2>");
+    expect(deAna).toContain("El menú abre rápido");
+    expect(deAna).toContain('href="/#mapa">Quitar</a>');
+    expect(await ver("/mapa?mira=inventado")).not.toContain('class="mapa-estado"');
+    void deps;
   });
 });

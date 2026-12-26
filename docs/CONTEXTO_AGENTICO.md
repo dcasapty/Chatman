@@ -851,3 +851,10 @@ trae una mala noticia.
 - **Con `node_modules` enlazado en una copia aparte, `git add -A` lo mete:** se agrega por carpetas.
 - **`usar_herramienta`:** el conector no puede avisar de herramientas nuevas (contesta y cuelga). El puente las llama por nombre, con el permiso de la herramienta de dentro.
 - **Sin comprobar aquí:** la arroba y el mapa en el motor de Safari (lo corre el CI); `llevar_rama` no entra al respaldo; un agente renombrado sale «ya no entra» en sus ramas viejas.
+
+## El mapa era una madeja: se mira de a uno (2026-12-26)
+
+- **La falla:** con todos los agentes invitados a Chatman y a otros negocios, las líneas punteadas del mapa se cruzaban todas y no se leía nada. Chatman salía en naranja (clase `casa`) y parecía un estado; y el contorno blanco de un negocio era solo el foco del navegador.
+- **El arreglo:** sin mirar nada, el mapa dibuja solo la línea llena de cada agente a su negocio. Tocar un negocio o un agente recarga la misma pantalla con `?mira=<id>` o `?mira=agente-<n>` (`loQueMira` valida): lo suyo lleva la clase `vivo`, el resto se apaga por la hoja, salen sus punteadas y debajo va su estado (`estadoDelMapa`, las mismas vías del recorrido). Tocarlo otra vez lo quita. Sin JavaScript.
+- **El costo:** los temas se leen solo cuando se mira algo (un viaje más); sin mirar, Inicio cuesta lo mismo.
+- **Sin comprobar:** en un iPhone real.

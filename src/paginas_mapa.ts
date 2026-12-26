@@ -22,6 +22,20 @@ export interface DatosDelMapa {
   hayMasPropuestas?: boolean;
   /** Cuántos temas abiertos tiene la sala de cada negocio. */
   temas: ReadonlyMap<string, number>;
+  /** Lo que se está mirando: el id de un negocio o «agente-7». Vacío = nada: se ven todos, sin las punteadas. */
+  mira?: string;
+  /** La pantalla donde está el dibujo («/» o «/mapa»): ahí vuelve cada toque. */
+  en?: string;
+  /** El estado de lo que se mira, ya armado: va debajo del dibujo. */
+  panel?: string;
+}
+
+/** Lo que se mira, solo si existe: un negocio, o un agente activo. */
+export function loQueMira(valor: string | null | undefined, sistemas: readonly Sistema[], agentes: readonly Agente[]): string {
+  if (!valor) return "";
+  if (sistemas.some((s) => s.id === valor)) return valor;
+  const id = /^agente-(\d+)$/.exec(valor);
+  return id && agentes.some((a) => a.activo && a.id === Number(id[1])) ? valor : "";
 }
 
 interface Negocio { s: Sistema; esperan: number; camino: number; temas: number; suyos: Agente[]; invitados: Agente[] }
@@ -71,6 +85,15 @@ const bola = (x: number, y: number): string => `<circle cx="${n(x)}" cy="${n(y)}
 interface Puesto { x: number; y: number; lado: Lado }
 
 function dibujo(m: Mapa, d: DatosDelMapa, f: Forma): string {
+  const mira = d.mira ?? "";
+  const tocar = (que: string): string => `${d.en ?? "/mapa"}${que === mira ? "" : `?mira=${encodeURIComponent(que)}`}#mapa`;
+  const elAgente = /^agente-(\d+)$/.exec(mira);
+  const mirado = elAgente ? m.activos.find((a) => a.id === Number(elAgente[1])) : undefined;
+  // Quién queda encendido: lo que se mira y todo lo que toca.
+  const negocioVivo = (id: string): boolean => (mirado ? mirado.sistema === id || mirado.invitado.includes(id) : id === mira);
+  const agenteVivo = (a: Agente): boolean => (mirado ? a.id === mirado.id : a.sistema === mira || a.invitado.includes(mira));
+  const lineaViva = (quien: string, negocio: string): boolean => (mirado ? quien === mira : negocio === mira);
+  const vivo = (si: boolean): string => (mira && si ? " vivo" : "");
   const grupos = [...m.negocios.map((g) => ({ id: g.s.id, gente: g.suyos })), ...(m.sueltos.length ? [{ id: "", gente: m.sueltos }] : [])].map((g) => {
     const vistos = g.gente.length > MAX_A_LA_VISTA ? g.gente.slice(0, MAX_A_LA_VISTA - 1) : g.gente;
     return { ...g, vistos, resto: g.gente.slice(vistos.length) };
@@ -108,7 +131,7 @@ function dibujo(m: Mapa, d: DatosDelMapa, f: Forma): string {
     if (y === undefined) return "";
     const [desde, hasta] = [orilla(p.lado), p.lado === "d" ? p.x - RADIO - 3 : p.x + RADIO + 3];
     const medio = (desde + hasta) / 2;
-    return `<path class="mapa-linea suya" data-de="${quien}" data-a="${h(negocio)}" d="M${n(desde)} ${n(y)}C${n(medio)} ${n(y)} ${n(medio)} ${n(p.y)} ${n(hasta)} ${n(p.y)}"/>`;
+    return `<path class="mapa-linea suya${vivo(lineaViva(quien, negocio))}" data-de="${quien}" data-a="${h(negocio)}" d="M${n(desde)} ${n(y)}C${n(medio)} ${n(y)} ${n(medio)} ${n(p.y)} ${n(hasta)} ${n(p.y)}"/>`;
   };
   // Las punteadas: a un negocio pueden estar invitados todos (a Chatman lo están), y una curva por cada uno era una
   // madeja. Del negocio sale un solo tronco que baja por su carril, y de él una rama corta a cada invitado.
@@ -122,8 +145,10 @@ function dibujo(m: Mapa, d: DatosDelMapa, f: Forma): string {
   for (const g of m.negocios) {
     const y = centro.get(g.s.id)!;
     let usado = false;
+    // Las invitaciones se dibujan solo de lo que se mira: con todos invitados a todo, eran una madeja.
+    if (!negocioVivo(g.s.id)) continue;
     for (const lado of f.lados) {
-      const suyos = puestos.filter((x) => x.p.lado === lado && x.en.includes(g.s.id));
+      const suyos = puestos.filter((x) => x.p.lado === lado && x.en.includes(g.s.id) && (!mirado || x.quien === mira));
       if (!suyos.length) continue;
       usado = true;
       const signo = lado === "d" ? 1 : -1;
@@ -133,10 +158,10 @@ function dibujo(m: Mapa, d: DatosDelMapa, f: Forma): string {
         ramasDe.set(q.quien, van + 1);
         const corre = [-8, 8, -14, 14][van % 4];
         const hasta = q.p.x - signo * Math.sqrt((RADIO + 3) ** 2 - corre ** 2);
-        punteadas.push(`<path class="mapa-linea invitado" data-de="${q.quien}" data-a="${h(g.s.id)}" d="M${n(x)} ${n(q.p.y + corre)}H${n(hasta)}"/>`);
+        punteadas.push(`<path class="mapa-linea invitado vivo" data-de="${q.quien}" data-a="${h(g.s.id)}" d="M${n(x)} ${n(q.p.y + corre)}H${n(hasta)}"/>`);
         return q.p.y + corre;
       });
-      punteadas.push(`<path class="mapa-linea invitado tronco" data-a="${h(g.s.id)}" d="M${n(orilla(lado))} ${n(y)}H${n(x)}M${n(x)} ${n(Math.min(y, ...alturas))}V${n(Math.max(y, ...alturas))}"/>`);
+      punteadas.push(`<path class="mapa-linea invitado tronco vivo" data-a="${h(g.s.id)}" d="M${n(orilla(lado))} ${n(y)}H${n(x)}M${n(x)} ${n(Math.min(y, ...alturas))}V${n(Math.max(y, ...alturas))}"/>`);
     }
     if (usado) carril++;
   }
@@ -148,7 +173,7 @@ function dibujo(m: Mapa, d: DatosDelMapa, f: Forma): string {
     const y = (centro.get(g.s.id) ?? 0) - ALTO_DE_NEGOCIO / 2;
     const x = f.negocioX;
     const paso = (f.negocioAncho - 20) / 3;
-    return `<a class="mapa-negocio${g.s.id === ID_DE_CHATMAN ? " casa" : ""}" href="/recorrido?negocio=${encodeURIComponent(g.s.id)}" tabindex="-1" data-negocio="${h(g.s.id)}"><rect x="${x}" y="${n(y)}" width="${f.negocioAncho}" height="${ALTO_DE_NEGOCIO}" rx="12"/><text class="mapa-nombre" x="${x + 14}" y="${n(y + 27)}">${h(corta(g.s.nombre, f.letrasDeNegocio))}</text>${cuenta(x + 20, y + 49, g.esperan, "esperan", bola, "esperan tu sí")}${cuenta(x + 20 + paso, y + 49, g.camino, "en-camino", flecha, "en camino")}${cuenta(x + 20 + paso * 2, y + 49, g.temas, "temas", globo, "temas abiertos")}</a>`;
+    return `<a class="mapa-negocio${g.s.id === ID_DE_CHATMAN ? " casa" : ""}${vivo(negocioVivo(g.s.id))}${g.s.id === mira ? " mirado" : ""}" href="${tocar(g.s.id)}" tabindex="-1" data-negocio="${h(g.s.id)}"><rect x="${x}" y="${n(y)}" width="${f.negocioAncho}" height="${ALTO_DE_NEGOCIO}" rx="12"/><text class="mapa-nombre" x="${x + 14}" y="${n(y + 27)}">${h(corta(g.s.nombre, f.letrasDeNegocio))}</text>${cuenta(x + 20, y + 49, g.esperan, "esperan", bola, "esperan tu sí")}${cuenta(x + 20 + paso, y + 49, g.camino, "en-camino", flecha, "en camino")}${cuenta(x + 20 + paso * 2, y + 49, g.temas, "temas", globo, "temas abiertos")}</a>`;
   });
 
   const nombreAlLado = (p: Puesto, texto: string, clase = "mapa-quien"): string =>
@@ -163,14 +188,14 @@ function dibujo(m: Mapa, d: DatosDelMapa, f: Forma): string {
     const foto = a.foto ? `<image class="mapa-foto" href="${rutaDeFoto(a)}" x="${p.x - RADIO}" y="${n(p.y - RADIO)}" width="${RADIO * 2}" height="${RADIO * 2}" preserveAspectRatio="xMidYMid slice"/>` : "";
     const hoy = d.hoy.has(a.id) ? `<circle class="mapa-hoy" cx="${p.x + 13}" cy="${n(p.y + 13)}" r="5.5"><title>Vino hoy</title></circle>` : "";
     const suRayo = d.alMomento.has(a.id) ? `<g class="mapa-rayo"><title>Se le despierta al momento</title><circle cx="${p.x + 14}" cy="${n(p.y - 13)}" r="8"/>${rayo(p.x + 14, p.y - 13)}</g>` : "";
-    return `<a class="mapa-agente" href="/agentes#agente-${a.id}" tabindex="-1" data-agente="${a.id}">${toque(p)}<circle class="mapa-cara" cx="${p.x}" cy="${n(p.y)}" r="${RADIO}"/><text class="mapa-inicial" x="${p.x}" y="${n(p.y + 4.5)}" text-anchor="middle">${h(iniciales(a.nombre))}</text>${foto}${hoy}${suRayo}${nombreAlLado(p, corta(a.nombre, f.letrasDeAgente))}</a>`;
+    return `<a class="mapa-agente${vivo(agenteVivo(a))}${mira === `agente-${a.id}` ? " mirado" : ""}" href="${tocar(`agente-${a.id}`)}" tabindex="-1" data-agente="${a.id}">${toque(p)}<circle class="mapa-cara" cx="${p.x}" cy="${n(p.y)}" r="${RADIO}"/><text class="mapa-inicial" x="${p.x}" y="${n(p.y + 4.5)}" text-anchor="middle">${h(iniciales(a.nombre))}</text>${foto}${hoy}${suRayo}${nombreAlLado(p, corta(a.nombre, f.letrasDeAgente))}</a>`;
   });
   const restos = [...delResto].map(([id, p]) =>
     `<a class="mapa-agente resto" href="/agentes" tabindex="-1" data-resto="${h(id)}">${toque(p)}<circle class="mapa-cara" cx="${p.x}" cy="${n(p.y)}" r="${RADIO}"/><text class="mapa-inicial" x="${p.x}" y="${n(p.y + 4.5)}" text-anchor="middle">+${p.cuantos}</text>${nombreAlLado(p, `${p.cuantos} más`)}</a>`);
 
   const titulo = `mapa-titulo-${f.nombre}`;
   const invitaciones = m.negocios.reduce((t, g) => t + g.invitados.length, 0);
-  return `<svg class="mapa-dibujo ${f.nombre}" viewBox="0 0 ${f.ancho} ${n(alto)}" role="img" aria-labelledby="${titulo} ${titulo}-desc" focusable="false"><title id="${titulo}">Mapa de tus negocios y sus agentes</title><desc id="${titulo}-desc">${m.negocios.length === 1 ? "1 negocio" : `${m.negocios.length} negocios`} y ${m.activos.length === 1 ? "1 agente" : `${m.activos.length} agentes`}. Una línea llena une a cada agente con su negocio${invitaciones ? "; una punteada, con cada negocio donde está invitado" : ""}. Lo mismo está escrito en la lista de abajo.</desc>${lineas.join("")}${negocios.join("")}${rotulo}${agentes.join("")}${restos.join("")}</svg>`;
+  return `<svg class="mapa-dibujo ${f.nombre}${mira ? " mirando" : ""}" viewBox="0 0 ${f.ancho} ${n(alto)}" role="img" aria-labelledby="${titulo} ${titulo}-desc" focusable="false"><title id="${titulo}">Mapa de tus negocios y sus agentes</title><desc id="${titulo}-desc">${m.negocios.length === 1 ? "1 negocio" : `${m.negocios.length} negocios`} y ${m.activos.length === 1 ? "1 agente" : `${m.activos.length} agentes`}. Una línea llena une a cada agente con su negocio${invitaciones && mira ? "; una punteada, con cada negocio donde está invitado" : ""}. Lo mismo está escrito en la lista de abajo.</desc>${lineas.join("")}${negocios.join("")}${rotulo}${agentes.join("")}${restos.join("")}</svg>`;
 }
 
 const clave = (dibujito: string, texto: string, ancho = 22): string => `<li><svg viewBox="${-ancho / 2} -9 ${ancho} 18" width="${ancho}" height="18" aria-hidden="true" focusable="false">${dibujito}</svg>${texto}</li>`;
@@ -179,7 +204,7 @@ const clave = (dibujito: string, texto: string, ancho = 22): string => `<li><svg
 function claves(m: Mapa, d: DatosDelMapa): string {
   return `<ul class="mapa-claves" aria-label="Qué significa cada marca">
 ${clave(`<g class="mapa-cuenta esperan">${bola(0, 0)}</g>`, "Esperan tu sí")}${clave(`<g class="mapa-cuenta">${flecha(0, 0)}</g>`, "En camino")}${clave(`<g class="mapa-cuenta">${globo(0, 0)}</g>`, "Temas abiertos")}
-${m.activos.length ? `${clave('<path class="mapa-linea suya" d="M-14 0H14"/>', "Su negocio", 30)}${m.negocios.some((g) => g.invitados.length) ? clave('<path class="mapa-linea invitado" d="M-14 0H14"/>', "Invitado", 30) : ""}${d.hoy.size ? clave('<circle class="mapa-hoy" r="5.5"/>', "Vino hoy") : ""}${d.alMomento.size ? clave(`<g class="mapa-rayo">${rayo(0, 0)}</g>`, "Se le despierta al momento") : ""}` : ""}</ul>`;
+${m.activos.length ? `${clave('<path class="mapa-linea suya" d="M-14 0H14"/>', "Su negocio", 30)}${d.mira && m.negocios.some((g) => g.invitados.length) ? clave('<path class="mapa-linea invitado" d="M-14 0H14"/>', "Invitado", 30) : ""}${d.hoy.size ? clave('<circle class="mapa-hoy" r="5.5"/>', "Vino hoy") : ""}${d.alMomento.size ? clave(`<g class="mapa-rayo">${rayo(0, 0)}</g>`, "Se le despierta al momento") : ""}` : ""}</ul>`;
 }
 
 const cuantos = (x: number, uno: string, varios: string): string => `${x} ${x === 1 ? uno : varios}`;
@@ -199,7 +224,8 @@ export function cuerpoDelMapa(d: DatosDelMapa): string {
   const hay = m.negocios.length > 0 || m.activos.length > 0;
   return `${caminoDeAprobaciones(cuentasDePropuestas(d.propuestas), "ninguno", true)}
 ${d.hayMasPropuestas ? `<p class="tenue">Las cuentas salen de las últimas ${d.propuestas.length} propuestas: hay más antiguas.</p>` : ""}
-${hay ? `<div class="mapa">${FORMAS.map((f) => dibujo(m, d, f)).join("")}</div>
+${hay ? `<div class="mapa" id="mapa">${FORMAS.map((f) => dibujo(m, d, f)).join("")}</div>
+${d.panel ?? `<p class="mapa-pista tenue">Toca un negocio o un agente: se enciende su flujo y sale su estado.</p>`}
 ${claves(m, d)}
 ${m.negocios.length ? "" : `<p class="tenue">Todavía no hay ningún negocio. Se agregan en <a href="/sistemas">Sistemas</a>.</p>`}${m.activos.length ? "" : `<p class="tenue">Todavía no hay agentes. Se crean en <a href="/agentes">Agentes</a>.</p>`}
 ${lista(m, d)}` : `<p class="nadie-espera">Todavía no hay negocios ni agentes. Se agregan en <a href="/sistemas">Sistemas</a> y en <a href="/agentes">Agentes</a>.</p>`}`;
@@ -207,6 +233,6 @@ ${lista(m, d)}` : `<p class="nadie-espera">Todavía no hay negocios ni agentes. 
 
 export function paginaMapa(d: DatosDelMapa): string {
   return marco("Mapa", "/", `<h1>Mapa</h1>
-<p class="entrada">Tus negocios y quién trabaja en cada uno. Toca un negocio para ver su recorrido.</p>
+<p class="entrada">Tus negocios y quién trabaja en cada uno.</p>
 ${cuerpoDelMapa(d)}`);
 }

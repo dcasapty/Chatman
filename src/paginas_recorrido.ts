@@ -87,6 +87,41 @@ function fila(c: Cosa): string {
   return `<li><a class="cosa" href="${c.ruta}"><span class="cosa-nombre"><small>${NOMBRE_DE_CLASE[c.clase]}</small><strong>${h(c.titulo)}</strong></span>${via(c)}${c.freno ? `<span class="cosa-freno"><span class="punto ambar" aria-hidden="true"></span> ${h(c.freno)}</span>` : ""}</a></li>`;
 }
 
+/** El estado de lo que se mira en el mapa: un negocio (qué lleva cada agente ahí) o un agente (qué lleva en cada negocio). */
+export function estadoDelMapa(d: { mira: string; en: string; sistemas: readonly Sistema[]; agentes: readonly Agente[]; propuestas: readonly Propuesta[]; ramas: ReadonlyMap<string, readonly Rama[]>; temas: readonly Hilo[]; ahora: Date }): string {
+  if (!d.mira) return "";
+  const de = (s: Sistema): Cosa[] => cosasDe({ negocio: s, propuestas: d.propuestas, ramas: d.ramas.get(s.id) ?? [], temas: d.temas, ahora: d.ahora });
+  const cuenta = (cosas: readonly Cosa[]): string => {
+    const frenadas = cosas.filter((c) => c.freno).length;
+    const llegaron = cosas.filter((c) => c.va === c.pasos.length - 1).length;
+    return `${cosas.length - llegaron} en marcha${frenadas ? ` · <span class="cosa-freno">${frenadas} con freno</span>` : ""}${llegaron ? ` · ${llegaron} ${llegaron === 1 ? "terminada" : "terminadas"}` : ""}`;
+  };
+  const grupo = (titulo: string, cosas: readonly Cosa[]): string => (cosas.length ? `<h3>${titulo} <span class="tenue">${cuenta(cosas)}</span></h3><ul class="cosas">${cosas.slice(0, MAX_EN_EL_MAPA).map(fila).join("")}</ul>${cosas.length > MAX_EN_EL_MAPA ? `<p class="tenue">Y ${cosas.length - MAX_EN_EL_MAPA} más, en su recorrido.</p>` : ""}` : "");
+  const cerrar = `<a class="boton suave chico" href="${d.en}#mapa">Quitar</a>`;
+  const agente = /^agente-(\d+)$/.exec(d.mira);
+  if (agente) {
+    const a = d.agentes.find((x) => x.id === Number(agente[1]));
+    if (!a) return "";
+    const partes = d.sistemas.filter((s) => esDeLaCasa(a, s.id)).map((s) => ({ s, cosas: de(s).filter((c) => c.de === a.nombre) }));
+    const con = partes.filter((p) => p.cosas.length);
+    return `<section class="mapa-estado" aria-label="Estado de ${h(a.nombre)}"><div class="mapa-estado-cabeza"><h2>${h(a.nombre)}</h2>${cerrar}</div>
+<p class="tenue">Trabaja en ${partes.map((p) => `<a href="/recorrido?negocio=${encodeURIComponent(p.s.id)}">${h(p.s.nombre)}</a>`).join(", ") || "ningún negocio"}.</p>
+${con.length ? con.map((p) => grupo(h(p.s.nombre), p.cosas)).join("") : `<p class="tenue">No lleva nada en marcha a su nombre.</p>`}
+<p class="botones"><a class="boton suave" href="/agentes#agente-${a.id}">Su ficha</a></p></section>`;
+  }
+  const s = d.sistemas.find((x) => x.id === d.mira);
+  if (!s) return "";
+  const cosas = de(s);
+  const gente = d.agentes.filter((a) => a.activo && esDeLaCasa(a, s.id));
+  const nombres = new Set(gente.map((a) => a.nombre));
+  const sueltas = cosas.filter((c) => !nombres.has(c.de));
+  return `<section class="mapa-estado" aria-label="Estado de ${h(s.nombre)}"><div class="mapa-estado-cabeza"><h2>${h(s.nombre)}</h2>${cerrar}</div>
+<p class="tenue">${cosas.length ? cuenta(cosas) : "Nada en marcha ahora."}</p>
+${gente.map((a) => grupo(h(a.nombre), cosas.filter((c) => c.de === a.nombre))).join("")}${grupo("Sin responsable", sueltas)}
+<p class="botones"><a class="boton" href="/recorrido?negocio=${encodeURIComponent(s.id)}">Ver su recorrido completo</a> <a class="boton suave" href="/chat?sala=${encodeURIComponent(s.id)}">Abrir su chat</a></p></section>`;
+}
+const MAX_EN_EL_MAPA = 4;
+
 export function paginaRecorrido(d: DatosDelRecorrido): string {
   const s = d.negocio;
   const cosas = cosasDe(d);

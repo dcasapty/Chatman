@@ -894,7 +894,7 @@ a.mirada:hover{text-decoration:none;background:var(--toque)}a.mirada strong{colo
 @media (min-width:900px){.mapa-dibujo.celular{display:none}.mapa-dibujo.ancho{display:block}}
 .mapa-linea{fill:none;stroke:var(--dibujo);stroke-width:1.6;stroke-linecap:round}
 .mapa-linea.invitado{stroke:var(--apagado);stroke-width:1.4;stroke-dasharray:1 5.5}
-.mapa-negocio rect{fill:var(--toque)}.mapa-negocio.casa rect{fill:color-mix(in srgb,var(--naranja) 20%,var(--fondo))}
+.mapa-negocio rect{fill:var(--toque)}
 .mapa-negocio:hover,.mapa-agente:hover{text-decoration:none}.mapa-negocio:hover rect,.mapa-agente:hover .mapa-toque{fill:var(--pestana)}
 .mapa-nombre{font-size:14px;font-weight:650}
 .mapa-cuenta text{font-size:12.5px;font-weight:600;font-variant-numeric:tabular-nums;fill:var(--tinta)}.mapa-cuenta circle{fill:var(--apagado)}
@@ -909,6 +909,18 @@ a.mirada:hover{text-decoration:none;background:var(--toque)}a.mirada strong{colo
 .mapa-claves{display:flex;flex-wrap:wrap;gap:6px 16px;list-style:none;margin:0 0 12px;padding:0;color:var(--tenue);font-size:.82rem}
 .mapa-claves li{display:inline-flex;align-items:center;gap:6px}
 .mapa-lista li ul{margin:2px 0 8px;padding-left:16px}
+/* Mirar uno: lo suyo se enciende y lo demás se apaga. Se elige con un enlace, sin JavaScript. */
+.mapa{scroll-margin-top:96px}
+.mapa-dibujo.mirando :is(.mapa-negocio,.mapa-agente,.mapa-linea):not(.vivo){opacity:.26}
+.mapa-linea.suya.vivo{stroke:var(--agua);stroke-width:2.4}.mapa-linea.invitado.vivo{stroke:var(--agua);stroke-width:1.6;stroke-dasharray:1 5}
+.mapa-negocio.mirado rect{fill:color-mix(in srgb,var(--agua) 16%,var(--fondo));stroke:var(--agua);stroke-width:2}
+.mapa-agente.mirado .mapa-cara{stroke:var(--agua);stroke-width:3}.mapa-agente.mirado .mapa-quien{font-weight:700}
+.mapa-negocio:focus,.mapa-agente:focus{outline:none}
+.mapa-pista{margin:0 0 10px;font-size:.88rem}
+.mapa-estado{margin:6px 0 16px;padding:14px 16px 6px;border-radius:var(--r-campo);background:var(--velo)}
+.mapa-estado-cabeza{display:flex;align-items:center;justify-content:space-between;gap:12px}.mapa-estado h2{margin:0}
+.mapa-estado h3{margin:14px 0 0;font-size:.95rem;text-transform:none;letter-spacing:0;color:var(--tinta)}.mapa-estado h3 .tenue{font-weight:400;font-size:.84rem;margin-left:6px}
+.boton.chico{min-height:36px;padding:6px 14px;font-size:.86rem;margin:0}
 /* ---- EL RECORRIDO DE UN NEGOCIO: cada cosa en su vía ---- */
 .cosas{list-style:none;margin:6px 0 0;padding:0}.cosas li{margin:0}
 .cosa{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;align-items:center;min-height:56px;padding:10px 0;color:var(--tinta)}.cosa:hover{text-decoration:none}

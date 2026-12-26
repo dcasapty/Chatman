@@ -25,7 +25,7 @@ import type { SistemaGuardado } from "./sistemas";
 import { diasDelTablero, diasDeLaSemana } from "./tablero";
 import { paginaVoces } from "./paginas_voz";
 import { esVoz, fraseDeMuestra, loQueSeDice, servirAudio } from "./voz";
-import type { MensajeEnChat } from "./chat";
+import type { Agente, MensajeEnChat } from "./chat";
 import { conVisto } from "./guion_visto";
 import { leidoEn } from "./leido";
 import { armarMatriz, compararArchivos, ESTADOS, porMolde, resumir, sugerirAlias, type Estado, type Fila, type Resumen } from "./comparar";
@@ -33,9 +33,10 @@ import { paginaDiferencias, paginaFaltanFichas, paginaHerramienta, paginaInicio,
 import { conCuales, desdeCuando, escogerNegocios, ladoALado } from "./lado_a_lado";
 import { ID_DE_CHATMAN, type Sistema } from "./tipos";
 import { paginaRondas } from "./paginas_rondas";
-import { paginaRecorrido } from "./paginas_recorrido";
+import { estadoDelMapa, paginaRecorrido } from "./paginas_recorrido";
 import { paginaDespertar } from "./paginas_despertar";
-import { paginaMapa } from "./paginas_mapa";
+import { loQueMira, paginaMapa } from "./paginas_mapa";
+import type { RamasDe } from "./ramas";
 import { CON_GUION, type Deps, html, esTipo, redirigir } from "./http";
 
 export async function matrizDe(tipo: Tipo, deps: Deps, sistemas: readonly string[]): Promise<Fila[]> {
@@ -60,7 +61,8 @@ export async function conFicha(deps: Deps): Promise<Sistema[]> {
 export async function inicio(deps: Deps, yo: Persona, url?: URL): Promise<Response> {
   const ahora = deps.ahora();
   const [sinLeer, novedades, fichas, chat, esperan, agentes, salud, propuestas, visitas, contestada, movimiento, ultimos, escritos, despertadores, todas, temas, ramas] = await Promise.all([deps.leido.sinLeer(yo.id, yo.nombre), deps.leido.novedades(yo.id), deps.almacen.ultimasFichas(), deps.chat.cuentas(), deps.chat.menciones.paraPersona(yo), deps.chat.agentes(), deps.almacen.salud(), deps.propuestas.enEspera(ahora), deps.turnos.leer(ahora), laContestada(deps, url), deps.repos.porDia(diasDelTablero(ahora)[0]), deps.repos.cambios({ clase: "commit", limite: 7 }), deps.chat.escritosPorDia(diasDeLaSemana(ahora)[0]), deps.despertadores.todos(), deps.propuestas.recientes(PROPUESTAS_DEL_MAPA), deps.chat.salas(), deps.ramas.de(deps.registro.activos.map((s) => s.id))]);
-  const mapa = { sistemas: deps.sistemas, agentes, hoy: new Set(visitas.deHoy.map((v) => v.agente_id)), alMomento: new Set(despertadores.map((x) => x.agente_id)), propuestas: todas, hayMasPropuestas: todas.length >= PROPUESTAS_DEL_MAPA, temas };
+  const mira = loQueMira(url?.searchParams.get("mira"), deps.sistemas, agentes);
+  const mapa = { sistemas: deps.sistemas, agentes, hoy: new Set(visitas.deHoy.map((v) => v.agente_id)), alMomento: new Set(despertadores.map((x) => x.agente_id)), propuestas: todas, hayMasPropuestas: todas.length >= PROPUESTAS_DEL_MAPA, temas, mira, en: "/", panel: await panelDelMapa(deps, mira, "/", agentes, todas, ramas, ahora) };
   const asistencia = armarAsistencia(agentes, visitas);
   const ids = deps.sistemas.filter((s) => fichas.some((f) => f.sistema === s.id)).map((s) => s.id);
   const grupos = porMolde(deps.sistemas.filter((x) => ids.includes(x.id)));
@@ -529,10 +531,18 @@ export async function verRecorrido(url: URL, deps: Deps): Promise<Response> {
   return html(paginaRecorrido({ sistemas: deps.sistemas, negocio, agentes, propuestas, ramas: ramas[0]?.ramas ?? [], temas, rondas, hoy: new Set(visitas.deHoy.map((v) => v.agente_id)), alMomento: new Set(despertadores.map((x) => x.agente_id)), ahora }));
 }
 
-export async function verMapa(deps: Deps): Promise<Response> {
+/** El estado de lo que se mira en el mapa. Solo entonces se leen los temas (un viaje más); sin mirar nada, no cuesta. */
+async function panelDelMapa(deps: Deps, mira: string, en: string, agentes: readonly Agente[], propuestas: readonly Propuesta[], ramas: readonly RamasDe[], ahora: Date): Promise<string | undefined> {
+  if (!mira) return undefined;
+  const temas = await deps.chat.hilos({ vivos: true, limite: 200 });
+  return estadoDelMapa({ mira, en, sistemas: deps.sistemas, agentes, propuestas, ramas: new Map(ramas.map((r) => [r.sistema, r.ramas])), temas, ahora });
+}
+
+export async function verMapa(deps: Deps, url?: URL): Promise<Response> {
   const ahora = deps.ahora();
-  const [agentes, visitas, despertadores, propuestas, temas] = await Promise.all([deps.chat.agentes(), deps.turnos.leer(ahora), deps.despertadores.todos(), deps.propuestas.recientes(PROPUESTAS_DEL_MAPA), deps.chat.salas()]);
-  return html(paginaMapa({ sistemas: deps.sistemas, agentes, hoy: new Set(visitas.deHoy.map((v) => v.agente_id)), alMomento: new Set(despertadores.map((x) => x.agente_id)), propuestas, hayMasPropuestas: propuestas.length >= PROPUESTAS_DEL_MAPA, temas }));
+  const [agentes, visitas, despertadores, propuestas, temas, ramas] = await Promise.all([deps.chat.agentes(), deps.turnos.leer(ahora), deps.despertadores.todos(), deps.propuestas.recientes(PROPUESTAS_DEL_MAPA), deps.chat.salas(), deps.ramas.de(deps.sistemas.map((x) => x.id))]);
+  const mira = loQueMira(url?.searchParams.get("mira"), deps.sistemas, agentes);
+  return html(paginaMapa({ sistemas: deps.sistemas, agentes, hoy: new Set(visitas.deHoy.map((v) => v.agente_id)), alMomento: new Set(despertadores.map((x) => x.agente_id)), propuestas, hayMasPropuestas: propuestas.length >= PROPUESTAS_DEL_MAPA, temas, mira, en: "/mapa", panel: await panelDelMapa(deps, mira, "/mapa", agentes, propuestas, ramas, ahora) }));
 }
 
 const HECHO: Record<string, string> = { guardar: "Guardado. Toca «Despertarlo ahora» para probarlo.", quitar: "Quitado. Empezará en su próxima hora, como antes." };
@@ -620,7 +630,7 @@ export async function pantalla(ruta: string, url: URL, deps: Deps, yo: Persona):
   if (ruta === "/agentes") return verAgentes(url, deps, {}, yo);
   if (ruta === "/participan") return yo.rol === "dueno" ? verParticipan(deps, { listo: url.searchParams.has("listo") }) : redirigir("/agentes");
   if (ruta === "/despertar") return yo.rol === "dueno" ? verDespertar(deps, { abierto: Number(url.searchParams.get("agente")), hecho: url.searchParams.get("hecho") ?? "" }) : redirigir("/agentes");
-  if (ruta === "/mapa") return verMapa(deps);
+  if (ruta === "/mapa") return verMapa(deps, url);
   if (ruta === "/recorrido") return verRecorrido(url, deps);
   if (ruta === "/rondas") return verRondas(deps, yo, { listo: url.searchParams.has("listo") });
   if (ruta === "/agentes/editar") return verEditarAgente(Number(url.searchParams.get("id")), deps, yo);
