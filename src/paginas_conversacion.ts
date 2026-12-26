@@ -4,7 +4,7 @@
  * El guion mueve «escuchar» y «copiar», y abre la conversación donde la persona dejó de leer (`data-abrir`).
  */
 import { avatar } from "./avatar";
-import { COMIENZO_DE_CIERRE, diaDePanama, esDeEquipo, HORAS_DE_PANAMA, SOLO_ADJUNTO, type Agente, type Destino, type MensajeEnChat } from "./chat";
+import { COMIENZO_DE_CIERRE, diaDePanama, esDeEquipo, esDeLaCasa, HORAS_DE_PANAMA, SOLO_ADJUNTO, type Agente, type Destino, type MensajeEnChat } from "./chat";
 import type { Adjunto } from "./media";
 import { soloDaLasGracias, type FilaDeMencion, type MencionPendiente, type Traido } from "./menciones";
 import { h, icono, llevandoLoEscrito, marco } from "./paginas";
@@ -161,7 +161,7 @@ ${nadie ? `<p class="tenue sin-respuesta">Nadie ha contestado todavía. Le sale 
   });
   const boton = (valor: string, texto: string): string => `<a class="boton ${d.sala === valor ? "" : "suave"}" href="${direccion(valor)}"${d.sala === valor ? ' aria-current="true"' : ""}>${h(texto)}</a>`;
   const equipo = d.sistemas.find((s) => s.id === d.sala);
-  const gente = d.agentes.filter((a) => a.activo && (!equipo || a.sistema === equipo.id)).sort((a, b) => Number(b.nombre === d.de) - Number(a.nombre === d.de) || b.ultimo_uso.localeCompare(a.ultimo_uso));
+  const gente = d.agentes.filter((a) => a.activo && (!equipo || esDeLaCasa(a, equipo.id))).sort((a, b) => Number(b.nombre === d.de) - Number(a.nombre === d.de) || b.ultimo_uso.localeCompare(a.ultimo_uso));
   const faltan = gente.filter((a) => a.oficio !== "lee" && !d.cierres.includes(a.nombre)).length;
   const lugar = equipo ? `el equipo de ${equipo.nombre}` : "todos";
   const caras = gente
@@ -170,6 +170,7 @@ ${nadie ? `<p class="tenue sin-respuesta">Nadie ha contestado todavía. Le sale 
       const cerro = d.cierres.includes(a.nombre);
       return `<a href="${puesto ? direccion(d.sala) : direccion(d.sala, { de: a.nombre })}"${puesto ? ' aria-current="true"' : ""} title="${h(a.nombre)}${cerro ? ": ya cerró su día" : ""}">${avatar(a.nombre, a, estaCerca(a, d.ahora) ? "cerca" : "")}<span>${cerro ? '<b class="visto">✓</b> ' : ""}${h(a.nombre)}</span></a>`;
     })
+    .concat(equipo ? [`<a href="/participan#negocio-${encodeURIComponent(equipo.id)}" title="Invitar a otro agente a este equipo"><span class="avatar" aria-hidden="true">+</span><span>Invitar</span></a>`] : [])
     .join("");
   // Se dice a dónde va lo que se escribe: la respuesta cae en el tema del mensaje, no en la sala que se está mirando.
   const enTema = d.destino && !d.destino.suelto && !d.destino.cerrado ? d.destino : null;

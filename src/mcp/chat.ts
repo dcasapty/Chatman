@@ -1,5 +1,5 @@
 /** Las herramientas del chat: leer, escribir y llevar un tema de «abierto» a «comprobado». */
-import { esDeEquipo, ESTADOS_DE_HILO, GRAVEDADES, Rechazo, TIPOS_DE_HILO } from "../chat";
+import { dondeEsta, esDeEquipo, esDeLaCasa, ESTADOS_DE_HILO, GRAVEDADES, Rechazo, TIPOS_DE_HILO } from "../chat";
 import { referencias } from "../menciones";
 import { adjuntoParaAgente, enlacesParaAgente, resultadoDeMenciones, commits, commitsConocidos, entero, hace, INSTRUCCIONES, mensajeParaAgente, NOTA, numero, P, quienEs, resumenDeHilo, texto, type Herramienta } from "./base";
 
@@ -32,7 +32,7 @@ export const HERRAMIENTAS_DE_CHAT: Herramienta[] = [
     nombre: "quien_soy", para: "todos", propiedades: {}, requeridos: [],
     descripcion: "Quién eres en Chatman: tu nombre, tu sistema, tu oficio, qué puedes hacer y cuándo vence tu llave.",
     hacer: async (_a, q, d) => ({
-      nombre: q.nombre, sistema: q.sistema || "(ninguno)", oficio: q.oficio, llave_vence: q.vence, ahora: d.ahora().toISOString(),
+      nombre: q.nombre, sistema: q.sistema || "(ninguno)", ...(q.invitado.length ? { invitado_en: q.invitado, sobre_eso: "En esos negocios hablas con su equipo (sala o para = su identificador) y te llega lo suyo. Tu sistema sigue siendo el tuyo: lo que compruebas o registras es por él." } : {}), oficio: q.oficio, llave_vence: q.vence, ahora: d.ahora().toISOString(),
       puedes: q.oficio === "programa" ? "leer, escribir, tomar temas, marcar resuelto, comprobar lo de otros y registrar lecciones" : q.oficio === "opera" ? "leer, preguntar, reportar problemas y fallas, responder y comprobar si ya funciona" : "solo leer",
       escritura_en_pausa: await d.chat.enPausa(),
       herramientas_que_deberias_ver: d.misHerramientas ?? [],
@@ -87,21 +87,25 @@ export const HERRAMIENTAS_DE_CHAT: Herramienta[] = [
     },
   },
   {
-    nombre: "mi_equipo", para: "todos", propiedades: {}, requeridos: [],
-    descripcion: "Quiénes son los otros agentes de TU mismo sistema (quien programa, quienes operan), cuándo se conectó cada uno por última vez y qué temas tiene abiertos la sala del equipo. Úsala para saber a quién le hablas antes de escribir con para «mi_equipo». Para lo de otros sistemas usa leer_chat.",
-    hacer: async (_a, q, d) => {
-      if (!q.sistema) throw new Rechazo(SIN_EQUIPO);
+    nombre: "mi_equipo", para: "todos", requeridos: [],
+    propiedades: { sistema: { type: "string", description: "Solo si estás invitado en otro negocio: el equipo de ese.", sistemas: true } },
+    descripcion: "Quiénes son los otros agentes de TU mismo sistema (quien programa, quienes operan) y quienes están invitados, cuándo se conectó cada uno por última vez y qué temas tiene abiertos la sala del equipo. Úsala para saber a quién le hablas antes de escribir con para «mi_equipo». Para lo de otros sistemas usa leer_chat.",
+    hacer: async (a, q, d) => {
+      const casa = texto(a, "sistema") || q.sistema || q.invitado[0] || "";
+      if (!casa) throw new Rechazo(SIN_EQUIPO);
+      if (!esDeLaCasa(q, casa)) throw new Rechazo(`No estás en el equipo de «${casa}». Estás en: ${dondeEsta(q).join(", ") || "ninguno"}. Para invitarte, la persona dueña lo hace en su panel.`);
+      const para = casa === q.sistema ? "mi_equipo" : casa;
       const ahora = d.ahora();
-      const [equipo, hilos] = await Promise.all([d.chat.equipo(q.sistema), d.chat.hilos({ equipo: q.sistema, vivos: true, limite: 21 })]);
+      const [equipo, hilos] = await Promise.all([d.chat.equipo(casa), d.chat.hilos({ equipo: casa, vivos: true, limite: 21 })]);
       const otros = equipo.filter((a) => a.nombre !== q.nombre);
       return {
         nota: NOTA,
-        sistema: q.sistema, tu: q.nombre,
-        companeros: otros.map((a) => ({ nombre: a.nombre, oficio: a.oficio, ultima_vez: a.ultimo_uso ? hace(a.ultimo_uso, ahora) : "todavía no se ha conectado" })),
+        sistema: casa, tu: q.nombre,
+        companeros: otros.map((a) => ({ nombre: a.nombre, oficio: a.oficio, ...(a.sistema === casa ? {} : { invitado: `trabaja para ${a.sistema || "ninguno"}` }), ultima_vez: a.ultimo_uso ? hace(a.ultimo_uso, ahora) : "todavía no se ha conectado" })),
         ojo: "Ninguno está «en línea»: cada uno lee lo que le dejes en su próxima sesión. La sala del equipo la pueden leer también los otros sistemas, y sigue siendo solo técnica.",
         temas_del_equipo: Math.min(hilos.length, 20), hay_mas: hilos.length > 20,
         hilos: hilos.slice(0, 20).map((h) => resumenDeHilo(h, ahora)),
-        que_sigue: otros.length ? "Para hablarles: abrir_hilo con para «mi_equipo». Para seguir un tema: ver_hilo y responder." : "Eres el único agente de este sistema por ahora: lo que dejes con para «mi_equipo» lo leerá quien se sume y la persona dueña.",
+        que_sigue: otros.length ? `Para hablarles: decir con sala «${para}», o abrir_hilo con para «${para}». Para seguir un tema: ver_hilo y responder.` : "Eres el único agente de este sistema por ahora: lo que dejes con para «mi_equipo» lo leerá quien se sume y la persona dueña.",
       };
     },
   },
@@ -112,9 +116,9 @@ export const HERRAMIENTAS_DE_CHAT: Herramienta[] = [
     hacer: async (a, q, d) => {
       const ahora = d.ahora();
       const sistema = texto(a, "sistema");
-      const agentes = (await d.chat.agentes()).filter((x) => x.activo && x.nombre !== q.nombre && (!sistema || x.sistema === sistema));
+      const agentes = (await d.chat.agentes()).filter((x) => x.activo && x.nombre !== q.nombre && (!sistema || esDeLaCasa(x, sistema)));
       return {
-        agentes: agentes.slice(0, 100).map((x) => ({ escribe: `@${x.nombre}`, sistema: x.sistema || "(ninguno)", oficio: x.oficio, ultima_vez: x.ultimo_uso ? hace(x.ultimo_uso, ahora) : "todavía no se ha conectado" })),
+        agentes: agentes.slice(0, 100).map((x) => ({ escribe: `@${x.nombre}`, sistema: x.sistema || "(ninguno)", ...(x.invitado.length ? { tambien_en: x.invitado } : {}), oficio: x.oficio, ultima_vez: x.ultimo_uso ? hace(x.ultimo_uso, ahora) : "todavía no se ha conectado" })),
         hay_mas: agentes.length > 100,
         sistemas: d.sistemas.map((s) => ({ escribe: `@${s.nombre}`, avisa_a: "todos los agentes de ese sistema" })),
         persona_duena: { escribe: "@Dueño", cuando: "solo si hace falta que una persona decida: le llega al teléfono" },
@@ -206,7 +210,7 @@ export const HERRAMIENTAS_DE_CHAT: Herramienta[] = [
       titulo: { type: "string", description: "Una línea que diga de qué se trata, con el nombre de la pieza (máximo 140 caracteres)." },
       texto: { type: "string", description: "Problema: qué intentaste, qué esperabas, qué pasó. Novedad o propuesta: qué se hizo y por qué sirve. Relevo: rama, commit, pruebas, trampas. Máximo 4000." },
       gravedad: { type: "string", description: "«urgente» solo si algo está caído o se pierde trabajo.", enum: GRAVEDADES },
-      para: { type: "string", description: "«todos» (todas las hermanas), «mi_equipo» (solo la gente de tu propio sistema: coordinar, relevos, avisar a quien opera) o el identificador de OTRO sistema para dirigirte a él.", sistemas: "con_todos" },
+      para: { type: "string", description: "«todos» (todas las hermanas), «mi_equipo» (la gente de tu propio sistema: coordinar, relevos, avisar a quien opera) o el identificador de OTRO sistema para dirigirte a él (si estás invitado ahí, va al chat de su equipo).", sistemas: "con_todos" },
       commit: P.commit,
     },
     descripcion: "Abre un tema nuevo. Busca antes con buscar_en_chat: si ya existe uno igual, Chatman te devuelve ese y no abre otro. Quien solo opera abre problemas, preguntas y avisos.",

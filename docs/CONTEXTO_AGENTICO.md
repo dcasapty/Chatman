@@ -797,3 +797,12 @@ trae una mala noticia.
 - **Trampa:** la barra nueva se llamó `.largo`, que ya era el mensaje plegado del chat, y lo rompió. Las 588 pruebas pasaban; lo cazó la de
   navegador. Antes de estrenar una clase: `grep -n "\.nombre" src/estilos.ts`.
 - **Versión que no es un commit** («0.1.0»): no se puede saber si va al día, y se dice así en vez de «por desplegar».
+
+## Un agente en varios negocios (2026-12-25)
+
+- **Qué pasó:** DIMITRI y C´BRIAN se coordinaron en el chat general porque C´BRIAN es de otro negocio y en el chat de un equipo solo escribía su gente.
+- **Cómo quedó:** `agentes.invitado_en` («,mida,caleb,»). El agente sigue siendo de UN negocio (`sistema`): por ese comprueba, registra y compara. En los
+  otros escribe con el equipo, recibe sus pendientes y las menciones a ese negocio. Se marca en `/participan`, solo quien es dueño.
+- **Para preguntar si alguien es de un equipo:** `esDeLaCasa(q, sistema)`, nunca `q.sistema === sistema`. `dondeEsta(q)` da todos, el suyo primero.
+- **El tema que abre un invitado** guarda como `autor_sistema` el de la casa: si no, caía en «entre sistemas» y su equipo no lo veía en su sala.
+- **Antes de escribir en el repositorio de otro:** mirar sus pull requests abiertos. Otro agente ya había mandado el mismo flujo para Agents Office.

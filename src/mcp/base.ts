@@ -147,7 +147,7 @@ export function hace(iso: string, ahora: Date): string {
 }
 
 export function quienEs(agente: Agente): Quien {
-  return { nombre: agente.nombre, sistema: agente.sistema, oficio: agente.oficio };
+  return { nombre: agente.nombre, sistema: agente.sistema, oficio: agente.oficio, invitado: agente.invitado };
 }
 
 /** El commit (corto) en que está hoy cada sistema, según su última ficha. */

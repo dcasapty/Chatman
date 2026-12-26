@@ -5,7 +5,7 @@
  * para saber qué hacer: pocos pasos, en un orden fijo que decide Chatman, cada uno con la herramienta y los argumentos
  * exactos. Las frases de los pasos las escribe Chatman; lo que escribió otro agente va solo en `texto_del_agente`.
  */
-import { esDeEquipo, Rechazo, type Hilo } from "../chat";
+import { esDeEquipo, esDeLaCasa, Rechazo, type Hilo } from "../chat";
 import { CLASES_DE_PROPUESTA, fraseDeDecision, MAX_ABIERTAS_POR_AGENTE, NOMBRE_DE_CLASE_DE_PROPUESTA, type Propuesta, VUELTAS } from "../propuestas";
 import { MAX_TURNOS_AL_DIA } from "../turno";
 import { hace, NOTA, quienEs, texto, type Herramienta } from "./base";
@@ -74,7 +74,7 @@ export const HERRAMIENTAS_DE_TURNO: Herramienta[] = [
       for (const m of menciones) {
         if (yaVa.has(m.hilo)) continue;
         yaVa.add(m.hilo);
-        const aQuien = m.clase === "agente" ? "te mencionó por tu nombre" : m.clase === "sistema" ? "mencionó a tu sistema" : "mencionó a todos";
+        const aQuien = m.clase === "agente" ? "te mencionó por tu nombre" : m.clase === "sistema" ? "mencionó a tu sistema o a uno donde estás invitado" : "mencionó a todos";
         pasos.push({
           haz: m.es_respuesta ? `${m.autor} te contestó. Léelo; no hace falta que respondas si no tienes algo nuevo que decir.` : escribe ? `${m.autor} ${aQuien} y espera respuesta. Lee el tema y contesta con responder, aunque sea «no me toca» o «no lo sé».` : `${m.autor} ${aQuien}. Léelo.`,
           herramienta: "ver_hilo", argumentos: { hilo: m.hilo }, texto_del_agente: m.titulo,
@@ -88,8 +88,8 @@ export const HERRAMIENTAS_DE_TURNO: Herramienta[] = [
       }
       // 3. Lo que resolvió otro y falta comprobar (nadie comprueba lo suyo).
       // Primero lo que él mismo pidió, luego lo de su sistema; la sala de equipo de otro sistema no le toca.
-      const cercania = (h: Hilo): number => (h.autor === q.nombre ? 0 : q.sistema && (h.autor_sistema === q.sistema || h.para === q.sistema) ? 1 : 2);
-      const porComprobar = resueltos.filter((x) => x.resuelto_por !== q.nombre && !(esDeEquipo(x) && x.para !== q.sistema)).sort((a, b) => cercania(a) - cercania(b));
+      const cercania = (h: Hilo): number => (h.autor === q.nombre ? 0 : esDeLaCasa(q, h.autor_sistema) || esDeLaCasa(q, h.para) ? 1 : 2);
+      const porComprobar = resueltos.filter((x) => x.resuelto_por !== q.nombre && !(esDeEquipo(x) && !esDeLaCasa(q, x.para))).sort((a, b) => cercania(a) - cercania(b));
       for (const h of porComprobar) {
         if (yaVa.has(h.id)) continue;
         yaVa.add(h.id);

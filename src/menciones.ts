@@ -173,7 +173,8 @@ const SQL_ESTADO = `
     ELSE me.visto <> '' END AS leido,
   CASE me.clase
     WHEN 'agente' THEN EXISTS (SELECT 1 FROM mensajes x WHERE x.hilo = me.hilo AND x.id > me.mensaje AND x.autor = a.nombre AND x.autor_oficio <> 'dueno')
-    WHEN 'sistema' THEN EXISTS (SELECT 1 FROM mensajes x WHERE x.hilo = me.hilo AND x.id > me.mensaje AND x.autor_sistema = me.quien AND x.autor <> m.autor)
+    WHEN 'sistema' THEN EXISTS (SELECT 1 FROM mensajes x WHERE x.hilo = me.hilo AND x.id > me.mensaje AND x.autor <> m.autor
+      AND (x.autor_sistema = me.quien OR EXISTS (SELECT 1 FROM agentes g WHERE g.nombre = x.autor AND instr(g.invitado_en, ',' || me.quien || ',') > 0)))
     WHEN 'todos' THEN EXISTS (SELECT 1 FROM mensajes x WHERE x.hilo = me.hilo AND x.id > me.mensaje AND x.autor <> m.autor)
     ELSE EXISTS (SELECT 1 FROM mensajes x WHERE x.hilo = me.hilo AND x.id > me.mensaje AND x.autor_oficio = 'dueno' AND (me.quien = '0' OR x.autor = u.nombre)) END AS contesto`;
 const SQL_DESDE = `FROM menciones me JOIN mensajes m ON m.id = me.mensaje
@@ -186,6 +187,9 @@ export function soloDaLasGracias(texto: string): boolean {
   const palabras: string[] = texto.toLowerCase().replace(/#[a-z]+ ?\d+/g, " ").match(/[\p{L}\d?]+/gu) ?? [];
   return palabras.includes("gracias") && palabras.every((p) => DE_CORTESIA.has(p));
 }
+
+/** Los huecos de los negocios donde está invitado, a partir del número dado. Sin ninguno, la consulta es la de siempre. */
+const masHuecos = (q: Pick<Agente, "invitado">, desde: number): string => q.invitado.map((_, i) => `, ?${desde + i}`).join("");
 
 export class Menciones {
   constructor(private readonly db: D1Database, private readonly sistemas: () => ReadonlyArray<{ id: string; nombre: string }>, private readonly dueno: string) {}
@@ -281,12 +285,12 @@ export class Menciones {
              m.autor_oficio <> 'dueno' AND instr(m.texto, '?') = 0 AND EXISTS (SELECT 1 FROM menciones y JOIN mensajes z ON z.id = y.mensaje JOIN agentes g ON y.quien = CAST(g.id AS TEXT)
                WHERE y.hilo = me.hilo AND y.mensaje < me.mensaje AND y.clase = 'agente' AND g.nombre = m.autor AND z.autor = ?1 AND z.autor_oficio <> 'dueno') AS es_respuesta
            FROM menciones me JOIN mensajes m ON m.id = me.mensaje JOIN hilos h ON h.id = me.hilo
-           WHERE ((me.clase = 'agente' AND me.quien = ?2) OR (me.clase = 'sistema' AND me.quien = ?3) OR me.clase = 'todos')
+           WHERE ((me.clase = 'agente' AND me.quien = ?2) OR (me.clase = 'sistema' AND me.quien IN (?3${masHuecos(q, 7)})) OR me.clase = 'todos')
              AND me.cuando > ?4 AND me.cuando >= ?5 AND NOT (m.autor = ?1 AND m.autor_oficio <> 'dueno'))
          WHERE leido = 0 OR (clase = 'agente' AND contesto = 0 AND es_respuesta = 0 AND ?6 <> 'lee' AND estado IN ('abierto', 'tomado', 'resuelto'))
          ORDER BY clase <> 'agente', id DESC LIMIT 21`,
       )
-      .bind(q.nombre, String(q.id), q.sistema || "-", desde, q.creado, q.oficio)
+      .bind(q.nombre, String(q.id), q.sistema || "-", desde, q.creado, q.oficio, ...q.invitado)
       .all<MencionPendiente>();
     return results.map((r) => ({ ...r, texto: corto(r.texto, 300) }));
   }
@@ -300,14 +304,14 @@ export class Menciones {
     const { results } = await this.db
       .prepare(
         `SELECT m.id, m.hilo, m.autor, substr(m.texto, 1, 601) AS texto FROM mensajes m JOIN hilos h ON h.id = m.hilo
-         WHERE m.autor_oficio = 'dueno' AND m.clase = 'mensaje' AND m.cuando > ?1 AND m.cuando >= ?3 AND h.para IN ('todos', ?2)
+         WHERE m.autor_oficio = 'dueno' AND m.clase = 'mensaje' AND m.cuando > ?1 AND m.cuando >= ?3 AND h.para IN ('todos', ?2${masHuecos(q, 4)})
            AND NOT EXISTS (SELECT 1 FROM menciones a WHERE a.mensaje = m.id AND a.clase <> 'persona')
            AND NOT EXISTS (SELECT 1 FROM mensajes x WHERE x.id > m.id AND x.clase = 'mensaje' AND x.autor_oficio <> 'dueno'
              AND (x.texto GLOB '*#mensaje' || m.id || '[^0-9]*' OR x.texto GLOB '*#mensaje' || m.id
                OR (x.hilo = m.hilo AND EXISTS (SELECT 1 FROM menciones p WHERE p.mensaje = x.id AND p.clase = 'persona'))))
          ORDER BY m.id LIMIT 20`,
       )
-      .bind(desde, q.sistema || "-", q.creado)
+      .bind(desde, q.sistema || "-", q.creado, ...q.invitado)
       .all<{ id: number; hilo: number; autor: string; texto: string }>();
     return results.filter((r) => !soloDaLasGracias(r.texto)).slice(0, 5).map((r) => ({ ...r, texto: corto(r.texto, 600) }));
   }

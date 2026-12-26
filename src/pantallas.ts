@@ -3,7 +3,7 @@ import { claveDe, referencias, type ClaseDeReferencia } from "./menciones";
 import { claseDe } from "./media";
 import { paginaAjustes, type Persona } from "./paginas_ajustes";
 import { paginaLeccion, paginaMemoria } from "./paginas_memoria";
-import { paginaAgentes, paginaEditarAgente, paginaChat, paginaHilo } from "./paginas_chat";
+import { paginaAgentes, paginaEditarAgente, paginaParticipan, paginaChat, paginaHilo } from "./paginas_chat";
 import { paginaSistemas } from "./paginas_sistemas";
 import { paginaIncidente, paginaIncidentes } from "./paginas_incidentes";
 import { paginaAvisos } from "./paginas_avisos";
@@ -506,6 +506,10 @@ export async function verAgentes(url: URL, deps: Deps, extra: { llave?: { nombre
   return html(paginaAgentes({ sistemas: deps.sistemas, agentes, eventos, pausa, conexiones, ahora: deps.ahora(), direccion: `${url.origin}/mcp`, conMedia: deps.media.disponible, edita: !yo || yo.rol === "dueno", ...extra }), extra.error ? 400 : 200);
 }
 
+export async function verParticipan(deps: Deps, extra: { listo?: boolean; error?: string } = {}): Promise<Response> {
+  return html(paginaParticipan({ sistemas: deps.sistemas, agentes: await deps.chat.agentes(), listo: extra.listo === true, error: extra.error }), extra.error ? 400 : 200);
+}
+
 export async function verEditarAgente(id: number, deps: Deps, yo: Persona, extra: { error?: string; nombre?: string; oficio?: string } = {}): Promise<Response> {
   if (yo.rol !== "dueno") return redirigir("/agentes");
   const agente = await deps.chat.agente(id);
@@ -583,6 +587,7 @@ export async function pantalla(ruta: string, url: URL, deps: Deps, yo: Persona):
   if (ruta === "/propuestas") return verPropuestas(deps, yo, "", url);
   if (ruta === "/chat/hilo") return verHilo(Number(url.searchParams.get("id")), deps, yo, { traer: url.searchParams.get("traer") ?? "" });
   if (ruta === "/agentes") return verAgentes(url, deps, {}, yo);
+  if (ruta === "/participan") return yo.rol === "dueno" ? verParticipan(deps, { listo: url.searchParams.has("listo") }) : redirigir("/agentes");
   if (ruta === "/agentes/editar") return verEditarAgente(Number(url.searchParams.get("id")), deps, yo);
   if (ruta === "/personas/foto") return verFotoDePersona(Number(url.searchParams.get("id")), deps);
   if (ruta === "/agentes/foto") return verFoto(Number(url.searchParams.get("id")), deps);

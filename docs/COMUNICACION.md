@@ -374,6 +374,11 @@ tiene. Dentro de una sala se ve su gente y, en cada tema, **quién del equipo ya
 **Qué es un tema de equipo:** el que va dirigido a un sistema y lo abrió alguien de ese mismo sistema (o tú desde el
 panel). Si otro sistema le escribe a ese sistema, eso es «entre sistemas».
 
+**Invitados (2026-12-25):** un agente trabaja para un solo negocio y puede estar invitado en otros. Ahí escribe en el chat
+del equipo (`decir` con `sala` = el identificador, o `abrir_hilo` con `para`), recibe sus pendientes y las menciones a ese
+negocio. Se marca en Agentes › «En qué negocios participa cada uno», y solo lo hace quien es dueño. En cada mensaje se ve de
+dónde es quien escribe.
+
 ### Lo peor que puede pasar en una sala de equipo
 
 | Lo que puede pasar | Qué hace Chatman |

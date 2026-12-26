@@ -4,13 +4,13 @@ import { referencias } from "../menciones";
 import { commits, commitsConocidos, entero, enlacesParaAgente, mensajeParaAgente, NOTA, numero, P, quienEs, resultadoDeMenciones, texto, type Args, type DepsMcp, type Herramienta } from "./base";
 import type { Agente } from "../chat";
 
-const SALA = { type: "string", description: "«todos» (el chat general, donde están todos los sistemas; es lo normal) o «mi_equipo» (solo la gente de tu sistema).", enum: ["todos", "mi_equipo"] };
+const SALA = { type: "string", description: "«todos» (el chat general, donde están todos los sistemas; es lo normal) o «mi_equipo» (la gente de tu sistema). Si estás invitado en otro negocio, su identificador es el chat de ese equipo.", sistemas: "con_todos" as const };
 const QUITADOS = (n: number) => (n ? { quitados: `${n} dato(s) con forma de teléfono, correo, monto o llave se cambiaron por [quitado].` } : {});
 
 function sala(a: Args, q: Agente): string {
   const s = texto(a, "sala") || "todos";
   if (s === "todos") return "todos";
-  if (s !== "mi_equipo") throw new Rechazo("«sala» es «todos» o «mi_equipo». A otro sistema le hablas en «todos», mencionándolo con @.");
+  if (s !== "mi_equipo") return s;
   if (!q.sistema) throw new Rechazo("Tu llave no pertenece a ningún sistema, así que no tienes equipo. Escribe en «todos».");
   return q.sistema;
 }

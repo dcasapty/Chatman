@@ -55,6 +55,8 @@ export interface Agente {
   ritmo: string;
   /** Con qué voz se leen sus mensajes («» = la que le toque; src/voz.ts). */
   voz: string;
+  /** Los otros negocios donde participa, además del suyo. */
+  invitado: readonly string[];
 }
 
 /** Quien hace algo en el chat: un agente, o una persona desde el panel (oficio «dueno»: dueños y supervisores). */
@@ -62,7 +64,12 @@ export interface Quien {
   nombre: string;
   sistema: string;
   oficio: Oficio | "dueno";
+  invitado?: readonly string[];
 }
+/** Los negocios donde está: el suyo primero. */
+export const dondeEsta = (q: Pick<Quien, "sistema" | "invitado">): string[] => [...(q.sistema ? [q.sistema] : []), ...(q.invitado ?? [])];
+/** Si es de la gente de ese negocio, por trabajar ahí o por estar invitado. */
+export const esDeLaCasa = (q: Pick<Quien, "sistema" | "invitado">, sistema: string): boolean => sistema !== "" && dondeEsta(q).includes(sistema);
 /** El texto de un mensaje que solo trae archivos. */
 export const SOLO_ADJUNTO = "(archivo adjunto)";
 export const QUIEN_DUENO: Quien = { nombre: DUENO, sistema: "", oficio: "dueno" };
@@ -219,6 +226,7 @@ function aAgente(fila: Record<string, unknown>, entradas?: ReadonlyMap<number, s
     id: Number(fila.id), nombre: String(fila.nombre), sistema: String(fila.sistema), oficio: fila.oficio as Oficio,
     pista: String(fila.llave_pista), creado: String(fila.creado), vence: String(fila.vence), activo: Number(fila.activo) === 1,
     ultimo_uso: entradas?.get(Number(fila.id)) ?? String(fila.ultimo_uso), foto: String(fila.foto ?? ""), foto_tipo: String(fila.foto_tipo ?? ""), ritmo: String(fila.ritmo ?? ""), voz: String(fila.voz ?? ""),
+    invitado: String(fila.invitado_en ?? "").split(",").filter(Boolean),
   };
 }
 
@@ -313,6 +321,25 @@ export class Chat {
     const [primero] = await this.db.batch(pasos);
     if (!primero.meta.changes) throw new Rechazo("Alguien más cambió a este agente mientras lo editabas. Vuelve a abrirlo y revisa.");
     return (await this.agente(id))!;
+  }
+
+  /** Los otros negocios donde participa. El suyo no cambia: lo que comprueba o registra sigue siendo por ese. */
+  async invitar(id: number, sistemas: readonly string[], quien: string, ahora: Date): Promise<boolean> {
+    const antes = await this.agente(id);
+    if (!antes) throw new Rechazo("Ese agente no existe.");
+    const vigentes = this.sistemas();
+    const raro = sistemas.find((s) => !vigentes.includes(s));
+    if (raro !== undefined) throw new Rechazo("Uno de esos negocios no existe o está archivado. No se cambió nada.");
+    // Donde ya estaba y hoy está archivado se conserva: si vuelve, vuelve con su gente.
+    const nuevos = [...new Set([...antes.invitado.filter((s) => !vigentes.includes(s)), ...sistemas])].filter((s) => s !== antes.sistema).sort();
+    const guardado = (l: readonly string[]): string => (l.length ? `,${l.join(",")},` : "");
+    if (guardado(nuevos) === guardado([...antes.invitado].sort())) return false;
+    const entra = nuevos.filter((s) => !antes.invitado.includes(s));
+    const sale = antes.invitado.filter((s) => !nuevos.includes(s));
+    const r = await this.db.prepare("UPDATE agentes SET invitado_en = ? WHERE id = ? AND invitado_en = ? AND sistema = ?").bind(guardado(nuevos), id, guardado(antes.invitado), antes.sistema).run();
+    if (!r.meta.changes) throw new Rechazo("Alguien más cambió a este agente al mismo tiempo. Vuelve a abrir la pantalla y revisa.");
+    await this.anotarEvento(antes.nombre, `${quien} ${[entra.length ? `lo invitó a ${entra.join(", ")}` : "", sale.length ? `lo sacó de ${sale.join(", ")}` : ""].filter(Boolean).join(" y ")}.`, ahora);
+    return true;
   }
 
   /** Pone (o quita, con la clave vacía) la foto. Devuelve la clave de la anterior, para borrarla del depósito. */
@@ -413,10 +440,10 @@ export class Chat {
     await this.anotar(agente, que.slice(0, 300), ahora.toISOString()).run();
   }
 
-  /** Los agentes con acceso de un sistema: su equipo. */
+  /** Los agentes con acceso de un sistema, y los invitados: su equipo. */
   async equipo(sistema: string): Promise<Agente[]> {
     if (!sistema) return [];
-    const [{ results }, entradas] = await Promise.all([this.db.prepare("SELECT * FROM agentes WHERE sistema = ? AND activo = 1 ORDER BY nombre LIMIT 100").bind(sistema).all<Record<string, unknown>>(), this.entradas()]);
+    const [{ results }, entradas] = await Promise.all([this.db.prepare("SELECT * FROM agentes WHERE (sistema = ?1 OR instr(invitado_en, ',' || ?1 || ',') > 0) AND activo = 1 ORDER BY nombre LIMIT 100").bind(sistema).all<Record<string, unknown>>(), this.entradas()]);
     return results.map((f) => aAgente(f, entradas));
   }
 
@@ -572,7 +599,7 @@ export class Chat {
   async decir(quien: Quien, d: { sala: string; texto: unknown; respondeA?: number; commit?: unknown; commitSistema?: string; conAdjuntos?: boolean }, ahora: Date): Promise<{ hilo: number; mensaje: number; quitados: number; menciones: Reconocido }> {
     let sala = d.sala || "todos";
     if (sala !== "todos" && !this.sistemas().includes(sala)) throw new Rechazo(`La sala es «todos» o el equipo de uno de: ${this.sistemas().join(", ")}.`);
-    if (sala !== "todos" && quien.oficio !== "dueno" && quien.sistema !== sala) throw new Rechazo("En el chat de un equipo escribe su gente. A otro sistema le hablas en el chat de todos, mencionándolo con @.");
+    if (sala !== "todos" && quien.oficio !== "dueno" && !esDeLaCasa(quien, sala)) throw new Rechazo("En el chat de un equipo escribe su gente y quien esté invitado (quien_soy te dice dónde estás). A otro sistema le hablas en el chat de todos, mencionándolo con @; si trabajas seguido con ellos, pídele a la persona dueña que te invite.");
     let texto = typeof d.texto === "string" ? d.texto.trim() : "";
     const extra = { commit: d.commit, commitSistema: d.commitSistema, conAdjuntos: d.conAdjuntos };
     if (d.respondeA !== undefined) {
@@ -677,14 +704,17 @@ export class Chat {
 
   /** Lo que este agente todavía no ha leído de lo que le toca (lo dirigido a todos o a su sistema), lo urgente primero. */
   async pendientes(quien: Quien): Promise<Hilo[]> {
+    const suyos = dondeEsta(quien);
+    if (!suyos.length) suyos.push("");
+    const huecos = suyos.map(() => "?").join(", ");
     const { results } = await this.db
       .prepare(
         `SELECT h.* FROM hilos h LEFT JOIN lecturas l ON l.hilo = h.id AND l.agente = ?
-         WHERE h.estado IN ('abierto', 'tomado', 'resuelto') AND (h.para = 'todos' OR h.para = ? OR h.autor_sistema = ? OR h.tomado_por = ?)
+         WHERE h.estado IN ('abierto', 'tomado', 'resuelto') AND (h.para = 'todos' OR h.para IN (${huecos}) OR h.autor_sistema IN (${huecos}) OR h.tomado_por = ?)
            AND COALESCE(l.hasta, 0) < h.ultimo_mensaje
          ORDER BY CASE h.gravedad WHEN 'urgente' THEN 0 WHEN 'alta' THEN 1 ELSE 2 END, h.actualizado DESC LIMIT 50`,
       )
-      .bind(quien.nombre, quien.sistema, quien.sistema, quien.nombre)
+      .bind(quien.nombre, ...suyos, ...suyos, quien.nombre)
       .all<Hilo>();
     return results;
   }
@@ -755,6 +785,8 @@ export class Chat {
     if (!esUno(GRAVEDADES, gravedad)) throw new Rechazo(`La gravedad es una de: ${GRAVEDADES.join(", ")}.`);
     const para = n.para || "todos";
     if (para !== "todos" && !this.sistemas().includes(para)) throw new Rechazo(`«para» es «todos» o uno de: ${this.sistemas().join(", ")}.`);
+    // Lo que un invitado abre en la casa nace del equipo de la casa; en cada mensaje se ve de dónde es quien escribe.
+    const casa = para !== quien.sistema && esDeLaCasa(quien, para) ? para : quien.sistema;
     const titulo = this.texto(n.titulo, "el título", MAX_TITULO);
     const texto = this.texto(n.texto, "el texto", MAX_TEXTO);
     const commit = commitLimpio(n.commit);
@@ -775,7 +807,7 @@ export class Chat {
     await this.db.batch([
       this.db
         .prepare("INSERT INTO hilos (tipo, titulo, titulo_llano, gravedad, para, autor, autor_sistema, creado, actualizado, vence) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
-        .bind(n.tipo, titulo.texto, llano, gravedad, para, quien.nombre, quien.sistema, cuando, cuando, vence),
+        .bind(n.tipo, titulo.texto, llano, gravedad, para, quien.nombre, casa, cuando, cuando, vence),
       this.mensaje(null, quien, "mensaje", texto.texto, cuando, { commit, commitSistema: n.commitSistema, quitados: titulo.quitados + texto.quitados }),
       ...this.menciones.sentencias(menciones.avisados, cuando),
       ...this.alDia(null, quien, cuando),

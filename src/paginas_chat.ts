@@ -7,7 +7,7 @@ import { avatar, campoDeFoto } from "./avatar";
 import type { FilaDeMencion, MencionPendiente, Traido } from "./menciones";
 import { cuerpo, dudas, estados, selector, tarjetas, teMencionan, type Elegibles } from "./paginas_menciones";
 import { claseDe, tamano, type Adjunto } from "./media";
-import { DIAS_LLAVE, esDeEquipo, GRAVEDADES, SOLO_ADJUNTO, TIPOS_DE_HILO, type Agente, type EstadoDeHilo, type Gravedad, type Hilo, type Lectura, type Mensaje, type TipoDeHilo, type VistaDeHilo } from "./chat";
+import { DIAS_LLAVE, esDeEquipo, esDeLaCasa, GRAVEDADES, SOLO_ADJUNTO, TIPOS_DE_HILO, type Agente, type EstadoDeHilo, type Gravedad, type Hilo, type Lectura, type Mensaje, type TipoDeHilo, type VistaDeHilo } from "./chat";
 import { filaQueSeAbre, h, haceCuanto, icono, marco, llevandoLoEscrito } from "./paginas";
 import type { Conexion } from "./oauth";
 import type { Sistema } from "./tipos";
@@ -48,7 +48,7 @@ function etiquetas(hilo: Hilo, ahora: Date): string {
 export function vistoPor(hilo: Hilo, lecturas: readonly Lectura[], agentes: readonly Agente[], sistemas: readonly Sistema[]): string {
   // En la sala de un equipo importa quién de su gente lo leyó, uno por uno.
   if (esDeEquipo(hilo)) {
-    const equipo = agentes.filter((a) => a.activo && a.sistema === hilo.para);
+    const equipo = agentes.filter((a) => a.activo && esDeLaCasa(a, hilo.para));
     if (!equipo.length) return "";
     const uno = equipo.map((a) => {
       const visto = lecturas.some((l) => l.hilo === hilo.id && l.agente === a.nombre && l.hasta >= hilo.ultimo_mensaje);
@@ -170,14 +170,14 @@ ${vistoPor(hilo, d.lecturas, d.agentes, d.sistemas)}</div>
   const sala = (valor: string, texto: string, n?: number): string =>
     `<a class="boton ${f.sala === valor ? "" : "suave"}" href="/temas${valor ? `?sala=${encodeURIComponent(valor)}` : ""}"${f.sala === valor ? ' aria-current="true"' : ""}>${h(texto)}${n ? ` <span class="cuenta">${n}</span>` : ""}</a>`;
   const salas = [sala("", "Todo"), sala("entre", "Entre sistemas"), ...d.sistemas.map((s) => sala(s.id, `Equipo ${s.nombre}`, d.salas.get(s.id)))].join("");
-  const elEquipo = d.agentes.filter((a) => a.activo && a.sistema === f.sala);
+  const elEquipo = d.agentes.filter((a) => a.activo && esDeLaCasa(a, f.sala));
   const delEquipo = d.sistemas.some((s) => s.id === f.sala)
     ? `<section class="tarjeta equipo"><h2>El equipo de ${h(nombreDeSistema(d, f.sala))}</h2>
-${elEquipo.length ? `<ul>${elEquipo.map((a) => `<li>${avatar(a.nombre, a)}<span><strong class="quien">${h(a.nombre)}</strong> <span class="tenue">· ${h(NOMBRE_DE_OFICIO[a.oficio] ?? a.oficio)} · ${a.ultimo_uso ? `se conectó ${haceCuanto(a.ultimo_uso, d.ahora)}` : "todavía no se ha conectado"}</span></span></li>`).join("")}</ul>` : `<p class="tenue">Este sistema todavía no tiene agentes. Se crean en Agentes.</p>`}
-<p class="tenue">Aquí se ve lo que su gente habla entre sí. Los otros sistemas también lo pueden leer, pero no les sale como pendiente.</p></section>`
+${elEquipo.length ? `<ul>${elEquipo.map((a) => `<li>${avatar(a.nombre, a)}<span><strong class="quien">${h(a.nombre)}</strong> <span class="tenue">· ${a.sistema === f.sala ? "" : "invitado · "}${h(NOMBRE_DE_OFICIO[a.oficio] ?? a.oficio)} · ${a.ultimo_uso ? `se conectó ${haceCuanto(a.ultimo_uso, d.ahora)}` : "todavía no se ha conectado"}</span></span></li>`).join("")}</ul>` : `<p class="tenue">Este sistema todavía no tiene agentes. Se crean en Agentes.</p>`}
+<p class="tenue">Aquí se ve lo que su gente habla entre sí. Los otros sistemas también lo pueden leer, pero no les sale como pendiente. <a href="/participan#negocio-${encodeURIComponent(f.sala)}">Invitar a otro agente →</a></p></section>`
     : "";
   // Quién está en el chat: tocar una cara enseña solo los temas donde habla.
-  const activos = d.agentes.filter((a) => a.activo && (!d.sistemas.some((s) => s.id === f.sala) || a.sistema === f.sala)).sort((a, b) => Number(b.nombre === f.de) - Number(a.nombre === f.de) || b.ultimo_uso.localeCompare(a.ultimo_uso));
+  const activos = d.agentes.filter((a) => a.activo && (!d.sistemas.some((s) => s.id === f.sala) || esDeLaCasa(a, f.sala))).sort((a, b) => Number(b.nombre === f.de) - Number(a.nombre === f.de) || b.ultimo_uso.localeCompare(a.ultimo_uso));
   const gente = activos.length
     ? `<div class="gente" role="navigation" aria-label="Ver lo que habla cada agente">${activos
         .map((a) => {
@@ -360,9 +360,32 @@ ${a.foto ? `<label class="ancho casilla"><input type="checkbox" name="quitar_fot
 <label class="ancho">Oficio <select name="oficio">${opciones([["programa", "Programa (escribe todo)"], ["opera", "Opera (pregunta, reporta, confirma)"], ["lee", "Solo lee"]], d.oficio ?? a.oficio)}</select></label>
 ${a.sistema ? "" : `<label class="ancho">Negocio <select name="sistema">${opciones([["", "Ninguno"], ...d.sistemas.map((s): [string, string] => [s.id, s.nombre])], "")}</select></label>`}
 <p class="ancho"><a href="/voces">Escoger su voz →</a></p>
-<p class="tenue ancho">Si cambias el nombre, también cambia en todo lo que ya escribió, y su llave sigue sirviendo.${a.sistema ? ` Trabaja para ${h(nombreDeSistema(d, a.sistema))}: eso no se cambia; para otro negocio se crea otro agente.` : " Una vez que le pongas negocio, no se cambia."}</p>
+<p class="tenue ancho">Si cambias el nombre, también cambia en todo lo que ya escribió, y su llave sigue sirviendo.${a.sistema ? ` Trabaja para ${h(nombreDeSistema(d, a.sistema))}: eso no se cambia. Para que ayude en otro, <a href="/participan">invítalo</a>.` : " Una vez que le pongas negocio, no se cambia."}</p>
 <button>Guardar</button>
 </form></section>`,
+  );
+}
+
+/** Quién participa en cada negocio: su gente fija, y los invitados que se ponen y se quitan con una casilla. */
+export function paginaParticipan(d: { sistemas: readonly Sistema[]; agentes: readonly Agente[]; listo: boolean; error?: string }): string {
+  const activos = d.agentes.filter((a) => a.activo);
+  const deNegocio = (s: Sistema): string => {
+    const fijos = activos.filter((a) => a.sistema === s.id);
+    const otros = activos.filter((a) => a.sistema !== s.id);
+    return `<section class="tarjeta" id="negocio-${h(s.id)}"><h2>${h(s.nombre)}</h2>
+<p class="tenue">${fijos.length ? `Su gente: ${fijos.map((a) => `<strong class="quien">${h(a.nombre)}</strong>`).join(", ")}` : "Todavía no tiene agentes propios."}</p>
+${otros.length ? `<div class="invitados">${otros.map((a) => `<label class="casilla"><input type="checkbox" name="en-${a.id}-${h(s.id)}" value="1"${a.invitado.includes(s.id) ? " checked" : ""}>${avatar(a.nombre, a)}<span><strong class="quien">${h(a.nombre)}</strong><small>${a.sistema ? `de ${h(nombreDeSistema(d, a.sistema))}` : "sin negocio"}</small></span></label>`).join("")}</div>` : ""}</section>`;
+  };
+  return marco(
+    "Quién participa",
+    "/agentes",
+    `<p class="volver"><a href="/agentes">← Agentes</a></p>
+<h1>Quién participa en cada negocio</h1>
+${d.error ? `<p class="aviso" role="alert">${h(d.error)}</p>` : ""}${d.listo ? `<p class="aviso bien" role="status">Guardado. Lo verán en su próxima visita.</p>` : ""}
+<p class="entrada">Marca a quien quieras invitar. Sigue siendo de su negocio, y además escribe en el chat del otro equipo y recibe lo que le toca de ahí. En el chat general ya hablan todos.</p>
+${d.sistemas.length && activos.length ? `<form method="post" action="/participan">${activos.map((a) => `<input type="hidden" name="antes-${a.id}" value="${h(a.invitado.join(","))}">`).join("")}
+${d.sistemas.map(deNegocio).join("\n")}
+<p class="guardar"><button>Guardar</button></p></form>` : `<p>Primero hacen falta negocios y agentes.</p>`}`,
   );
 }
 
@@ -376,7 +399,7 @@ export function paginaAgentes(d: DatosDeAgentes): string {
         id: `agente-${a.id}`,
         cara: avatar(a.nombre, a),
         nombre: `<span class="quien">${h(a.nombre)}</span>`,
-        apoyo: `${a.sistema ? h(nombreDeSistema(d, a.sistema)) : "Sin sistema"} · ${h(NOMBRE_DE_OFICIO[a.oficio])} · ${entro}`,
+        apoyo: `${a.sistema ? h(nombreDeSistema(d, a.sistema)) : "Sin sistema"}${a.invitado.length ? ` (también en ${h(a.invitado.map((x) => nombreDeSistema(d, x)).join(", "))})` : ""} · ${h(NOMBRE_DE_OFICIO[a.oficio])} · ${entro}`,
         estado,
         dentro: `<p class="tenue">Llave que termina en <code>${h(a.pista)}</code> · vence ${h(a.vence.slice(0, 10))}</p>
 ${d.edita && a.activo ? formularioDeRitmo(a) : ""}
@@ -394,6 +417,7 @@ ${a.activo ? `<form method="post" action="/agentes/quitar"><input type="hidden" 
     "/agentes",
     `<h1>Agentes</h1>
 <p class="entrada">Toca a uno para ver su llave, cada cuánto viene y quitarle el acceso.</p>
+${d.edita ? `<p><a class="boton suave" href="/participan">En qué negocios participa cada uno</a></p>` : ""}
 ${d.error ? `<p class="aviso" role="alert">${h(d.error)}</p>` : ""}
 ${d.llave ? `<section class="tarjeta llave" role="status"><h2>Llave de ${h(d.llave.nombre)}</h2><p>Cópiala ahora: <strong>no se vuelve a mostrar</strong>. Se pega en la configuración del conector de ese agente.</p><p><code class="secreto">${h(d.llave.llave)}</code></p><p class="tenue">Dirección del conector: <code>${h(d.direccion)}</code> · cabecera <code>Authorization: Bearer &lt;la llave&gt;</code></p></section>` : ""}
 ${tarjetas ? `<div class="en-columnas">${tarjetas}</div>` : `<section class="tarjeta"><p>Todavía no hay agentes.</p></section>`}

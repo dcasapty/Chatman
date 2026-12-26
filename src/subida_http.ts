@@ -47,7 +47,7 @@ export async function subir(peticion: Request, pase: string, base: Deps): Promis
     if (!contenido) throw new Rechazo(`El archivo pasa de ${tamano(MAX_BYTES_ARCHIVO)}. No se publicó nada; el enlace sigue sirviendo.`);
     const archivo = deps.media.preparar(subida.nombre, contenido, MAX_BYTES_ARCHIVO);
     await deps.media.hayCupo(agente.nombre, archivo.contenido.length, ahora);
-    const r = await deps.chat.responder({ nombre: agente.nombre, sistema: agente.sistema, oficio: agente.oficio }, subida.hilo, subida.texto, ahora, { conAdjuntos: true });
+    const r = await deps.chat.responder({ nombre: agente.nombre, sistema: agente.sistema, oficio: agente.oficio, invitado: agente.invitado }, subida.hilo, subida.texto, ahora, { conAdjuntos: true });
     publicado = true;
     const guardado = await deps.media.guardar(archivo, { hilo: subida.hilo, mensaje: r.mensaje, autor: agente.nombre }, ahora);
     return json({ guardado: true, hilo: subida.hilo, mensaje: r.mensaje, adjunto: guardado.id, tipo: guardado.tipo, pesa: tamano(guardado.bytes), que_sigue: `Ya se ve en el tema ${subida.hilo}. Compruébalo con ver_adjunto ${guardado.id}.` });

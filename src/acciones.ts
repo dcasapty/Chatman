@@ -10,7 +10,7 @@ import { lugarDe, rutaPropia } from "./borradores";
 import { MAX_BYTES_ENVIO, type Deps, esTipo, html, redirigir } from "./http";
 import { nombreDeAparato, porTodos } from "./push";
 import { galletaDeBarra } from "./sesion";
-import { elemento, verAvisos, verEditarAgente, puedeEscribir, verChat, verMejoras, verTemas, verVersiones, verHilo, verAjustes, verAgentes, verSistemas, verLeccion, verPropuestas } from "./pantallas";
+import { elemento, verAvisos, verEditarAgente, verParticipan, puedeEscribir, verChat, verMejoras, verTemas, verVersiones, verHilo, verAjustes, verAgentes, verSistemas, verLeccion, verPropuestas } from "./pantallas";
 
 export interface Subido {
   nombre: string;
@@ -252,6 +252,15 @@ export async function escribir(ruta: string, url: URL, peticion: Request, deps: 
       }
       return redirigir(`/agentes#agente-${id}`);
     }
+    if (ruta === "/participan") {
+      if (yo.rol !== "dueno") throw new Rechazo(SOLO_DUENO);
+      const vigentes = deps.sistemas.map((s) => s.id);
+      const agentes = (await deps.chat.agentes()).filter((a) => a.activo && c[`antes-${a.id}`] !== undefined);
+      // Se mira todo antes de guardar nada: si alguien más lo cambió, su cambio no se pisa.
+      if (agentes.some((a) => c[`antes-${a.id}`] !== a.invitado.join(","))) throw new Rechazo("Alguien más cambió esto mientras lo mirabas. Así quedó: revisa y vuelve a guardar.");
+      for (const a of agentes) await deps.chat.invitar(a.id, vigentes.filter((s) => c[`en-${a.id}-${s}`] === "1" && s !== a.sistema), yo.nombre, ahora);
+      return redirigir("/participan?listo=1");
+    }
     if (ruta === "/voces") {
       if (yo.rol !== "dueno") throw new Rechazo(SOLO_DUENO);
       for (const a of await deps.chat.agentes()) {
@@ -321,6 +330,7 @@ export async function escribir(ruta: string, url: URL, peticion: Request, deps: 
     if (ruta.startsWith("/decidir/")) return elemento(new URL(`/elemento?${new URLSearchParams({ tipo: c.tipo ?? "", nombre: c.nombre ?? "" })}`, url), deps, yo, error.message);
     if (ruta.startsWith("/avisos")) return verAvisos(deps, yo, { error: error.message });
     if (ruta === "/memoria/retirar") return verLeccion(Number(c.id), deps, yo, error.message);
+    if (ruta === "/participan") return verParticipan(deps, { error: error.message });
     if (ruta.startsWith("/agentes")) return verAgentes(url, deps, { error: error.message });
     if (ruta.startsWith("/sistemas")) return verSistemas(url, deps, yo, { error: error.message });
     if (ruta === "/chat/nuevo") return verTemas(url, deps, yo, error.message);
