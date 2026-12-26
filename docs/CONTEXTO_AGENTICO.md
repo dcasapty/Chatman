@@ -828,3 +828,15 @@ trae una mala noticia.
 - **Comprobado contra Claude (2026-12-26):** la primera llamada real contestó 200 y la tarea quedó como corrida en ese segundo. Con una tarea atada
   a una sesión fija no llega un enlace que enseñar. Sin comprobar todavía: que la sesión haga el trabajo tras un «sí» real.
 - **Las tareas que crea un Claude salen escondidas** en claude.ai/code/routines: hay que tocar «Mostrarlos». Se le dice a la persona.
+
+## La arroba: a quién mencionar mientras se escribe (2026-12-26)
+
+- **Qué es:** al escribir «@» en una caja del chat sale, encima, la lista de a quién mencionar (`src/guion_chat.ts`). La lista la pone el
+  servidor al final de la página (`quienesEnArroba` y `piezaDeArroba`, `src/paginas_menciones.ts`): el guion no pide nada a la red.
+- **Lo elegido es texto**, igual que a mano: el servidor no cambió. La lista sale del mismo `directorio()` con que `reconocer` lee las
+  arrobas, y una prueba pasa cada nombre ofrecido por `reconocer` (`test/arroba.test.ts`).
+- **Trampas:** el guion del chat corre ANTES de que exista la caja de escribir (va justo tras la conversación), así que escucha desde
+  `main` y arma la lista al primer uso. La pieza con los nombres va fuera de `main`: dentro, la copia de la barra del iPhone la repetía.
+  Solo la barra desenfoca el fondo (`test/estilos.test.ts`): la lista es lisa. Temas ahora lleva el guion del chat para quien puede
+  escribir (`test/push.test.ts` lo dice).
+- **Sin comprobar:** un iPhone de verdad con su teclado, y el motor de Safari (WebKit no estaba instalado donde se hizo).

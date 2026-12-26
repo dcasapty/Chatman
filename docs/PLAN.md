@@ -700,3 +700,9 @@ Falta: que su repositorio traiga el flujo «Ficha para Chatman» y que la person
 Hecho: Chatman como negocio, invitados, Plan de trabajo (rondas), aprobaciones con alcance y resultado.
 Hecho también: al aprobar, Chatman despierta al agente (disparador «API» de Claude, en vista previa). Falta que la persona dueña cree la
 llave de cada Claude y probarlo de verdad. Las de otros proveedores no se han comprobado.
+
+## La arroba: elegir a quién mencionar al escribir «@» (2026-12-26)
+
+- Hecho: la lista sale en el chat, al responder en un tema y en el tema nuevo; se filtra sin importar mayúsculas ni tildes; flechas,
+  Enter, Tab, Escape y el dedo. Pruebas de servidor (`test/arroba.test.ts`) y de navegador (`test/navegador/arroba.navegador.ts`).
+- Falta: probarlo en un iPhone de verdad y con el motor de Safari (`NAVEGADOR=webkit npx vitest run --config vitest.navegador.config.ts -t "la arroba"`).

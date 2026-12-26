@@ -1,6 +1,6 @@
 /** Cómo se ven las menciones y lo que se trae a colisión, y el selector para ponerlas con el dedo (sin JavaScript). */
-import { avatar } from "./avatar";
-import type { Agente } from "./chat";
+import { avatar, iniciales, rutaDeFoto } from "./avatar";
+import { esDeLaCasa, type Agente } from "./chat";
 import { claseDe } from "./media";
 import { claveDe, codigoDe, reconocer, referencias, type FilaDeMencion, type Mencionable, type MencionPendiente, type Traido } from "./menciones";
 import { h, haceCuanto } from "./paginas";
@@ -8,6 +8,8 @@ import { h, haceCuanto } from "./paginas";
 export interface Elegibles {
   directorio: readonly Mencionable[];
   recientes: { capturas: ReadonlyArray<{ id: number; nombre: string; tipo: string; hilo: number }>; temas: ReadonlyArray<{ id: number; titulo: string }> };
+  /** Quién mira la pantalla: a sí mismo no se menciona, y quien es dueño no se llama con «@Dueño». */
+  mira?: { nombre: string; dueno: boolean };
 }
 
 const literal = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -119,4 +121,52 @@ ${capturas.length ? `<div class="miniaturas">${capturas.map((c) => `<label><inpu
 <p class="tenue">Salen los más recientes. Para algo más viejo, escribe su código en el mensaje: #captura7, #tema12, #mensaje45 o #leccion3.</p></details>`
     : ""
 }`;
+}
+
+/** La marca de una caja de texto donde, al escribir «@», el guion ofrece a quién mencionar (src/guion_chat.ts). */
+export const CON_ARROBA = " data-arroba";
+
+/** Uno de la lista de la arroba: nombre (tal cual se escribe tras la «@»), de dónde es, sus iniciales, su foto y su clase («» agente, «n» negocio, «h» persona, «t» todos). */
+export type DeArroba = [nombre: string, detalle: string, iniciales: string, foto: string, clase: "" | "n" | "h" | "t"];
+
+const sinTilde = (s: string): string => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+/**
+ * A quién se puede mencionar desde una sala, en el orden en que se ofrece: los agentes de ese negocio (propios e invitados), los
+ * demás agentes, los negocios enteros, las personas y «todos». Solo nombres de agentes, de negocios y de quienes entran al panel.
+ * Sale del mismo directorio con que el servidor reconoce las arrobas: lo que aquí se ofrece, allá avisa.
+ */
+export function quienesEnArroba(e: Elegibles, agentes: readonly Agente[], sistemas: ReadonlyArray<{ id: string; nombre: string }>, sala: string): DeArroba[] {
+  const porId = new Map(agentes.map((a) => [String(a.id), a]));
+  const negocio = (id: string): string => (id ? (sistemas.find((s) => s.id === id)?.nombre ?? id) : "Sin negocio");
+  const deCasa = (d: Mencionable): boolean => { const a = porId.get(d.quien); return !!a && esDeLaCasa(a, sala); };
+  const uso = (d: Mencionable): string => porId.get(d.quien)?.ultimo_uso ?? "";
+  const vistos = new Set<string>();
+  // Uno por cada quien: un negocio está dos veces (nombre e identificador) y quien entra con la clave también (su nombre y «Dueño»).
+  const unicos = e.directorio.filter((d) => d.activo && !vistos.has(`${d.clase}:${d.quien}`) && !!vistos.add(`${d.clase}:${d.quien}`));
+  const de = (clase: Mencionable["clase"]): Mencionable[] => unicos.filter((d) => d.clase === clase);
+  const yo = e.mira ? sinTilde(e.mira.nombre) : "";
+  const lista: DeArroba[] = [
+    ...de("agente")
+      .sort((a, b) => Number(deCasa(b)) - Number(deCasa(a)) || uso(b).localeCompare(uso(a)))
+      .map((d): DeArroba => {
+        const a = porId.get(d.quien);
+        return [d.nombre, a ? `${negocio(a.sistema)}${a.sistema !== sala && deCasa(d) ? " · invitado aquí" : ""}` : "Agente", iniciales(d.nombre), a?.foto ? rutaDeFoto(a).replace("&amp;", "&") : "", ""];
+      }),
+    ...de("sistema")
+      .sort((a, b) => Number(b.quien === sala) - Number(a.quien === sala))
+      .map((d): DeArroba => [d.nombre, "Avisa a todos los agentes de ese negocio", iniciales(d.nombre), "", "n"]),
+    ...de("persona")
+      .filter((d) => sinTilde(d.nombre) !== yo && !(d.quien === "0" && (e.mira?.dueno ?? true)))
+      .map((d): DeArroba => [d.nombre, d.quien === "0" ? "La persona dueña: le llega al teléfono" : "Persona", iniciales(d.nombre), "", "h"]),
+    ...de("todos").map((d): DeArroba => [d.nombre, "Avisa a todos los agentes", "@", "", "t"]),
+  ];
+  const nombres = new Set<string>();
+  // Solo lo que el servidor reconoce tras una «@»: empieza por letra o número, y no hay dos con el mismo nombre.
+  return lista.filter(([n]) => /^[\p{L}\p{N}]/u.test(n) && !/[`\n@]/.test(n) && !nombres.has(sinTilde(n)) && !!nombres.add(sinTilde(n)));
+}
+
+/** La lista, en la página una sola vez (fuera de la copia de la barra) y solo si hay dónde escribir. El guion no pide nada a la red. */
+export function piezaDeArroba(pagina: string, quienes: readonly DeArroba[]): string {
+  return pagina.includes(CON_ARROBA) && quienes.length ? `<template id="arroba" data-quienes="${h(JSON.stringify(quienes))}"></template>` : "";
 }

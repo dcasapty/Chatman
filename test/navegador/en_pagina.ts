@@ -425,3 +425,60 @@ export function piezasCortadas(cuales: string): string[] {
     return [];
   });
 }
+
+/** La lista de la arroba (src/guion_chat.ts) tal como quedó: qué ofrece, cuál está marcada, dónde cae y cómo quedó la caja de escribir. */
+export function arroba() {
+  const campo = document.activeElement?.tagName === "TEXTAREA" ? document.activeElement : document.querySelector("body>main textarea[data-arroba]");
+  const lista = document.querySelector("body>main .arroba");
+  const abierta = !!lista && !lista.hidden && lista.getClientRects().length > 0;
+  const caja = (e: any): Caja => {
+    const r = e.getBoundingClientRect();
+    return { x: r.x, y: r.y, ancho: r.width, alto: r.height };
+  };
+  const filas = abierta ? [...lista.querySelectorAll("[role=option]")] : [];
+  const marcada = filas.find((f: any) => f.getAttribute("aria-selected") === "true");
+  const enviar = campo.form.querySelector("button:not(.ir):not([type=button])");
+  return {
+    abierta,
+    nombres: filas.map((f: any) => f.querySelector("strong").textContent as string),
+    detalles: filas.map((f: any) => f.querySelector("small").textContent as string),
+    marcada: marcada ? (marcada.querySelector("strong").textContent as string) : "",
+    idMarcada: marcada ? (marcada.id as string) : "",
+    cajaMarcada: marcada ? caja(marcada) : null,
+    altos: filas.map((f: any) => f.getBoundingClientRect().height as number),
+    resto: abierta ? (lista.querySelector("p").hidden ? "" : (lista.querySelector("p").textContent as string)) : "",
+    etiquetasDentro: abierta ? (lista.querySelectorAll("b, i, script, a").length as number) : 0,
+    lista: abierta ? caja(lista) : null,
+    listaBaja: abierta ? ((lista.scrollHeight - lista.clientHeight) as number) : 0,
+    posicion: abierta ? (getComputedStyle(lista).position as string) : "",
+    fondo: abierta ? (getComputedStyle(lista).backgroundColor as string) : "",
+    borde: abierta ? (getComputedStyle(lista).borderTopWidth as string) : "",
+    rolDeLaLista: abierta ? (lista.querySelector("ul").getAttribute("role") as string) : "",
+    idDeLaLista: abierta ? (lista.querySelector("ul").id as string) : "",
+    campo: caja(campo),
+    enviar: enviar ? caja(enviar) : null,
+    valor: campo.value as string,
+    cursor: [campo.selectionStart, campo.selectionEnd] as number[],
+    conFoco: document.activeElement === campo,
+    rol: campo.getAttribute("role") as string | null,
+    expandido: campo.getAttribute("aria-expanded") as string | null,
+    controla: campo.getAttribute("aria-controls") as string | null,
+    apunta: campo.getAttribute("aria-activedescendant") as string | null,
+    voz: (campo.form.querySelector("p[role=status].oculto")?.textContent ?? "") as string,
+    ancho: innerWidth as number,
+    alto: innerHeight as number,
+    sobraDeAncho: (document.documentElement.scrollWidth - innerWidth) as number,
+  };
+}
+
+/** Pone un texto en la caja con el cursor en un sitio, o lo «pega» ahí (el navegador avisa `insertFromPaste`, como al pegar de verdad). */
+export function ponerTexto([texto, cursor, pegado]: [string, number, boolean]): void {
+  const campo = document.querySelector("body>main textarea[data-arroba]");
+  campo.focus();
+  if (pegado) campo.setRangeText(texto, campo.selectionStart, campo.selectionEnd, "end");
+  else {
+    campo.value = texto;
+    campo.setSelectionRange(cursor, cursor);
+  }
+  campo.dispatchEvent(new window.InputEvent("input", { bubbles: true, inputType: pegado ? "insertFromPaste" : "insertText" }));
+}
