@@ -20,7 +20,7 @@ describe("los números, en palabras", () => {
 describe("un mensaje, preparado para oírse", () => {
   it("el caso de la persona dueña: ni un código, y «los cambios diez y once»", () => {
     const dicho = paraOir("Para cuando unas: se junta el PR10 y el 11 en una copia sobre d4182d1.");
-    expect(dicho).toBe("Para cuando unas: se junta los cambios diez y once en una copia sobre ese commit.");
+    expect(dicho).toBe("Para cuando unas: se junta los cambios diez y once en una copia sobre esa versión.");
     expect(dicho).not.toMatch(SUENA_A_CODIGO);
   });
 
@@ -29,8 +29,8 @@ describe("un mensaje, preparado para oírse", () => {
     expect(paraOir("Listo (commit 8ae2b2d32ba8).")).toBe("Listo.");
     expect(paraOir("Subí el commit d4182d1 y sigo.")).toBe("Subí el commit y sigo.");
     expect(paraOir("Quedó d4182d1 en vivo.")).toBe("Quedó en vivo.");
-    expect(paraOir("Falla desde `abc1234` hasta 0123456789abcdef0123456789abcdef01234567.")).toBe("Falla desde ese commit hasta ese commit.");
-    expect(paraOir("Va de d4182d1..e5f6a7b, creo.")).toBe("Va de ese commit, creo.");
+    expect(paraOir("Falla desde `abc1234` hasta 0123456789abcdef0123456789abcdef01234567.")).toBe("Falla desde esa versión hasta esa versión.");
+    expect(paraOir("Va de d4182d1..e5f6a7b, creo.")).toBe("Va de esa versión, creo.");
   });
 
   it("no se come palabras normales ni números de verdad", () => {
@@ -102,7 +102,7 @@ describe("un mensaje, preparado para oírse", () => {
     const dicho = paraOir(
       "@GROK listo (commit d4182d1) en `claude/trusting-franklin-njkb3m`:\n- **PR10** y el 11 → unidos sobre 8ae2b2d32ba8\n- `src/voz.ts` | `test/voz.test.ts`\n- ver #tema30, #mensaje383 y https://a.example/pull/10\nCorre `npm test` antes de `mi_turno`.",
     );
-    expect(dicho).toBe("Grok listo en su rama: los cambios diez y once, unidos sobre ese commit. varios archivos. ver el tema treinta, el mensaje trescientos ochenta y tres y un enlace. Corre npm test antes de mi turno.");
+    expect(dicho).toBe("Grok listo en su rama: los cambios diez y once, unidos sobre esa versión. varios archivos. ver el tema treinta, el mensaje trescientos ochenta y tres y un enlace. Corre npm test antes de mi turno.");
     expect(dicho).not.toMatch(SUENA_A_CODIGO);
   });
 });

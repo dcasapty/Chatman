@@ -156,7 +156,7 @@ function marcasDichas(t: string): string {
       // Un commit: entre paréntesis o suelto, se quita; tras una preposición hace falta decir algo.
       .replace(new RegExp(`\\(\\s*(?:commits?:?\\s*)?${COMMIT}(?:[\\s,.y]*${COMMIT})*\\s*\\)`, "gi"), "")
       .replace(new RegExp(`(?<![\\p{L}\\d])(commits?)(?::|\\s+ref:?)?\\s*${COMMIT}(?:[\\s,.y]*${COMMIT})*`, "giu"), "$1")
-      .replace(new RegExp(`(?<![\\p{L}\\d])(sobre|desde|hasta|contra|tras|con|en|de|a|por|para)\\s+${COMMIT}(?:\\.{2,3}${COMMIT})?`, "giu"), "$1 ese commit")
+      .replace(new RegExp(`(?<![\\p{L}\\d])(sobre|desde|hasta|contra|tras|con|en|de|a|por|para)\\s+${COMMIT}(?:\\.{2,3}${COMMIT})?`, "giu"), "$1 esa versión")
       .replace(new RegExp(COMMIT, "g"), "")
       // Varios archivos seguidos son «varios archivos»; uno en medio de una lista de otras cosas se salta.
       .replace(new RegExp(`(?:(?<![\\p{L}\\d])(?:el|los|un|unos)\\s+)?(?:(?<![\\p{L}\\d])archivos?\\s+)?${ARCHIVO}(?:${enLista}${ARCHIVO})+`, "giu"), "varios archivos")
