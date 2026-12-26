@@ -22,7 +22,7 @@ export function escogerNegocios(sistemas: readonly Sistema[], elegidos: readonly
   const esta = (s: Sistema): boolean => elegidos.some((e) => e.id === s.id);
   const uno = (s: Sistema): string => pildora(resto + conCuales(esta(s) ? elegidos.filter((e) => e.id !== s.id) : sistemas.filter((x) => x.id === s.id || esta(x))), h(s.nombre), esta(s));
   const guia = !elegidos.length ? "Toca los que quieras comparar: dos, tres o los que sean." : elegidos.length === 1 ? "Toca otro para compararlos." : "Un toque pone y otro quita.";
-  return `<div class="salas" role="navigation" aria-label="Qué negocios comparar">${pildora(resto, "Todos", !elegidos.length)}${sistemas.map(uno).join("")}</div><p class="tenue guia">${guia}</p>`;
+  return `<div class="salas enteras" role="navigation" aria-label="Qué negocios comparar">${pildora(resto, "Todos", !elegidos.length)}${sistemas.map(uno).join("")}</div><p class="tenue guia">${guia}</p>`;
 }
 
 export interface DatosLadoALado {
@@ -36,7 +36,7 @@ export interface DatosLadoALado {
 function medida(titulo: string, apoyo: string, falta: string, filas: ReadonlyArray<[nombre: string, valor: number | null]>): string {
   const tope = Math.max(1, ...filas.map(([, v]) => v ?? 0));
   return `<figure><figcaption><strong>${titulo}</strong><small>${apoyo}</small></figcaption><ul>${filas
-    .map(([nombre, v]) => `<li><span>${h(nombre)}</span>${v === null ? `<em>${falta}</em>` : `<b>${v.toLocaleString("es-PA")}</b><span class="largo" aria-hidden="true">${v ? `<i class="l${Math.max(1, Math.round((v / tope) * 20))}"></i>` : ""}</span>`}</li>`)
+    .map(([nombre, v]) => `<li><span>${h(nombre)}</span>${v === null ? `<em>${falta}</em>` : `<b>${v.toLocaleString("es-PA")}</b><span class="tramo" aria-hidden="true">${v ? `<i class="l${Math.max(1, Math.round((v / tope) * 20))}"></i>` : ""}</span>`}</li>`)
     .join("")}</ul></figure>`;
 }
 

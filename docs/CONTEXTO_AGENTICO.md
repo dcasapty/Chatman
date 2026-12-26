@@ -784,3 +784,16 @@ trae una mala noticia.
 - **Trampa que destapó una página más corta:** si los primeros 30 sin leer del chat ya se habían leído dentro de su tema, la página no traía
   nada nuevo, se abría en lo último y lo de en medio quedaba saltado sin decirlo. Con 60 pasaba igual, pero menos. Ahora `verChat` sigue
   hasta lo primero sin leer (hasta siete páginas). Lo cuida `test/leido.test.ts`.
+
+## Comparar varios negocios y sumar uno que no es Odoo (2026-12-25)
+
+- **Molde:** cada reporte dice si es «odoo» u «otro» (`sistemas.molde`). Las piezas se comparan solo entre los del mismo molde (`porMolde`): sin
+  eso, una aplicación distinta hacía que a las tiendas les «faltaran» cien herramientas y bajaba su porcentaje.
+- **Lado a lado** (`src/lado_a_lado.ts`): cambios de 30 días y ramas sin unir salen del repositorio, sin llave; módulos, herramientas y pruebas,
+  del reporte. Lo que no se sabe dice «sin leer» o «sin reporte», nunca cero. Se escogen con `?con=uno&con=dos`.
+- **La ficha de un repositorio sin `addons/`:** sus módulos son sus carpetas de código y sus herramientas se leen de JavaScript con patrones. Solo
+  cuentan archivos de código: el nombre de una nota puede traer el de un cliente. Quien use el commit viejo del guion manda 0 herramientas.
+- **Un agente sin negocio** se pone en el suyo una sola vez, desde Negocios o al crear el negocio. Del que ya tiene no se muda.
+- **Trampa:** la barra nueva se llamó `.largo`, que ya era el mensaje plegado del chat, y lo rompió. Las 588 pruebas pasaban; lo cazó la de
+  navegador. Antes de estrenar una clase: `grep -n "\.nombre" src/estilos.ts`.
+- **Versión que no es un commit** («0.1.0»): no se puede saber si va al día, y se dice así en vez de «por desplegar».

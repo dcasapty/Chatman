@@ -691,3 +691,6 @@ el error de una prueba de navegador que pasó solo al repetirse. La prueba de Sa
 El chat se abre donde cada persona dejó de leer (2026-12-25, lo pidió la persona dueña): línea «N mensajes nuevos», botón que baja a
 lo último con lo que falta, y «Ver los que siguen» si no cabe en una página. Lo mismo dentro de cada tema,
 y «Nuevo» en Memoria, Mejoras, Incidentes y Versiones; Inicio lo junta en «Nuevo para ti» (el mismo día).
+
+Comparar varios negocios a la vez y sumar uno que no es Odoo (2026-12-25): construido. Agents Office entra con la migración 0035, sin llave todavía.
+Falta: que su repositorio traiga el flujo «Ficha para Chatman» y que la persona dueña cree su llave.

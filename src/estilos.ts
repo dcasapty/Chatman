@@ -738,10 +738,11 @@ main{padding-left:16px;padding-right:16px}
 .quien-tiene{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px;margin:12px 0 4px}
 .quien-tiene>div{padding:14px 16px;border-radius:var(--r-burbuja);background:var(--toque)}.quien-tiene strong{display:block}.quien-tiene p{margin:4px 0 0;font-size:.85rem;line-height:1.45;color:var(--tenue)}.quien-tiene b{color:var(--tinta)}
 .suelto{display:flex;flex-wrap:wrap;align-items:end;gap:8px 12px}.suelto p{flex:1 1 100%;margin:0}.suelto label{flex:1 1 180px}
+.salas.enteras{flex-wrap:wrap;overflow:visible}
 .guia{margin:-4px 0 12px;font-size:.85rem}.lado-a-lado .medidas{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:22px clamp(20px,4vw,56px)}
 .medidas figure{margin:0;min-width:0}.medidas figcaption strong,.medidas figcaption small{display:block}.medidas figcaption small{font-size:.82rem;color:var(--tenue)}.medidas ul{list-style:none;margin:8px 0 0;padding:0}
 .medidas li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:baseline;padding:6px 0;font-size:.9rem}.medidas li>span:first-child{overflow-wrap:anywhere}.medidas li em{font-style:normal;font-size:.82rem;color:var(--tenue)}.medidas b{font-variant-numeric:tabular-nums}
-.largo{grid-column:1/-1;height:6px;border-radius:999px;background:var(--toque);overflow:hidden}.largo i{display:block;height:100%;border-radius:999px;background:var(--agua)}
+.tramo{grid-column:1/-1;height:6px;border-radius:999px;background:var(--toque);overflow:hidden}.tramo i{display:block;height:100%;border-radius:999px;background:var(--agua)}
 ${Array.from({ length: 20 }, (_, i) => `.l${i + 1}{width:${(i + 1) * 5}%}`).join("")}
 .matriz .codigo,.matriz .cambian{display:block;font-size:.78rem;color:var(--tenue)}
 /* Con hasta tres negocios, la tabla entra entera en el celular: no hay que deslizarla. */
