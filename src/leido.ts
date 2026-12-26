@@ -65,6 +65,26 @@ export class Leido {
     return new Map(results.map((r) => [r.hilo, r.n]));
   }
 
+  /**
+   * El primer mensaje sin leer de una sala después de `hasta`, con una sola consulta por muchos que haya de por medio. Tiene que decir lo
+   * mismo que `esNuevo` en `verChat`: lo propio y lo ya leído dentro de su tema (o en su sala, si se mira todo) no cuentan.
+   */
+  async primeroSinLeer(persona: number, nombre: string, sala: string, hasta: number): Promise<number | undefined> {
+    const marca = (cual: string): string => `COALESCE((SELECT hasta FROM leido_por_persona WHERE persona = ?1 AND sala = ${cual}), 0)`;
+    // La misma cuenta de sala que `corriente`: la de un equipo, o la general.
+    const suSala = "CASE WHEN h.para <> 'todos' AND (h.autor_sistema = h.para OR h.autor_sistema = '') THEN h.para ELSE 'entre' END";
+    const fila = await this.db
+      .prepare(
+        `SELECT m.id FROM mensajes m JOIN hilos h ON h.id = m.hilo
+         WHERE m.id > ?3 AND m.clase = 'mensaje' AND NOT (m.autor = ?2 AND m.autor_oficio = 'dueno') AND m.id > ${marca("'hilo:' || m.hilo")}
+           AND ((?4 <> '' AND ${suSala} = ?4) OR (?4 = '' AND m.id > ${marca(suSala)}))
+         ORDER BY m.id LIMIT 1`,
+      )
+      .bind(persona, nombre, hasta, sala)
+      .first<{ id: number }>();
+    return fila?.id;
+  }
+
   /** Hasta qué fecha vio cada lista. Sin fila = todavía no la ha abierto. */
   async vistos(persona: number): Promise<Map<string, string>> {
     const { results } = await this.db.prepare("SELECT que, hasta FROM visto_por_persona WHERE persona = ? LIMIT 20").bind(persona).all<{ que: string; hasta: string }>();

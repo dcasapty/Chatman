@@ -782,8 +782,10 @@ trae una mala noticia.
   196 → 108 KB, 1.783 → 1.022 piezas y 388 → 229 ms hasta quedar dibujada. Es de laboratorio; la del teléfono es «VISTO /chat» en `ver_velocidad`.
 - El conector no cambia: los agentes leen con su propio tope.
 - **Trampa que destapó una página más corta:** si los primeros 30 sin leer del chat ya se habían leído dentro de su tema, la página no traía
-  nada nuevo, se abría en lo último y lo de en medio quedaba saltado sin decirlo. Con 60 pasaba igual, pero menos. Ahora `verChat` sigue
-  hasta lo primero sin leer (hasta siete páginas). Lo cuida `test/leido.test.ts`.
+  nada nuevo, se abría en lo último y lo de en medio quedaba saltado sin decirlo. Con 60 pasaba igual, pero menos. El primer arreglo
+  iba página por página, hasta siete: con 240 ya leídos se quedaba corto y saltaba 30 (lo encontró otro agente). Ahora una sola consulta
+  (`Leido.primeroSinLeer`) dice cuál es, sin importar cuántos haya de por medio. Si cambia lo que cuenta como «nuevo», van juntas `esNuevo`
+  y esa consulta. Lo cuida `test/leido.test.ts`.
 
 ## Comparar varios negocios y sumar uno que no es Odoo (2026-12-25)
 
