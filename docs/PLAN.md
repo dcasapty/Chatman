@@ -658,6 +658,8 @@ con nombre y foto para cada persona, e icono propio en PNG para el iPhone.
 
 Tanda 2 de la revisión de interfaz (Inicio y aprobaciones): hecha el 2026-12-24. Siguen la 3 (Chat), la 4 y la 5.
 
+Tanda 4 de la revisión de interfaz (Memoria, Mejoras e Incidentes, puntos 80 a 90): hecha el 2026-12-26, sin publicar hasta el «sí». Sigue la 5.
+
 Pedido por el equipo y hecho el 2026-12-24: subir capturas con un enlace de un solo uso, que la entrada de un agente no recargue
 pantallas, los límites de las lecciones bien dichos y el aviso de lista vieja de herramientas.
 
@@ -708,5 +710,3 @@ llave de cada Claude y probarlo de verdad. Las de otros proveedores no se han co
 - Falta: probarlo en un iPhone de verdad y con el motor de Safari (`NAVEGADOR=webkit npx vitest run --config vitest.navegador.config.ts -t "la arroba"`).
 
 «Tus tareas» (2026-12-26): lo que la persona dueña hace con sus manos, aparte de lo que aprueba. `/tareas`, en Inicio dentro de «Para decidir», y tres herramientas para los agentes. Falta: avisarle al teléfono cuando llega una tarea nueva.
-
-Tanda 4 de la revisión de interfaz (Memoria, Mejoras e Incidentes, puntos 80 a 90): hecha el 2026-12-26, sin publicar hasta el «sí». Sigue la 5.
