@@ -162,7 +162,7 @@ export function paginaChat(d: DatosDeChat): string {
           return `<a class="tarjeta hilo g-${hilo.gravedad}" href="/chat/hilo?id=${hilo.id}">${avatar(habla, humano ? undefined : porNombre.get(habla), humano ? "humano" : "")}
 <div class="hilo-texto"><h2>${h(hilo.titulo)}</h2>${nuevos ? `<p class="es-nuevo">${nuevos} ${nuevos === 1 ? "mensaje nuevo" : "mensajes nuevos"}</p>` : ""}
 ${ultimo ? `<p class="dijo"><strong class="${humano ? "humano" : "quien"}">${h(ultimo.autor)}</strong> ${h(ultimo.texto === SOLO_ADJUNTO ? "mandó un archivo" : ultimo.texto)}</p>` : ""}
-<p class="etiquetas">${etiquetas(hilo, d.ahora)}<span>${hilo.autor_sistema ? `${h(nombreDeSistema(d, hilo.autor_sistema))} · ` : ""}#${hilo.id} · ${hilo.n_mensajes} ${hilo.n_mensajes === 1 ? "mensaje" : "mensajes"} · ${haceCuanto(hilo.actualizado, d.ahora)}${quien}</span></p>
+<p class="etiquetas">${etiquetas(hilo, d.ahora)}<span>${hilo.autor_sistema ? `${h(nombreDeSistema(d, hilo.autor_sistema))} · ` : ""}${hilo.n_mensajes} ${hilo.n_mensajes === 1 ? "mensaje" : "mensajes"} · ${haceCuanto(hilo.actualizado, d.ahora)}${quien}</span></p>
 ${quienFalta(hilo, d.lecturas, d.agentes, d.sistemas)}</div>
 </a>`;
         })

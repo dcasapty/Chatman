@@ -671,7 +671,7 @@ details.mas,.leyenda,details+details{margin:0;border-top:1px solid var(--linea)}
 /* Un tema, como en una lista de chats: cara, título, lo último que se dijo y su estado. */
 a.hilo{padding:12px 0}a.hilo:has(>.hilo-texto){display:flex;gap:12px}a.hilo>.avatar{margin-top:2px}a.hilo h2{margin:4px 0;font-size:1rem}a.hilo .tenue{margin:2px 0}
 .hilo-texto{flex:1;min-width:0}.hilo-texto h2{margin:0;font-size:1rem;line-height:1.35;overflow-wrap:anywhere}.hilo-texto p{margin:2px 0 0}
-.hilo-texto .dijo{color:var(--tenue);font-size:.92rem;line-height:1.4;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
+.hilo-texto .dijo{color:var(--tenue);font-size:.92rem;line-height:1.4;overflow:hidden;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow-wrap:anywhere}
 .hilo-texto .etiquetas{gap:2px 10px;font-size:.8rem;color:var(--apagado)}
 /* Cuántas cosas esperan por ti, en la pestaña de Inicio. */
 .por-ti{position:absolute;top:9px;left:calc(50% + 5px);min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:var(--boton);color:var(--sobre-naranja);font-size:11px;font-weight:700;line-height:18px;text-align:center;font-style:normal}
