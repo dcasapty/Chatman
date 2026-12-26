@@ -901,3 +901,22 @@ trae una mala noticia.
 - **Inicio:** sin título ni glosario; «Tu equipo» en filas con 14 cuadros por agente; lo frenado de todos los negocios arriba (lo grave una por una, las ramas quietas en un renglón por negocio); el porcentaje de parecido bajó dentro de cada negocio, junto a sus puertas (recorrido, chat, ramas, GitHub).
 - **Trampa de prueba:** `depsDePrueba()` corre con el reloj fijo `AHORA`; sembrar fechas con `Date.now()` da «hace 4 días» donde se esperaba 9.
 - **Voz:** `src/para_oir.ts` quita códigos y los dice en palabras; ya no se antepone el nombre de quien habla.
+## El chat con forma de documento: lo que se pisó al quitar la caja (2026-12-26)
+
+- **Lo pedido:** la conversación directa sobre el fondo, en una columna centrada (760), lo de un agente sin globo, los botones
+  debajo de cada mensaje, y temas, salas y agentes en una sola lista con interruptor (`?lista=temas|salas|agentes|no`).
+- **La falla 1:** al quitar el relleno de la ventana, «Copiar» dejó de recibir el toque en su orilla izquierda. **La causa:** el
+  botón cuelga 13 px fuera del texto (para medir 44 sin correr el dibujo) y la ventana, que desplaza, recorta lo que se sale.
+  **El arreglo:** la ventana sale 16 a cada lado (`margin:0 -16px`) y los devuelve por dentro (`padding:0 16px`).
+- **La falla 2:** la columna quedaba 10 px corrida respecto de la caja de escribir. **La causa:** la barra de desplazamiento
+  ocupa lugar solo de un lado. **El arreglo:** con lugar de sobra (≥1240) `scrollbar-gutter:stable both-edges`; por debajo, la
+  barra no se dibuja.
+- **La falla 3:** una regla nueva `.conversacion{gap}` no entraba. **La causa:** la vieja era `.charla .conversacion` y pesa más.
+  En esta hoja, lo nuevo se escribe con el mismo peso que lo que reemplaza, o más.
+- **Sin guion:** la lista del celular se abre con `:target` (`<a href="#lista">`): no recarga y no pierde lo escrito. Ese enlace
+  no pasa por `llevandoLoEscrito` a propósito (solo convierte los que empiezan con «/»). Las opciones del interruptor terminan en
+  `#lista` para que la lista siga abierta al volver; las salas no, y por eso al elegir una se cierra sola.
+- **Las medidas** están en `test/navegador/forma.navegador.ts` (no entra en las dos mitades por nombre: se corre con
+  `-t "la forma del chat"`). Entran sin movimiento (`reducedMotion`): el último mensaje entra creciendo y corre las medidas.
+- **Queda:** dentro de un tema (`/chat/hilo`) la caja de escribir sigue en la página, no fija abajo; y el texto no se interpreta
+  (no hay Markdown): se respetan los renglones y la sangría tal como vienen.

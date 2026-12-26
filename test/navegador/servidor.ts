@@ -54,8 +54,9 @@ export async function sembrar(deps: Deps): Promise<void> {
     );
     await deps.chat.responder(quien === ANA ? BETO : ANA, hilo.id, `A mí me pasó lo mismo con el paso ${i + 1}: lo arreglé subiendo la versión para que corra la migración.${i === 11 ? " @Ope de Beta, míralo en #tema1 y dime." : ""}`, despues(i + 20));
   }
-  // Uno largo: en el chat sale plegado, con «Leer N palabras más».
-  await deps.chat.abrirHilo(ANA, { tipo: "aviso", titulo: "mod_comun_00: el paso a paso completo", texto: "Subir la versión, correr la migración y volver a arrancar. ".repeat(20) }, despues(40));
+  // Uno largo: en el chat sale plegado, con «Leer N palabras más». Su título tampoco cabe en un renglón del celular (desde el
+  // 2026-12-26 el renglón mide casi toda la pantalla, y los otros títulos ya caben): es el que termina en «…».
+  await deps.chat.abrirHilo(ANA, { tipo: "aviso", titulo: "mod_comun_00: el paso a paso completo, desde subir la versión del manifiesto hasta volver a arrancar", texto: "Subir la versión, correr la migración y volver a arrancar. ".repeat(20) }, despues(40));
   for (let i = 0; i < 12; i++) {
     await deps.memoria.registrar(
       i % 2 ? BETO : ANA,

@@ -99,6 +99,8 @@ const TRAZOS: Record<string, string> = {
   inicio: '<path d="M4 11l8-6 8 6v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/>',
   mejoras: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.6.5.9 1.2.9 2V16h5.4v-.2c0-.8.3-1.5.9-2A6 6 0 0 0 12 3z"/>',
   bajar: '<path d="M12 5v14M6 13l6 6 6-6"/>',
+  lista: '<rect x="3.5" y="5" width="17" height="14" rx="3"/><path d="M9.5 5v14"/>',
+  cerrar: '<path d="M6 6l12 12M18 6L6 18"/>',
   enviar: '<path d="M4 12l16-8-6 16-3-7z"/>',
   oir: '<path d="M7.5 5l11 7-11 7z"/>',
   pausa: '<path d="M8.5 5.5v13M15.5 5.5v13"/>',

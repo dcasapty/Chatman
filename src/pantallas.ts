@@ -8,7 +8,7 @@ import { paginaSistemas } from "./paginas_sistemas";
 import { paginaIncidente, paginaIncidentes } from "./paginas_incidentes";
 import { paginaAvisos } from "./paginas_avisos";
 import { MAX_SIN_PREGUNTAR, paginaControl } from "./paginas_control";
-import { paginaConversacion } from "./paginas_conversacion";
+import { LISTAS_DEL_CHAT, paginaConversacion } from "./paginas_conversacion";
 import { paginaMejoras } from "./paginas_mejoras";
 import { paginaPropuestas } from "./paginas_propuestas";
 import type { Propuesta } from "./propuestas";
@@ -324,6 +324,8 @@ export async function verChat(url: URL, deps: Deps, yo: Persona, extra: { error?
   const pedida = p.get("sala") ?? "";
   const sala = pedida === "entre" || deps.sistemas.some((s) => s.id === pedida) ? pedida : "";
   const de = (p.get("de") ?? "").slice(0, 40);
+  // Qué lista se ve al lado (temas, salas o agentes), o ninguna («no»: la persona escondió la columna).
+  const lista = LISTAS_DEL_CHAT.find((x) => x === p.get("lista")) ?? "salas";
   const antes = /^\d{1,12}$/.test(p.get("antes") ?? "") ? Number(p.get("antes")) : 0;
   const citada = /^mensaje:(\d{1,9})$/.exec(p.get("traer") ?? "");
   const cita = citada ? { clase: "mensaje" as const, id: Number(citada[1]) } : undefined;
@@ -367,7 +369,7 @@ export async function verChat(url: URL, deps: Deps, yo: Persona, extra: { error?
   ]);
   return html(
     paginaConversacion({
-      mensajes, hayMas, siguen, primerNuevo: nuevos[0]?.id ?? 0, nuevos: nuevos.length, leido: hasta ?? 0, antes, sala, de, sistemas: deps.sistemas, archivados: archivados(deps), agentes, menciones, pendientes, traidos, adjuntos, cierres, directorio, recientes,
+      mensajes, hayMas, siguen, primerNuevo: nuevos[0]?.id ?? 0, nuevos: nuevos.length, leido: hasta ?? 0, antes, sala, de, lista, sistemas: deps.sistemas, archivados: archivados(deps), agentes, menciones, pendientes, traidos, adjuntos, cierres, directorio, recientes,
       cita: destino && cita ? traidos.get(claveDe(cita)) : undefined, destino, borrador: extra.borrador ?? guardado?.texto ?? "", sinEnviar: guardado !== null, faltanArchivos: guardado?.archivos === 1, envio: crypto.randomUUID(), error: extra.error ?? "", pausa, yo: yo.nombre, escribe: puedeEscribir(yo), oye: yo.rol === "dueno" && deps.voz.disponible, conMedia: deps.media.disponible, ahora, mira: { nombre: yo.nombre, dueno: yo.rol === "dueno" },
     }),
     extra.error ? 400 : 200,

@@ -85,7 +85,9 @@ describe("Inicio en pantalla ancha", () => {
     expect(inicio).not.toContain("solo-escritorio");
     expect(ESTILOS).toContain("\n.reflejo,.solo-escritorio,.destello{display:none}");
     expect(ESTILOS).toContain("@media (min-width:1101px){\n.solo-escritorio{display:block}");
-    expect(await panel(depsDePrueba(), "/chat")).toContain('class="de-que solo-escritorio"');
+    // «De qué se habla» dejó de ser solo de escritorio (2026-12-26): es la lista «Temas» del interruptor, también en el celular.
+    expect(await panel(depsDePrueba(), "/chat?lista=temas")).toContain('<div class="de-que"');
+    expect(await panel(depsDePrueba(), "/chat?lista=temas")).not.toContain("solo-escritorio");
   });
 });
 

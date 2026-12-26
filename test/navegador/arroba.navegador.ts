@@ -237,6 +237,8 @@ describe(`la arroba: a quién mencionar al escribir (${MOTOR})`, () => {
     expect(v.valor).toBe("Hola @Beto y gracias.\nSegundo renglón.");
     expect(v.cursor).toEqual([11, 11]);
     // Un enlace del panel es un botón del formulario (`llevandoLoEscrito`): lo escrito, con su mención, llega a la otra sala.
+    // En el celular las salas ya no van en fila arriba (2026-12-26): se abre la lista con su botón, que no recarga la página.
+    await pagina.locator(".chat-arriba .abre-lista").click();
     await Promise.all([pagina.waitForNavigation(), pagina.locator(".salas .ir", { hasText: "General" }).click()]);
     v = await ver(pagina);
     expect(v.valor).toBe("Hola @Beto y gracias.\nSegundo renglón.");

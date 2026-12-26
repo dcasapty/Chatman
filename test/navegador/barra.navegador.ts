@@ -194,13 +194,14 @@ describe.each(CAMINOS)("la barra del celular (camino de %s)", (camino) => {
     expect((await pagina.evaluate(medirChat)).finDeLaCaja).toBeLessThanOrEqual(BARRA.y);
   });
 
-  it("nada que se toca queda bajo la hora del teléfono: ni las salas del chat ni el comienzo de cada pantalla", async () => {
+  it("nada que se toca queda bajo la hora del teléfono: ni lo de arriba del chat ni el comienzo de cada pantalla", async () => {
     const pagina = await abrir({ camino });
     await ir(pagina, "/chat");
     const chat = await pagina.evaluate(medirChat);
-    // Las salas (Todo, General, cada negocio) empiezan debajo de la franja de arriba, y se pueden tocar.
-    expect(chat.inicioDeLasSalas, "las salas quedan bajo la hora del teléfono").toBeGreaterThanOrEqual(ARRIBA);
-    expect(chat.loDeArribaEnLasSalas, "algo tapa las salas").toBe(true);
+    // Lo de arriba del chat (el botón que abre temas, salas y agentes; antes eran las salas en fila) empieza debajo de la
+    // franja de arriba, y se puede tocar.
+    expect(chat.inicioDeLoDeArriba, "lo de arriba del chat queda bajo la hora del teléfono").toBeGreaterThanOrEqual(ARRIBA);
+    expect(chat.loDeArribaSeToca, "algo tapa el botón de la lista").toBe(true);
     // Y el chat llega hasta la barra: ni la pisa ni deja un hueco muerto.
     expect(BARRA.y - chat.finDeLaCaja, "hueco entre la caja de escribir y la barra").toBeGreaterThanOrEqual(8);
     expect(BARRA.y - chat.finDeLaCaja, "hueco entre la caja de escribir y la barra").toBeLessThanOrEqual(16);

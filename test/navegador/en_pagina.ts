@@ -280,15 +280,17 @@ export function ponerEn(altura: number | "fin") {
 export function medirChat() {
   const ventana = document.querySelector(".charla .ventana");
   const caja = document.querySelector(".charla .linea-de-escribir") ?? document.querySelector(".charla");
-  const salas = document.querySelector(".charla .salas");
-  const sala = salas?.querySelector("a,button");
+  // Lo primero del chat ya no son las salas en fila (2026-12-26): es el renglón con el botón que abre la lista de temas, salas
+  // y agentes. Lo que no puede quedar bajo la hora del teléfono es ese botón.
+  const arriba = document.querySelector(".charla .chat-arriba");
+  const sala = arriba?.querySelector("a,button");
   const c = sala?.getBoundingClientRect();
   return {
     finDeLaCaja: caja.getBoundingClientRect().bottom as number,
     sube: (ventana.scrollHeight - ventana.clientHeight) as number,
-    inicioDeLasSalas: (salas ? salas.getBoundingClientRect().top : -1) as number,
+    inicioDeLoDeArriba: (arriba ? arriba.getBoundingClientRect().top : -1) as number,
     // Lo que recibe el dedo en el centro de la primera sala es esa sala (nada la tapa).
-    loDeArribaEnLasSalas: (c ? sala.contains(document.elementFromPoint(c.left + c.width / 2, c.top + c.height / 2)) : false) as boolean,
+    loDeArribaSeToca: (c ? sala.contains(document.elementFromPoint(c.left + c.width / 2, c.top + c.height / 2)) : false) as boolean,
   };
 }
 
@@ -481,4 +483,95 @@ export function ponerTexto([texto, cursor, pegado]: [string, number, boolean]): 
     campo.setSelectionRange(cursor, cursor);
   }
   campo.dispatchEvent(new window.InputEvent("input", { bubbles: true, inputType: pegado ? "insertFromPaste" : "insertText" }));
+}
+
+/** La forma del chat: dónde cae la columna, qué lleva fondo y dónde quedan los botones de cada mensaje. */
+export function formaDelChat() {
+  const caja = (x: any) => {
+    const c = x?.getBoundingClientRect();
+    return c ? { izq: c.left as number, der: c.right as number, arriba: c.top as number, abajo: c.bottom as number, ancho: c.width as number, alto: c.height as number } : null;
+  };
+  const sinFondo = (x: any): boolean => {
+    if (!x) return true;
+    const e = getComputedStyle(x);
+    return /rgba\(0, 0, 0, 0\)|transparent/.test(e.backgroundColor) && e.backgroundImage === "none";
+  };
+  const visible = (x: any): boolean => !!x && getComputedStyle(x).display !== "none" && x.getBoundingClientRect().width > 0;
+  const ventana = document.querySelector(".charla .ventana");
+  const lado = document.querySelector(".charla .lado");
+  const centro = document.querySelector(".charla .centro");
+  const medio = caja(centro)!;
+  const enMedio = document.elementFromPoint((medio.izq + medio.der) / 2, (medio.arriba + medio.abajo) / 2);
+  return {
+    sobraDeAncho: (document.documentElement.scrollWidth - innerWidth) as number,
+    ancho: innerWidth,
+    centro: medio,
+    columna: caja(document.querySelector(".charla .tira"))!,
+    escribir: caja(document.querySelector(".charla .linea-de-escribir"))!,
+    barra: caja(document.querySelector("nav"))!,
+    ventanaSinCaja: sinFondo(ventana) && parseFloat(getComputedStyle(ventana).borderTopLeftRadius) === 0 && sinFondo(ventana.firstElementChild) && sinFondo(document.querySelector(".charla .conversacion")),
+    lado: { visible: visible(lado), caja: caja(lado), tapaLaConversacion: !!lado && lado.contains(enMedio) },
+    abre: visible(document.querySelector(".chat-arriba .abre-lista")),
+    pliega: visible(document.querySelector(".chat-arriba .pliega-lista")),
+    donde: (document.querySelector(".chat-donde strong")?.textContent ?? "") as string,
+    opciones: [...document.querySelectorAll(".interruptor > *")].map((o: any) => ({ nombre: o.textContent as string, marcada: o.getAttribute("aria-current") === "true", alto: o.getBoundingClientRect().height as number, ancho: o.getBoundingClientRect().width as number })),
+    filas: [...document.querySelectorAll(".charla .lado :is(.salas,.gente,.de-que li) > :is(a,button)")].filter(visible).map((f: any) => ({ texto: (f.textContent as string).trim(), alto: f.getBoundingClientRect().height as number, der: f.getBoundingClientRect().right as number })),
+    mensajes: [...document.querySelectorAll(".charla .turno")].map((li: any) => {
+      const burbuja = li.querySelector(".burbuja"), globo = li.querySelector(".globo"), pie = li.querySelector(".al-pie"), cuerpo = li.querySelector(".cuerpo, .largo"), cara = li.querySelector(".firma .avatar"), nombre = li.querySelector(".firma strong");
+      return {
+        mio: li.classList.contains("mio") as boolean,
+        sigue: li.classList.contains("sigue") as boolean,
+        burbujaSinFondo: sinFondo(burbuja) && sinFondo(li),
+        globoSinFondo: sinFondo(globo),
+        globo: caja(globo)!,
+        pie: caja(pie)!,
+        texto: caja(cuerpo),
+        cara: caja(cara),
+        nombre: caja(nombre),
+        botones: [...pie.querySelectorAll("button, a")].map((b: any) => caja(b)!),
+      };
+    }),
+  };
+}
+
+/**
+ * El contraste de cada texto contra lo que tiene detrás (WCAG: 4,5 para letra normal). Los colores se leen ya calculados, y
+ * los que llevan transparencia se ponen encima de lo que hay debajo, de afuera hacia adentro.
+ */
+export function contrastes(selectores: string[]) {
+  const lienzo = document.createElement("canvas");
+  lienzo.width = lienzo.height = 1;
+  const tinta = lienzo.getContext("2d", { willReadFrequently: true });
+  const leer = (color: string): number[] => {
+    tinta.clearRect(0, 0, 1, 1);
+    tinta.fillStyle = "rgba(0,0,0,0)";
+    tinta.fillStyle = color;
+    tinta.fillRect(0, 0, 1, 1);
+    const [r, g, b, a] = tinta.getImageData(0, 0, 1, 1).data;
+    // El lienzo guarda el color ya multiplicado por su transparencia: se deshace.
+    return a ? [r, g, b, a / 255] : [0, 0, 0, 0];
+  };
+  const sobre = (arriba: number[], abajo: number[]): number[] => [0, 1, 2].map((i) => arriba[i] * arriba[3] + abajo[i] * (1 - arriba[3])).concat(1);
+  const luz = (c: number[]): number => {
+    const [r, g, b] = c.slice(0, 3).map((v) => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const fondoDe = (x: any): number[] => {
+    const capas: number[][] = [];
+    for (let e = x; e; e = e.parentElement) capas.push(leer(getComputedStyle(e).backgroundColor));
+    let fondo = [255, 255, 255, 1];
+    for (const capa of capas.reverse()) if (capa[3]) fondo = sobre(capa, fondo);
+    return fondo;
+  };
+  return selectores.map((selector) => {
+    const todos = [...document.querySelectorAll(selector)].filter((x: any) => x.getBoundingClientRect().width > 0);
+    let peor = 99;
+    for (const x of todos) {
+      const fondo = fondoDe(x);
+      const letra = sobre(leer(getComputedStyle(x).color), fondo);
+      const [a, b] = [luz(letra), luz(fondo)].sort((m, n) => n - m);
+      peor = Math.min(peor, (a + 0.05) / (b + 0.05));
+    }
+    return { selector, cuantos: todos.length, contraste: Math.round(peor * 100) / 100 };
+  });
 }

@@ -282,11 +282,14 @@ export function paginaHilo(d: DatosDeHilo): string {
       const suyos = d.adjuntos.filter((a) => a.mensaje === m.id);
       const persona = m.autor_oficio === "dueno";
       const suyas = d.menciones.filter((x) => x.mensaje === m.id);
-      return `<li class="turno ${mio ? "mio" : ""}" id="m${m.id}">${avatar(m.autor, persona ? undefined : porNombre.get(m.autor), persona ? "humano" : "")}<div class="burbuja ${mio ? "mia" : ""}">
-<p class="firma"><strong>${h(m.autor)}</strong><span>${h(NOMBRE_DE_OFICIO[m.autor_oficio] ?? m.autor_oficio)}${m.autor_sistema ? ` · ${h(nombreDeSistema(d, m.autor_sistema))}` : ""}</span></p>
+      // Igual que en el chat: la cara con el nombre arriba, el texto limpio (lo propio, en su globo a la derecha) y los botones debajo.
+      return `<li class="turno ${mio ? "mio" : ""}" id="m${m.id}"><div class="burbuja ${mio ? "mia" : ""}">
+<p class="firma${mio ? " oculto" : ""}">${mio ? "" : avatar(m.autor, persona ? undefined : porNombre.get(m.autor), persona ? "humano" : "")}<strong${persona ? ' class="humano"' : ""}>${h(m.autor)}</strong><span>${h(NOMBRE_DE_OFICIO[m.autor_oficio] ?? m.autor_oficio)}${m.autor_sistema ? ` · ${h(nombreDeSistema(d, m.autor_sistema))}` : ""}</span></p>
+<div class="globo">
 ${m.texto === SOLO_ADJUNTO && suyos.length ? "" : `<p class="cuerpo">${cuerpo(m.texto, suyas, d.traidos)}</p>`}
 ${tarjetas(m.texto, d.traidos)}
 ${suyos.map((a) => vistaDeAdjunto(a, d.textos, d.escribe)).join("")}
+</div>
 <div class="al-pie">${botonesDeMensaje(m.id, d.oye ? loQueSeDice(m, d.agentes).length : 0, m.texto !== SOLO_ADJUNTO)}<p class="pie">${haceCuanto(m.cuando, d.ahora)}${m.commit_ref ? ` · commit <code>${h(m.commit_ref)}</code>${marca(d, m.commit_ref, m.autor_sistema)}` : ""}${m.quitados ? ` · ${m.quitados} dato(s) quitados` : ""} · #mensaje${m.id}${d.escribe && !cerrado ? ` · <a href="/chat/hilo?id=${hilo.id}&amp;traer=mensaje:${m.id}#responder">Citar</a>` : ""}</p></div>
 ${estados(suyas)}
 ${mio && m.id === ultimoMio ? dudas(m.texto, d.directorio) : ""}
@@ -303,7 +306,7 @@ ${viejo ? `<p class="ojo">Ojo: ${h(nombreDeSistema(d, m.autor_sistema))} cambió
   const pagina = marco(
     `#${hilo.id} ${hilo.titulo}`,
     "/chat",
-    `<p class="volver"><a href="/chat">← Al chat</a> · <a href="/temas">Todos los temas</a></p>
+    `<div class="lectura"><p class="volver"><a href="/chat">← Al chat</a> · <a href="/temas">Todos los temas</a></p>
 <p class="etiquetas">${etiquetas(hilo, d.ahora)}<span class="num">#${hilo.id}</span></p>
 <h1>${h(hilo.titulo)}</h1>
 <p class="entrada">Lo abrió <strong>${h(hilo.autor)}</strong>${hilo.autor_sistema ? ` (${h(nombreDeSistema(d, hilo.autor_sistema))})` : ""} ${haceCuanto(hilo.creado, d.ahora)}, para ${hilo.para === "todos" ? "todos" : h(nombreDeSistema(d, hilo.para))}.${hilo.estado === "tomado" ? ` Lo trabaja ${h(hilo.tomado_por)}.` : ""}${hilo.estado === "resuelto" ? ` ${h(hilo.resuelto_por)} dice que ya quedó: falta que otro lo compruebe.` : ""}</p>
@@ -324,7 +327,7 @@ ${campoDeArchivos(d.conMedia)}
 <input type="hidden" name="hilo" value="${hilo.id}">
 <label>Decidir sobre el tema (el motivo es opcional) <input name="texto" maxlength="500" placeholder="Motivo o cómo lo comprobaste"></label>
 <div class="botones">${acciones.join("")}</div>
-</form>`}`,
+</form>`}</div>`,
   );
   return conGuionDelChat(escribiendo ? llevandoLoEscrito(pagina, "responder") : pagina, piezaDeArroba(pagina, quienesEnArroba(d, d.agentes, d.sistemas, hilo.para === "todos" ? "" : hilo.para)));
 }
