@@ -48,6 +48,8 @@ async function escenario() {
   return { deps, db, ana, beto, ver };
 }
 
+const PIDE = { clase: "permiso", titulo: "Arreglar el arranque del módulo de prueba", pregunta: "¿Arreglo el arranque del módulo de prueba?", motivo: "Tarda el doble desde el último cambio que se subió.", efecto: "Lo arreglo hoy y arranca más rápido.", vuelta: "facil" } as const;
+
 describe("el mapa", () => {
   it("dibuja cada negocio (Chatman primero) y cada agente activo, con sus enlaces", () => {
     const pagina = paginaMapa(BASE_DE_TRES);
@@ -302,7 +304,6 @@ describe("Comparar frente a Versiones", () => {
 });
 
 describe("en el panel", () => {
-  const PIDE = { clase: "permiso", titulo: "Arreglar el arranque del módulo de prueba", pregunta: "¿Arreglo el arranque del módulo de prueba?", motivo: "Tarda el doble desde el último cambio que se subió.", efecto: "Lo arreglo hoy y arranca más rápido.", vuelta: "facil" } as const;
 
   it("/mapa junta lo de verdad: visitas de hoy, despertador, propuestas y temas de cada sala", async () => {
     const { deps, db, ana, beto, ver } = await escenario();
@@ -366,7 +367,7 @@ describe("en el panel", () => {
     const inicio = await ver("/");
     // El mapa ya no se busca: está dibujado en Inicio, antes de lo que hay que leer.
     expect(inicio).toContain('<div class="mapa" id="mapa">');
-    expect(inicio.indexOf('<div class="mapa" id="mapa">')).toBeLessThan(inicio.indexOf("Tus negocios</h2>"));
+    expect(inicio.indexOf('<div class="mapa" id="mapa">')).toBeLessThan(inicio.indexOf('aria-label="Tus negocios"'));
     expect(inicio).toContain('href="/?mira=alfa#mapa"');
     const barra = /<nav aria-label="Principal">[\s\S]*?<\/nav>/.exec(inicio)![0];
     expect([...barra.matchAll(/<li[^>]*><a href="([^"]+)"/g)].map((m) => m[1])).toEqual(["/", "/chat", "/memoria", "/agentes", "/mejoras", "/matriz", "/versiones", "/ajustes"]);
@@ -429,5 +430,32 @@ describe("mirar uno en el mapa", () => {
     expect(deAna).toContain('href="/#mapa">Quitar</a>');
     expect(await ver("/mapa?mira=inventado")).not.toContain('class="mapa-estado"');
     void deps;
+  });
+});
+
+describe("Inicio va en orden: de lo que pide algo de ti a lo que solo se mira", () => {
+  it("cuatro zonas numeradas, en ese orden, y lo de aprobar antes que el mapa y que los negocios", async () => {
+    const { deps, ver } = await escenario();
+    await deps.propuestas.proponer({ nombre: "Ana", sistema: "alfa", oficio: "programa" as const, invitado: [] }, PIDE, AHORA);
+    const inicio = await ver("/");
+    expect([...inicio.matchAll(/<h2 class="zona"><b>(\d)<\/b><span>([^<]+)<\/span>/g)].map((m) => `${m[1]} ${m[2]}`)).toEqual(["1 Para decidir", "2 Tu equipo, ahora", "3 Tus negocios", "4 Tu gente"]);
+    const en = (texto: string): number => inicio.indexOf(texto);
+    expect(en('<div class="camino')).toBeGreaterThan(en("Para decidir"));
+    expect(en('<div class="mapa" id="mapa">')).toBeGreaterThan(en("¿Arreglo el arranque"));
+    expect(en('aria-label="Tus negocios"')).toBeGreaterThan(en('<div class="mapa" id="mapa">'));
+    // El camino de las aprobaciones sale una sola vez: arriba, con lo que hay que decidir.
+    expect(inicio.match(/<div class="camino/g)).toHaveLength(1);
+  });
+
+  it("arriba solo llama lo que pide algo; si nada espera, lo dice en una línea", async () => {
+    const { deps, ver } = await escenario();
+    const tranquilo = /<div class="pulso llano"[\s\S]*?<\/div>/.exec(await ver("/"))![0];
+    expect(tranquilo).toContain("Nada espera por ti ahora.");
+    expect(tranquilo).not.toContain('class="llama"');
+    expect(tranquilo).toContain("agentes vinieron hoy");
+    await deps.propuestas.proponer({ nombre: "Ana", sistema: "alfa", oficio: "programa" as const, invitado: [] }, PIDE, AHORA);
+    const pide = /<div class="pulso llano"[\s\S]*?<\/div>/.exec(await ver("/"))![0];
+    expect(pide).toContain('<a class="llama" href="/propuestas"><strong>1</strong> por aprobar</a>');
+    expect(pide).not.toContain("Nada espera");
   });
 });

@@ -935,6 +935,20 @@ a.mirada:hover{text-decoration:none;background:var(--toque)}a.mirada strong{colo
 .cosa .via{margin-bottom:16px}.via.llego i.aqui b{color:var(--agua)}
 .via-claves{list-style:none;display:flex;flex-wrap:wrap;gap:8px 22px;margin:0 0 6px;padding:0;color:var(--tenue);font-size:.86rem}.via-claves li{display:flex;align-items:center;gap:8px;margin:0}
 .de-agente .ficha{display:flex;gap:12px;align-items:center}.de-agente .ficha p{margin:0}
+/* ---- INICIO, EN ORDEN: una línea de estado y cuatro zonas numeradas, de lo que pide algo de ti a lo que solo se mira ---- */
+.pulso.llano{display:block;margin:4px 0 0}.pulso.llano p{margin:0}
+.pulso.llano .piden{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 10px}
+.pulso.llano .piden a{display:inline-flex;align-items:baseline;gap:7px;padding:9px 16px;border-radius:999px;background:color-mix(in srgb,var(--naranja) 16%,var(--fondo));color:var(--tinta);font-size:.95rem}
+.pulso.llano .piden strong{display:inline;font-size:1.15rem;color:var(--naranja)}
+.pulso.llano a:hover{transform:none}
+.pulso.llano .en-orden{color:var(--tenue)}
+.pulso.llano .calma{color:var(--tenue);font-size:.88rem;line-height:1.7}
+.pulso.llano .calma a{display:inline;padding:0;background:none;border-radius:0;color:var(--tenue)}.pulso.llano .calma b{color:var(--tinta);font-weight:600}.pulso.llano span{display:inline;font-size:inherit;margin:0}
+h2.zona{display:flex;align-items:center;gap:10px;margin:38px 0 4px;font-size:.78rem;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:var(--tenue)}
+.zona b{display:inline-grid;place-items:center;flex:none;width:22px;height:22px;border-radius:50%;background:var(--toque);color:var(--tinta);font-size:.76rem;letter-spacing:0}
+.zona span{color:var(--tinta);font-weight:650}.zona small{font-size:inherit;text-transform:none;letter-spacing:0}
+.tablero-de-inicio :is(.lo-principal,.al-lado)>.zona:first-child{margin-top:22px}
+.zona+.tarjeta,.zona+.camino+.tarjeta{border-top:0;padding-top:10px}.zona+.camino{margin-top:12px}
 `;
 
 /**

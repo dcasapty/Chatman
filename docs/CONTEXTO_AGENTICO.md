@@ -858,3 +858,9 @@ trae una mala noticia.
 - **El arreglo:** sin mirar nada, el mapa dibuja solo la línea llena de cada agente a su negocio. Tocar un negocio o un agente recarga la misma pantalla con `?mira=<id>` o `?mira=agente-<n>` (`loQueMira` valida): lo suyo lleva la clase `vivo`, el resto se apaga por la hoja, salen sus punteadas y debajo va su estado (`estadoDelMapa`, las mismas vías del recorrido). Tocarlo otra vez lo quita. Sin JavaScript.
 - **El costo:** los temas se leen solo cuando se mira algo (un viaje más); sin mirar, Inicio cuesta lo mismo.
 - **Sin comprobar:** en un iPhone real.
+
+## Inicio sin orden: seis cajas iguales y once secciones del mismo peso (2026-12-26)
+
+- **La falla:** al entrar, nada mandaba. Seis cajas de cifras del mismo tamaño, la misma cuenta («por aprobar») tres veces, y las secciones una tras otra sin decir cuál importa.
+- **El arreglo:** arriba, solo lo que pide algo (botones naranjas; si no hay, «Nada espera por ti ahora») y una línea tranquila con lo demás. Debajo, cuatro zonas numeradas (`zona()` en `src/paginas.ts`): 1 Para decidir, 2 Tu equipo ahora, 3 Tus negocios, 4 Tu gente. El camino de las aprobaciones sale una sola vez (`sinCamino` en el mapa).
+- **Falta:** el mismo orden en las demás pantallas.

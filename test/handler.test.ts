@@ -221,7 +221,7 @@ describe("las pantallas", () => {
     expect(pagina).toContain("commit <code>");
     for (const tecnica of ["archivos de prueba", "commit", "herramientas ·", "dirección de salud", "pedido su turno"]) expect(aLaVista, tecnica).not.toContain(tecnica);
     expect(aLaVista.indexOf("<strong>Alfa</strong>")).toBeGreaterThan(0);
-    expect(aLaVista.indexOf("Tu equipo")).toBeGreaterThan(aLaVista.indexOf("<strong>Alfa</strong>"));
+    expect(aLaVista.indexOf("<h2>Tu equipo</h2>")).toBeGreaterThan(aLaVista.indexOf("<strong>Alfa</strong>"));
     for (const ruta of ["/historial", "/versiones", "/matriz"]) expect(aLaVista).toContain(`<li><a class="fila" href="${ruta}">`);
   });
 

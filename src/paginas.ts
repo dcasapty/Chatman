@@ -16,7 +16,7 @@ import type { Asistencia } from "./turno";
 import type { CambioDeRepo, MovimientoDelDia } from "./repos";
 import { estaCerca } from "./paginas_chat";
 import { cifras, equipoALaVista, loUltimo, movimiento, type SemanaDelEquipo } from "./tablero";
-import { recienContestada, tarjetaDePropuesta } from "./paginas_propuestas";
+import { caminoDeAprobaciones, cuentasDePropuestas, recienContestada, tarjetaDePropuesta } from "./paginas_propuestas";
 
 export type Tipo = "modulo" | "componente" | "herramienta";
 
@@ -472,21 +472,33 @@ ${detalleTecnico(ficha, salud)}`,
   });
 }
 
+/**
+ * Lo primero que se lee al entrar: qué pide algo de ti (en botones, solo si hay) y, en una línea tranquila, lo demás.
+ * Antes eran seis cajas del mismo tamaño y ninguna mandaba.
+ */
 function deUnVistazo(d: DatosDeInicio): string {
   const conSalud = d.sistemas.filter((s) => s.salud_url);
   const bien = conSalud.filter((s) => comoEsta(s, d.salud.find((x) => x.sistema === s.id))[0] === "verde").length;
   const deben = (d.asistencia ?? []).length;
   const hoy = (d.asistencia ?? []).filter((a) => a.hoy || estaCerca(a.agente, d.ahora)).length;
-  const aprobar = d.propuestas?.length ?? 0;
+  const aprobar = d.esDueno ? d.propuestas?.length ?? 0 : 0;
   const preguntas = d.esperan?.length ?? 0;
-  return cifras([
-    ...(d.esDueno ? [{ valor: String(aprobar), nombre: "por aprobar", a: "/propuestas", llama: aprobar > 0 }] : []),
-    { valor: preguntas > 20 ? "20+" : String(preguntas), nombre: preguntas === 1 ? "pregunta para ti" : "preguntas para ti", a: "/temas", llama: preguntas > 0 },
-    ...(d.chat ? [{ valor: String(d.chat.vivos), nombre: "temas abiertos", a: "/temas" }, { valor: String(d.chat.urgentes), nombre: d.chat.urgentes === 1 ? "urgente" : "urgentes", a: "/temas", llama: d.chat.urgentes > 0 }] : []),
-    ...(deben ? [{ valor: `${hoy} de ${deben}`, nombre: "agentes vinieron hoy", a: "/agentes" }] : []),
-    ...(conSalud.length ? [{ valor: `${bien} de ${conSalud.length}`, nombre: conSalud.length === 1 ? "negocio vigilado, en línea" : "negocios vigilados, en línea", a: "/versiones" }] : []),
-  ]);
+  const urgentes = d.chat?.urgentes ?? 0;
+  const piden: Array<[string, string, string]> = [
+    ...(aprobar ? [["/propuestas", String(aprobar), "por aprobar"] as [string, string, string]] : []),
+    ...(preguntas ? [["/temas", preguntas > 20 ? "20+" : String(preguntas), preguntas === 1 ? "pregunta para ti" : "preguntas para ti"] as [string, string, string]] : []),
+    ...(urgentes ? [["/temas", String(urgentes), urgentes === 1 ? "urgente" : "urgentes"] as [string, string, string]] : []),
+  ];
+  const calma: string[] = [
+    ...(d.chat ? [`<a href="/temas"><b>${d.chat.vivos}</b> ${d.chat.vivos === 1 ? "tema abierto" : "temas abiertos"}</a>`] : []),
+    ...(deben ? [`<a href="/agentes"><b>${hoy} de ${deben}</b> agentes vinieron hoy</a>`] : []),
+    ...(conSalud.length ? [`<a href="/versiones"><b>${bien} de ${conSalud.length}</b> ${conSalud.length === 1 ? "negocio vigilado, en línea" : "negocios vigilados, en línea"}</a>`] : []),
+  ];
+  return `<div class="pulso llano" role="navigation" aria-label="De un vistazo">${piden.length ? `<p class="piden">${piden.map(([a, valor, nombre]) => `<a class="llama" href="${a}"><strong>${valor}</strong> ${nombre}</a>`).join("")}</p>` : `<p class="piden en-orden"><span class="punto verde" aria-hidden="true"></span> Nada espera por ti ahora.</p>`}
+${calma.length ? `<p class="calma">${calma.join('<span aria-hidden="true"> · </span>')}</p>` : ""}</div>`;
 }
+
+const zona = (numero: number, nombre: string, apoyo: string): string => `<h2 class="zona"><b>${numero}</b><span>${nombre}</span><small>${apoyo}</small></h2>`;
 
 /** Todo lo que llegó desde la última vez que miró, junto y con un toque para ir a verlo. */
 function loNuevoParaTi(d: DatosDeInicio): string {
@@ -514,17 +526,22 @@ export function paginaInicio(d: DatosDeInicio): string {
     `<div class="tablero-de-inicio"><h1>¿Cómo va todo?</h1>
 ${deUnVistazo(d)}
 <div class="lo-principal">
+${zona(1, "Para decidir", "Lo que espera por ti")}
 ${recienContestada(d.contestada, d.alMomento)}
-${d.mapa ? `<section class="tarjeta" aria-label="Tus negocios y sus agentes"><h2>El mapa</h2>${cuerpoDelMapa(d.mapa)}</section>` : ""}
+${d.mapa && d.esDueno ? caminoDeAprobaciones(cuentasDePropuestas(d.mapa.propuestas), "ninguno", true) : ""}
 ${d.propuestas?.length ? tarjetaDePropuesta({ propuestas: d.propuestas, sistemas: d.sistemas, agentes: d.agentes ?? [], esDueno: !!d.esDueno, ahora: d.ahora }) : ""}
-${d.ramas ? ramasDeUnVistazo({ sistemas: d.ramas.sistemas, todas: d.ramas.todas, ahora: d.ahora, titulo: `<h2><a href="/ramas">Trabajo terminado y por unir</a></h2>` }) : ""}
 ${teEsperan(d)}
+${zona(2, "Tu equipo, ahora", "Quién trabaja en qué")}
+${d.mapa ? `<section class="tarjeta" aria-label="Tus negocios y sus agentes"><h2>El mapa</h2>${cuerpoDelMapa({ ...d.mapa, sinCamino: true })}</section>` : ""}
 ${loNuevoParaTi(d)}
-<section class="tarjeta negocios"><h2>Tus negocios</h2>
+${zona(3, "Tus negocios", "Cómo va cada uno")}
+<section class="tarjeta negocios" aria-label="Tus negocios">
 ${d.sistemas.map((s) => filaDeNegocio(s, d)).join("\n")}
 </section>
+${d.ramas ? ramasDeUnVistazo({ sistemas: d.ramas.sistemas, todas: d.ramas.todas, ahora: d.ahora, titulo: `<h2><a href="/ramas">Trabajo terminado y por unir</a></h2>` }) : ""}
 ${movimiento(d.sistemas, d.movimiento ?? [], d.ahora)}
 </div><div class="al-lado">
+${zona(4, "Tu gente", "Quién vino y qué se hizo")}
 ${d.asistencia ? equipoALaVista(d.asistencia, (a) => estaCerca(a, d.ahora), d.ahora, d.semana) : ""}
 ${loUltimo(d.ultimos ?? [], d.sistemas, d.ahora)}
 <section class="tarjeta ver-mas"><h2>Ver más</h2>${menu([

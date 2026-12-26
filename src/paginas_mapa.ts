@@ -28,6 +28,8 @@ export interface DatosDelMapa {
   en?: string;
   /** El estado de lo que se mira, ya armado: va debajo del dibujo. */
   panel?: string;
+  /** En Inicio el camino de las aprobaciones va arriba, con lo que hay que decidir: aquí no se repite. */
+  sinCamino?: boolean;
 }
 
 /** Lo que se mira, solo si existe: un negocio, o un agente activo. */
@@ -222,7 +224,7 @@ function lista(m: Mapa, d: DatosDelMapa): string {
 export function cuerpoDelMapa(d: DatosDelMapa): string {
   const m = armarMapa(d);
   const hay = m.negocios.length > 0 || m.activos.length > 0;
-  return `${caminoDeAprobaciones(cuentasDePropuestas(d.propuestas), "ninguno", true)}
+  return `${d.sinCamino ? "" : caminoDeAprobaciones(cuentasDePropuestas(d.propuestas), "ninguno", true)}
 ${d.hayMasPropuestas ? `<p class="tenue">Las cuentas salen de las últimas ${d.propuestas.length} propuestas: hay más antiguas.</p>` : ""}
 ${hay ? `<div class="mapa" id="mapa">${FORMAS.map((f) => dibujo(m, d, f)).join("")}</div>
 ${d.panel ?? `<p class="mapa-pista tenue">Toca un negocio o un agente: se enciende su flujo y sale su estado.</p>`}
