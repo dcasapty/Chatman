@@ -481,6 +481,13 @@ pantalla que cambie. Al cerrar cada etapa se suma lo aprendido a `docs/CONTEXTO_
 
 ---
 
+## Su voz (decidida el 2026-12-26)
+
+La persona dueña ya escogió la voz de Alfred en ElevenLabs: `PRfCKe8kdrG3nuXOAnoH` (el identificador de una voz no es
+secreto). Al crear el agente Alfred se le pone como `xi-m-PRfCKe8kdrG3nuXOAnoH`, sin `voice_settings`, igual que las
+demás. **Sin comprobar:** todavía no se ha probado que suene con la llave de Chatman; se prueba con la acción «revisar»
+del despliegue cuando Alfred exista como agente.
+
 ## 11. Lo que tienes que decidir
 
 Preguntas de sí o no. Con cada una va lo que recomiendo.
