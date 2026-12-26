@@ -62,14 +62,13 @@ ${menu([["/agentes", "Agentes", "Quién entra, su llave y cada cuánto viene"], 
 <h2 class="seccion">Revisar</h2>
 ${menu([["/versiones", "Versiones", "Qué se hizo y qué está en vivo"], ["/historial", "Historial", "Todo lo que cambió, desde el primer día"], ["/matriz", "Comparar negocios", "Escoge dos o más y míralos lado a lado"], ["/control", "Uso y respaldo", "Quién pregunta antes de tocar, y la copia diaria"]])}`;
 
-  const estado = `<section class="tarjeta">
-<h2>Qué está conectado</h2>
+  const estado = `<details class="tarjeta nuevo"><summary>Qué está conectado</summary>
 <ul class="lista">
 <li><span class="chip ${d.conGoogle ? "e-comprobado" : "g-alta"}">${d.conGoogle ? "Listo" : "Falta"}</span> Entrar con Google${d.conGoogle ? "" : ": faltan los dos secretos de Google (docs/DESPLIEGUE.md)."}</li>
 <li><span class="chip ${d.conMedia ? "e-comprobado" : "g-alta"}">${d.conMedia ? "Listo" : "Falta"}</span> Archivos y capturas (R2)${d.conMedia ? "" : ": falta conectar el depósito de R2."}</li>
 <li><span class="chip ${d.hayDuenoDeclarado ? "e-comprobado" : "g-alta"}">${d.hayDuenoDeclarado ? "Listo" : "Falta"}</span> Correo de la primera persona dueña${d.hayDuenoDeclarado ? "" : ": falta el secreto DUENO_CORREO."}</li>
 </ul>
-</section>`;
+</details>`;
 
   const personas = yo.rol !== "dueno"
     ? ""

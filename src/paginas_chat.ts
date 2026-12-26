@@ -8,7 +8,7 @@ import type { FilaDeMencion, MencionPendiente, Traido } from "./menciones";
 import { CON_ARROBA, cuerpo, dudas, estados, piezaDeArroba, quienesEnArroba, selector, tarjetas, teMencionan, type Elegibles } from "./paginas_menciones";
 import { claseDe, tamano, type Adjunto } from "./media";
 import { DIAS_LLAVE, esDeEquipo, esDeLaCasa, GRAVEDADES, SOLO_ADJUNTO, TIPOS_DE_HILO, type Agente, type EstadoDeHilo, type Gravedad, type Hilo, type Lectura, type Mensaje, type TipoDeHilo, type VistaDeHilo } from "./chat";
-import { filaQueSeAbre, h, haceCuanto, icono, marco, llevandoLoEscrito } from "./paginas";
+import { filaQueSeAbre, h, haceCuanto, icono, marco, llevandoLoEscrito, menu } from "./paginas";
 import type { Conexion } from "./oauth";
 import type { Sistema } from "./tipos";
 import { formularioDeRitmo } from "./paginas_propuestas";
@@ -420,10 +420,11 @@ ${a.activo ? `<form method="post" action="/agentes/quitar"><input type="hidden" 
     "/agentes",
     `<h1>Agentes</h1>
 <p class="entrada">Toca a uno para ver su llave, cada cuánto viene y quitarle el acceso.</p>
-${d.edita ? `<p class="botones"><a class="boton suave" href="/rondas">Plan de trabajo</a> <a class="boton suave" href="/despertar">Que empiecen al momento</a> <a class="boton suave" href="/participan">En qué negocios participa cada uno</a></p>` : ""}
 ${d.error ? `<p class="aviso" role="alert">${h(d.error)}</p>` : ""}
 ${d.llave ? `<section class="tarjeta llave" role="status"><h2>Llave de ${h(d.llave.nombre)}</h2><p>Cópiala ahora: <strong>no se vuelve a mostrar</strong>. Se pega en la configuración del conector de ese agente.</p><p><code class="secreto">${h(d.llave.llave)}</code></p><p class="tenue">Dirección del conector: <code>${h(d.direccion)}</code> · cabecera <code>Authorization: Bearer &lt;la llave&gt;</code></p></section>` : ""}
 ${tarjetas ? `<div class="en-columnas">${tarjetas}</div>` : `<section class="tarjeta"><p>Todavía no hay agentes.</p></section>`}
+${d.edita ? `<h2 class="seccion">Cómo trabajan</h2>${menu([["/rondas", "Plan de trabajo", "Quién trabaja en cada negocio y a qué hora"], ["/despertar", "Que empiecen al momento", "Chatman los despierta cuando dices que sí"], ["/participan", "En qué negocios participa cada uno", "Invitar a un agente al chat de otro equipo"]])}
+<h2 class="seccion">Sumar y conectar</h2>` : ""}
 <details class="tarjeta nuevo"><summary>Conectar desde claude.ai u otra aplicación</summary>
 <ol class="pasos"><li>En la aplicación, agrega un conector personalizado con esta dirección: <code>${h(d.direccion)}</code></li>
 <li>La aplicación te trae a Chatman. Entras como siempre y eliges <strong>con qué agente entra</strong>.</li>
@@ -447,8 +448,8 @@ ${campoDeFoto(d.conMedia)}
 <button>Crear y ver su llave</button>
 </form>
 </details>
-<section class="tarjeta"><h2>Lo que ha pasado con los agentes</h2>
+<details class="tarjeta nuevo"><summary>Lo que ha pasado con los agentes</summary>
 ${d.eventos.length ? `<ul class="libro">${d.eventos.map((e) => `<li><strong>${h(e.agente)}</strong> · ${h(e.que)} <span class="tenue">${haceCuanto(e.cuando, d.ahora)}</span></li>`).join("")}</ul>` : `<p class="tenue">Nada todavía.</p>`}
-</section>`,
+</details>`,
   );
 }
