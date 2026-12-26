@@ -18,6 +18,11 @@ on:
         options: [revisar, desplegar]
         required: true
         default: revisar
+      estilos:
+        description: "solo al revisar: qué voces de hombre buscar en ElevenLabs (elegante,formal). Vacío = no busca"
+        type: string
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -85,6 +90,8 @@ jobs:
         if: inputs.accion == 'revisar'
         env:
           LLAVE_ELEVENLABS: ${{ secrets.LLAVE_ELEVENLABS }}
+          # Para escoger una voz: qué estilos buscar en la biblioteca, separados por comas.
+          ESTILOS: ${{ inputs.estilos }}
         # Las que escogió la persona dueña (migrations/0033): el número de una voz es público, no es una clave.
         run: node scripts/probar_voces.mjs Yb8JGzcZyW5YYzenhRCm yGNe7OI6Adc7EwVdKPUh 57D8YIbQSuE3REDPO6Vm JIfdwGbJNfJKbPNRYqP2 k1LcwPlB8fqtr2BOqzNo p7sm2zw5Us66lZr2brDW
       - name: Punto de regreso de la base

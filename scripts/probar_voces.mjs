@@ -18,6 +18,26 @@ async function motivo(r) {
   return `${r.status}${codigo ? ` ${codigo}` : ""}`;
 }
 
+/** Las que ya están guardadas y, si se pide un estilo, las de hombre en español de la biblioteca: para escoger sin salir de aquí. */
+export async function listarVoces(llave, estilo = "", traer = fetch) {
+  if (!llave) return [];
+  const pedir = async (ruta) => {
+    const r = await traer(`${API}${ruta}`, { headers: { "xi-api-key": llave }, signal: AbortSignal.timeout(20000) });
+    return r.ok ? { voces: (await r.json()).voices ?? [] } : { falla: await motivo(r) };
+  };
+  const dice = [];
+  const mias = await pedir("/voices?page_size=100");
+  if (mias.falla) dice.push(`No se pudo leer «My Voices»: ${mias.falla}.`);
+  for (const v of (mias.voces ?? []).filter((x) => x.category !== "premade")) dice.push(`Guardada: ${v.name} · ${v.labels?.gender ?? "?"} · ${v.labels?.accent ?? "?"} · ${v.voice_id}`);
+  if (estilo) {
+    const otras = await pedir(`/shared-voices?${new URLSearchParams({ page_size: "12", language: "es", gender: "male", search: estilo })}`);
+    if (otras.falla) dice.push(`No se pudo leer la biblioteca: ${otras.falla}.`);
+    for (const v of otras.voces ?? [])
+      dice.push(`Biblioteca (${estilo}): ${v.name} · ${v.accent} · ${v.age} · ${v.descriptive ?? ""} · ${v.use_case ?? ""} · gratis ${!!v.free_users_allowed} · moderada ${!!v.live_moderation_enabled} · aviso ${v.notice_period ?? "no dice"} · ${v.voice_id} · ${v.public_owner_id}`);
+  }
+  return dice;
+}
+
 export async function probarVoces(llave, ids = [], traer = fetch, reloj = () => Date.now()) {
   if (!llave) return ["Sin LLAVE_ELEVENLABS: no hay nada que probar."];
   const pedir = (ruta, mas = {}) => traer(`${API}${ruta}`, { ...mas, headers: { "xi-api-key": llave, "Content-Type": "application/json" }, signal: AbortSignal.timeout(20000) });
@@ -54,7 +74,9 @@ export async function probarVoces(llave, ids = [], traer = fetch, reloj = () => 
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const dice = await probarVoces((process.env.LLAVE_ELEVENLABS ?? "").trim(), process.argv.slice(2)).catch(() => ["ElevenLabs no respondió."]);
+  const llave = (process.env.LLAVE_ELEVENLABS ?? "").trim();
+  const dice = await probarVoces(llave, process.argv.slice(2)).catch(() => ["ElevenLabs no respondió."]);
+  for (const estilo of (process.env.ESTILOS ?? "").split(",").map((x) => x.trim()).filter(Boolean)) dice.push(...(await listarVoces(llave, estilo).catch(() => ["ElevenLabs no respondió."])));
   const texto = `### Las voces de ElevenLabs\n${dice.map((x) => `- ${x}`).join("\n")}`;
   console.log(texto);
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${texto}\n`);

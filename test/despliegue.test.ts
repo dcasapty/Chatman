@@ -6,7 +6,7 @@ import { cliente, leerJsonc, preparar } from "../scripts/preparar_despliegue.mjs
 // @ts-expect-error: guion de Node, sin tipos.
 import { comprobar } from "../scripts/comprobar_en_vivo.mjs";
 // @ts-expect-error: guion de Node, sin tipos.
-import { probarVoces } from "../scripts/probar_voces.mjs";
+import { listarVoces, probarVoces } from "../scripts/probar_voces.mjs";
 import { atender } from "../src/handler";
 import { depsDePrueba } from "./datos";
 
@@ -134,4 +134,15 @@ describe("probar la llave de las voces", () => {
 it("el nombre de la corrida dice si publica o si solo revisa", () => {
   const flujo = readFileSync(".github/workflows/desplegar.yml", "utf8");
   expect(flujo).toMatch(/^run-name: .*inputs\.accion == 'desplegar' && 'DESPLEGAR \(publica\)' \|\| 'Revisar \(no publica nada\)'/m);
+});
+
+it("buscar una voz enseña las guardadas y las de la biblioteca, nunca la llave", async () => {
+  const red = (async (url: string) =>
+    url.includes("shared-voices")
+      ? Response.json({ voices: [{ name: "Leo", accent: "mexican", age: "middle_aged", voice_id: "leo1", public_owner_id: "due1", free_users_allowed: true }] })
+      : Response.json({ voices: [{ name: "Tomás", voice_id: "tom1", labels: { gender: "male" } }, { name: "De fábrica", category: "premade", voice_id: "x" }] })) as unknown as typeof fetch;
+  const dice = (await listarVoces("llave-inventada-larga", "elegante", red)).join("\n");
+  expect(dice).toContain("Guardada: Tomás");
+  expect(dice).toContain("Biblioteca (elegante): Leo · mexican");
+  expect(dice).not.toMatch(/De fábrica|llave-inventada/);
 });
