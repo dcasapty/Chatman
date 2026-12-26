@@ -31,7 +31,8 @@ import { leidoEn } from "./leido";
 import { armarMatriz, compararArchivos, ESTADOS, porMolde, resumir, sugerirAlias, type Estado, type Fila, type Resumen } from "./comparar";
 import { paginaDiferencias, paginaFaltanFichas, paginaHerramienta, paginaInicio, paginaMatriz, paginaMatrizEntera, paginaNoEncontrada, paginaPieza, seccionDecidir, TIPOS, type Cambian, type GrupoComparado, type Tipo } from "./paginas";
 import { conCuales, desdeCuando, escogerNegocios, ladoALado } from "./lado_a_lado";
-import { type Sistema } from "./tipos";
+import { ID_DE_CHATMAN, type Sistema } from "./tipos";
+import { paginaRondas } from "./paginas_rondas";
 import { CON_GUION, type Deps, html, esTipo, redirigir } from "./http";
 
 export async function matrizDe(tipo: Tipo, deps: Deps, sistemas: readonly string[]): Promise<Fila[]> {
@@ -82,8 +83,9 @@ export async function matriz(url: URL, deps: Deps): Promise<Response> {
   const tipo: Tipo = esTipo(p.get("tipo")) ? (p.get("tipo") as Tipo) : "modulo";
   const estado = p.get("estado") ?? "";
   const pedidos = new Set(p.getAll("con"));
-  const elegidos = deps.sistemas.filter((s) => pedidos.has(s.id));
-  const vistos = elegidos.length ? elegidos : deps.sistemas;
+  const comparables = deps.sistemas.filter((s) => s.id !== ID_DE_CHATMAN);
+  const elegidos = comparables.filter((s) => pedidos.has(s.id));
+  const vistos = elegidos.length ? elegidos : comparables;
   const ahora = deps.ahora();
   const [fichas, movimiento, ramas] = await Promise.all([deps.almacen.ultimasFichas(), deps.repos.porDia(desdeCuando(ahora)), deps.ramas.de(vistos.map((s) => s.id))]);
   if (!deps.sistemas.some((s) => fichas.some((f) => f.sistema === s.id))) return html(paginaFaltanFichas("/matriz"));
@@ -94,7 +96,7 @@ export async function matriz(url: URL, deps: Deps): Promise<Response> {
   if (![...p.keys()].some((k) => k !== "con")) {
     const porTipo = await Promise.all(TIPOS.map(([t]) => gruposDe(t, deps, grupos)));
     return html(paginaMatrizEntera({
-      escoger: escogerNegocios(deps.sistemas, elegidos), con: conCuales(elegidos), sinReporte: vistos.filter((s) => !conReporte.includes(s)),
+      escoger: escogerNegocios(comparables, elegidos), con: conCuales(elegidos), sinReporte: vistos.filter((s) => !conReporte.includes(s)),
       arriba: ladoALado({ sistemas: vistos, fichas, movimiento, ramas }),
       grupos: grupos.map((sistemas, g) => ({ sistemas, porTipo: Object.fromEntries(TIPOS.map(([t], i) => [t, porTipo[i][g]])) as Record<Tipo, GrupoComparado> })),
     }));
@@ -107,7 +109,7 @@ export async function matriz(url: URL, deps: Deps): Promise<Response> {
       estado: (ESTADOS as readonly string[]).includes(estado) ? (estado as Estado) : "",
       q: (p.get("q") ?? "").slice(0, 80),
       categoria: (p.get("categoria") ?? "").slice(0, 40),
-    }, elegidos, escogerNegocios(deps.sistemas, elegidos, `&amp;tipo=${tipo}`)),
+    }, elegidos, escogerNegocios(comparables, elegidos, `&amp;tipo=${tipo}`)),
   );
 }
 
@@ -380,7 +382,7 @@ async function laContestada(deps: Deps, url?: URL): Promise<Propuesta | undefine
 export async function verPropuestas(deps: Deps, yo: Persona, error = "", url?: URL): Promise<Response> {
   const ahora = deps.ahora();
   const [propuestas, agentes, contestada] = await Promise.all([deps.propuestas.ultimas(ahora, 60), deps.chat.agentes(), laContestada(deps, url)]);
-  return html(paginaPropuestas({ propuestas, sistemas: deps.sistemas, agentes, esDueno: yo.rol === "dueno", ahora, error, contestada, decididas: url?.searchParams.get("ver") === "decididas" }), error ? 400 : 200);
+  return html(paginaPropuestas({ propuestas, sistemas: deps.sistemas, agentes, esDueno: yo.rol === "dueno", ahora, error, contestada, ver: (["camino", "decididas"] as const).find((v) => v === url?.searchParams.get("ver")) }), error ? 400 : 200);
 }
 
 export async function verMejoras(url: URL, deps: Deps, yo: Persona, extra: { error?: string; borrador?: Record<string, string> } = {}): Promise<Response> {
@@ -510,6 +512,11 @@ export async function verParticipan(deps: Deps, extra: { listo?: boolean; error?
   return html(paginaParticipan({ sistemas: deps.sistemas, agentes: await deps.chat.agentes(), listo: extra.listo === true, error: extra.error }), extra.error ? 400 : 200);
 }
 
+export async function verRondas(deps: Deps, yo: Persona, extra: { listo?: boolean; error?: string } = {}): Promise<Response> {
+  const [agentes, rondas, visitas] = await Promise.all([deps.chat.agentes(), deps.rondas.todas(), deps.turnos.leer(deps.ahora())]);
+  return html(paginaRondas({ sistemas: deps.sistemas, agentes, rondas, hoy: new Set(visitas.deHoy.map((v) => v.agente_id)), edita: yo.rol === "dueno", ahora: deps.ahora(), ...extra }), extra.error ? 400 : 200);
+}
+
 export async function verEditarAgente(id: number, deps: Deps, yo: Persona, extra: { error?: string; nombre?: string; oficio?: string } = {}): Promise<Response> {
   if (yo.rol !== "dueno") return redirigir("/agentes");
   const agente = await deps.chat.agente(id);
@@ -588,6 +595,7 @@ export async function pantalla(ruta: string, url: URL, deps: Deps, yo: Persona):
   if (ruta === "/chat/hilo") return verHilo(Number(url.searchParams.get("id")), deps, yo, { traer: url.searchParams.get("traer") ?? "" });
   if (ruta === "/agentes") return verAgentes(url, deps, {}, yo);
   if (ruta === "/participan") return yo.rol === "dueno" ? verParticipan(deps, { listo: url.searchParams.has("listo") }) : redirigir("/agentes");
+  if (ruta === "/rondas") return verRondas(deps, yo, { listo: url.searchParams.has("listo") });
   if (ruta === "/agentes/editar") return verEditarAgente(Number(url.searchParams.get("id")), deps, yo);
   if (ruta === "/personas/foto") return verFotoDePersona(Number(url.searchParams.get("id")), deps);
   if (ruta === "/agentes/foto") return verFoto(Number(url.searchParams.get("id")), deps);

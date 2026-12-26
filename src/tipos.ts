@@ -193,7 +193,12 @@ export interface Sistema {
   repo_fallo?: string;
   /** De qué está hecho, según su reporte: «odoo» (el mismo molde que las tiendas) u «otro». Vacío = todavía no lo dijo, y se toma por Odoo. */
   molde?: string;
+  /** El día en que todos lo repasan (1 = lunes … 7 = domingo; 0 = ninguno). */
+  repaso?: number;
 }
+
+/** Chatman también es un negocio: todos los agentes están en él. No se compara pieza a pieza con ningún otro. */
+export const ID_DE_CHATMAN = "chatman";
 
 export function leerSistemas(crudo: string | undefined): Sistema[] {
   if (!crudo) return [];

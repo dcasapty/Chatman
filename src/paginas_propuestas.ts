@@ -2,7 +2,7 @@
 import type { Agente } from "./chat";
 import { avatar } from "./avatar";
 import { filaQueSeAbre, h, haceCuanto, marco } from "./paginas";
-import { NOMBRE_DE_CLASE_DE_PROPUESTA, RESPUESTAS, type Propuesta, type Respuesta, type Vuelta } from "./propuestas";
+import { enCamino, NOMBRE_DE_ALCANCE, NOMBRE_DE_CLASE_DE_PROPUESTA, RESPUESTAS, type Propuesta, type Respuesta, type Vuelta } from "./propuestas";
 import type { Sistema } from "./tipos";
 import { NOMBRE_DE_RITMO, type Asistencia } from "./turno";
 
@@ -21,6 +21,7 @@ function cuerpo(p: Propuesta, sistemas: readonly Sistema[], agentes: readonly Ag
   return `<h3 class="pregunta">${h(p.pregunta)}</h3>
 <div class="ficha">${avatar(p.autor, agentes.find((a) => a.nombre === p.autor))}<p><strong class="quien">${h(p.autor)}</strong>${p.autor_sistema ? ` <span class="tenue">· ${h(nombreDe(sistemas, p.autor_sistema))}</span>` : ""} <span class="tenue">· ${haceCuanto(p.creado, ahora)}</span><br><span class="tenue">${h(NOMBRE_DE_CLASE_DE_PROPUESTA[p.clase] ?? p.clase)}: ${h(p.titulo)}</span></p></div>
 <dl class="consecuencias"><dt>Si dices que sí</dt><dd>${p.efecto ? h(p.efecto) : "El agente no explicó qué pasa. Puedes dejarlo para después y preguntarle."}</dd>
+${p.alcance ? `<dt>Qué apruebas</dt><dd><strong>${h(NOMBRE_DE_ALCANCE[p.alcance])}</strong>${p.negocio ? ` <span class="tenue">· ${h(nombreDe(sistemas, p.negocio))}</span>` : ""}</dd>` : ""}
 <dt>Si te arrepientes</dt><dd><span class="punto ${color}" aria-hidden="true"></span> ${vuelta}</dd>
 <dt>Por qué lo pide</dt><dd>${h(p.motivo)}${p.pieza ? ` <span class="tenue">(<code>${h(p.pieza)}</code>)</span>` : ""}</dd></dl>`;
 }
@@ -35,7 +36,7 @@ const botones = (p: Propuesta, volver: string): string =>
 /** Lo que se acaba de contestar, para que un toque por error se note y se arregle. */
 export function recienContestada(p: Propuesta | undefined): string {
   if (!p) return "";
-  return `<p class="aviso bien contestada" role="status"><span><strong>${RESPUESTA[p.estado][1]}</strong> a «${h(p.titulo)}».</span> <a href="/propuestas?ver=decididas#propuesta-${p.id}">Cambiar mi respuesta</a></p>`;
+  return `<p class="aviso bien contestada" role="status"><span><strong>${RESPUESTA[p.estado][1]}</strong> a «${h(p.titulo)}».</span> <a href="/propuestas?ver=${enCamino(p) ? "camino" : "decididas"}#propuesta-${p.id}">Cambiar mi respuesta</a></p>`;
 }
 
 /** En Inicio: una sola propuesta a la vez, la más vieja, con tres botones grandes. */
@@ -46,28 +47,29 @@ export function tarjetaDePropuesta(d: { propuestas: readonly Propuesta[]; sistem
 <h2>${d.propuestas.length === 1 ? "1 cosa por aprobar" : `${d.propuestas.length} cosas por aprobar`}</h2>
 ${cuerpo(primera, d.sistemas, d.agentes, d.ahora)}
 ${d.esDueno ? botones(primera, "inicio") : `<p class="tenue">La contesta quien tiene rol de dueño.</p>`}
-<p class="tenue">Tu sí es un permiso: nada cambia hasta que el agente lo haga.${resto.length ? ` <a href="/propuestas">Ver ${resto.length === 1 ? "la otra" : `las otras ${resto.length}`} →</a>` : ""}</p>
+<p class="tenue">Tu sí vale como si se lo dijeras en su propio chat. Lo hace en su próxima visita y aquí te cuenta cómo quedó.${resto.length ? ` <a href="/propuestas">Ver ${resto.length === 1 ? "la otra" : `las otras ${resto.length}`} →</a>` : ""}</p>
 </section>`;
 }
 
-export function paginaPropuestas(d: { propuestas: readonly Propuesta[]; sistemas: readonly Sistema[]; agentes: readonly Agente[]; esDueno: boolean; ahora: Date; error?: string; contestada?: Propuesta; decididas?: boolean }): string {
+export function paginaPropuestas(d: { propuestas: readonly Propuesta[]; sistemas: readonly Sistema[]; agentes: readonly Agente[]; esDueno: boolean; ahora: Date; error?: string; contestada?: Propuesta; ver?: "camino" | "decididas" }): string {
   const enEspera = d.propuestas.filter((p) => p.estado === "espera").reverse();
-  const decididas = d.propuestas.filter((p) => p.estado !== "espera").sort((a, b) => b.decidido.localeCompare(a.decidido));
+  const camino = d.propuestas.filter(enCamino);
+  const decididas = d.propuestas.filter((p) => p.estado !== "espera" && !enCamino(p)).sort((a, b) => b.decidido.localeCompare(a.decidido));
   const filtro = (texto: string, n: number, ruta: string, puesto: boolean): string => `<a class="boton ${puesto ? "" : "suave"}" href="${ruta}"${puesto ? ' aria-current="true"' : ""}>${texto} <span class="cuenta">${n}</span></a>`;
   const abierta = (p: Propuesta): string => `<section class="tarjeta propuesta" id="propuesta-${p.id}">
 ${cuerpo(p, d.sistemas, d.agentes, d.ahora)}
 ${d.esDueno ? botones(p, "propuestas") : ""}
 </section>`;
   const cerrada = (p: Propuesta): string => {
-    const [clase, texto] = RESPUESTA[p.estado];
+    const [clase, texto] = p.salio === "bien" ? ["e-comprobado", "Hecho"] : p.salio === "mal" ? ["g-alta", "No ha salido"] : enCamino(p) ? ["", "Falta hacerlo"] : RESPUESTA[p.estado];
     return filaQueSeAbre({
       id: `propuesta-${p.id}`,
       nombre: h(p.titulo),
       apoyo: `${h(p.autor)} · contestó ${h(p.decidio)} ${haceCuanto(p.decidido, d.ahora)}${p.antes ? " · cambió de opinión" : ""}`,
       estado: `<span class="chip ${clase}">${texto}</span>`,
-      dentro: `<div class="propuesta">${cuerpo(p, d.sistemas, d.agentes, d.ahora)}
+      dentro: `<div class="propuesta">${p.resultado ? `<p class="aviso ${p.salio === "bien" ? "bien" : "alerta"}"><strong>${p.salio === "bien" ? "Cómo quedó" : "Qué lo impide"}:</strong> ${h(p.resultado)} <span class="tenue">${p.hecho ? haceCuanto(p.hecho, d.ahora) : ""}</span></p>` : ""}${cuerpo(p, d.sistemas, d.agentes, d.ahora)}
 ${p.estado === "despues" ? `<p class="tenue">Vuelve a salir el ${h(p.vuelve.slice(0, 10))}.</p>` : ""}
-${d.esDueno ? `<p class="cambiar"><strong>Cambiar mi respuesta</strong>${p.estado === "si" ? ` <span class="tenue">Puede que el agente ya lo haya hecho: se le avisa que se detenga y cuente hasta dónde llegó.</span>` : ""}</p>${botones(p, "propuestas")}` : ""}</div>`,
+${d.esDueno && p.salio !== "bien" ? `<p class="cambiar"><strong>Cambiar mi respuesta</strong>${p.estado === "si" ? ` <span class="tenue">Puede que el agente ya lo haya hecho: se le avisa que se detenga y cuente hasta dónde llegó.</span>` : ""}</p>${botones(p, "propuestas")}` : ""}</div>`,
     });
   };
   return marco(
@@ -76,9 +78,11 @@ ${d.esDueno ? `<p class="cambiar"><strong>Cambiar mi respuesta</strong>${p.estad
     `<h1>Por aprobar</h1>
 ${recienContestada(d.contestada)}
 ${d.error ? `<p class="aviso alerta" role="alert">${h(d.error)}</p>` : ""}
-<div class="salas" role="navigation" aria-label="Cuáles ver">${filtro("Esperan", enEspera.length, "/propuestas", !d.decididas)}${filtro("Contestadas", decididas.length, "/propuestas?ver=decididas", !!d.decididas)}</div>
-${d.decididas
-      ? decididas.length ? decididas.map(cerrada).join("\n") : `<p class="tenue">Todavía no has contestado ninguna.</p>`
+<div class="salas" role="navigation" aria-label="Cuáles ver">${filtro("Esperan", enEspera.length, "/propuestas", !d.ver)}${filtro("En camino", camino.length, "/propuestas?ver=camino", d.ver === "camino")}${filtro("Terminadas", decididas.length, "/propuestas?ver=decididas", d.ver === "decididas")}</div>
+${d.ver === "camino"
+      ? camino.length ? `<p class="entrada">Ya dijiste que sí. Cada agente lo hace en su próxima visita y cuenta aquí cómo quedó.</p>${camino.map(cerrada).join("\n")}` : `<p class="nadie-espera"><span class="punto verde" aria-hidden="true"></span>Todo lo que aprobaste ya está hecho.</p>`
+      : d.ver === "decididas"
+      ? decididas.length ? decididas.map(cerrada).join("\n") : `<p class="tenue">Todavía no hay ninguna terminada.</p>`
       : enEspera.length ? enEspera.map(abierta).join("\n") : `<p class="nadie-espera"><span class="punto verde" aria-hidden="true"></span>Ninguna propuesta espera tu respuesta.</p>`}
 <p class="tenue">Un «no» cierra ese tema por 30 días. «Después» vuelve a salir en una semana. Cada agente puede tener hasta 3 sin responder.</p>`,
   );

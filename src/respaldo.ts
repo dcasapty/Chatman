@@ -13,7 +13,7 @@ import type { Deposito } from "./media";
 /** En el orden en que se restauran: primero lo que otros nombran. */
 export const TABLAS_CON_COPIA = [
   "usuarios", "sistemas", "eventos_sistema", "agentes", "eventos_agente", "ajustes", "hilos", "charlas", "mensajes", "lecturas", "adjuntos", "menciones",
-  "lecciones", "ecos", "alias", "no_aplica", "despliegues", "avisos_apagados", "commits_vistos", "consultas", "cambios_de_pieza", "mejoras", "mejora_sistemas", "visitas", "propuestas", "propuesta_vistas",
+  "lecciones", "ecos", "alias", "no_aplica", "despliegues", "avisos_apagados", "commits_vistos", "consultas", "cambios_de_pieza", "mejoras", "mejora_sistemas", "visitas", "propuestas", "propuesta_vistas", "rondas",
 ] as const;
 /** Lo que no se copia, y por qué. Una prueba exige que toda tabla esté en una de las dos listas. */
 export const TABLAS_SIN_COPIA: Record<string, string> = {

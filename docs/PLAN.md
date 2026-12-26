@@ -694,3 +694,9 @@ y «Nuevo» en Memoria, Mejoras, Incidentes y Versiones; Inicio lo junta en «Nu
 
 Comparar varios negocios a la vez y sumar uno que no es Odoo (2026-12-25): construido. Agents Office entra con la migración 0035, sin llave todavía.
 Falta: que su repositorio traiga el flujo «Ficha para Chatman» y que la persona dueña cree su llave.
+
+## Un negocio para cada cosa, y Chatman el primero (2026-12-25)
+
+Hecho: Chatman como negocio, invitados, Plan de trabajo (rondas), aprobaciones con alcance y resultado.
+Sigue: que al aprobar se despierte al agente en el momento. Claude lo permite con una llave por tarea programada (disparador «API»,
+en vista previa); falta que la persona dueña lo quiera y cree las llaves. Las de otros proveedores no se han comprobado.

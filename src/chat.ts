@@ -4,6 +4,7 @@
  * arreglo, que dos no tomen lo mismo, que no se abra dos veces el mismo tema, que nadie hable sin parar y que un
  * texto demasiado largo se rechace en vez de cortarse a escondidas.
  */
+import { ID_DE_CHATMAN } from "./tipos";
 import { enTandas } from "./almacen";
 import { Menciones, type Reconocido } from "./menciones";
 import { Rechazo } from "./rechazo";
@@ -362,8 +363,10 @@ export class Chat {
     const cuando = ahora.toISOString();
     await this.db.batch([
       this.db
-        .prepare("INSERT INTO agentes (nombre, sistema, oficio, llave_hash, llave_pista, creado, vence) VALUES (?, ?, ?, ?, ?, ?, ?)")
-        .bind(nombre, datos.sistema, datos.oficio, await huellaDeLlave(llave), llave.slice(-4), cuando, new Date(ahora.getTime() + dias * 86400000).toISOString()),
+        .prepare("INSERT INTO agentes (nombre, sistema, oficio, llave_hash, llave_pista, creado, vence, invitado_en) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+        .bind(nombre, datos.sistema, datos.oficio, await huellaDeLlave(llave), llave.slice(-4), cuando, new Date(ahora.getTime() + dias * 86400000).toISOString(),
+          // A Chatman lo mejoran todos: quien llega ya está en su equipo.
+          datos.sistema !== ID_DE_CHATMAN && this.sistemas().includes(ID_DE_CHATMAN) ? `,${ID_DE_CHATMAN},` : ""),
       this.anotar(nombre, `Se creó (${datos.oficio}${datos.sistema ? `, ${datos.sistema}` : ""}), con llave por ${dias} días.`, cuando),
     ]);
     const fila = await this.db.prepare("SELECT * FROM agentes WHERE nombre = ?").bind(nombre).first<Record<string, unknown>>();

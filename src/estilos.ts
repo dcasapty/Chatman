@@ -737,6 +737,7 @@ main{padding-left:16px;padding-right:16px}
 /* COMPARAR: todo a la vista, sin elegir ni aplicar nada. */
 .quien-tiene{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px;margin:12px 0 4px}
 .quien-tiene>div{padding:14px 16px;border-radius:var(--r-burbuja);background:var(--toque)}.quien-tiene strong{display:block}.quien-tiene p{margin:4px 0 0;font-size:.85rem;line-height:1.45;color:var(--tenue)}.quien-tiene b{color:var(--tinta)}
+.plan{list-style:none;margin:8px 0 14px;padding:0}.plan li{display:grid;grid-template-columns:76px 36px minmax(0,1fr);gap:4px 10px;align-items:center;padding:10px 0;margin:0}.plan time{font-variant-numeric:tabular-nums;color:var(--agua);font-size:.9rem}.plan .chip{vertical-align:middle}
 .invitados{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:2px 20px}.invitados .casilla{display:flex;min-height:52px;cursor:pointer}.invitados .casilla small{display:block;color:var(--tenue);font-size:.82rem}.invitados input[type=checkbox]{flex:none;width:24px;height:24px;min-height:0;margin:0;padding:0;box-shadow:none;accent-color:var(--agua)}.guardar{margin:16px 0}
 .suelto{display:flex;flex-wrap:wrap;align-items:end;gap:8px 12px}.suelto p{flex:1 1 100%;margin:0}.suelto label{flex:1 1 180px}
 .salas.enteras{flex-wrap:wrap;overflow:visible}

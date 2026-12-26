@@ -101,6 +101,8 @@ export function candidatos(d: {
   respaldos?: readonly FilaDeRespaldo[];
   /** Lo que espera un sí o un no. Del aviso sale solo el título. */
   propuestas?: ReadonlyArray<{ id: number; titulo: string; autor: string }>;
+  /** Lo aprobado que ya se hizo, o que no salió. */
+  contadas?: ReadonlyArray<{ id: number; titulo: string; salio?: string; hecho?: string }>;
   /** Quién falta, según el ritmo que se le puso. */
   ausentes?: ReadonlyArray<{ id: number; nombre: string; dias: number }>;
   ahora: Date;
@@ -147,6 +149,7 @@ export function candidatos(d: {
     lista.push({ clave: `llave:${a.id}:${a.vence.slice(0, 10)}`, clase: "llave", texto: `La llave de ${a.nombre} vence ${faltan <= 0 ? "hoy" : faltan === 1 ? "mañana" : `en ${faltan} días`}. Se renueva en Agentes.`, ruta: "/agentes" });
   }
   for (const p of d.propuestas ?? []) lista.push({ clave: `propuesta:${p.id}`, clase: "propuesta", texto: `${p.autor} te propone: «${corto(p.titulo, 140)}». Se contesta con un toque.`, ruta: "/" });
+  for (const p of d.contadas ?? []) lista.push({ clave: `contada:${p.id}:${p.salio}:${p.hecho ?? ""}`, clase: "propuesta", texto: p.salio === "bien" ? `Quedó hecho: «${corto(p.titulo, 140)}».` : `No ha salido: «${corto(p.titulo, 140)}». Toca para ver qué lo impide.`, ruta: `/propuestas?ver=${p.salio === "bien" ? "decididas" : "camino"}#propuesta-${p.id}` });
   for (const a of d.ausentes ?? []) lista.push({ clave: `ausente:${a.id}:${hoy}`, clase: "ausente", texto: `${a.nombre} no pide su turno desde hace ${a.dias} días. Puede que su tarea programada se haya detenido.`, ruta: "/" });
   if (d.respaldos?.length) {
     const bueno = d.respaldos.find((r) => r.estado === "completo");

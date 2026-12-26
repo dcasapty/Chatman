@@ -10,7 +10,7 @@ import { lugarDe, rutaPropia } from "./borradores";
 import { MAX_BYTES_ENVIO, type Deps, esTipo, html, redirigir } from "./http";
 import { nombreDeAparato, porTodos } from "./push";
 import { galletaDeBarra } from "./sesion";
-import { elemento, verAvisos, verEditarAgente, verParticipan, puedeEscribir, verChat, verMejoras, verTemas, verVersiones, verHilo, verAjustes, verAgentes, verSistemas, verLeccion, verPropuestas } from "./pantallas";
+import { elemento, verAvisos, verEditarAgente, verParticipan, verRondas, puedeEscribir, verChat, verMejoras, verTemas, verVersiones, verHilo, verAjustes, verAgentes, verSistemas, verLeccion, verPropuestas } from "./pantallas";
 
 export interface Subido {
   nombre: string;
@@ -261,6 +261,13 @@ export async function escribir(ruta: string, url: URL, peticion: Request, deps: 
       for (const a of agentes) await deps.chat.invitar(a.id, vigentes.filter((s) => c[`en-${a.id}-${s}`] === "1" && s !== a.sistema), yo.nombre, ahora);
       return redirigir("/participan?listo=1");
     }
+    if (ruta === "/rondas/sumar" || ruta === "/rondas/quitar" || ruta === "/rondas/repaso") {
+      if (yo.rol !== "dueno") throw new Rechazo(SOLO_DUENO);
+      if (ruta === "/rondas/sumar") await deps.rondas.sumar({ agente: await deps.chat.agente(Number(c.agente)), sistema: c.sistema ?? "", hora: c.hora ?? "", foco: c.foco ?? "" });
+      if (ruta === "/rondas/quitar") await deps.rondas.quitar(Number(c.id));
+      if (ruta === "/rondas/repaso") await deps.rondas.ponerRepaso(c.sistema ?? "", Number(c.dia));
+      return redirigir("/rondas?listo=1");
+    }
     if (ruta === "/voces") {
       if (yo.rol !== "dueno") throw new Rechazo(SOLO_DUENO);
       for (const a of await deps.chat.agentes()) {
@@ -330,6 +337,7 @@ export async function escribir(ruta: string, url: URL, peticion: Request, deps: 
     if (ruta.startsWith("/decidir/")) return elemento(new URL(`/elemento?${new URLSearchParams({ tipo: c.tipo ?? "", nombre: c.nombre ?? "" })}`, url), deps, yo, error.message);
     if (ruta.startsWith("/avisos")) return verAvisos(deps, yo, { error: error.message });
     if (ruta === "/memoria/retirar") return verLeccion(Number(c.id), deps, yo, error.message);
+    if (ruta.startsWith("/rondas")) return verRondas(deps, yo, { error: error.message });
     if (ruta === "/participan") return verParticipan(deps, { error: error.message });
     if (ruta.startsWith("/agentes")) return verAgentes(url, deps, { error: error.message });
     if (ruta.startsWith("/sistemas")) return verSistemas(url, deps, yo, { error: error.message });

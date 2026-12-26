@@ -1,4 +1,5 @@
 /** Entrada de Cloudflare: arma las dependencias con lo que da el entorno y llama al enrutador. */
+import { Rondas } from "./rondas";
 import { baseRapida, nuevaDespensa } from "./base_rapida";
 import { Borradores } from "./borradores";
 import { Leido } from "./leido";
@@ -115,6 +116,7 @@ function deps(env: Env): Deps {
     ramas: new Ramas(env.DB),
     mejoras: new Mejoras(env.DB, () => registro.ids()),
     turnos: new Turnos(env.DB),
+    rondas: new Rondas(env.DB),
     propuestas: new Propuestas(env.DB),
     llaveGithub: env.LLAVE_GITHUB || undefined,
     decisiones: new Decisiones(env.DB, new Almacen(env.DB)),

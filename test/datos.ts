@@ -1,4 +1,5 @@
 /** Datos inventados para las pruebas: sistemas «Alfa», «Beta» y «Zeta». Nada viene de un negocio real. */
+import { Rondas } from "../src/rondas";
 import { baseRapida, nuevaDespensa, type Espia } from "../src/base_rapida";
 import { Borradores } from "../src/borradores";
 import { Leido } from "../src/leido";
@@ -121,6 +122,7 @@ export function depsDePrueba(cambios: Partial<Deps> = {}, cruda: D1Database = ba
     ramas: new Ramas(base),
     mejoras: new Mejoras(base, () => registro.ids()),
     turnos: new Turnos(base),
+    rondas: new Rondas(base),
     propuestas: new Propuestas(base),
     decisiones: new Decisiones(base, new Almacen(base)),
     borradores: new Borradores(base),

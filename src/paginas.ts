@@ -6,7 +6,7 @@ import type { Agente } from "./chat";
 import type { MencionPendiente } from "./menciones";
 import { compararArchivos, type Estado, type Fila, type Resumen } from "./comparar";
 import type { Novedades } from "./leido";
-import type { Sistema } from "./tipos";
+import { ID_DE_CHATMAN, type Sistema } from "./tipos";
 import type { Propuesta } from "./propuestas";
 import type { Asistencia } from "./turno";
 import type { CambioDeRepo, MovimientoDelDia } from "./repos";
@@ -441,9 +441,9 @@ function filaDeNegocio(s: Sistema, d: DatosDeInicio): string {
   return filaQueSeAbre({
     id: `negocio-${h(s.id)}`,
     nombre: h(s.nombre),
-    apoyo: `<span class="punto ${punto}" aria-hidden="true"></span> ${texto}${!ficha ? " · sin reporte todavía" : vieja ? " · <strong>su reporte está viejo</strong>" : ""}`,
+    apoyo: `<span class="punto ${punto}" aria-hidden="true"></span> ${texto}${s.id === ID_DE_CHATMAN ? "Lo mejoran todos los agentes" : !ficha ? " · sin reporte todavía" : vieja ? " · <strong>su reporte está viejo</strong>" : ""}`,
     estado: !suyos.length ? "" : d.aparte?.has(s.id) ? "Hecho de<br>otra manera" : `<b>${alDia}%</b><br>igual a los demás`,
-    dentro: `<p class="dato">${salud && s.salud_url ? `Se revisó si está en línea ${h(haceCuanto(salud.cuando, d.ahora))}.` : s.salud_url ? "Se revisa cada hora." : `Para saber si está en línea, pon su dirección en <a href="/sistemas">Negocios</a>.`}</p>
+    dentro: s.id === ID_DE_CHATMAN ? `<p class="dato">Es esta misma aplicación. <a href="/chat?sala=chatman">Ver su chat</a> · <a href="/rondas#plan-chatman">Ver quién lo trabaja y a qué hora</a></p>` : `<p class="dato">${salud && s.salud_url ? `Se revisó si está en línea ${h(haceCuanto(salud.cuando, d.ahora))}.` : s.salud_url ? "Se revisa cada hora." : `Para saber si está en línea, pon su dirección en <a href="/sistemas">Negocios</a>.`}</p>
 ${lineaDeFicha(ficha, d.ahora)}
 ${TIPOS.map(([tipo, nombre]) => lineaDeResumen(s.id, tipo, nombre, d.resumenes[tipo]?.[s.id], d.aparte?.has(s.id))).join("")}
 ${detalleTecnico(ficha, salud)}`,
@@ -504,6 +504,7 @@ ${movimiento(d.sistemas, d.movimiento ?? [], d.ahora)}
 ${d.asistencia ? equipoALaVista(d.asistencia, (a) => estaCerca(a, d.ahora), d.ahora, d.semana) : ""}
 ${loUltimo(d.ultimos ?? [], d.sistemas, d.ahora)}
 <section class="tarjeta ver-mas"><h2>Ver más</h2>${menu([
+      ["/rondas", "Plan de trabajo", "Quién trabaja en cada negocio y a qué hora"],
       ["/historial", "Historial", "Todo lo que se ha hecho, desde el primer día"],
       ["/versiones", "Versiones", "Qué está funcionando y qué espera"],
       ["/matriz", "Comparar negocios", "Escoge dos o más y míralos lado a lado"],

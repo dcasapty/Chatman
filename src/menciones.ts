@@ -299,11 +299,13 @@ export class Menciones {
    * Lo que una persona dijo sin nombrar a nadie y ningún agente ha contestado. Sin esto no le salía a ninguno como pendiente: cada
    * quien pensaba que le tocaba a otro. Contestado es que un agente citó ese mensaje, o que después habló ahí nombrando a la persona.
    */
-  async sinContestar(q: Agente, ahora: Date): Promise<Array<{ id: number; hilo: number; autor: string; texto: string }>> {
+  async sinContestar(q: Agente, ahora: Date): Promise<Array<{ id: number; hilo: number; autor: string; texto: string; manda: boolean }>> {
     const desde = new Date(horaEnPunto(ahora) - DIAS_DE_MENCION * 86400000).toISOString();
     const { results } = await this.db
       .prepare(
-        `SELECT m.id, m.hilo, m.autor, substr(m.texto, 1, 601) AS texto FROM mensajes m JOIN hilos h ON h.id = m.hilo
+        `SELECT m.id, m.hilo, m.autor, substr(m.texto, 1, 601) AS texto,
+           (EXISTS (SELECT 1 FROM usuarios u WHERE u.nombre = m.autor AND u.rol = 'dueno' AND u.activo = 1) OR EXISTS (SELECT 1 FROM ajustes j WHERE j.clave = 'nombre_clave' AND j.valor = m.autor) OR m.autor = 'Dueño') AS manda
+         FROM mensajes m JOIN hilos h ON h.id = m.hilo
          WHERE m.autor_oficio = 'dueno' AND m.clase = 'mensaje' AND m.cuando > ?1 AND m.cuando >= ?3 AND h.para IN ('todos', ?2${masHuecos(q, 4)})
            AND NOT EXISTS (SELECT 1 FROM menciones a WHERE a.mensaje = m.id AND a.clase <> 'persona')
            AND NOT EXISTS (SELECT 1 FROM mensajes x WHERE x.id > m.id AND x.clase = 'mensaje' AND x.autor_oficio <> 'dueno'
@@ -312,8 +314,8 @@ export class Menciones {
          ORDER BY m.id LIMIT 20`,
       )
       .bind(desde, q.sistema || "-", q.creado, ...q.invitado)
-      .all<{ id: number; hilo: number; autor: string; texto: string }>();
-    return results.filter((r) => !soloDaLasGracias(r.texto)).slice(0, 5).map((r) => ({ ...r, texto: corto(r.texto, 600) }));
+      .all<{ id: number; hilo: number; autor: string; texto: string; manda: number }>();
+    return results.filter((r) => !soloDaLasGracias(r.texto)).slice(0, 5).map((r) => ({ ...r, manda: !!r.manda, texto: corto(r.texto, 600) }));
   }
 
   /** Lo que una persona no ha abierto. Quien es dueño recibe también lo que va a «@Dueño». */

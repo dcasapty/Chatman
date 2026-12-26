@@ -1,4 +1,5 @@
 /** Lo común de todas las respuestas: lo que recibe Chatman (`Deps`), los topes y las cabeceras de seguridad. */
+import type { Rondas } from "./rondas";
 import type { Voz } from "./voz";
 import type { Almacen } from "./almacen";
 import { Chat } from "./chat";
@@ -96,6 +97,8 @@ export interface Deps {
   ramas: Ramas;
   mejoras: Mejoras;
   turnos: Turnos;
+  /** A qué hora trabaja cada agente en qué negocio. */
+  rondas: Rondas;
   propuestas: Propuestas;
   /** Opcional (secreto LLAVE_GITHUB): solo para que GitHub deje preguntar más seguido. */
   llaveGithub?: string;

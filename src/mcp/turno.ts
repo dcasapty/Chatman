@@ -6,7 +6,8 @@
  * exactos. Las frases de los pasos las escribe Chatman; lo que escribió otro agente va solo en `texto_del_agente`.
  */
 import { esDeEquipo, esDeLaCasa, Rechazo, type Hilo } from "../chat";
-import { CLASES_DE_PROPUESTA, fraseDeDecision, MAX_ABIERTAS_POR_AGENTE, NOMBRE_DE_CLASE_DE_PROPUESTA, type Propuesta, VUELTAS } from "../propuestas";
+import { planDe } from "../rondas";
+import { ALCANCES, CLASES_DE_PROPUESTA, fraseDeDecision, MAX_ABIERTAS_POR_AGENTE, NOMBRE_DE_CLASE_DE_PROPUESTA, type Propuesta, SALIDAS, VUELTAS } from "../propuestas";
 import { MAX_TURNOS_AL_DIA } from "../turno";
 import { hace, NOTA, quienEs, texto, type Herramienta } from "./base";
 
@@ -29,7 +30,7 @@ const paraAgente = (p: Propuesta, ahora: Date): Record<string, unknown> => ({
 });
 
 /** Las últimas que se agregaron, de la más nueva a la más vieja. Al sumar una herramienta, se pone aquí al principio. */
-export const ULTIMAS_HERRAMIENTAS = ["ver_ramas", "pedir_enlace_de_subida", "ver_velocidad", "proponer_al_dueno", "ver_decisiones", "mi_turno"] as const;
+export const ULTIMAS_HERRAMIENTAS = ["informar_resultado", "ver_ramas", "pedir_enlace_de_subida", "ver_velocidad", "proponer_al_dueno", "ver_decisiones", "mi_turno"] as const;
 
 /**
  * Chatman no puede saber cuáles le llegaron a esa conexión (muchas guardan la lista del día en que se conectaron). Por eso dice cuántas
@@ -52,7 +53,7 @@ export const HERRAMIENTAS_DE_TURNO: Herramienta[] = [
       if (veces > MAX_TURNOS_AL_DIA)
         return { nota: NOTA, nada_nuevo: `Ya pediste tu turno ${veces} veces hoy. Es demasiado: revisa cada cuánto corre tu tarea programada (una vez por hora es el máximo útil).`, haz_ahora: [], que_sigue: "Termina la sesión." };
       const escribe = q.oficio !== "lee";
-      const [decididas, dePersonas, menciones, mio, resueltos, mejoras, pendientes, misPropuestas] = await Promise.all([
+      const [decididas, dePersonas, menciones, mio, resueltos, mejoras, pendientes, misPropuestas, porHacer, rondas, agentes] = await Promise.all([
         d.propuestas.sinLeer(yo),
         escribe ? d.chat.menciones.sinContestar(q, ahora) : Promise.resolve([]),
         d.chat.menciones.paraAgente(q, ahora),
@@ -61,14 +62,23 @@ export const HERRAMIENTAS_DE_TURNO: Herramienta[] = [
         escribe && q.sistema ? d.mejoras.lista() : Promise.resolve([]),
         d.chat.pendientes(yo),
         escribe ? d.propuestas.abiertasDe(q.nombre) : Promise.resolve([]),
+        escribe ? d.propuestas.porHacer(q.nombre) : Promise.resolve([]),
+        d.rondas.todas(), d.chat.agentes(),
       ]);
+      const plan = escribe ? planDe(q, rondas, agentes, d.sistemas, ahora) : {};
       const pasos: Paso[] = [];
       const yaVa = new Set<number>();
       // 0. Lo que dijo una persona sin nombrar a nadie: le toca al primero que llegue.
       for (const m of dePersonas)
         pasos.push({
-          haz: `${m.autor}, una persona del panel, escribió esto y nadie le ha contestado. Contéstale tú con decir, en palabras sencillas y sin códigos. Si pide algo que te toca, di qué harás y cuándo, y abre el tema. Si le toca a otro, díselo y nombra a ese agente con @ para que le llegue.`,
+          haz: `${m.autor}, ${m.manda ? "la persona dueña" : "una persona del panel"}, escribió esto y nadie le ha contestado. Contéstale tú con decir, en palabras sencillas y sin códigos. Si pide algo que te toca, di qué harás y cuándo, y abre el tema. Si le toca a otro, díselo y nombra a ese agente con @ para que le llegue.${m.manda ? " Si aquí aprueba algo concreto que se le había preguntado, vale igual que un SÍ: hazlo sin preguntar otra vez. Si no queda claro qué aprueba o hasta dónde, pídeselo con proponer_al_dueno." : ""}`,
           herramienta: "decir", argumentos: { responde_a: m.id }, dijo_la_persona: m.texto,
+        });
+      // Lo que ya tiene el sí y sigue sin hacerse: sale en cada visita hasta que cuente cómo quedó.
+      for (const p of porHacer)
+        pasos.push({
+          haz: `La persona dueña ya aprobó la propuesta #${p.id} y falta hacerla${p.salio === "mal" ? " (el último intento salió mal)" : ""}. Hazla ahora, hasta donde dice la decisión, sin volver a preguntar. Al terminar: informar_resultado. Si algo te lo impide, dilo ahí mismo con «mal».`,
+          herramienta: "ver_decisiones", argumentos: { propuesta: p.id }, texto_del_agente: p.titulo,
         });
       // 1. Quién espera su respuesta, por su nombre primero.
       for (const m of menciones) {
@@ -112,18 +122,19 @@ export const HERRAMIENTAS_DE_TURNO: Herramienta[] = [
         ahora: ahora.toISOString(),
         turno_de_hoy: veces,
         ...(d.misHerramientas?.length ? { herramientas: lasQueDeberiaVer(d.misHerramientas) } : {}),
-        ...(decididas.length ? { decidio_la_persona_duena: decididas.map((p) => paraAgente(p, ahora)), sobre_eso: "Léelo antes que nada. Un SÍ es permiso para lo que dice esa pregunta y nada más. Un NO no se discute ni se vuelve a proponer con otras palabras." } : {}),
+        ...(decididas.length ? { decidio_la_persona_duena: decididas.map((p) => paraAgente(p, ahora)), sobre_eso: "Léelo antes que nada. Un SÍ de la persona dueña vale igual que si te lo escribiera en tu sesión, y llega hasta donde dice cada decisión. Un NO no se discute ni se vuelve a proponer con otras palabras." } : {}),
         haz_ahora: ahoraVan,
+        ...plan,
         quedan: Math.max(0, pasos.length - MAX_PASOS),
         ...(misPropuestas.length ? { esperan_respuesta_de_la_persona_duena: misPropuestas.map((p) => ({ propuesta: p.id, texto_del_agente: p.titulo, decision: fraseDeDecision(p) })) } : {}),
         ...(nada ? { nada_nuevo: "No hay nada que te toque ahora." } : {}),
         que_sigue: nada
           ? escribe
-            ? "Si hoy hiciste algo, déjalo con cerrar_el_dia. Si viste algo que le falta a Chatman, o una herramienta que no le sirve a tu cliente, dilo con proponer_al_dueno. Si no, termina la sesión."
+            ? `${plan.tu_ronda ? "Estás al día: ahora trabaja en lo que dice tu_ronda, y termina la sesión cuando esa cosa quede hecha o con su relevo. " : ""}Si hoy hiciste algo, déjalo con cerrar_el_dia. Si viste algo que le falta a Chatman, o una herramienta que no le sirve a tu cliente, dilo con proponer_al_dueno.${plan.tu_ronda ? "" : " Si no, termina la sesión."}`
             : "Termina la sesión."
           : pasos.length > MAX_PASOS
             ? `Haz estos ${MAX_PASOS} pasos en orden y vuelve a llamar mi_turno: quedan ${pasos.length - MAX_PASOS} más.`
-            : "Haz estos pasos en orden. Al terminar, vuelve a llamar mi_turno una vez: si dice que no hay nada nuevo, termina.",
+            : `Haz estos pasos en orden. Al terminar, vuelve a llamar mi_turno una vez: si dice que no hay nada nuevo, ${plan.tu_ronda ? "sigue con el encargo de tu_ronda" : "termina"}.`,
       };
     },
   },
@@ -136,18 +147,33 @@ export const HERRAMIENTAS_DE_TURNO: Herramienta[] = [
       motivo: { type: "string", description: "Por qué, qué viste y, si aplica, qué propones a cambio. En palabras sencillas (20 a 700). Solo técnica: nada de clientes, teléfonos ni montos." },
       si_dice_que_si: { type: "string", description: "Qué pasa después del sí, en una frase para quien no programa (12 a 240): qué harás tú, qué va a ver distinto y si algo deja de funcionar mientras tanto." },
       se_puede_deshacer: { type: "string", enum: VUELTAS, description: "«facil»: se quita y todo queda como antes. «cuesta»: se puede, con trabajo o perdiendo algo. «no»: no tiene vuelta (borra datos, manda mensajes, cobra). Si dudas entre dos, pon la peor." },
+      alcance: { type: "string", enum: ALCANCES, description: "Hasta dónde llega el SÍ. «hacer»: solo programarlo. «unir»: hasta la rama principal. «staging»: hasta la versión de prueba. «produccion»: hasta publicarlo en vivo. Pide el camino entero de una vez, para no preguntar dos veces lo mismo; si unir ya publica solo, es «produccion»." },
+      negocio: { type: "string", sistemas: true, description: "En qué negocio se haría. Sin él, el tuyo. Lo de Chatman es «chatman»." },
       pieza: { type: "string", description: "El nombre técnico de la herramienta o el módulo del que hablas. Obligatorio en «no_me_sirve»." },
     },
     descripcion:
       `Pídele un SÍ o un NO a la persona dueña: lo ve en su teléfono y contesta con un toque. Úsala cuando revisaste algo y ves que a Chatman le falta una cosa, que una herramienta no le sirve a tu cliente, o cuando necesitas permiso. NO la uses para dudas técnicas (eso va con decir o abrir_hilo), ni para lo que les pasa a dos sistemas (proponer_mejora), ni para repetir algo que ya contestó. Máximo ${MAX_ABIERTAS_POR_AGENTE} sin responder a la vez. Mira antes ver_decisiones.`,
     hacer: async (a, q, d) => {
-      const { propuesta, nueva } = await d.propuestas.proponer(quienEs(q), { clase: a.clase, titulo: a.titulo, pregunta: a.pregunta, motivo: a.motivo, pieza: texto(a, "pieza", 80), efecto: a.si_dice_que_si, vuelta: a.se_puede_deshacer }, d.ahora());
+      const { propuesta, nueva } = await d.propuestas.proponer(quienEs(q), { clase: a.clase, titulo: a.titulo, pregunta: a.pregunta, motivo: a.motivo, pieza: texto(a, "pieza", 80), efecto: a.si_dice_que_si, vuelta: a.se_puede_deshacer, alcance: a.alcance, negocio: a.negocio }, d.ahora());
       return {
         ...(nueva ? { guardada: true } : { ya_estaba: `Esa propuesta ya existía (#${propuesta.id}); no se guardó otra.` }),
         propuesta: propuesta.id,
         decision: fraseDeDecision(propuesta),
-        que_sigue: propuesta.estado === "si" ? "Ya tiene un SÍ: puedes hacerlo." : "NO lo hagas todavía. La respuesta te sale primero en mi_turno, o mírala con ver_decisiones. Mientras, sigue con otra cosa.",
+        que_sigue: propuesta.estado === "si" ? "Ya tiene un SÍ: hazlo hasta donde dice la decisión y cuéntalo con informar_resultado." : "NO lo hagas todavía. La respuesta te sale primero en mi_turno, o mírala con ver_decisiones. Mientras, sigue con otra cosa.",
       };
+    },
+  },
+  {
+    nombre: "informar_resultado", para: "escribe", requeridos: ["propuesta", "salio", "resultado"],
+    propiedades: {
+      propuesta: { type: "integer", description: "El número de la propuesta aprobada." },
+      salio: { type: "string", enum: SALIDAS, description: "«bien»: quedó hecho hasta donde llegaba el permiso, y lo comprobaste. «mal»: no se pudo o quedó a medias." },
+      resultado: { type: "string", description: "Qué va a ver distinto la persona dueña y dónde quedó (rama principal, staging o en vivo), en palabras sencillas (12 a 300). Si salió mal: qué lo impide." },
+    },
+    descripcion: "Cuenta cómo quedó algo que la persona dueña ya aprobó. Lo ve en su panel, así que no la busques en otro lado. Mientras no la uses, esa aprobación te sigue saliendo en mi_turno. No digas «bien» sin haberlo comprobado.",
+    hacer: async (a, q, d) => {
+      const p = await d.propuestas.informar(quienEs(q), Number(a.propuesta), { salio: a.salio, resultado: a.resultado }, d.ahora());
+      return { guardado: true, propuesta: p.id, que_sigue: p.salio === "bien" ? "La persona dueña ya lo ve como hecho. Si aprendiste algo, registrar_leccion." : "La persona dueña ve qué lo impide. El permiso sigue en pie: cuando se destrabe, termínalo y vuelve a informar." };
     },
   },
   {
@@ -169,7 +195,7 @@ export const HERRAMIENTAS_DE_TURNO: Herramienta[] = [
         nota: NOTA,
         cuantas: Math.min(lista.length, 30), hay_mas: lista.length > 30,
         propuestas: lista.slice(0, 30).map((p) => paraAgente(p, ahora)),
-        que_sigue: "Lo que diga SÍ es permiso solo para esa pregunta. Lo que diga SIN DECIDIR o DESPUÉS, no lo hagas. Lo que diga NO, no lo vuelvas a proponer.",
+        que_sigue: "Lo que diga SÍ, hazlo hasta donde dice, sin volver a preguntar, y cuéntalo con informar_resultado. Lo que diga SIN DECIDIR o DESPUÉS, no lo hagas. Lo que diga NO, no lo vuelvas a proponer.",
       };
     },
   },

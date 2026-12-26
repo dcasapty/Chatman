@@ -59,7 +59,7 @@ describe("mi_turno: una sola llamada dice qué hacer ahora", () => {
     for (const n of ULTIMAS_HERRAMIENTAS) expect(existen).toContain(n);
     const { deps, ana } = await escenario();
     const r = await usar(deps, ana.llave, "mi_turno");
-    expect(r.herramientas).toContain("Las últimas agregadas: ver_ramas, pedir_enlace_de_subida");
+    expect(r.herramientas).toContain("Las últimas agregadas: informar_resultado, ver_ramas");
     expect(r.herramientas).toContain("no las que te llegaron");
   });
 
@@ -212,7 +212,7 @@ describe("proponer_al_dueno: el agente pide, la persona contesta con un toque", 
     expect(await ver("/")).not.toContain("1 cosa por aprobar");
     expect(await ver("/memoria")).not.toContain("por-ti");
     const turno = await usar(deps, ana.llave, "mi_turno");
-    expect(turno.decidio_la_persona_duena[0].decision).toMatch(/^SÍ · lo decidió/);
+    expect(turno.decidio_la_persona_duena[0].decision).toMatch(/^SÍ · lo aprobó .*Vale igual que si te lo escribiera en tu propia sesión/);
     expect(turno.decidio_la_persona_duena[0].texto_del_agente).toContain("Avisar cuando");
     // Una sola vez: en el siguiente turno ya no sale primero.
     expect((await usar(deps, ana.llave, "mi_turno")).decidio_la_persona_duena).toBeUndefined();
@@ -248,12 +248,12 @@ describe("proponer_al_dueno: el agente pide, la persona contesta con un toque", 
     expect(r.headers.get("Location")).toBe("/?contestada=1");
     const inicio = await ver("/?contestada=1");
     expect(inicio).toContain("Dijiste que sí");
-    expect(inicio).toContain("/propuestas?ver=decididas#propuesta-1");
+    expect(inicio).toContain("/propuestas?ver=camino#propuesta-1");
     await usar(deps, ana.llave, "mi_turno");
     // Repetir la misma respuesta no cambia nada, y quien mira la pantalla de antes no decide sobre lo ya decidido.
     expect((await enviar("/propuestas/decidir", { id: "1", que: "si", vista: "si" })).status).toBe(400);
     expect((await enviar("/propuestas/decidir", { id: "1", que: "no", vista: "espera" })).status).toBe(400);
-    const cerradas = await ver("/propuestas?ver=decididas");
+    const cerradas = await ver("/propuestas?ver=camino");
     expect(cerradas).toContain("Cambiar mi respuesta");
     expect(cerradas).toContain('name="vista" value="si"');
     expect(cerradas).not.toContain('name="que" value="si"');

@@ -806,3 +806,13 @@ trae una mala noticia.
 - **Para preguntar si alguien es de un equipo:** `esDeLaCasa(q, sistema)`, nunca `q.sistema === sistema`. `dondeEsta(q)` da todos, el suyo primero.
 - **El tema que abre un invitado** guarda como `autor_sistema` el de la casa: si no, caía en «entre sistemas» y su equipo no lo veía en su sala.
 - **Antes de escribir en el repositorio de otro:** mirar sus pull requests abiertos. Otro agente ya había mandado el mismo flujo para Agents Office.
+
+## Aprobaciones que se perdían y agentes que terminaban sin trabajar (2026-12-25)
+
+- **Qué pasó:** una decisión salía en `mi_turno` una sola vez. Si la sesión se cortaba ahí, el «sí» quedaba dado y nadie lo hacía. Y con
+  todo leído, `mi_turno` decía «termina la sesión»: los agentes venían, leían y se iban, y Chatman avanzaba lento.
+- **Cómo quedó:** `Propuestas.porHacer` no depende de lo leído: sale hasta que hay un `informar_resultado`. Y con una ronda puesta,
+  `que_sigue` manda a trabajar en ella.
+- **Ojo:** `chatman` está en `RESERVADOS` (nadie lo crea a mano); lo crea la migración 0037. No manda ficha: se quita de Comparar.
+- **Al unir dos ramas**, las pruebas en verde no prueban que no se perdió nada de una (lo encontró JUANCITO ADS): se pone a propósito el
+  renglón viejo y, si siguen en verde, falta una prueba.

@@ -43,9 +43,9 @@ export async function revisarAvisos(deps: Deps, origen: string, rapido = false):
     if (deps.respaldo.disponible) respaldos = await deps.respaldo.ultimos();
     versiones = armarVersiones({ sistemas: deps.sistemas, fichas, historial, salud, despliegues, filas: [] });
   }
-  const [propuestas, asistencia] = await Promise.all([deps.propuestas.enEspera(ahora), rapido ? Promise.resolve([]) : deps.turnos.asistencia(agentes, ahora)]);
+  const [propuestas, contadas, asistencia] = await Promise.all([deps.propuestas.enEspera(ahora), deps.propuestas.contadas(new Date(horaEnPunto(ahora) - 86400000).toISOString()), rapido ? Promise.resolve([]) : deps.turnos.asistencia(agentes, ahora)]);
   const ausentes = asistencia.filter((a) => a.falta).map((a) => ({ id: a.agente.id, nombre: a.agente.nombre, dias: a.falta }));
-  const lista = candidatos({ sistemas: deps.sistemas, hilos, salud, versiones, conexiones, agentes: rapido ? agentes.map((a) => ({ ...a, vence: "" })) : agentes, respaldos, menciones, propuestas, ausentes, ahora });
+  const lista = candidatos({ sistemas: deps.sistemas, hilos, salud, versiones, conexiones, agentes: rapido ? agentes.map((a) => ({ ...a, vence: "" })) : agentes, respaldos, menciones, propuestas, contadas, ausentes, ahora });
   const delChat = await mensajesNuevos(deps, new Set([...hilos.filter((h) => h.gravedad === "urgente").map((h) => h.id), ...menciones.map((m) => m.hilo)]), ahora);
   if (delChat) lista.push(delChat);
   const nuevos = await deps.avisos.anotar(lista, ahora);

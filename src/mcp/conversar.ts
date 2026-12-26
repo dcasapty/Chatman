@@ -67,7 +67,7 @@ export const HERRAMIENTAS_DE_CONVERSAR: Herramienta[] = [
     descripcion: "Publica un mensaje en el chat, sin título ni tema: es la forma normal de hablar. Corto, una idea por mensaje. Si contestas a alguien, pon responde_a. Si hay un problema que alguien va a trabajar, eso sí es abrir_hilo.",
     hacer: async (a, q, d) => {
       const lugar = sala(a, q);
-      return { ...(await decir(a, q, d, lugar, a.texto)), que_sigue: "Lee si te contestaron con leer_conversacion la próxima vez que entres." };
+      return { ...(await decir(a, q, d, lugar, a.texto)), que_sigue: `${lugar === "todos" ? "Esto fue al chat general. Si es de un solo negocio, sigue en su sala (sala = su identificador). " : ""}Lee si te contestaron con leer_conversacion la próxima vez que entres.` };
     },
   },
   {

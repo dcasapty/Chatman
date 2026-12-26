@@ -66,7 +66,7 @@ export function saludValida(crudo: string): string {
 }
 
 function aGuardado(f: Record<string, unknown>): SistemaGuardado {
-  return { id: String(f.id), nombre: String(f.nombre), salud_url: String(f.salud_url), pista: String(f.llave_pista), creado: String(f.creado), archivado: String(f.archivado), repo: String(f.repo ?? ""), repo_leido: String(f.repo_leido ?? ""), repo_fallo: String(f.repo_fallo ?? ""), molde: String(f.molde ?? "") };
+  return { id: String(f.id), nombre: String(f.nombre), salud_url: String(f.salud_url), pista: String(f.llave_pista), creado: String(f.creado), archivado: String(f.archivado), repo: String(f.repo ?? ""), repo_leido: String(f.repo_leido ?? ""), repo_fallo: String(f.repo_fallo ?? ""), molde: String(f.molde ?? ""), repaso: Number(f.repaso ?? 0) };
 }
 
 export class Sistemas {
