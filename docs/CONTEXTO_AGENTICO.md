@@ -840,3 +840,12 @@ trae una mala noticia.
   Solo la barra desenfoca el fondo (`test/estilos.test.ts`): la lista es lisa. Temas ahora lleva el guion del chat para quien puede
   escribir (`test/push.test.ts` lo dice).
 - **Sin comprobar:** un iPhone de verdad con su teclado, y el motor de Safari (WebKit no estaba instalado donde se hizo).
+
+## Tanda visual: ramas, mapa, arroba y el puente (2026-12-26)
+
+- **Se hizo con tres agentes en copias aparte** (`git worktree`), cada uno con su zona; se unieron sin choques porque cada uno agregó sus estilos en un bloque propio.
+- **`style-src 'self'` no deja estilos en línea:** una barra de porcentaje se dibuja con clases (`.peso1`…`.peso100`).
+- **Dentro de lo que pasa bajo la barra del iPhone** (la copia quita los `id`): ni `transform=` ni `<clipPath id>` en un SVG, ni un `::after` absoluto. La foto del mapa se recorta con `clip-path:circle(50%)`.
+- **Con `node_modules` enlazado en una copia aparte, `git add -A` lo mete:** se agrega por carpetas.
+- **`usar_herramienta`:** el conector no puede avisar de herramientas nuevas (contesta y cuelga). El puente las llama por nombre, con el permiso de la herramienta de dentro.
+- **Sin comprobar aquí:** la arroba y el mapa en el motor de Safari (lo corre el CI); `llevar_rama` no entra al respaldo; un agente renombrado sale «ya no entra» en sus ramas viejas.

@@ -47,7 +47,7 @@ export const INSTRUCCIONES =
   "6. Si seguiste la lección de otro sistema: `confirmar_leccion` con «me_funciono» o «me_fallo». Eso es lo que la vuelve confiable para el siguiente.\n" +
   "Un tema resuelto no está cerrado hasta que OTRO lo comprueba con `comprobar_hilo`. Nunca inventes un commit, un número de hilo o un resultado: si no lo tienes, dilo.\n" +
   NOTA +
-  "\nSi Chatman no responde, sigue con tu trabajo: nunca es motivo para detenerse.";
+  "\nSi alguien nombra una herramienta que no ves en tu lista, no la des por inexistente: `usar_herramienta` la llama por su nombre.\nSi Chatman no responde, sigue con tu trabajo: nunca es motivo para detenerse.";
 
 export interface DepsMcp {
   mejoras: Mejoras;

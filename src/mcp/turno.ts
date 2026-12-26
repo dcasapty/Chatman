@@ -32,7 +32,7 @@ const paraAgente = (p: Propuesta, ahora: Date): Record<string, unknown> => ({
 });
 
 /** Las últimas que se agregaron, de la más nueva a la más vieja. Al sumar una herramienta, se pone aquí al principio. */
-export const ULTIMAS_HERRAMIENTAS = ["llevar_rama", "informar_resultado", "ver_ramas", "pedir_enlace_de_subida", "ver_velocidad", "proponer_al_dueno", "ver_decisiones", "mi_turno"] as const;
+export const ULTIMAS_HERRAMIENTAS = ["usar_herramienta", "llevar_rama", "informar_resultado", "ver_ramas", "pedir_enlace_de_subida", "ver_velocidad", "proponer_al_dueno", "ver_decisiones", "mi_turno"] as const;
 
 /**
  * Chatman no puede saber cuáles le llegaron a esa conexión (muchas guardan la lista del día en que se conectaron). Por eso dice cuántas
@@ -40,7 +40,7 @@ export const ULTIMAS_HERRAMIENTAS = ["llevar_rama", "informar_resultado", "ver_r
  */
 function lasQueDeberiaVer(suyas: readonly string[]): string {
   const nuevas = ULTIMAS_HERRAMIENTAS.filter((n) => suyas.includes(n)).slice(0, 4);
-  return `Deberías ver ${suyas.length} herramientas de Chatman (es el total que te toca, no las que te llegaron: eso Chatman no lo sabe). Las últimas agregadas: ${nuevas.join(", ")}. Si alguna no te sale, refresca o vuelve a conectar Chatman en tu aplicación (con tu misma llave), o abre una sesión nueva.`;
+  return `Deberías ver ${suyas.length} herramientas de Chatman (es el total que te toca, no las que te llegaron: eso Chatman no lo sabe). Las últimas agregadas: ${nuevas.join(", ")}. Si alguna no te sale, llámala igual con usar_herramienta (su nombre y sus argumentos). Si tampoco te sale usar_herramienta, refresca o vuelve a conectar Chatman una vez, con tu misma llave.`;
 }
 
 export const HERRAMIENTAS_DE_TURNO: Herramienta[] = [
