@@ -32,6 +32,8 @@ export interface Encargo {
   hecha_por: string;
   comprobada: number;
   nota: string;
+  /** Cuándo la revisó un agente y vio que todavía falta. En blanco: nunca, o ya quedó. */
+  revisado: string;
 }
 
 function campo(crudo: unknown, que: string, minimo: number, maximo: number): string {
@@ -110,8 +112,8 @@ export class Encargos {
     if (antes.estado === "no") throw new Rechazo("La persona dueña dijo que esa no la va a hacer. Si hace falta de verdad, cuéntaselo en el chat.");
     const hecha = d.resultado === "hecha";
     const r = await this.db
-      .prepare("UPDATE encargos SET estado = ?, hecha = ?, hecha_por = ?, comprobada = ?, nota = ? WHERE id = ? AND estado = ?")
-      .bind(hecha ? "hecha" : "falta", hecha ? antes.hecha || ahora.toISOString() : "", hecha ? antes.hecha_por || quien.nombre : "", hecha ? 1 : 0, nota, id, antes.estado)
+      .prepare("UPDATE encargos SET estado = ?, hecha = ?, hecha_por = ?, comprobada = ?, nota = ?, revisado = ? WHERE id = ? AND estado = ?")
+      .bind(hecha ? "hecha" : "falta", hecha ? antes.hecha || ahora.toISOString() : "", hecha ? antes.hecha_por || quien.nombre : "", hecha ? 1 : 0, nota, hecha ? "" : ahora.toISOString(), id, antes.estado)
       .run();
     if (!r.meta.changes) throw new Rechazo("Esa tarea cambió mientras la comprobabas. Vuelve a mirarla con ver_tareas_del_dueno.");
     return (await this.una(id))!;

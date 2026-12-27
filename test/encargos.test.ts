@@ -143,10 +143,13 @@ describe("una tarea nueva le llega al teléfono", () => {
     expect(deTareas()).toHaveLength(1);
   });
 
-  it("si la marcó y no quedó, avisa que todavía falta; y otra vez solo si el agente encuentra otra cosa", async () => {
+  it("si la marcó y no quedó, avisa que todavía falta; y otra vez en cada revisión, aunque la nota diga lo mismo", async () => {
     const { deps, ana, enviar, deTareas } = await conBuzon();
+    let minutos = 0;
+    deps.ahora = () => new Date(AHORA.getTime() + minutos * 60000);
     const { tarea } = await usar(deps, ana.llave, "dejar_tarea_al_dueno", TAREA);
     const revisar = async (nota: string) => {
+      minutos += 5;
       await enviar("/tareas/marcar", { id: String(tarea), que: "hecha" });
       await usar(deps, ana.llave, "comprobar_tarea_del_dueno", { tarea, resultado: "sigue_faltando", nota });
     };
@@ -156,8 +159,13 @@ describe("una tarea nueva le llega al teléfono", () => {
     expect(deTareas()[1]).not.toContain("Probé a escribir");
     await revisarAvisos(deps, BASE);
     expect(deTareas()).toHaveLength(2);
-    await revisar("El repositorio ya sale, pero falta tocar Guardar.");
+    await revisar("Probé a escribir y el repositorio sigue sin salir.");
     expect(deTareas()).toHaveLength(3);
+    // Dos notas largas que solo cambian al final tampoco se confunden.
+    const larga = "El repositorio ya sale en la lista de la tarea y se puede leer, pero al escribir todavía dice que no tiene permiso; ".repeat(2);
+    await revisar(`${larga}falta tocar Guardar.`);
+    await revisar(`${larga}falta tocar Aceptar.`);
+    expect(deTareas()).toHaveLength(5);
   });
 
   it("no suena por lo que ella misma reabre, ni la tarea reabierta sigue diciendo que ya quedó", async () => {

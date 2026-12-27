@@ -105,7 +105,7 @@ export function candidatos(d: {
   /** Lo aprobado que ya se hizo, o que no salió. */
   contadas?: ReadonlyArray<{ id: number; titulo: string; salio?: string; hecho?: string }>;
   /** Lo que solo la persona dueña puede hacer y sigue sin hacer. Del aviso sale solo el título: los pasos se leen en «Tus tareas». */
-  encargos?: ReadonlyArray<{ id: number; titulo: string; autor: string; creado: string; nota: string }>;
+  encargos?: ReadonlyArray<{ id: number; titulo: string; autor: string; creado: string; revisado: string }>;
   /** Quién falta, según el ritmo que se le puso. */
   ausentes?: ReadonlyArray<{ id: number; nombre: string; dias: number }>;
   ahora: Date;
@@ -155,10 +155,10 @@ export function candidatos(d: {
   for (const p of d.contadas ?? []) lista.push({ clave: `contada:${p.id}:${p.salio}:${p.hecho ?? ""}`, clase: "propuesta", texto: p.salio === "bien" ? `Quedó hecho: «${corto(p.titulo, 140)}».` : `No ha salido: «${corto(p.titulo, 140)}». Toca para ver qué lo impide.`, ruta: `/propuestas?ver=${p.salio === "bien" ? "decididas" : "camino"}#propuesta-${p.id}` });
   for (const e of d.encargos ?? []) {
     const ruta = `/tareas#tarea-${e.id}`;
-    // Con nota, un agente la revisó y todavía falta algo: cada nota distinta es otra novedad.
-    if (e.nota) lista.push({ clave: `tarea:${e.id}:falta:${e.nota.length}:${e.nota}`, clase: "tarea", texto: `Todavía falta algo en tu tarea «${corto(e.titulo, 140)}». Toca para ver qué.`, ruta });
+    // Un agente la revisó y todavía falta algo: cada revisión es otra novedad, aunque la nota diga lo mismo.
+    if (e.revisado >= ayer) lista.push({ clave: `tarea:${e.id}:falta:${e.revisado}`, clase: "tarea", texto: `Todavía falta algo en tu tarea «${corto(e.titulo, 140)}». Toca para ver qué.`, ruta });
     // Una de hace días no es novedad: al encender esta clase no suenan de golpe todas las viejas.
-    else if (e.creado >= ayer) lista.push({ clave: `tarea:${e.id}`, clase: "tarea", texto: `${e.autor} te dejó una tarea: «${corto(e.titulo, 140)}». Toca para ver los pasos.`, ruta });
+    else if (!e.revisado && e.creado >= ayer) lista.push({ clave: `tarea:${e.id}`, clase: "tarea", texto: `${e.autor} te dejó una tarea: «${corto(e.titulo, 140)}». Toca para ver los pasos.`, ruta });
   }
   for (const a of d.ausentes ?? []) lista.push({ clave: `ausente:${a.id}:${hoy}`, clase: "ausente", texto: `${a.nombre} no pide su turno desde hace ${a.dias} días. Puede que su tarea programada se haya detenido.`, ruta: "/" });
   if (d.respaldos?.length) {
