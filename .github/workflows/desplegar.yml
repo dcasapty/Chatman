@@ -94,8 +94,8 @@ jobs:
           LLAVE_ELEVENLABS: ${{ secrets.LLAVE_ELEVENLABS }}
           # Para escoger una voz: qué estilos buscar en la biblioteca, separados por comas.
           ESTILOS: ${{ inputs.estilos }}
-        # Las que escogió la persona dueña (migrations/0033 y 0035): el número de una voz es público, no es una clave.
-        run: node scripts/probar_voces.mjs Yb8JGzcZyW5YYzenhRCm yGNe7OI6Adc7EwVdKPUh 57D8YIbQSuE3REDPO6Vm JIfdwGbJNfJKbPNRYqP2 k1LcwPlB8fqtr2BOqzNo p7sm2zw5Us66lZr2brDW NtcBbmdTydhXWgSGCNZ8
+        # Las que escogió la persona dueña (migrations/0044; GROK sigue con la de la 0034): el número de una voz es público, no es una clave.
+        run: node scripts/probar_voces.mjs g1GjEul3SNtQSIQhBP5n MptqKX3MYmAh8EccuaMo 1DPyeqR7eyl84i3D6eG3 htFfPSZGJwjBv1CL0aMD yv3vt90rgveHul7WsJb3 JIfdwGbJNfJKbPNRYqP2
       - name: Probar la llave de Meta (Alfred)
         if: inputs.accion == 'revisar'
         env:

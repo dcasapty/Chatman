@@ -132,6 +132,23 @@ describe("las voces de ElevenLabs", () => {
     expect([de(stacy.id).slice(0, 5), de(grok.id), de(ana.id)]).toEqual(["xi-f-", `xi-m-${ID}`, ""]);
   });
 
+  it("las voces nuevas: seis agentes, seis voces distintas y válidas; STACY con una de mujer de MiniMax; a los demás no se les toca", async () => {
+    const sql = readFileSync("migrations/0044_voces_nuevas.sql", "utf8");
+    const voces = sql.match(/(?:xi|mm)-[fm]-[\w-]+/g)!;
+    expect(new Set(voces).size).toBe(6);
+    expect(voces.every(esDeFuera)).toBe(true);
+    const deps = depsDePrueba();
+    const db = (deps.voz as unknown as { db: D1Database }).db;
+    const { agente: stacy } = await deps.chat.crearAgente({ nombre: "STACY", sistema: "alfa", oficio: "opera" }, AHORA);
+    const { agente: mida } = await deps.chat.crearAgente({ nombre: "MIDA", sistema: "alfa", oficio: "programa" }, AHORA);
+    const { agente: grok } = await deps.chat.crearAgente({ nombre: "GROK", sistema: "alfa", oficio: "programa" }, AHORA);
+    await deps.chat.ponerVoz(grok.id, `xi-m-${ID}`);
+    await db.prepare(sql.slice(sql.indexOf("UPDATE"), sql.indexOf(";"))).run();
+    const { results } = await db.prepare("SELECT id, voz FROM agentes ORDER BY id LIMIT 5").all<{ id: number; voz: string }>();
+    const de = (id: number) => results.find((r) => r.id === id)!.voz;
+    expect([de(stacy.id).slice(0, 5), de(mida.id).slice(0, 5), de(grok.id)]).toEqual(["mm-f-", "xi-m-", `xi-m-${ID}`]);
+  });
+
   it("dos agentes cruzan sus voces, y repetirlo no las devuelve", async () => {
     const sql = readFileSync("migrations/0034_cruzar_dos_voces.sql", "utf8");
     const deps = depsDePrueba();

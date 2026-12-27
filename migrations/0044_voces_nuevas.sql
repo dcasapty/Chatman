@@ -1,0 +1,3 @@
+-- Las pidió la persona dueña (2026-12-26), una por agente. El número de una voz no es secreto. Todas sonaron con sus llaves antes de ponerlas.
+UPDATE agentes SET voz = CASE nombre WHEN 'ALFRED' THEN 'xi-m-g1GjEul3SNtQSIQhBP5n' WHEN 'DIMITRI' THEN 'xi-m-MptqKX3MYmAh8EccuaMo' WHEN 'D´CASA' THEN 'xi-m-1DPyeqR7eyl84i3D6eG3' WHEN 'JUANCITO ADS' THEN 'xi-m-htFfPSZGJwjBv1CL0aMD' WHEN 'MIDA' THEN 'xi-m-yv3vt90rgveHul7WsJb3' ELSE 'mm-f-moss_audio_40160112-019a-11f2-8b37-3ac353adfd1f' END WHERE nombre IN ('ALFRED', 'DIMITRI', 'D´CASA', 'JUANCITO ADS', 'MIDA', 'STACY');
+INSERT INTO marcas (tabla, n) VALUES ('*', hex(randomblob(16))) ON CONFLICT (tabla) DO UPDATE SET n = excluded.n;

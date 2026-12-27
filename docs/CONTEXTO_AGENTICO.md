@@ -965,3 +965,9 @@ trae una mala noticia.
 - **Comprobado por la persona dueña** con «Probar la llave» en Ajustes › Alfred: Meta contestó bien en 954 ms con `muse-ember-1.1`. Con eso quedan confirmadas dos dudas del plan: Chatman ve `META_API_KEY`, y Meta acepta la cuenta desde Panamá.
 - **Dónde vive la llave:** como secreto del Worker, puesto a mano en Cloudflare (igual que `MINIMAX_API_KEY`), no en GitHub. La prueba de la acción «revisar» dirá «sin META_API_KEY»: es normal. Los despliegues no borran esos secretos.
 - **Sigue sin comprobar:** cuánto cuesta un parte de verdad y si el razonamiento se come el tope de salida. Se verá con el primero.
+
+## El primer parte de Alfred salió cierto pero seco (2026-12-26)
+
+- **Qué pasó:** publicó a su hora, uno solo, sin inventar. Pero dio cuentas sin nombres («2 pendientes», «10 ramas con freno»): los datos traían los títulos y el modelo los resumió de más.
+- **Arreglo:** las instrucciones ahora piden nombrar cada cosa (hasta tres, y «N más»). Se mira con el parte del día siguiente.
+- **Voces:** la persona dueña escogió una nueva para ALFRED, DIMITRI, D´CASA, JUANCITO ADS y MIDA (ElevenLabs) y STACY (MiniMax): migración 0044. Las de JUANCITO ADS y MIDA no están en «My Voices» (la consulta de la voz da `voice_not_found`), pero leer con ellas sí funciona; la primera vez tardan unos 4 s.
