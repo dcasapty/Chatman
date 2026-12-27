@@ -1,4 +1,5 @@
 /** Lo que corre solo: la revisión de cada hora (limpieza, salud, avisos) y la lista de sistemas al día. */
+import { enDescanso } from "./turno";
 import { horaEnPunto } from "./base_rapida";
 import type { Almacen } from "./almacen";
 import { avisoDeMensajes, candidatos, JUNTAR_MENSAJES_MS } from "./avisos";
@@ -73,10 +74,14 @@ export async function tareasDeCadaHora(base: Deps): Promise<void> {
   }
   // Alfred: si está encendido y es la hora, deja su parte. Nunca frena lo demás.
   await deps.alfred.ronda(deps, deps.ahora());
-  // Y contesta lo que le quedó sin contestar: a los agentes que lo nombraron, y a las personas si el fondo no alcanzó.
-  await deps.alfred.pendientes(deps, deps.ahora());
-  // Y su ronda de bibliotecario: recuerda lo quieto y propone qué ordenar. Sin modelo: no gasta.
-  await deps.alfred.ordenar(deps, deps.ahora());
+  // De 11:30 de la noche a 7:00 de la mañana (Panamá) descansa: ni contesta lo pendiente ni hace su ronda. Nada se pierde:
+  // lo que le escribieron queda esperando y sale en la primera pasada de la mañana. El parte no cae en ese rato.
+  if (!enDescanso(deps.ahora())) {
+    // Contesta lo que le quedó sin contestar: a los agentes que lo nombraron, y a las personas si el fondo no alcanzó.
+    await deps.alfred.pendientes(deps, deps.ahora());
+    // Y su ronda de bibliotecario: recuerda lo quieto y propone qué ordenar. Sin modelo: no gasta.
+    await deps.alfred.ordenar(deps, deps.ahora());
+  }
   // Lo más largo, de último: si se queda sin tiempo, todo lo demás ya quedó hecho y la próxima hora sigue desde donde iba.
   await revisarRamas(deps);
   await cargarHistorial(deps);

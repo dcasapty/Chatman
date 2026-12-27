@@ -25,6 +25,10 @@ class Github {
   otros: string[] = [];
   pedidos: string[] = [];
   paciencia = Infinity;
+  /** Los archivos de la punta de la principal, con la huella de su contenido. `null`: GitHub no los da enteros. */
+  arbol: Record<string, string> | null = {};
+  /** La huella de un archivo en una rama («sha de la rama:archivo» → huella), cuando hace falta que sea igual a la de la principal. */
+  huellas: Record<string, string> = {};
   private pull = (p: P) => ({ number: p.number, title: `Propuesta ${p.number}`, state: p.estado, draft: !!p.borrador, merged_at: p.unida ? hace(3) : null, updated_at: hace(1), base: { ref: p.base ?? this.principal }, head: { ref: p.rama, sha: p.sha }, mergeable_state: p.choca ? "dirty" : "clean" });
   traer = (async (u: any) => {
     const url = new URL(String(u));
@@ -45,8 +49,10 @@ class Github {
     }
     if (ruta.startsWith("compare/")) {
       const r = deSha(ruta.split("...")[1])!;
-      return Response.json({ ahead_by: r.adelante ?? 3, behind_by: 1, ...(q.get("page") ? {} : { files: (r.archivos ?? ["src/a.ts"]).map((filename) => ({ filename })) }) });
+      // La huella de cada archivo en la rama: su nombre y la punta de la rama, salvo que la prueba diga otra.
+      return Response.json({ ahead_by: r.adelante ?? 3, behind_by: 1, ...(q.get("page") ? {} : { files: (r.archivos ?? ["src/a.ts"]).map((filename) => ({ filename, status: "modified", sha: this.huellas[`${r.sha}:${filename}`] ?? `${r.sha}:${filename}` })) }) });
     }
+    if (ruta.startsWith("git/trees/")) return this.arbol === null ? Response.json({ truncated: true, tree: [] }) : Response.json({ truncated: false, tree: Object.entries(this.arbol).map(([path, sha]) => ({ path, sha, type: "blob" })) });
     let m = /^commits\/(\w+)\/pulls$/.exec(ruta);
     if (m) return Response.json(this.pulls.filter((p) => p.sha === m![1] || p.contiene?.includes(m![1])).map(this.pull));
     m = /^commits\/(\w+)\/check-runs$/.exec(ruta);
@@ -121,6 +127,45 @@ describe("qué pasó con cada rama", () => {
     const partes = repartir(Object.values(r), AHORA);
     expect(partes.quietas.map((x) => x.nombre)).toEqual(["tarea/olvidada"]);
     expect(partes.robot.map((x) => x.nombre)).toEqual(["dependabot/npm/x"]);
+  });
+
+  it("comprueba el CONTENIDO contra la principal: si lo que cambia ya está igual allá, no hay trabajo pendiente", async () => {
+    const g = new Github();
+    g.ramas = {
+      main: { sha: sha(1) },
+      // Su trabajo entró por otro pull request: sin el suyo, se ve «adelante» y suelta.
+      "vieja/entro-por-otro-lado": { sha: sha(2), dias: 12, archivos: ["src/a.ts", "src/b.ts"] },
+      // Lo mismo, pero con su pull request todavía abierto, y chocando.
+      "vieja/abierta-y-ya-entro": { sha: sha(3), dias: 12, archivos: ["src/c.ts"], pruebas: [["completed", "failure"]] },
+      // Uno de sus dos archivos todavía es distinto en la principal: sigue teniendo trabajo.
+      "tarea/falta-un-archivo": { sha: sha(4), dias: 2, archivos: ["src/a.ts", "src/d.ts"] },
+    };
+    g.pulls = [{ number: 41, rama: "vieja/abierta-y-ya-entro", sha: sha(3), estado: "open", choca: true }];
+    g.arbol = { "src/a.ts": "huella-a", "src/b.ts": "huella-b", "src/c.ts": "huella-c", "src/d.ts": "otra-cosa" };
+    g.huellas = { [`${sha(2)}:src/a.ts`]: "huella-a", [`${sha(2)}:src/b.ts`]: "huella-b", [`${sha(3)}:src/c.ts`]: "huella-c", [`${sha(4)}:src/a.ts`]: "huella-a", [`${sha(4)}:src/d.ts`]: "huella-d" };
+    const deps = await preparar(g);
+    await leer(deps, g);
+    const r = await ramas(deps);
+    expect(r["vieja/entro-por-otro-lado"]).toMatchObject({ estado: "unida", ya_entro: 1 });
+    expect(r["vieja/abierta-y-ya-entro"]).toMatchObject({ estado: "espera", propuesta: "41", choca: 1, ya_entro: 1 });
+    expect(r["tarea/falta-un-archivo"]).toMatchObject({ estado: "suelta", ya_entro: 0 });
+    // Los archivos de la principal se piden una sola vez por lectura, no una por rama.
+    expect(g.pedidos.filter((x) => x.startsWith("git/trees/"))).toHaveLength(1);
+    expect(queSigue(r["vieja/abierta-y-ya-entro"], AHORA)).toContain("su contenido ya está igual en la principal");
+    // Si la principal cambia ese archivo después, deja de darse por entrada.
+    g.arbol["src/c.ts"] = "cambio-nuevo";
+    g.ramas.main = { sha: sha(20) };
+    await leer(deps, g, 40, new Date(AHORA.getTime() + 3600000));
+    expect((await ramas(deps))["vieja/abierta-y-ya-entro"]).toMatchObject({ estado: "espera", ya_entro: 0 });
+  });
+
+  it("si GitHub no da enteros los archivos de la principal, no se afirma que entró", async () => {
+    const g = new Github();
+    g.ramas = { main: { sha: sha(1) }, "tarea/x": { sha: sha(2), archivos: ["src/a.ts"] } };
+    g.arbol = null;
+    const deps = await preparar(g);
+    await leer(deps, g);
+    expect((await ramas(deps))["tarea/x"]).toMatchObject({ estado: "suelta", ya_entro: 0 });
   });
 
   it("una que va dentro del pull request de otra se dice, y no se queda con su título", async () => {
@@ -353,7 +398,7 @@ describe("el estado para una sesión nueva", () => {
   });
 
   it("cuenta lo frenado por una decisión y los temas abiertos, entre comillas, y corta diciendo cuántas faltan", () => {
-    const rama = (n: number, r: Partial<Rama> = {}): Rama => ({ sistema: "alfa", nombre: `tarea/${n}`, sha: sha(n), titulo: `Cosa ${n}`, autor: "", cuando: hace(1), estado: "suelta", propuesta: "", dentro: 0, borrador: 0, pruebas: "", falla: "", choca: 0, archivos: 2, notas: 0, responsable: "", responsable_por: "", responsable_desde: "", responsable_antes: "", ...r });
+    const rama = (n: number, r: Partial<Rama> = {}): Rama => ({ sistema: "alfa", nombre: `tarea/${n}`, sha: sha(n), titulo: `Cosa ${n}`, autor: "", cuando: hace(1), estado: "suelta", propuesta: "", dentro: 0, borrador: 0, pruebas: "", falla: "", choca: 0, archivos: 2, notas: 0, ya_entro: 0, responsable: "", responsable_por: "", responsable_desde: "", responsable_antes: "", ...r });
     const texto = estadoParaSesion({
       sistema: { id: "alfa", nombre: "Alfa", repo: "cuenta/alfa" },
       ramas: { sistema: "alfa", principal: "main", leido: hace(0), ramas: Array.from({ length: MAX_POR_LISTA + 3 }, (_, i) => rama(i + 20)), estables: [] },

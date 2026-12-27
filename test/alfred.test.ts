@@ -173,7 +173,7 @@ describe("el parte del día", () => {
     expect(pedido.instrucciones).toContain("Solo lo que está en los DATOS");
     expect(pedido.mensajes).toHaveLength(1);
     expect(pedido.mensajes[0].texto).toContain("DATOS DEL DÍA 2026-12-21");
-    expect(pedido.mensajes[0].texto).toContain("#tema1 «mod_adjuntos: el arranque no abre», 5 días, nadie lo lleva");
+    expect(pedido.mensajes[0].texto).toContain("#tema1 «mod_adjuntos: el arranque no abre» (de todos), 5 días, nadie lo lleva");
     expect(pedido.mensajes[0].texto).toContain("Agentes que vinieron hoy: 1 (Ana)");
     const estado = await m.alfred.estado(NOCHE);
     expect(estado.parte).toMatchObject({ dia: "2026-12-21", estado: "publicado", texto: "Hoy se cerró: nada.\nSigue abierto: 1 tema (#tema1)." });
@@ -442,7 +442,7 @@ describe("contesta cuando lo nombran o le responden", () => {
     // Lo que recibió el modelo: sus reglas fijas, el modelo de las respuestas, y el mensaje y la casa como datos rotulados.
     expect(pensador.pedidos).toHaveLength(1);
     const pedido = pensador.pedidos[0];
-    expect(pedido).toMatchObject({ modelo: "muse-spark-1.3", instrucciones: INSTRUCCIONES_DE_RESPUESTA, maxSalida: 1500 });
+    expect(pedido).toMatchObject({ modelo: "muse-spark-1.3", instrucciones: INSTRUCCIONES_DE_RESPUESTA, maxSalida: 2500 });
     expect(pedido.mensajes).toHaveLength(1);
     expect(pedido.mensajes[0].texto).toContain("DATOS DE LA CASA");
     expect(pedido.mensajes[0].texto).toContain("DATOS DEL DÍA 2026-12-21");
