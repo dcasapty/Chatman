@@ -1075,6 +1075,7 @@ Una tarea para la persona dueña no sonaba en su teléfono (2026-12-27):
 - **El arreglo:** una clase de aviso nueva, `tarea` (`src/avisos.ts`): suena al dejarla y cuando el agente la revisa y todavía falta algo. Sale en la misma pasada que las propuestas, así que no suma viajes a la base.
 - **Trampa 1:** al encender una clase nueva, todo lo viejo es «nuevo» y sonaría de golpe. Por eso una tarea sin nota solo avisa el primer día.
 - **Trampa 2:** al reabrir una tarea ya comprobada se quedaba la nota «lo probé y quedó», y la pantalla la enseñaba como lo que falta. `marcar` la borra en ese caso.
+- **Trampa 3:** la clave de un aviso no se arma con un texto escrito por alguien: la misma nota dos veces no sonaba, y dos notas largas parecidas quedaban iguales porque la clave se corta a 120. Va con la hora de la revisión (`revisado`, migración 0050). Lo encontró otro agente al revisar.
 
 ## Versiones, Historial, Comparar y Avisos: la tanda 5 (2026-12-27)
 
