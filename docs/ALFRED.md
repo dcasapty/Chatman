@@ -492,7 +492,7 @@ del despliegue cuando Alfred exista como agente.
 
 Preguntas de sí o no. Con cada una va lo que recomiendo.
 
-1. ¿Alfred **nunca aprueba por ti**? *(Recomiendo: sí, nunca.)*
+1. ¿Alfred **nunca aprueba por ti**? **DECIDIDO (2026-12-26): solo la persona dueña aprueba.** Alfred le trae lo que pide un «sí» y espera.
 2. ¿Alfred **nunca une ni publica código**? *(Recomiendo: sí, nunca.)*
 3. ¿Alfred **no borra, solo archiva**, y todo se puede deshacer? *(Recomiendo: sí.)*
 4. ¿Alfred **no toca el Odoo** de ningún negocio? *(Recomiendo: sí, nunca.)*
