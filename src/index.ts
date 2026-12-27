@@ -33,6 +33,7 @@ import { Encargos } from "./encargos";
 import { Empujes } from "./empujes";
 import { Respaldo } from "./respaldo";
 import { leerSistemas } from "./tipos";
+import { comoEmpezar, esMirar, galletaDeMarca, masNueva } from "./replicas";
 
 export interface Env {
   DB: D1Database;
@@ -66,6 +67,8 @@ export interface Env {
   TELEGRAM_CHAT_ID?: string;
   /** La dirección pública del panel (https://…), para el enlace de los avisos de cada hora. No es secreto. */
   URL_PUBLICA?: string;
+  /** Opcional: con cualquier valor, nadie lee de las copias de la base (src/replicas.ts). El freno de mano de la fase 2. */
+  SIN_COPIAS?: string;
   /** Secretos LLAVE_INGESTA_<ID EN MAYÚSCULAS>: opcionales, para los de fábrica. La llave normal se crea en el panel. */
   [clave: string]: unknown;
 }
@@ -90,6 +93,27 @@ function porTelegram(token: unknown, chat: unknown): Avisador | undefined {
     }
     if (!respuesta.ok) throw new Error(`Telegram contestó ${respuesta.status}`);
   };
+}
+
+/** La marca más nueva de la base que este proceso ha visto al mirar (src/replicas.ts): lo que recuerda viene de ahí. */
+const VISTO = { marca: "" };
+
+/**
+ * La base para MIRAR una pantalla: una sesión que puede leer de la copia más cercana, nunca más atrás que lo que ya vio
+ * esta persona ni este proceso. Lo demás usa la base tal cual (la principal), como siempre. Con el valor SIN_COPIAS
+ * puesto, o si el entorno no sabe de sesiones, nadie usa sesión.
+ */
+function paraMirar(peticion: Request, env: Env): { db: D1Database; marca: () => string } {
+  const nada = { db: env.DB, marca: () => "" };
+  if (env.SIN_COPIAS || !esMirar(peticion) || typeof env.DB.withSession !== "function") return nada;
+  try {
+    const sesion = env.DB.withSession(comoEmpezar(peticion, VISTO.marca));
+    // Una sesión solo sabe preparar y mandar lotes; lo demás (lo usa la restauración) sigue yendo a la base.
+    const db = { prepare: (sql: string) => sesion.prepare(sql), batch: (lista: D1PreparedStatement[]) => sesion.batch(lista), exec: (sql: string) => env.DB.exec(sql) };
+    return { db: db as unknown as D1Database, marca: () => sesion.getBookmark() ?? "" };
+  } catch {
+    return nada;
+  }
 }
 
 /** Lo ya leído de la base, mientras viva este proceso. Cada visita lo comprueba contra los sellos (src/base_rapida.ts). */
@@ -239,7 +263,8 @@ export default {
       const recordadas = DESPENSA.entradas.size;
       const t0 = Date.now();
       // De abajo arriba: la base de verdad, el contador de viajes y la capa que junta, recuerda y sella.
-      const rapida = baseRapida(contando(env.DB, cuenta), DESPENSA);
+      const mirando = paraMirar(peticion, env);
+      const rapida = baseRapida(contando(mirando.db, cuenta), DESPENSA);
       const respuesta = await atender(peticion, {
         ...deps({ ...env, DB: rapida }),
         visita: (fiarse) => rapida.visita(fiarse),
@@ -252,6 +277,13 @@ export default {
       });
       const cabeceras = new Headers(respuesta.headers);
       cabeceras.delete("X-Medida");
+      // Hasta dónde de la base llegó lo que se leyó: el navegador lo guarda, y su próxima lectura no será más vieja que esta.
+      const marca = mirando.marca();
+      if (marca) {
+        VISTO.marca = masNueva(VISTO.marca, marca);
+        const galleta = galletaDeMarca(peticion, marca);
+        if (galleta) cabeceras.append("Set-Cookie", galleta);
+      }
       // Cuánto tardó, cuántos viajes hizo a la base y cuánto tenía recordado al llegar (0 = el programa recién despertó).
       cabeceras.set("Server-Timing", `total;dur=${Date.now() - t0}, base;desc="${cuenta.consultas} viajes", memoria;desc="${recordadas} recordadas${rapida.deMemoria() ? ", de memoria" : ""}"`);
       medir(peticion, env, ctx, { ms: Date.now() - t0, viajes: cuenta.consultas, recordadas, modo: rapida.deMemoria() ? "memoria" : "base" }, decodeURIComponent(respuesta.headers.get("X-Medida") ?? ""));

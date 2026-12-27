@@ -1107,3 +1107,13 @@ El plan entero, con la nota de cada área, está en `docs/PLAN_RENDIMIENTO.md`.
 - **Trampa:** no se cambió por una animación que arranca al entrar en pantalla (`animation-timeline:view()`): si la gráfica queda a medio entrar y la página no baja más, las barras se quedan a media altura y el dibujo miente. En el celular, simplemente no crecen.
 - **Para medir:** `MEDIR=1 … test/navegador/medir.navegador.ts` da el trabajo del teléfono al abrir y al deslizar, y compara variantes de la hoja con `PRUEBAS`. Los contadores del navegador vuelven a cero si la página nueva cae en otro proceso: por eso mide desde una página chica del mismo sitio.
 
+## La base más cerca: sesiones de lectura (2026-12-27)
+
+- **El problema de fondo:** la base vive en el oeste de Norteamérica y cada viaje son unas 80 ms. Ya no quedaban viajes que quitar: había que acortarlos.
+- **Lo que se hizo:** `src/replicas.ts` decide con qué empieza la sesión de D1 de cada visita, y `src/index.ts` la abre solo para MIRAR el panel. La marca de D1 («bookmark») viaja en una galleta y se guarda la más nueva por proceso; las marcas se ordenan como texto.
+- **Por qué los agentes no usan sesión:** con `first-primary` solo la PRIMERA consulta va a la principal; las siguientes pueden caer en una copia. Para que «todo lo de los agentes va siempre a la base» siga siendo verdad al pie de la letra, lo que no es mirar usa la base sin sesión.
+- **Trampa 1:** una sesión solo tiene `prepare` y `batch`. `exec` (lo usa la restauración) se le pasa a la base de verdad.
+- **Trampa 2:** lo que recuerda el proceso viene de la base en un momento dado; si después leyera de una copia más atrasada, vería sellos viejos y cambiaría datos buenos por viejos. Por eso la sesión empieza en la marca más nueva entre la de la persona y la del proceso.
+- **Trampa 3:** la galleta solo se acepta si tiene forma de marca: lo que viene del navegador no se le pasa a la base sin mirar.
+- **Para probarlo en la propia máquina:** `wrangler dev` necesita una configuración sin `ai` (esa pieza pide entrar a Cloudflare); la base local sí entiende sesiones y da marcas.
+

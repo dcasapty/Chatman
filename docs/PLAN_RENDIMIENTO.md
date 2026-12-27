@@ -47,7 +47,7 @@ pantalla hace uno). Lo que queda es acercar la base (fase 2).
 
 | Fase | Qué | Qué se gana | Qué pide |
 |---|---|---|---|
-| **2. La base, cerca** | Réplicas de lectura de D1 (Cloudflare pone una copia en el este; se lee con «sesiones») | Cada viaje de lectura bajaría de ~80 ms a una fracción; es lo único que mueve todas las pantallas a la vez | **El «sí» de la persona dueña**: se enciende en Cloudflare y cambia cómo lee la capa de la base. Con ensayo antes |
+| **2. La base, cerca** (código listo, ver abajo) | Réplicas de lectura de D1 (Cloudflare pone una copia en el este; se lee con «sesiones») | Cada viaje de lectura bajaría de ~80 ms a una fracción; es lo único que mueve todas las pantallas a la vez | **El «sí» de la persona dueña**: se enciende en Cloudflare y cambia cómo lee la capa de la base. Con ensayo antes |
 | 2b | Un tema por dentro y Versiones, a un viaje; enviar un mensaje sin esperas en fila | Las tres pantallas más lentas de hoy | Solo código y pruebas |
 | **3. Navegar sin espera** | Pedir la página al apoyar el dedo, sin JavaScript (reglas de especulación; hoy solo Chrome y Android). Volver atrás al instante | El toque se siente inmediato | Volver atrás al instante pide dejar de mandar `no-store`: es una decisión de seguridad, se pregunta antes |
 | **4. Inicio liviano** | Menos piezas en Inicio; que la copia del iPhone no doble la página entera; abaratar la barra que se achica | La pantalla más pesada y la más vista | Toca la barra: lleva `npm run test:navegador` y capturas en iPhone |
@@ -59,3 +59,19 @@ pantalla hace uno). Lo que queda es acercar la base (fase 2).
 - Antes de acelerar algo se mide; después se vuelve a medir con la misma regla y se anota aquí.
 - Lo que toca la barra, el marco o la hoja corre `npm run test:navegador`.
 - Lo que cambia producción (la base, las cabeceras de seguridad) no se hace sin el «sí» de la persona dueña.
+
+## Fase 2 · el código está listo; falta encender las copias (2026-12-27)
+
+- **Qué quedó hecho** (`src/replicas.ts`, `src/index.ts`): MIRAR una pantalla del panel lee dentro de una «sesión» de D1, que
+  puede atenderse en la copia de la base más cercana. El navegador guarda la marca de lo último que leyó (galleta `marca`) y
+  el proceso la suya: nadie lee algo más viejo que lo que ya vio. **Escribir, los agentes (`/mcp`), las fichas, las subidas,
+  entrar y las tareas de cada hora siguen yendo a la base principal, sin sesión, igual que antes.** Quien acaba de escribir
+  (galleta `recien`) también lee de la principal.
+- **Mientras las copias no estén encendidas, nada cambia**: una sesión sin copias lee de la principal.
+- **Cómo se enciende** (lo hace la persona dueña, un toque): Cloudflare › D1 › `chatman` › Settings › **Enable Read
+  Replication**. No cuesta más (se cobra igual, por filas leídas) y se apaga en el mismo lugar; al apagar, las copias
+  pueden tardar hasta un día en dejar de atender.
+- **Cómo se comprueba**: `ver_velocidad` antes y después, mirando los milisegundos de `GET /`, `GET /chat` y `GET /chat/hilo`
+  en modo «base». Si algo sale raro, el freno de mano es el valor `SIN_COPIAS` (con cualquier texto) en el programa.
+- **Lo que hay que saber**: una copia puede ir unas milésimas detrás de la principal. Lo que escribió un agente hace un
+  instante puede tardar ese poco en verse en el panel; el chat abierto vuelve a preguntar cada 4 segundos.
