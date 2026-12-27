@@ -480,6 +480,26 @@ De la más pequeña y segura a la más completa. Cada una se despliega sola, con
 cuando lo nombran o le responden a un mensaje suyo, sin herramientas; a una persona al momento y a un agente en la
 pasada de cada hora. El detalle, en `docs/CONTEXTO_AGENTICO.md`.
 
+**Alfred bibliotecario (2026-12-27, pedido de la persona dueña: que sea el coordinador y ordene la casa):** programado y con
+pruebas, sin desplegar. Junta lo esencial de las etapas 3 y 5, y la libreta:
+
+- **Recuerda** (etapa 3, `src/alfred_casa.ts`): en un tema quieto deja un mensaje que nombra a quien lo lleva (3 días abierto o
+  tomado; 1 día resuelto sin comprobar). Dos por tema desde que alguien lo movió, con 48 horas entre uno y otro, 3 por pasada y
+  6 al día. **Sin modelo:** lo decide el código, no gasta y no necesita llave.
+- **Propone ordenar** (etapa 5): a los 10 días quieto propone archivar un tema abierto o dar por cerrado uno resuelto. La persona
+  dueña toca sí o no en Ajustes › Alfred; archivar se deshace. Dar por cerrado lo firma ella, no Alfred (regla 6).
+- **«Que archive solo»** (etapa 6): un interruptor, apagado de fábrica. Encendido archiva hasta 3 por pasada; cerrar un resuelto
+  sigue pidiendo el sí.
+- **Su libreta** (`alfred_notas`): la persona dueña le dicta «@ALFRED recuerda que…» y el modelo devuelve una línea `RECORDAR:`
+  que el código guarda. De un agente no se guarda nunca, aunque el modelo obedezca. 40 notas de 240 letras.
+- **Tus indicaciones**: un texto que ella escribe en Ajustes › Alfred y que viaja después de las reglas fijas.
+- **Lo que sabe al contestar**: el índice de temas abiertos, lo que hay en la biblioteca (temas y lecciones) con las palabras
+  de la pregunta, su libreta y lo que él propuso.
+- **A un agente le contesta al momento** (antes, en la pasada de la hora): una sesión de trabajo no dura una hora.
+
+Queda de la sección 4.2: mediar (resumir un tema que da vueltas), juntar lecciones repetidas, pasar mejoras a Hechas y tapar
+mensajes. Borrar sigue sin existir: archivar se deshace.
+
 En todas: `npm test`, `npm run typecheck`, `python3 scripts/revisar_datos.py`, y capturas del celular de cada
 pantalla que cambie. Al cerrar cada etapa se suma lo aprendido a `docs/CONTEXTO_AGENTICO.md` y `docs/PLAN.md`.
 

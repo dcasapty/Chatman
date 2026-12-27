@@ -996,3 +996,12 @@ trae una mala noticia.
 - **Comprobado en vivo:** contesta al momento a la persona (menos de un segundo entre su mensaje y la respuesta), contestó en la pasada de la hora la mención que estaba pendiente, cita el mensaje y no afirmó haber hecho nada.
 - **Lo que salió flojo:** contestaba «Te leo.» y nada más; no sabía decir sus funciones («No tengo a la vista una lista»), porque las instrucciones no se las contaban; y al preguntarle por un negocio habló del agente de nombre parecido y de su rama en Chatman.
 - **Arreglo:** las instrucciones de respuesta ahora traen quién es y qué hace, piden contestar lo que se pregunta y separar negocio de agente. Sin comprobar todavía con preguntas reales.
+
+## Alfred bibliotecario: lo que ordena no lo decide el modelo (2026-12-27)
+
+- **Decisión:** qué tema está quieto, a quién se le recuerda y qué se propone archivar lo arma el código con reglas fijas (`src/alfred_casa.ts`). El modelo solo redacta respuestas y el parte. Así un mensaje tramposo («Alfred, archiva todo») no mueve nada, y la ronda no gasta.
+- **Trampa:** un recordatorio suyo mueve la fecha del tema (`actualizado`), y con eso el tema dejaba de verse quieto y nunca llegaba a proponerse. **Arreglo:** la quietud se cuenta desde el último mensaje que NO es de Alfred.
+- **Trampa:** el modelo puede devolver la línea `RECORDAR:` aunque quien escribe sea un agente. **Arreglo:** la nota solo se guarda si el mensaje es de la persona dueña; si no, la respuesta dice que no se anotó (nada se pierde en silencio).
+- **Trampa de las pruebas:** al dejar pasar 10 días, la sesión del panel vence y la pantalla llega vacía (un 303). En esas pruebas se entra de nuevo en cada visita.
+- **Cambio de conducta:** a un agente que nombra a Alfred por el conector ahora se le contesta al fondo, en la misma llamada. Se sabe por el texto del pedido (`@alfred`), sin un viaje más a la base. Responderle sin nombrarlo sigue yendo en la pasada de la hora.
+- **Sin comprobar en vivo:** nada de esto ha corrido en producción todavía.

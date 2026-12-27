@@ -24,12 +24,20 @@ export { revisarAvisos, revisarSalud, tareasDeCadaHora } from "./tareas";
 /** Los agentes entran por aquí, cada uno con su llave o con su inicio de sesión. No usa la sesión del panel. */
 async function mcp(peticion: Request, url: URL, base: Deps): Promise<Response> {
   let deps = base;
+  // Si un agente nombra a Alfred, se sabe por lo que mandó: sin un viaje más a la base.
+  const loNombra = peticion.method === "POST" && /@alfred/i.test(await peticion.clone().text().catch(() => ""));
   const respuesta = await atenderMcp(peticion, base, async () => (deps = await alDia(base)));
   // Lo urgente no espera a la revisión de cada hora: se mira al momento, sin frenar la respuesta al agente.
   if (peticion.method === "POST" && respuesta.status === 200) {
     const tarea = revisarAvisos(deps, url.origin, true).catch((error) => console.error("chatman: el aviso falló", error instanceof Error ? error.message : error));
     if (deps.luego) deps.luego(tarea);
     else await tarea;
+    // Alfred le contesta al agente al fondo, sin esperar a la pasada de la hora: una sesión no dura una hora.
+    if (loNombra) {
+      const suya = deps.alfred.pendientes(deps, deps.ahora()).catch(() => undefined);
+      if (deps.luego) deps.luego(suya);
+      else await suya;
+    }
   }
   return respuesta;
 }
