@@ -156,7 +156,7 @@ function lectura(s: SistemaGuardado, leido: string, esDueno: boolean, ahora: Dat
 }
 
 /** El estado listo para pegárselo a una sesión nueva: el texto entero a la vista y un botón que lo copia. */
-export function paginaEstadoDeRamas(d: { sistemas: readonly SistemaGuardado[]; elegido: SistemaGuardado; texto: string; leido: string; esDueno: boolean; error?: string; ahora: Date }): string {
+export function paginaEstadoDeRamas(d: { sistemas: readonly SistemaGuardado[]; elegido: SistemaGuardado; texto: string; conResumen?: boolean; hayLlave?: boolean; leido: string; esDueno: boolean; error?: string; ahora: Date }): string {
   const s = d.elegido;
   const pildoras = d.sistemas.length > 1 ? `<div class="salas enteras" role="navigation" aria-label="De cuál negocio">${d.sistemas.map((x) => `<a class="boton${x === s ? "" : " suave"}" href="/ramas/estado?sistema=${encodeURIComponent(x.id)}"${x === s ? ' aria-current="true"' : ""}>${h(x.nombre)}</a>`).join("")}</div>` : "";
   return marco(
@@ -169,6 +169,7 @@ ${d.error ? `<p class="aviso" role="alert">${h(d.error)}</p>` : ""}
 <section class="tarjeta estado-ramas"><h2>${h(s.nombre)}</h2>
 ${lectura(s, d.leido, d.esDueno, d.ahora, "estado")}
 <p class="botones"><button class="boton" type="button" data-copia="estado-texto" hidden><span>Copiar el estado</span></button></p>
+${d.conResumen ? `<p class="bien">Alfred puso su resumen arriba del texto. Léelo antes de copiar: lo redactó un modelo.</p>` : d.esDueno && d.hayLlave ? `<form method="post" action="/ramas/resumen"><input type="hidden" name="sistema" value="${h(s.id)}"><button class="suave">Que Alfred lo resuma arriba</button></form><p class="tenue">Es una llamada a su modelo: tarda unos segundos y gasta de su tope del día.</p>` : ""}
 <label class="tenue" for="estado-texto">Sin el botón: mantén el dedo sobre el texto, elige «Seleccionar todo» y «Copiar».</label>
 <textarea id="estado-texto" readonly rows="18" spellcheck="false">${h(d.texto)}</textarea>
 <p class="tenue">Lo arma Chatman con lo que leyó de GitHub y del chat. No une ni despliega nada: solo cuenta cómo están las cosas.</p></section>

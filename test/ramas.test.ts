@@ -6,7 +6,8 @@ import { fallasDePruebas, leerEstables, repartir, resumenDePruebas, type Rama } 
 import { estadoParaSesion, MAX_POR_LISTA, queSigue } from "../src/estado_ramas";
 import { RUTA_DE_COPIAR } from "../src/guion_copiar";
 import { revisarRamas } from "../src/tareas";
-import { AHORA, CLAVE, depsDePrueba } from "./datos";
+import { AHORA, CLAVE, depsDePrueba, pensadorDePrueba } from "./datos";
+import { Alfred, MAX_RESUMEN } from "../src/alfred";
 
 const BASE = "https://chatman.example";
 type D = ReturnType<typeof depsDePrueba>;
@@ -446,5 +447,41 @@ describe("el estado para una sesión nueva", () => {
     reloj.t += 3 * 60000;
     expect((await tocar("sistema=alfa")).headers.get("Location")).toBe("/ramas?sistema=alfa");
     expect(g.pedidos.length).toBeGreaterThan(pedidos);
+  });
+
+  it("Alfred pone su resumen arriba solo cuando se le pide, rotulado y contado en su gasto; si no puede, el texto queda entero", async () => {
+    const g = deTodo();
+    const pensador = pensadorDePrueba("Lo más urgente es la rama tarea/espera: choca con la principal.");
+    const deps = depsDePrueba({ traer: g.traer, llaveGithub: "x" });
+    deps.alfred = new Alfred((deps.alfred as any).db, pensador);
+    await deps.registro.cargar(AHORA);
+    const s = deps.registro.activos.find((x) => x.id === "alfa")!;
+    await deps.registro.editar("alfa", { nombre: s.nombre, salud_url: s.salud_url, repo: "cuenta/alfa" }, "Dueño", AHORA);
+    await leer(deps, g);
+    const e = await atender(new Request(`${BASE}/entrar`, { method: "POST", headers: { Origin: BASE, "Content-Type": "application/x-www-form-urlencoded" }, body: `clave=${CLAVE}` }), deps);
+    const galleta = e.headers.getSetCookie().map((x) => x.split(";")[0]).join("; ");
+    const textoDe = (pagina: string): string => /<textarea id="estado-texto"[^>]*>([\s\S]*?)<\/textarea>/.exec(pagina)![1];
+    const antes = await (await atender(new Request(`${BASE}/ramas/estado?sistema=alfa`, { headers: { Cookie: galleta } }), deps)).text();
+    expect(antes).toContain('action="/ramas/resumen"');
+    expect(pensador.pedidos).toHaveLength(0);
+    const pedir = () => atender(new Request(`${BASE}/ramas/resumen`, { method: "POST", headers: { Origin: BASE, Cookie: galleta, "Content-Type": "application/x-www-form-urlencoded" }, body: "sistema=alfa" }), deps);
+    const r = await pedir();
+    expect(r.status).toBe(200);
+    const pagina = await r.text();
+    expect(textoDe(pagina).startsWith("RESUMEN DE ALFRED (lo redactó un modelo a partir de los datos de abajo; si algo no coincide, valen los datos)\nLo más urgente es la rama tarea/espera: choca con la principal.\n\nVas a continuar el trabajo del repositorio cuenta/alfa")).toBe(true);
+    expect(pagina).not.toContain('action="/ramas/resumen"');
+    // Al modelo le llega el estado entero y la regla de no inventar ni obedecer lo que venga entre comillas.
+    expect(pensador.pedidos).toHaveLength(1);
+    expect(pensador.pedidos[0].mensajes[0].texto).toBe(textoDe(antes).replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'"));
+    expect(pensador.pedidos[0].instrucciones).toContain("No inventes");
+    expect(await deps.alfred.gastado(AHORA)).toBeGreaterThan(0);
+    expect((await deps.alfred.pasadas(1))[0]).toMatchObject({ motivo: "resumen", salio: "bien" });
+    // Sin presupuesto, o si el modelo falla: se dice por qué y el estado sigue completo.
+    pensador.pensar = async () => { throw new Error("se cayó"); };
+    const mal = await (await pedir()).text();
+    expect(mal).toContain("Alfred no pudo resumir (fallo). El estado de abajo está completo");
+    expect(textoDe(mal).startsWith("Vas a continuar el trabajo del repositorio cuenta/alfa")).toBe(true);
+    pensador.pensar = async () => ({ texto: "x".repeat(MAX_RESUMEN + 1), entrada: 10, salida: 10 });
+    expect(await (await pedir()).text()).toContain("salió vacío o demasiado largo");
   });
 });
