@@ -959,3 +959,9 @@ trae una mala noticia.
 - **ALFRED no tiene llave:** su `llave_hash` no es la huella de nada y no vence. En Agentes no se le ofrece «Llave nueva». Su sala es la de su negocio (`chatman` en vivo).
 - **El limpiador ya conoce la forma `LLM_…`** de las llaves de Meta. `scripts/revisar_datos.py` todavía no.
 - **Sin comprobar** (no había llave ni se despliega sin el sí): una llamada real a Meta desde el Worker; que la cuenta acepte Panamá; que los tokens de razonamiento vengan dentro de `completion_tokens` y se cobren como salida; cuánto cuesta de verdad un parte; que la migración cree a ALFRED en la base de producción; cómo suena su voz; y que 45 segundos de espera alcancen con razonamiento bajo.
+
+## Alfred: la llave de Meta funciona desde producción (2026-12-26)
+
+- **Comprobado por la persona dueña** con «Probar la llave» en Ajustes › Alfred: Meta contestó bien en 954 ms con `muse-ember-1.1`. Con eso quedan confirmadas dos dudas del plan: Chatman ve `META_API_KEY`, y Meta acepta la cuenta desde Panamá.
+- **Dónde vive la llave:** como secreto del Worker, puesto a mano en Cloudflare (igual que `MINIMAX_API_KEY`), no en GitHub. La prueba de la acción «revisar» dirá «sin META_API_KEY»: es normal. Los despliegues no borran esos secretos.
+- **Sigue sin comprobar:** cuánto cuesta un parte de verdad y si el razonamiento se come el tope de salida. Se verá con el primero.
