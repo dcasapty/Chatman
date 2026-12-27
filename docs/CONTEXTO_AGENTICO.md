@@ -990,3 +990,9 @@ trae una mala noticia.
 - **Al publicarse:** la mención que ya hay en producción («@ALFRED hola alfred») está dentro de los 14 días y no tiene fila: la primera pasada de la hora la contesta. También contestará cualquier otra mención a ALFRED de estos días que siga sin fila, hasta 5 por hora.
 - **Sin comprobar** (no se despliega ni se llama a Meta desde aquí): cuánto tarda y cuesta una respuesta de verdad; si los 30 segundos del fondo alcanzan (el cliente de Meta espera hasta 45; si el fondo se corta a medias, lo apartado no se devuelve ese día y la pasada de la hora la retoma); cómo contesta el modelo a una orden metida en un mensaje (el código no le da con qué obedecer, pero puede *decir* que lo hizo: las instrucciones se lo prohíben y hay que mirarlo con preguntas reales); que la migración 0046 entre en producción; y cómo se ve en el celular (no hay captura: solo cambió texto de `/alfred`).
 - **Queda para después (plan, sección 8):** comprobar con `referencias` que lo que cita la respuesta existe antes de publicarla; usar el modelo barato para lo sencillo; avisar al teléfono cuando Alfred contesta.
+
+## Las primeras respuestas reales de Alfred (2026-12-27)
+
+- **Comprobado en vivo:** contesta al momento a la persona (menos de un segundo entre su mensaje y la respuesta), contestó en la pasada de la hora la mención que estaba pendiente, cita el mensaje y no afirmó haber hecho nada.
+- **Lo que salió flojo:** contestaba «Te leo.» y nada más; no sabía decir sus funciones («No tengo a la vista una lista»), porque las instrucciones no se las contaban; y al preguntarle por un negocio habló del agente de nombre parecido y de su rama en Chatman.
+- **Arreglo:** las instrucciones de respuesta ahora traen quién es y qué hace, piden contestar lo que se pregunta y separar negocio de agente. Sin comprobar todavía con preguntas reales.
