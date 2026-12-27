@@ -258,7 +258,9 @@ a.hilo h2{font-size:1.15rem;margin:8px 0;line-height:1.3}
 .pausa p{margin:0;color:var(--tenue)}
 .responder input,.nuevo input{width:100%}
 .botones{display:flex;flex-wrap:wrap;gap:8px}
-.lectura{align-items:center;justify-content:space-between;margin:0 0 14px}.lectura p,.lectura form{margin:0}.lectura p{flex:1 1 180px}
+/* La barra de «GitHub se leyó hace…» de Ramas. Va con las dos clases: «.lectura» sola es también la columna de un tema del chat, y ahí esta regla
+   le ponía 180 px de alto a la firma de cada mensaje. */
+.botones.lectura{align-items:center;justify-content:space-between;margin:0 0 14px}.botones.lectura p,.botones.lectura form{margin:0}.botones.lectura p{flex:1 1 180px}
 .estado-ramas [hidden]{display:none}.estado-ramas label{display:block;margin:14px 0 8px}.estado-ramas textarea{min-height:52dvh;line-height:1.45;resize:vertical}
 .botones form{margin:0;display:flex;flex-wrap:wrap;gap:8px}
 .nuevo{padding:18px 26px}

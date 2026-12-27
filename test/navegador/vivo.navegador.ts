@@ -129,6 +129,81 @@ describe("el chat en vivo", () => {
   });
 });
 
+describe("el chat en vivo, cuando algo falla (auditoría del 2026-12-27)", () => {
+  it("unas fallas seguidas no lo apagan: lo dice arriba, sigue intentando y al volver la señal llega lo que faltaba", async () => {
+    const pagina = await abrir("/chat?ultimo=1");
+    await pagina.route("**/chat/vivo", (ruta) => ruta.fulfill({ status: 503, body: "caído" }));
+    const id = await llega(4, "Esto se publicó mientras el servidor tropezaba.");
+    await pagina.locator('.novedad[data-de="caido"]').waitFor({ state: "attached", timeout: 45000 });
+    expect(await pagina.locator(`#m${id}`).count()).toBe(0);
+    await pagina.unroute("**/chat/vivo");
+    // Volver a mirar la pantalla pregunta de una vez, sin esperar la vuelta larga.
+    await pagina.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    await pagina.locator(`#m${id}`).waitFor({ state: "attached", timeout: 15000 });
+    expect(await pagina.locator('.novedad[data-de="caido"]').count()).toBe(0);
+    expect(await sigueSinRecargar(pagina)).toBe(true);
+  });
+
+  it("si la página falla una vez al traerla, el mensaje no se pierde: entra en el intento siguiente", async () => {
+    const pagina = await abrir("/chat?ultimo=1");
+    let fallar = true;
+    await pagina.route(/\/chat\?ultimo=1$/, (ruta) => {
+      if (!fallar) return ruta.continue();
+      fallar = false;
+      return ruta.fulfill({ status: 503, body: "caído" });
+    });
+    const id = await llega(5, "Este llegó justo cuando la página falló una vez.");
+    await pagina.locator(`#m${id}`).waitFor({ state: "attached", timeout: 30000 });
+    expect(fallar).toBe(false);
+    expect(await pagina.locator(`[id="m${id}"]`).count()).toBe(1);
+    expect(await sigueSinRecargar(pagina)).toBe(true);
+  });
+
+  it("con la sesión vencida lo dice, y el letrero se lleva lo que se estaba escribiendo", async () => {
+    const pagina = await abrir("/chat?ultimo=1");
+    await pagina.locator("main textarea[name=texto]").fill("Esto no se puede perder");
+    await pagina.route("**/chat/vivo", (ruta) => ruta.fulfill({ status: 403, body: "sin sesión" }));
+    const letrero = pagina.locator('.novedad[data-de="sesion"] button');
+    await letrero.waitFor({ state: "attached", timeout: 15000 });
+    expect(await letrero.innerText()).toContain("Tu sesión venció");
+    expect(await letrero.getAttribute("formaction")).toBe("/chat/ir");
+    await pagina.unroute("**/chat/vivo");
+    await Promise.all([pagina.waitForNavigation(), letrero.click()]);
+    expect(await pagina.locator("main textarea[name=texto]").inputValue()).toBe("Esto no se puede perder");
+  });
+
+  it("si llegan más de los que caben, «Actualizar» no borra lo que se estaba escribiendo", async () => {
+    const pagina = await abrir("/chat?ultimo=1");
+    await pagina.locator("main textarea[name=texto]").fill("Borrador a medias");
+    let ultimo = 0;
+    // Cada tema recibe tres, de autores alternados: nadie puede llevar tres seguidos en un tema.
+    for (let i = 0; i < 34; i++) ultimo = (await panel.deps.chat.responder((i + Math.floor(i / 12)) % 2 ? BETO : ANA, 1 + (i % 12), `Mensaje de la tanda grande, número ${i + 1}.`, new Date(AHORA.getTime() + ++minuto * 60000))).mensaje;
+    const letrero = pagina.locator('.novedad[data-de="nuevos"] button');
+    await letrero.waitFor({ state: "attached", timeout: 15000 });
+    await Promise.all([pagina.waitForNavigation(), letrero.click()]);
+    expect(await pagina.locator("main textarea[name=texto]").inputValue()).toBe("Borrador a medias");
+    expect(await pagina.locator(`#m${ultimo}`).count()).toBe(1);
+  });
+
+  it("una sala vacía también está en vivo: el primer mensaje aparece solo", async () => {
+    const pagina = await abrir("/chat?sala=beta");
+    expect(await pagina.locator("li[id^=m]").count()).toBe(0);
+    // Si quedó un borrador de otra prueba, se quita: con algo a medio escribir no se recarga sola, ofrece «Actualizar».
+    await pagina.locator("main textarea[name=texto]").fill("");
+    const { mensaje } = await panel.deps.chat.decir({ nombre: "Ope de Beta", sistema: "beta", oficio: "opera" }, { sala: "beta", texto: "Primer mensaje del equipo de Beta." }, new Date(AHORA.getTime() + ++minuto * 60000));
+    await pagina.locator(`#m${mensaje}`).waitFor({ state: "attached", timeout: 15000 });
+  });
+});
+
+describe("un tema del chat", () => {
+  it("la firma de cada mensaje mide un renglón: no deja un hueco entre el nombre y el texto", async () => {
+    const pagina = await abrir("/chat/hilo?id=3");
+    const altos = await pagina.evaluate(() => [...document.querySelectorAll("ol.conversacion .firma")].map((f: any) => Math.round(f.getBoundingClientRect().height)));
+    expect(altos.length).toBeGreaterThan(0);
+    expect(Math.max(...altos), `altos de las firmas: ${altos.join(", ")}`).toBeLessThanOrEqual(64);
+  });
+});
+
 describe("el celular sin zoom", () => {
   const PANTALLAS = ["/", "/chat", "/chat/hilo?id=1", "/temas", "/memoria", "/mejoras", "/ajustes", "/agentes", "/ramas", "/propuestas", "/tareas", "/alfred"];
 
