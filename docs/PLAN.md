@@ -661,6 +661,9 @@ Tanda 4 de la revisión de interfaz (Memoria, Mejoras e Incidentes, puntos 80 a 
 Tanda 5 (Versiones, Historial, Comparar, Avisos, Uso y la foto, puntos 91 a 105): hecha el 2026-12-27, con pruebas; se publica con el «sí». Con
 ella se cierra la revisión de interfaz.
 
+Después de la tanda 5 (2026-12-27, por publicar con el «sí»): Versiones dice «Falló al publicar» en la fila del negocio cuando su último
+intento de publicar falló.
+
 Pedido por el equipo y hecho el 2026-12-24: subir capturas con un enlace de un solo uso, que la entrada de un agente no recargue
 pantallas, los límites de las lecciones bien dichos y el aviso de lista vieja de herramientas.
 
