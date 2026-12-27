@@ -1,9 +1,11 @@
 /** Las herramientas del chat: leer, escribir y llevar un tema de «abierto» a «comprobado». */
-import { dondeEsta, esDeEquipo, esDeLaCasa, ESTADOS_DE_HILO, GRAVEDADES, Rechazo, TIPOS_DE_HILO } from "../chat";
+import { dondeEsta, esDeEquipo, esDeLaCasa, ESTADOS_DE_HILO, GRAVEDADES, MAX_PENDIENTES, Rechazo, TIPOS_DE_HILO } from "../chat";
 import { referencias } from "../menciones";
 import { adjuntoParaAgente, enlacesParaAgente, resultadoDeMenciones, commits, commitsConocidos, entero, hace, INSTRUCCIONES, mensajeParaAgente, NOTA, numero, P, quienEs, resumenDeHilo, texto, type Herramienta } from "./base";
 
 const QUITADOS = (n: number) => (n ? { quitados: `${n} dato(s) con forma de teléfono, correo, monto o llave se cambiaron por [quitado].` } : {});
+/** El mismo mensaje llegó otra vez (un reintento): no se publicó dos veces, y se dice. */
+const YA_ESTABA = (repetido?: boolean) => (repetido ? { ya_estaba: "Ese mismo mensaje ya lo habías publicado hace un momento: no se repitió. Este es su número." } : {});
 
 const SIN_EQUIPO = "Tu llave no pertenece a ningún sistema, así que no tienes equipo. Escribe para «todos» o para un sistema concreto.";
 
@@ -45,11 +47,14 @@ export const HERRAMIENTAS_DE_CHAT: Herramienta[] = [
     hacer: async (_a, q, d) => {
       const ahora = d.ahora();
       const yo = quienEs(q);
-      const [menciones, pendientes, mio, cuentas, sinPreguntar] = await Promise.all([
+      const [menciones, todosLosPendientes, mio, cuentas, sinPreguntar] = await Promise.all([
         d.chat.menciones.paraAgente(q, ahora),
         d.chat.pendientes(yo), d.chat.miTrabajo(yo), d.memoria.cuentas(),
         q.sistema && q.oficio === "programa" ? d.uso.sinPreguntar({ sistema: q.sistema, dias: 7, limite: 6 }, ahora) : Promise.resolve([]),
       ]);
+      // Se pidió uno más que el tope: si llegó, hay más de los que se muestran, y se dice.
+      const pendientes = todosLosPendientes.slice(0, MAX_PENDIENTES);
+      const hayMasPendientes = todosLosPendientes.length > MAX_PENDIENTES;
       return {
         nota: NOTA,
         ahora: ahora.toISOString(),
@@ -58,7 +63,7 @@ export const HERRAMIENTAS_DE_CHAT: Herramienta[] = [
           : mio.tomados.length
           ? `Tienes ${mio.tomados.length} tema(s) tomado(s): termínalos (resolver_hilo) o suéltalos (soltar_hilo) antes de empezar otra cosa.`
           : pendientes.length
-            ? "Abre cada pendiente con ver_hilo (eso lo marca como leído). Luego, antes de tocar una pieza: antes_de_empezar."
+            ? "Abre cada pendiente con ver_hilo (eso lo marca como leído); si trae sigue_desde, pásalo como despues_de y lees solo lo nuevo. Luego, antes de tocar una pieza: antes_de_empezar."
             : "Nada pendiente. Antes de tocar una pieza: antes_de_empezar.",
         ...(menciones.length
           ? {
@@ -74,8 +79,10 @@ export const HERRAMIENTAS_DE_CHAT: Herramienta[] = [
         tienes_tomado: mio.tomados.map((h) => resumenDeHilo(h, ahora)),
         ultimo_relevo_de_tu_sistema: mio.relevo ? resumenDeHilo(mio.relevo, ahora) : "no hay ninguno",
         cuantos_pendientes: pendientes.length,
+        ...(hayMasPendientes ? { hay_mas: true, sobre_los_pendientes: `Hay más de ${MAX_PENDIENTES} temas sin leer: aquí van los ${MAX_PENDIENTES} primeros (lo urgente primero). Al leerlos, vuelve a llamar y salen los que siguen.` } : {}),
         de_tu_equipo: pendientes.filter(esDeEquipo).length,
-        pendientes: pendientes.map((h) => resumenDeHilo(h, ahora)),
+        // Con «sigue_desde», ver_hilo trae solo lo que falta (despues_de), no el tema entero otra vez.
+        pendientes: pendientes.map((h) => ({ ...resumenDeHilo(h, ahora), ...(h.leido_hasta ? { sigue_desde: h.leido_hasta } : {}) })),
         ...(sinPreguntar.length
           ? {
               tu_sistema_cambio_sin_preguntar: sinPreguntar.slice(0, 5).map((c) => `${c.nombre} (${hace(c.cuando, ahora)})`),
@@ -188,8 +195,9 @@ export const HERRAMIENTAS_DE_CHAT: Herramienta[] = [
       if (!dato) throw new Rechazo(`No existe el hilo #${id}. Búscalo con buscar_en_chat o leer_chat; no adivines el número.`);
       const mensajes = dato.mensajes.slice(0, limite);
       const hayMas = dato.mensajes.length > limite;
-      // Solo se marca leído cuando de verdad llegó al final.
-      if (!hayMas) await d.chat.marcarLeido(quienEs(q), id, d.ahora());
+      // Se marca leído hasta el último mensaje que de verdad se entregó (no hasta el último del tema: uno que entre en este
+      // instante no se da por visto), y solo si antes de lo entregado no queda nada sin leer.
+      if (mensajes.length) await d.chat.marcarTramo(quienEs(q), id, mensajes[0].id, mensajes[mensajes.length - 1].id, d.ahora());
       const [menciones, traidos, actual, adjuntos, conocidos] = await Promise.all([d.chat.menciones.deHilo(id), d.chat.menciones.traer(mensajes.flatMap((m) => referencias(m.texto))), commits(d), d.media.deHilo(id), commitsConocidos(d, mensajes.map((m) => m.commit_ref))]);
       return {
         nota: NOTA,
@@ -234,7 +242,7 @@ export const HERRAMIENTAS_DE_CHAT: Herramienta[] = [
     hacer: async (a, q, d) => {
       const id = numero(a, "hilo");
       const r = await d.chat.responder(quienEs(q), id, a.texto, d.ahora(), { commit: a.commit, commitSistema: (await commits(d)).get(q.sistema) });
-      return { guardado: true, hilo: id, mensaje: r.mensaje, ...(await resultadoDeMenciones(d.chat, a.texto, r.menciones)), ...QUITADOS(r.quitados) };
+      return { guardado: true, hilo: id, mensaje: r.mensaje, ...YA_ESTABA(r.repetido), ...(await resultadoDeMenciones(d.chat, a.texto, r.menciones)), ...QUITADOS(r.quitados) };
     },
   },
   {

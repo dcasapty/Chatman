@@ -70,7 +70,23 @@ export const SOLO_DUENO = "Eso lo hace solo quien tiene rol de dueño.";
 export async function escribir(ruta: string, url: URL, peticion: Request, deps: Deps, yo: Persona): Promise<Response> {
   // El peso se revisa ANTES de leer nada, y quien solo lee no llega a subir archivos.
   const peso = Number(peticion.headers.get("Content-Length") ?? 0);
-  if (peso > MAX_BYTES_ENVIO) return verChat(url, deps, yo, { error: "El envío pesa demasiado. Sube menos archivos a la vez (hasta 40 MB en total)." });
+  if (peso > MAX_BYTES_ENVIO) {
+    // No se lee un envío así de grande, y por eso lo escrito no se puede rescatar aquí: el guion del chat lo frena antes de salir
+    // (src/guion_chat.ts). Si igual llega, al menos se vuelve a la pantalla de donde salió, no al chat general.
+    const error = "El envío pesa demasiado y no se envió nada. Sube menos archivos a la vez (hasta 40 MB en total).";
+    const referente = (() => {
+      try {
+        const de = new URL(peticion.headers.get("Referer") ?? "");
+        return de.origin === url.origin ? de.pathname + de.search : "";
+      } catch {
+        return "";
+      }
+    })();
+    const origen = rutaPropia(referente);
+    const tema = /^\/chat\/hilo\?id=(\d{1,9})/.exec(origen ?? "");
+    if (tema) return verHilo(Number(tema[1]), deps, yo, { error });
+    return verChat(origen?.startsWith("/chat?") ? new URL(origen, url) : url, deps, yo, { error });
+  }
   if (peso > 64 * 1024 && !puedeEscribir(yo)) return verChat(url, deps, yo, { error: "Tu acceso es de lectura: puedes leer todo, pero no escribir." });
   const { c, archivos } = await campos(peticion);
   const ahora = deps.ahora();
@@ -301,9 +317,22 @@ export async function escribir(ruta: string, url: URL, peticion: Request, deps: 
         mensaje = r.mensaje;
         paraAlfred = loNombra(r.menciones);
       }
-      for (const archivo of listos) await deps.media.guardar(archivo, { hilo, mensaje, autor: yo.nombre }, ahora);
-      apartado = ""; // ya entró: desde aquí no se repite
+      apartado = ""; // el mensaje ya entró: desde aquí no se repite, pase lo que pase con los archivos
+      let sinGuardar = 0;
+      for (const archivo of listos) {
+        try {
+          await deps.media.guardar(archivo, { hilo, mensaje, autor: yo.nombre }, ahora);
+        } catch (error) {
+          if (error instanceof Rechazo) throw error;
+          sinGuardar++;
+        }
+      }
       if (ruta !== "/chat/nuevo") await deps.borradores.borrar(yo.id, lugarDe(ruta === "/chat/responder" ? c.hilo : undefined));
+      // El depósito falló: el mensaje está publicado, y se dice. Antes salía «algo falló» y al reintentar quedaban dos mensajes.
+      if (sinGuardar) {
+        const error = `Tu mensaje SÍ se publicó, pero ${sinGuardar === 1 ? "un archivo no se pudo guardar" : `${sinGuardar} archivos no se pudieron guardar`}. No lo envíes otra vez: adjunta ${sinGuardar === 1 ? "el archivo" : "los archivos"} en un mensaje nuevo.`;
+        return ruta === "/chat/decir" ? verChat(new URL(`/chat?${new URLSearchParams({ sala: c.sala ?? "" })}`, url), deps, yo, { error, borrador: "" }) : verHilo(hilo, deps, yo, { error, borrador: "" });
+      }
       // Alfred contesta al fondo: la pantalla no lo espera. Va de último y arranca cuando la respuesta a la persona ya salió, así
       // ni su primer viaje a la base se cruza con ella. Si el fondo no alcanza o falla, lo contesta la pasada de la hora.
       if (paraAlfred && mensaje) await alFondo(deps, new Promise<void>((ya) => setTimeout(ya, 0)).then(() => deps.alfred.contestar(deps, mensaje, deps.ahora())), "avisar a Alfred");
@@ -315,6 +344,8 @@ export async function escribir(ruta: string, url: URL, peticion: Request, deps: 
       return redirigir(`/chat/hilo?id=${idHilo}`);
     }
     if (ruta === "/chat/accion") {
+      // Lo que estaba a medio escribir en la caja de responder viaja con el botón (lo pone el guion del chat) y se guarda antes de decidir.
+      if ((c.borrador ?? "").trim()) await deps.borradores.guardar(yo.id, lugarDe(c.hilo), c.borrador, false, ahora);
       const motivo = (c.texto ?? "").trim() || `Lo decidió ${yo.nombre} desde el panel.`;
       if (c.accion === "comprobar_si" || c.accion === "comprobar_no") await deps.chat.comprobar(quien, idHilo, c.accion === "comprobar_si", motivo, ahora);
       else if (c.accion === "descartar" && yo.rol !== "dueno") throw new Rechazo("Descartar un tema lo hace solo quien tiene rol de dueño.");
@@ -487,7 +518,9 @@ export async function escribir(ruta: string, url: URL, peticion: Request, deps: 
     if (ruta.startsWith("/mejoras/")) return verMejoras(url, deps, yo, { error: error.message, ...(ruta === "/mejoras/nueva" ? { borrador: c } : {}) });
     if (ruta === "/versiones/leer") return verVersiones(url, deps, yo, { error: error.message });
     if (ruta === "/ramas/leer") return (c.vuelve === "estado" ? verEstadoDeRamas : verRamas)(new URL(`/ramas?sistema=${encodeURIComponent(c.sistema ?? "")}`, url), deps, yo, { error: error.message });
-    return verHilo(idHilo, deps, yo, { error: error.message, borrador: ruta === "/chat/responder" || ruta === "/chat/ir" ? c.texto : "" });
+    // Lo escrito no se pierde con un rechazo: queda guardado (si el tema se cerró mientras se escribía, la página lo muestra para copiarlo).
+    if (ruta === "/chat/responder") await guardarBorrador(deps, yo.id, c, archivos.length > 0).catch(() => false);
+    return verHilo(idHilo, deps, yo, { error: error.message, borrador: ruta === "/chat/responder" || ruta === "/chat/ir" ? c.texto : undefined });
   }
   return html(paginaNoEncontrada(), 404);
 }

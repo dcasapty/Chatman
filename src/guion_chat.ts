@@ -186,6 +186,32 @@ export const GUION_DEL_CHAT = `(() => {
     raiz.addEventListener("focusout", (e) => { if (e.target === campo && !tocando) cerrar(); });
     window.visualViewport?.addEventListener("resize", () => abierta() && colocar());
   }
+  // ---- Antes de enviar (auditoría del 2026-12-27). Dos cosas que el servidor no puede rescatar después:
+  // un envío de más de 40 MB no se lee (y lo escrito se perdía), y un botón de decidir sobre el tema no llevaba lo que había en la caja.
+  {
+    // El mismo tope del servidor (MAX_BYTES_ENVIO, src/http.ts): una prueba exige que sean iguales.
+    const TOPE = 41943040;
+    raiz.addEventListener("submit", (e) => {
+      const f = e.target;
+      if (!(f instanceof HTMLFormElement)) return;
+      // Los botones de decidir (otro formulario) se llevan lo que estaba a medio escribir en la caja de responder: se guarda como borrador.
+      const guarda = f.querySelector("input[name=borrador]"), caja = raiz.querySelector("form#responder textarea[name=texto]");
+      if (guarda && caja) guarda.value = caja.value;
+      // Un enlace de la pantalla (que también es un botón del formulario) no manda archivos: solo cuenta el envío de verdad.
+      if (e.submitter && e.submitter.hasAttribute("formaction")) return;
+      let peso = 0;
+      for (const campo of f.querySelectorAll("input[type=file]")) for (const a of campo.files || []) peso += a.size;
+      f.querySelector(".muy-pesado")?.remove();
+      if (peso <= TOPE) return;
+      e.preventDefault();
+      const p = document.createElement("p");
+      p.className = "aviso muy-pesado";
+      p.setAttribute("role", "alert");
+      p.textContent = "Los archivos pesan " + Math.ceil(peso / 1048576) + " MB y el tope es " + Math.floor(TOPE / 1048576) + " MB por envío. No se envió nada y tu texto sigue aquí: quita algún archivo o mándalos en mensajes separados.";
+      f.prepend(p);
+      p.scrollIntoView({ block: "nearest" });
+    }, true);
+  }
   // ---- Donde se quedó leyendo: se abre en lo primero que no ha visto, y se recuerda hasta dónde baja.
   // En el chat baja la ventana; dentro de un tema, la página entera.
   const caja = raiz.querySelector(".ventana");

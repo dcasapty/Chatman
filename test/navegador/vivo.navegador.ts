@@ -195,6 +195,30 @@ describe("el chat en vivo, cuando algo falla (auditoría del 2026-12-27)", () =>
   });
 });
 
+describe("antes de enviar (auditoría del 2026-12-27)", () => {
+  it("un envío de más de 40 MB no sale: lo dice ahí mismo y el texto sigue en la caja", async () => {
+    const pagina = await abrir("/chat?ultimo=1");
+    await pagina.locator("main textarea[name=texto]").fill("Instrucción larga con un video");
+    // Un archivo de mentira de 42 MB: lo único que mira el guion es cuánto pesa.
+    await pagina.evaluate(() => Object.defineProperty(document.querySelector("form#escribir input[type=file]"), "files", { value: [{ size: 42 * 1024 * 1024 }], configurable: true }));
+    panel.pedidos.length = 0;
+    await pagina.evaluate(() => document.querySelector("form#escribir").requestSubmit());
+    await pagina.locator("form#escribir .muy-pesado").waitFor({ state: "attached", timeout: 5000 });
+    expect(await pagina.locator("form#escribir .muy-pesado").innerText()).toContain("pesan 42 MB y el tope es 40 MB");
+    await pagina.waitForTimeout(300);
+    expect(panel.pedidos.filter((x) => x.startsWith("POST /chat/decir"))).toEqual([]);
+    expect(await pagina.locator("main textarea[name=texto]").inputValue()).toBe("Instrucción larga con un video");
+    expect(await sigueSinRecargar(pagina)).toBe(true);
+  });
+
+  it("un botón de decidir sobre el tema se lleva lo que había en la caja de responder", async () => {
+    const pagina = await abrir("/chat/hilo?id=7");
+    await pagina.locator("form#responder textarea[name=texto]").fill("Respuesta a medio escribir");
+    await Promise.all([pagina.waitForNavigation(), pagina.locator('button[name=accion][value=descartar]').click()]);
+    expect(await pagina.locator("body > main .quedo textarea[readonly]").inputValue()).toBe("Respuesta a medio escribir");
+  });
+});
+
 describe("un tema del chat", () => {
   it("la firma de cada mensaje mide un renglón: no deja un hueco entre el nombre y el texto", async () => {
     const pagina = await abrir("/chat/hilo?id=3");

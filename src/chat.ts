@@ -166,6 +166,12 @@ export interface MensajeEnChat extends Mensaje {
   suelto: number;
 }
 export const MAX_CORRIENTE = 60;
+/** Cuánto dura «es el mismo mensaje otra vez»: un reintento o un volver atrás llegan en segundos, no en horas. */
+export const MS_DE_REPETIDO = 3 * 60 * 1000;
+/** Cuántos temas sin leer se muestran de una vez. Si hay más, se dice. */
+export const MAX_PENDIENTES = 50;
+/** Un tema con algo sin leer, y hasta qué mensaje lo tenía leído quien pregunta (0 = nunca lo abrió). */
+export type HiloPendiente = Hilo & { leido_hasta: number };
 /** Los días del chat se cuentan con la hora de Panamá, que no cambia en todo el año. */
 export const HORAS_DE_PANAMA = -5;
 export const diaDePanama = (iso: string | Date): string => new Date(new Date(iso).getTime() + HORAS_DE_PANAMA * 3600000).toISOString().slice(0, 10);
@@ -609,7 +615,7 @@ export class Chat {
    * Decir algo en el chat de una sala, sin abrir un tema. Si contesta a un mensaje, va al tema de ese mensaje (y lo
    * cita); si ese tema ya se cerró, va al chat de su sala, que es donde se sigue hablando.
    */
-  async decir(quien: Quien, d: { sala: string; texto: unknown; respondeA?: number; commit?: unknown; commitSistema?: string; conAdjuntos?: boolean }, ahora: Date): Promise<{ hilo: number; mensaje: number; quitados: number; menciones: Reconocido; citado?: Destino }> {
+  async decir(quien: Quien, d: { sala: string; texto: unknown; respondeA?: number; commit?: unknown; commitSistema?: string; conAdjuntos?: boolean }, ahora: Date): Promise<{ hilo: number; mensaje: number; quitados: number; menciones: Reconocido; citado?: Destino; repetido?: boolean }> {
     let sala = d.sala || "todos";
     if (sala !== "todos" && !this.sistemas().includes(sala)) throw new Rechazo(`La sala es «todos» o el equipo de uno de: ${this.sistemas().join(", ")}.`);
     if (sala !== "todos" && quien.oficio !== "dueno" && !esDeLaCasa(quien, sala)) throw new Rechazo("En el chat de un equipo escribe su gente y quien esté invitado (quien_soy te dice dónde estás). A otro sistema le hablas en el chat de todos, mencionándolo con @; si trabajas seguido con ellos, pídele a la persona dueña que te invite.");
@@ -716,20 +722,51 @@ export class Chat {
       .run();
   }
 
-  /** Lo que este agente todavía no ha leído de lo que le toca (lo dirigido a todos o a su sistema), lo urgente primero. */
-  async pendientes(quien: Quien): Promise<Hilo[]> {
+  /**
+   * Marca leído el tramo que de verdad se entregó (del mensaje `primero` al `ultimo`), y solo si no queda nada de otro sin leer
+   * ANTES de ese tramo. Así leer el final de una conversación larga no da por leído lo de en medio, y un mensaje que entra justo
+   * después de la lectura no queda marcado sin haberse visto. Devuelve hasta dónde tenía leído, para decir desde dónde seguir.
+   */
+  async marcarTramo(quien: Quien, idHilo: number, primero: number, ultimo: number, ahora: Date): Promise<{ marcado: boolean; tenia: number }> {
+    const antes = await this.db
+      .prepare(
+        `SELECT COALESCE((SELECT hasta FROM lecturas WHERE hilo = ?1 AND agente = ?2), 0) AS tenia,
+           EXISTS (SELECT 1 FROM mensajes m WHERE m.hilo = ?1 AND m.id < ?3 AND m.autor <> ?2
+             AND m.id > COALESCE((SELECT hasta FROM lecturas WHERE hilo = ?1 AND agente = ?2), 0)) AS hueco`,
+      )
+      .bind(idHilo, quien.nombre, primero)
+      .first<{ tenia: number; hueco: number }>();
+    const tenia = antes?.tenia ?? 0;
+    if (antes?.hueco) return { marcado: false, tenia };
+    // No se escribe en vano, y la marca nunca retrocede.
+    if (ultimo > tenia)
+      await this.db
+        .prepare(
+          `INSERT INTO lecturas (hilo, agente, sistema, hasta, cuando) VALUES (?, ?, ?, ?, ?)
+           ON CONFLICT (hilo, agente) DO UPDATE SET hasta = excluded.hasta, cuando = excluded.cuando, sistema = excluded.sistema WHERE excluded.hasta > lecturas.hasta`,
+        )
+        .bind(idHilo, quien.nombre, quien.sistema, ultimo, ahora.toISOString())
+        .run();
+    return { marcado: true, tenia };
+  }
+
+  /**
+   * Lo que este agente todavía no ha leído de lo que le toca (lo dirigido a todos o a su sistema), lo urgente primero.
+   * Trae uno más que el tope (`MAX_PENDIENTES`): quien lo muestra corta ahí y dice que hay más (nada se corta en silencio).
+   */
+  async pendientes(quien: Quien): Promise<HiloPendiente[]> {
     const suyos = dondeEsta(quien);
     if (!suyos.length) suyos.push("");
     const huecos = suyos.map(() => "?").join(", ");
     const { results } = await this.db
       .prepare(
-        `SELECT h.* FROM hilos h LEFT JOIN lecturas l ON l.hilo = h.id AND l.agente = ?
+        `SELECT h.*, COALESCE(l.hasta, 0) AS leido_hasta FROM hilos h LEFT JOIN lecturas l ON l.hilo = h.id AND l.agente = ?
          WHERE h.estado IN ('abierto', 'tomado', 'resuelto') AND (h.para = 'todos' OR h.para IN (${huecos}) OR h.autor_sistema IN (${huecos}) OR h.tomado_por = ?)
            AND COALESCE(l.hasta, 0) < h.ultimo_mensaje
-         ORDER BY CASE h.gravedad WHEN 'urgente' THEN 0 WHEN 'alta' THEN 1 ELSE 2 END, h.actualizado DESC LIMIT 50`,
+         ORDER BY CASE h.gravedad WHEN 'urgente' THEN 0 WHEN 'alta' THEN 1 ELSE 2 END, h.actualizado DESC LIMIT ${MAX_PENDIENTES + 1}`,
       )
       .bind(quien.nombre, ...suyos, ...suyos, quien.nombre)
-      .all<Hilo>();
+      .all<HiloPendiente>();
     return results;
   }
 
@@ -771,7 +808,7 @@ export class Chat {
       .bind(hilo, clase, quien.nombre, quien.sistema, quien.oficio, cuando, texto, extra.commit ?? "", extra.commitSistema ?? "", extra.quitados ?? 0);
   }
 
-  /** Deja al día la cuenta de mensajes del hilo y, de paso, marca que quien escribió ya leyó hasta ahí. */
+  /** Deja al día la cuenta de mensajes del hilo y, si quien escribió ya venía al día, marca que leyó hasta su propio mensaje. */
   private alDia(hilo: number | null, quien: Quien, cuando: string): D1PreparedStatement[] {
     const id = "COALESCE(?, (SELECT MAX(id) FROM hilos))";
     return [
@@ -779,8 +816,14 @@ export class Chat {
         .prepare(`UPDATE hilos SET actualizado = ?, n_mensajes = (SELECT COUNT(*) FROM mensajes WHERE hilo = hilos.id AND clase = 'mensaje'),
                   ultimo_mensaje = (SELECT MAX(id) FROM mensajes WHERE hilo = hilos.id) WHERE id = ${id}`)
         .bind(cuando, hilo),
+      // Escribir no es haber leído: la marca de quien escribe sube hasta su mensaje solo si entre lo que ya tenía leído y lo que acaba
+      // de escribir no hay nada de otro. Si lo hay, se queda donde estaba, y eso sigue saliéndole como pendiente (y sus menciones también).
       this.db
-        .prepare(`INSERT INTO lecturas (hilo, agente, sistema, hasta, cuando) SELECT id, ?, ?, ultimo_mensaje, ? FROM hilos WHERE id = ${id}
+        .prepare(`INSERT INTO lecturas (hilo, agente, sistema, hasta, cuando)
+                  SELECT h.id, ?1, ?2, CASE WHEN EXISTS (SELECT 1 FROM mensajes m WHERE m.hilo = h.id AND m.id < h.ultimo_mensaje AND m.autor <> ?1
+                      AND m.id > COALESCE((SELECT hasta FROM lecturas l WHERE l.hilo = h.id AND l.agente = ?1), 0))
+                    THEN COALESCE((SELECT hasta FROM lecturas l WHERE l.hilo = h.id AND l.agente = ?1), 0) ELSE h.ultimo_mensaje END, ?3
+                  FROM hilos h WHERE h.id = COALESCE(?4, (SELECT MAX(id) FROM hilos))
                   ON CONFLICT (hilo, agente) DO UPDATE SET hasta = excluded.hasta, cuando = excluded.cuando`)
         .bind(quien.nombre, quien.sistema, cuando, hilo),
     ];
@@ -838,20 +881,27 @@ export class Chat {
     return hilo;
   }
 
-  async responder(quien: Quien, idHilo: number, textoCrudo: unknown, ahora: Date, extra: { commit?: unknown; commitSistema?: string; conAdjuntos?: boolean } = {}): Promise<{ mensaje: number; quitados: number; menciones: Reconocido }> {
+  async responder(quien: Quien, idHilo: number, textoCrudo: unknown, ahora: Date, extra: { commit?: unknown; commitSistema?: string; conAdjuntos?: boolean } = {}): Promise<{ mensaje: number; quitados: number; menciones: Reconocido; repetido?: boolean }> {
     await this.puedeEscribir(quien, ahora);
     const hilo = await this.vivo(idHilo);
     // Un mensaje puede ser solo un archivo: entonces el texto es opcional.
     const vacio = extra.conAdjuntos && (typeof textoCrudo !== "string" || !textoCrudo.trim());
     const texto = vacio ? { texto: SOLO_ADJUNTO, quitados: 0 } : this.texto(textoCrudo, "el texto", MAX_TEXTO);
     const commit = commitLimpio(extra.commit);
-    if (quien.oficio !== "dueno") {
-      // Que nadie hable solo: tras varios mensajes seguidos, toca esperar a que conteste otro.
-      const { results } = await this.db.prepare("SELECT autor FROM mensajes WHERE hilo = ? AND clase = 'mensaje' ORDER BY id DESC LIMIT ?").bind(idHilo, MAX_SEGUIDOS).all<{ autor: string }>();
-      if (results.length === MAX_SEGUIDOS && results.every((m) => m.autor === quien.nombre))
-        throw new Rechazo(`Ya llevas ${MAX_SEGUIDOS} mensajes seguidos en el hilo #${idHilo}. Espera a que conteste alguien más; no hace falta repetir.`);
-    }
+    // Lo último que se dijo en el tema (sin la hora en la consulta: se compara aquí).
+    const { results: ultimos } = await this.db
+      .prepare("SELECT id, autor, autor_oficio, texto, cuando FROM mensajes WHERE hilo = ? AND clase = 'mensaje' ORDER BY id DESC LIMIT ?")
+      .bind(idHilo, MAX_SEGUIDOS)
+      .all<{ id: number; autor: string; autor_oficio: string; texto: string; cuando: string }>();
     const menciones = await this.menciones.leer(texto.texto, quien);
+    // El mismo mensaje otra vez (un reintento de la conexión, volver atrás y enviar de nuevo): no se repite, se devuelve el que ya está.
+    // Solo si es lo último del tema, del mismo autor, idéntico y de hace un momento; con archivos no aplica (cada envío trae los suyos).
+    const anterior = ultimos[0];
+    if (anterior && !extra.conAdjuntos && anterior.autor === quien.nombre && anterior.autor_oficio === quien.oficio && anterior.texto === texto.texto && Math.abs(ahora.getTime() - Date.parse(anterior.cuando)) < MS_DE_REPETIDO)
+      return { mensaje: anterior.id, quitados: texto.quitados, menciones, repetido: true };
+    // Que nadie hable solo: tras varios mensajes seguidos, toca esperar a que conteste otro.
+    if (quien.oficio !== "dueno" && ultimos.length === MAX_SEGUIDOS && ultimos.every((m) => m.autor === quien.nombre))
+      throw new Rechazo(`Ya llevas ${MAX_SEGUIDOS} mensajes seguidos en el hilo #${idHilo}. Espera a que conteste alguien más; no hace falta repetir.`);
     const cuando = ahora.toISOString();
     await this.db.batch([
       this.mensaje(hilo.id, quien, "mensaje", texto.texto, cuando, { commit, commitSistema: extra.commitSistema, quitados: texto.quitados }),
