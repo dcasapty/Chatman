@@ -171,7 +171,7 @@ export const HUECO_DE_AVISOS = "<!--por-ti-->";
 const VUELTA: Record<string, [ruta: string, nombre: string]> = {
   Agentes: ["/ajustes", "Ajustes"], Sistemas: ["/ajustes", "Ajustes"], Avisos: ["/ajustes", "Ajustes"], Control: ["/ajustes", "Ajustes"],
   Versiones: ["/", "Inicio"], Comparar: ["/", "Inicio"], Diferencias: ["/", "Inicio"], Propuestas: ["/", "Inicio"], Mapa: ["/", "Inicio"], "No encontrada": ["/", "Inicio"],
-  Historial: ["/versiones", "Versiones"], Ramas: ["/versiones", "Versiones"], Incidentes: ["/memoria", "Memoria"],
+  Historial: ["/versiones", "Versiones"], Ramas: ["/versiones", "Versiones"], "Estado de ramas": ["/ramas", "Ramas"], Incidentes: ["/memoria", "Memoria"],
 };
 
 /** Una fila que se abre: cara, nombre, una línea de apoyo y su estado; lo que se hace con ella queda dentro. */
