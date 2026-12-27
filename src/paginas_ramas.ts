@@ -3,6 +3,7 @@ import { avatar } from "./avatar";
 import type { Agente } from "./chat";
 import { fechaCorta } from "./historial";
 import { filaQueSeAbre, h, haceCuanto, marco, palabras } from "./paginas";
+import { MINUTOS_FRESCA } from "./estado_ramas";
 import { entraA, quienLleva, quieta, repartir, type Estable, type Rama, type RamasDe, type Salida } from "./ramas";
 import type { SistemaGuardado } from "./sistemas";
 
@@ -110,7 +111,7 @@ function explicar(r: Rama, ahora: Date): string[] {
     r.estado === "cerrada" ? `Su pull request ${n} se cerró sin unir: alguien decidió que no iba.` : "",
     r.estado === "estable" ? "Por su nombre, es una copia guardada de una versión. No se une: se deja como está." : "",
     r.choca ? "Choca con la principal: las dos cambiaron lo mismo. Hay que ponerla al día antes de unirla." : "",
-    r.pruebas === "mal" ? "Sus pruebas fallan: así como está, no se debe unir." : "",
+    r.pruebas === "mal" ? `Sus pruebas fallan${r.falla ? ` (${h(r.falla)})` : ""}: así como está, no se debe unir.` : "",
     cambia,
     quieta(r, ahora) ? `Nadie la toca ${h(haceCuanto(r.cuando, ahora))}. Pregúntale a su agente si todavía sirve.` : "",
   ].filter(Boolean);
@@ -148,7 +149,34 @@ ${salidas.length ? filaQueSeAbre({ nombre: "Las últimas que estuvieron en vivo"
 <p class="tenue">Volver atrás puede perder datos nuevos, y más si la versión es vieja. No se hace desde aquí: se le pide al agente de ese negocio.</p></section>`;
 }
 
-export function paginaRamas(d: { sistemas: readonly SistemaGuardado[]; elegido?: SistemaGuardado; todas: readonly RamasDe[]; salidas: readonly Salida[]; agentes?: readonly Agente[]; de?: string; ahora: Date }): string {
+/** Qué tan vieja es la lectura y, para quien manda, el botón que la repite ya. */
+function lectura(s: SistemaGuardado, leido: string, esDueno: boolean, ahora: Date, vuelve: "" | "estado" = ""): string {
+  const vieja = !!leido && ahora.getTime() - Date.parse(leido) >= MINUTOS_FRESCA * 60000;
+  return `<div class="botones lectura"><p class="${vieja ? "aviso" : "tenue"}">${leido ? `GitHub se leyó ${h(haceCuanto(leido, ahora))}.${vieja ? " Puede haber cambiado." : ""}` : "Todavía no se ha leído GitHub."}</p>${esDueno ? `<form method="post" action="/ramas/leer"><input type="hidden" name="sistema" value="${h(s.id)}">${vuelve ? `<input type="hidden" name="vuelve" value="${vuelve}">` : ""}<button class="suave">Leer ahora</button></form>` : ""}</div>`;
+}
+
+/** El estado listo para pegárselo a una sesión nueva: el texto entero a la vista y un botón que lo copia. */
+export function paginaEstadoDeRamas(d: { sistemas: readonly SistemaGuardado[]; elegido: SistemaGuardado; texto: string; leido: string; esDueno: boolean; error?: string; ahora: Date }): string {
+  const s = d.elegido;
+  const pildoras = d.sistemas.length > 1 ? `<div class="salas enteras" role="navigation" aria-label="De cuál negocio">${d.sistemas.map((x) => `<a class="boton${x === s ? "" : " suave"}" href="/ramas/estado?sistema=${encodeURIComponent(x.id)}"${x === s ? ' aria-current="true"' : ""}>${h(x.nombre)}</a>`).join("")}</div>` : "";
+  return marco(
+    "Estado de ramas",
+    "/versiones",
+    `<h1>Estado para una sesión nueva</h1>
+<p class="entrada">Cópialo y pégalo al empezar una sesión nueva de Claude: le dice qué ramas esperan, cuáles fallan y por qué, qué está frenado y qué sigue.</p>
+${pildoras}
+${d.error ? `<p class="aviso" role="alert">${h(d.error)}</p>` : ""}
+<section class="tarjeta estado-ramas"><h2>${h(s.nombre)}</h2>
+${lectura(s, d.leido, d.esDueno, d.ahora, "estado")}
+<p class="botones"><button class="boton" type="button" data-copia="estado-texto" hidden><span>Copiar el estado</span></button></p>
+<label class="tenue" for="estado-texto">Sin el botón: mantén el dedo sobre el texto, elige «Seleccionar todo» y «Copiar».</label>
+<textarea id="estado-texto" readonly rows="18" spellcheck="false">${h(d.texto)}</textarea>
+<p class="tenue">Lo arma Chatman con lo que leyó de GitHub y del chat. No une ni despliega nada: solo cuenta cómo están las cosas.</p></section>
+<p class="botones"><a class="boton suave" href="/ramas?sistema=${encodeURIComponent(s.id)}#sus-ramas">Ver sus ramas</a></p>`,
+  );
+}
+
+export function paginaRamas(d: { sistemas: readonly SistemaGuardado[]; elegido?: SistemaGuardado; todas: readonly RamasDe[]; salidas: readonly Salida[]; agentes?: readonly Agente[]; de?: string; esDueno?: boolean; error?: string; ahora: Date }): string {
   const s = d.elegido;
   if (!s) return marco("Ramas", "/versiones", `<h1>Ramas</h1><section class="tarjeta"><p>Ningún negocio tiene su repositorio puesto.</p><a class="boton" href="/sistemas">Ponerlo en Negocios</a></section>`);
   const agentes = d.agentes ?? [];
@@ -174,6 +202,9 @@ export function paginaRamas(d: { sistemas: readonly SistemaGuardado[]; elegido?:
 <p class="entrada">Una rama es una copia aparte donde se trabaja sin tocar lo principal. Cuando se termina, se une. Toca un negocio para ver las suyas.</p>
 ${ramasDeUnVistazo({ sistemas: d.sistemas, elegido: s, todas: d.todas, ahora: d.ahora })}
 <h2 class="aparte" id="sus-ramas">${h(s.nombre)}${entero.leido ? ` <span class="cuenta">${sinUnir} sin unir</span>` : ""}</h2>
+${d.error ? `<p class="aviso" role="alert">${h(d.error)}</p>` : ""}
+${lectura(s, entero.leido, !!d.esDueno, d.ahora)}
+${entero.leido ? `<p class="botones"><a class="boton" href="/ramas/estado?sistema=${encodeURIComponent(s.id)}">Copiar el estado para una sesión nueva</a></p>` : ""}
 ${s.repo_fallo ? `<p class="aviso">La última lectura falló: ${h(s.repo_fallo)}. Esto es lo último que se supo.</p>` : ""}
 ${!entero.leido ? `<section class="tarjeta"><p>Todavía no se han leído sus ramas. Se leen solas cada hora.</p></section>` : `
 ${escogerResponsable(s, entero.ramas, de, gente)}

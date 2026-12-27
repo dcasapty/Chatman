@@ -996,3 +996,10 @@ trae una mala noticia.
 - **Comprobado en vivo:** contesta al momento a la persona (menos de un segundo entre su mensaje y la respuesta), contestó en la pasada de la hora la mención que estaba pendiente, cita el mensaje y no afirmó haber hecho nada.
 - **Lo que salió flojo:** contestaba «Te leo.» y nada más; no sabía decir sus funciones («No tengo a la vista una lista»), porque las instrucciones no se las contaban; y al preguntarle por un negocio habló del agente de nombre parecido y de su rama en Chatman.
 - **Arreglo:** las instrucciones de respuesta ahora traen quién es y qué hace, piden contestar lo que se pregunta y separar negocio de agente. Sin comprobar todavía con preguntas reales.
+
+## Copiar el estado de las ramas (2026-12-27)
+
+- **La página va dos veces en el HTML.** `marco` deja una copia del contenido para el dibujo de la barra, sin `id`. Un guion que busca con `document.querySelector("button[…]")` encuentra primero la copia y el botón de verdad se queda escondido. Arreglo: buscar siempre dentro de `body > main` (igual que el guion del chat), y en las pruebas de navegador lo mismo.
+- **Una prueba vieja prohibía cualquier formulario hacia `/ramas`** para garantizar que Chatman no une ni borra. «Leer ahora» manda a `/ramas/leer` y solo vuelve a mirar GitHub: la prueba ahora exige que ese sea el único.
+- **«En vivo» no es «al instante».** Las ramas se leen en el cron de cada hora (minuto 23), y de último; con muchas ramas se turnan (40 por pasada). La pantalla ahora dice hace cuánto se leyó y avisa si pasó de 15 minutos.
+- **El nombre de la prueba que falla ya venía en lo que se pedía** (`check-runs` trae `name`): guardarlo no cuesta ni una pregunta más a GitHub. Las ramas que ya estaban en «mal» se completan solas cuando les toca el turno.
