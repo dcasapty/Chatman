@@ -425,12 +425,15 @@ export function archivados(deps: Deps): Sistema[] {
   return deps.registro.todos.filter((s) => s.archivado);
 }
 
-export async function verHilo(id: number, deps: Deps, yo: Persona, extra: { error?: string; borrador?: string; traer?: string } = {}): Promise<Response> {
+/** Cuántos mensajes de un tema caben en su pantalla. Si tiene más, van el primero y los últimos, y la pantalla lo dice. */
+export const MENSAJES_DE_UN_TEMA = 400;
+
+export async function verHilo(id: number, deps: Deps, yo: Persona, extra: { error?: string; borrador?: string; traer?: string; inicio?: boolean } = {}): Promise<Response> {
   const { error = "" } = extra;
   if (!Number.isInteger(id) || id <= 0) return html(paginaNoEncontrada(), 404);
   // Todo lo que no depende de los mensajes viaja con ellos: abrir un tema eran siete viajes seguidos a la base (medio segundo).
   const [leido, dato, marco, leidas, directorio, recientes, lecturas, agentes, fichas, adjuntos, guardado] = await Promise.all([
-    deps.leido.de(yo.id), deps.chat.hilo(id), yo.id || yo.rol === "dueno" ? deps.chat.menciones.marcarVistas(yo, id, deps.ahora()) : false, deps.chat.menciones.deHilo(id),
+    deps.leido.de(yo.id), deps.chat.hilo(id, extra.inicio ? {} : { ultimos: MENSAJES_DE_UN_TEMA - 1 }), yo.id || yo.rol === "dueno" ? deps.chat.menciones.marcarVistas(yo, id, deps.ahora()) : false, deps.chat.menciones.deHilo(id),
     deps.chat.menciones.directorio(), deps.chat.menciones.recientes(id), deps.chat.lecturas([id]), deps.chat.agentes(), deps.almacen.ultimasFichas(), deps.media.deHilo(id),
     extra.borrador === undefined ? deps.borradores.leer(yo.id, `hilo:${id}`, deps.ahora()) : null,
   ]);
@@ -457,7 +460,7 @@ export async function verHilo(id: number, deps: Deps, yo: Persona, extra: { erro
       }),
   );
   return html(
-    paginaHilo({ primerNuevo: nuevos[0]?.id ?? 0, nuevos: nuevos.length, leido: Number.isFinite(hasta) ? hasta : 0, oye: yo.rol === "dueno" && deps.voz.disponible, sinEnviar: guardado !== null, faltanArchivos: guardado?.archivos === 1, envio: crypto.randomUUID(), menciones, traidos, directorio, recientes, cita: cita && traidos.get(claveDe(cita)), borrador: extra.borrador ?? guardado?.texto ?? "", sistemas: deps.sistemas, archivados: archivados(deps), conocidos, ...dato, lecturas, agentes, commits, ahora: deps.ahora(), error, yo: yo.nombre, escribe: puedeEscribir(yo), conMedia: deps.media.disponible, adjuntos, textos, mira: { nombre: yo.nombre, dueno: yo.rol === "dueno" } }),
+    paginaHilo({ primerNuevo: nuevos[0]?.id ?? 0, nuevos: nuevos.length, leido: Number.isFinite(hasta) ? hasta : 0, oye: yo.rol === "dueno" && deps.voz.disponible, sinEnviar: guardado !== null, faltanArchivos: guardado?.archivos === 1, envio: crypto.randomUUID(), menciones, traidos, directorio, recientes, cita: cita && traidos.get(claveDe(cita)), borrador: extra.borrador ?? guardado?.texto ?? "", sistemas: deps.sistemas, archivados: archivados(deps), conocidos, ...dato, desdeElInicio: extra.inicio === true, lecturas, agentes, commits, ahora: deps.ahora(), error, yo: yo.nombre, escribe: puedeEscribir(yo), conMedia: deps.media.disponible, adjuntos, textos, mira: { nombre: yo.nombre, dueno: yo.rol === "dueno" } }),
     error ? 400 : 200,
     CON_GUION,
   );
@@ -660,7 +663,7 @@ export async function pantalla(ruta: string, url: URL, deps: Deps, yo: Persona):
   if (ruta === "/mejoras") return verMejoras(url, deps, yo);
   if (ruta === "/propuestas") return verPropuestas(deps, yo, "", url);
   if (ruta === "/tareas") return verEncargos(deps, yo);
-  if (ruta === "/chat/hilo") return verHilo(Number(url.searchParams.get("id")), deps, yo, { traer: url.searchParams.get("traer") ?? "" });
+  if (ruta === "/chat/hilo") return verHilo(Number(url.searchParams.get("id")), deps, yo, { traer: url.searchParams.get("traer") ?? "", inicio: url.searchParams.get("inicio") === "1" });
   if (ruta === "/agentes") return verAgentes(url, deps, {}, yo);
   if (ruta === "/participan") return yo.rol === "dueno" ? verParticipan(deps, { listo: url.searchParams.has("listo") }) : redirigir("/agentes");
   if (ruta === "/despertar") return yo.rol === "dueno" ? verDespertar(deps, { abierto: Number(url.searchParams.get("agente")), hecho: url.searchParams.get("hecho") ?? "" }) : redirigir("/agentes");

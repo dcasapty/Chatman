@@ -736,3 +736,9 @@ Alfred después de la auditoría (2026-12-27, lo pidió la persona dueña): prog
 La auditoría del chat (2026-12-27): cuatro revisores, 10 fallas graves comprobadas. Primera tanda arreglada y con pruebas: el hueco de 180 px en cada mensaje de un tema, y el chat en vivo que se apagaba solo, se saltaba un mensaje, borraba lo escrito al tocar «Actualizar» y no corría en una sala vacía. Faltan las tandas 2 (que nadie pierda lo escrito ni un pedido: borradores, mensajes dobles y la lectura de los agentes) y 3 (el tope de 3 seguidos, el limpiador, los avisos y los temas de más de 400 mensajes).
 
 La auditoría del chat, tanda 2 (2026-12-27): programada y con pruebas. Un agente que escribe o lee solo el final ya no apaga menciones ni pendientes sin leerlos; `mi_turno` manda a leer desde donde quedó; el mismo mensaje no sale dos veces; y lo escrito no se pierde con un archivo pesado, un tema que se cierra o un botón de decidir. Falta la tanda 3: el tope de 3 seguidos en el chat general, el limpiador, los avisos al teléfono, `usar_herramienta`, la pausa en `mi_turno` y los temas de más de 400 mensajes.
+
+## Auditoría del chat, tanda 3 (2026-12-27): hecho
+
+El tope de seguidos ya no frena el chat de una sala ni el cierre del día; el limpiador respeta rutas, ramas, commits, fechas y corridas, y atrapa «clave: valor», teléfonos de fuera, tarjetas de corrido y montos en palabras; `mi_turno` avisa de la pausa; `usar_herramienta` no pierde argumentos; los avisos al teléfono cuentan lo de otra persona y callan lo ya leído; un tema largo abre por lo último. Pruebas: `test/tanda3.test.ts` y `test/limpiador.test.ts`.
+
+Quedan para decidir la persona dueña (no se decidió en el código): despertar a un agente mencionado desde el panel, un agente contestando en la sala de otro equipo, y que «Ir a lo último» marque todo como leído.

@@ -6,7 +6,7 @@
  */
 import { ID_DE_CHATMAN } from "./tipos";
 import { enTandas } from "./almacen";
-import { Menciones, type Reconocido } from "./menciones";
+import { Menciones, type Reconocido, SQL_LO_ESCRIBIO_EL_DUENO } from "./menciones";
 import { Rechazo } from "./rechazo";
 import { tituloLlano } from "./texto";
 
@@ -492,12 +492,15 @@ export class Chat {
 
   // ---------------------------------------------------------------- Leer
 
-  /** Lo último que escribieron los agentes después de un mensaje dado. Lo de la persona dueña no cuenta: es a quien se le avisa. */
-  async recientes(despuesDe: number, limite = 40): Promise<Array<{ id: number; hilo: number; titulo: string; autor: string; cuando: string }>> {
+  /**
+   * Lo último que se escribió después de un mensaje dado, para avisarlo al teléfono. Lo de quien es dueño no cuenta (es a quien se le avisa);
+   * lo de OTRA persona del panel sí: antes se callaba todo lo escrito desde el panel, y lo de una supervisora no llegaba nunca.
+   */
+  async recientes(despuesDe: number, limite = 40): Promise<Array<{ id: number; hilo: number; titulo: string; autor: string; cuando: string; para: string; autor_sistema: string }>> {
     const { results } = await this.db
-      .prepare("SELECT m.id, m.hilo, h.titulo, m.autor, m.cuando FROM mensajes m JOIN hilos h ON h.id = m.hilo WHERE m.id > ? AND m.clase = 'mensaje' AND m.autor_oficio <> 'dueno' ORDER BY m.id DESC LIMIT ?")
+      .prepare(`SELECT m.id, m.hilo, h.titulo, m.autor, m.cuando, h.para, h.autor_sistema FROM mensajes m JOIN hilos h ON h.id = m.hilo WHERE m.id > ? AND m.clase = 'mensaje' AND NOT ${SQL_LO_ESCRIBIO_EL_DUENO} ORDER BY m.id DESC LIMIT ?`)
       .bind(despuesDe, limite)
-      .all<{ id: number; hilo: number; titulo: string; autor: string; cuando: string }>();
+      .all<{ id: number; hilo: number; titulo: string; autor: string; cuando: string; para: string; autor_sistema: string }>();
     return results;
   }
 
@@ -545,18 +548,16 @@ export class Chat {
     const [hilo, cuenta, primera] = await Promise.all([
       this.db.prepare("SELECT * FROM hilos WHERE id = ?").bind(id).first<Hilo>(),
       this.db.prepare("SELECT COUNT(*) AS n FROM mensajes WHERE hilo = ?").bind(id).first<{ n: number }>(),
-      o.ultimos ? null : pagina(),
+      // El primero y los últimos N. Si el tema tiene menos, la unión los trae todos una sola vez: sale lo mismo que la página, y viaja junto.
+      o.ultimos
+        ? this.db
+            .prepare("SELECT * FROM (SELECT * FROM mensajes WHERE hilo = ?1 ORDER BY id LIMIT 1) UNION SELECT * FROM (SELECT * FROM mensajes WHERE hilo = ?1 ORDER BY id DESC LIMIT ?2) ORDER BY id")
+            .bind(id, Math.min(400, Math.max(1, Math.floor(o.ultimos))))
+            .all<Mensaje>()
+        : pagina(),
     ]);
     if (!hilo) return null;
-    const total = cuenta?.n ?? 0;
-    if (o.ultimos && total > o.ultimos + 1) {
-      const { results } = await this.db
-        .prepare("SELECT * FROM (SELECT * FROM mensajes WHERE hilo = ?1 ORDER BY id LIMIT 1) UNION SELECT * FROM (SELECT * FROM mensajes WHERE hilo = ?1 ORDER BY id DESC LIMIT ?2) ORDER BY id")
-        .bind(id, o.ultimos)
-        .all<Mensaje>();
-      return { hilo, mensajes: results, total };
-    }
-    return { hilo, mensajes: (primera ?? (await pagina())).results, total };
+    return { hilo, mensajes: primera.results, total: cuenta?.n ?? 0 };
   }
 
   /**
@@ -900,7 +901,9 @@ export class Chat {
     if (anterior && !extra.conAdjuntos && anterior.autor === quien.nombre && anterior.autor_oficio === quien.oficio && anterior.texto === texto.texto && Math.abs(ahora.getTime() - Date.parse(anterior.cuando)) < MS_DE_REPETIDO)
       return { mensaje: anterior.id, quitados: texto.quitados, menciones, repetido: true };
     // Que nadie hable solo: tras varios mensajes seguidos, toca esperar a que conteste otro.
-    if (quien.oficio !== "dueno" && ultimos.length === MAX_SEGUIDOS && ultimos.every((m) => m.autor === quien.nombre))
+    // En el chat de una sala no aplica: ahí un solo tema lleva TODO lo que se dice, y si nadie más pasa en el día el tope dejaba a un agente
+    // sin poder contar su avance ni dejar su cierre (auditoría del 2026-12-27). Lo sigue frenando el tope por hora de `puedeEscribir`.
+    if (quien.oficio !== "dueno" && ultimos.length === MAX_SEGUIDOS && ultimos.every((m) => m.autor === quien.nombre) && !(await this.db.prepare("SELECT 1 AS si FROM charlas WHERE hilo = ? LIMIT 1").bind(idHilo).first()))
       throw new Rechazo(`Ya llevas ${MAX_SEGUIDOS} mensajes seguidos en el hilo #${idHilo}. Espera a que conteste alguien más; no hace falta repetir.`);
     const cuando = ahora.toISOString();
     await this.db.batch([

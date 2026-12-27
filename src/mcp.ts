@@ -42,11 +42,33 @@ const DEL_PUENTE: Herramienta = {
   nombre: PUENTE, para: "todos", requeridos: [],
   propiedades: {
     nombre: { type: "string", description: "El nombre exacto de la herramienta de Chatman que quieres usar. Sin él: la lista de todas las que te tocan, con sus argumentos." },
-    argumentos: { type: "object", description: "Los argumentos de esa herramienta, tal como ella los pide." },
+    argumentos: { type: "object", description: "Los argumentos de esa herramienta, tal como ella los pide, dentro de un objeto. Ejemplo: {\"hilo\": 12}." },
   },
   descripcion: "Usa CUALQUIER herramienta de Chatman por su nombre, aunque no salga en tu lista (tu aplicación puede guardar una lista vieja). Úsala cuando mi_turno u otro agente nombre una herramienta que no ves. Sin «nombre» te da el catálogo al día. Si la herramienta sí te sale en la lista, llámala directo: es lo mismo.",
   hacer: async () => ({}),
 };
+
+/**
+ * Los argumentos que van por el puente. Algunos clientes los mandan como texto JSON y otros los ponen sueltos junto al nombre: antes las
+ * dos formas se perdían en silencio y la herramienta contestaba «falta tal dato» a quien sí lo había mandado (auditoría del 2026-12-27).
+ * Un texto que no es un objeto JSON se rechaza diciendo la forma correcta.
+ */
+export function argumentosDelPuente(args: Args): Args {
+  const { nombre: _nombre, argumentos, ...sueltos } = args;
+  if (typeof argumentos === "string" && argumentos.trim()) {
+    let leido: unknown;
+    try {
+      leido = JSON.parse(argumentos);
+    } catch {
+      leido = null;
+    }
+    if (typeof leido !== "object" || leido === null || Array.isArray(leido)) throw new Rechazo(`«argumentos» tiene que ser un objeto con los argumentos de la herramienta, por ejemplo {"nombre": "ver_hilo", "argumentos": {"hilo": 12}}. Llegó un texto que no se pudo leer como objeto.`);
+    return leido as Args;
+  }
+  if (typeof argumentos === "object" && argumentos !== null && !Array.isArray(argumentos)) return argumentos as Args;
+  if (argumentos !== undefined && argumentos !== null && argumentos !== "") throw new Rechazo(`«argumentos» tiene que ser un objeto con los argumentos de la herramienta, por ejemplo {"nombre": "ver_hilo", "argumentos": {"hilo": 12}}.`);
+  return sueltos;
+}
 
 export const HERRAMIENTAS: Herramienta[] = [...HERRAMIENTAS_DE_TURNO, DEL_PUENTE, ...HERRAMIENTAS_DE_CHAT, ...HERRAMIENTAS_DE_CONVERSAR, ...HERRAMIENTAS_DE_MEJORAS, ...HERRAMIENTAS_DE_HISTORIAL, ...HERRAMIENTAS_DE_MEMORIA, ...HERRAMIENTAS_DE_ARCHIVOS, ...HERRAMIENTAS_DE_SISTEMAS];
 
@@ -217,13 +239,19 @@ export async function atenderMcp(peticion: Request, base: DepsMcp, alDia?: (d: D
     let nombre = typeof p.params?.name === "string" ? p.params.name : "";
     let args = typeof p.params?.arguments === "object" && p.params.arguments !== null ? (p.params.arguments as Args) : {};
     let catalogo = false;
+    let malPedido = "";
     if (nombre === PUENTE) {
       // El puente no se llama a sí mismo: una vuelta, y ya.
       const pedida = typeof args.nombre === "string" ? args.nombre.trim() : "";
       if (!pedida || pedida === PUENTE) catalogo = true;
       else {
         nombre = pedida;
-        args = typeof args.argumentos === "object" && args.argumentos !== null && !Array.isArray(args.argumentos) ? (args.argumentos as Args) : {};
+        try {
+          args = argumentosDelPuente(args);
+        } catch (error) {
+          if (!(error instanceof Rechazo)) throw error;
+          malPedido = error.message;
+        }
       }
     }
     const herramienta = HERRAMIENTAS.find((t) => t.nombre === nombre);
@@ -231,6 +259,7 @@ export async function atenderMcp(peticion: Request, base: DepsMcp, alDia?: (d: D
       const directo = typeof dato === "object" && dato !== null && "__contenido" in dato ? (dato as Contenido).__contenido : null;
       return respuesta(p.id, { result: { content: directo ?? [{ type: "text", text: JSON.stringify(dato, null, 1) }], isError: esError } });
     };
+    if (malPedido) return contenido({ no_se_hizo: malPedido }, true);
     if (catalogo) {
       const suyas = HERRAMIENTAS.filter((t) => t.nombre !== PUENTE && puedeUsar(t, agente.oficio));
       return contenido({

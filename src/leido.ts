@@ -32,6 +32,27 @@ export class Leido {
     return new Map(results.map((r) => [r.sala, r.hasta]));
   }
 
+  /**
+   * Hasta dónde leyó cada persona dueña (una por dueña; la 0 es quien entra con la clave), para no avisarle al teléfono de lo que ya vio.
+   * Solo cuentan las que leyeron algo en las últimas dos semanas: una cuenta que ya nadie usa no puede decidir que «falta leer» para siempre.
+   */
+  async deLosDuenos(ahora: Date): Promise<Array<Map<string, number>>> {
+    const { results } = await this.db
+      .prepare("SELECT persona, sala, hasta, cuando FROM leido_por_persona WHERE persona = 0 OR persona IN (SELECT id FROM usuarios WHERE rol = 'dueno' AND activo = 1) ORDER BY cuando DESC LIMIT 2000")
+      .all<{ persona: number; sala: string; hasta: number; cuando: string }>();
+    const desde = new Date(ahora.getTime() - 14 * 86400000).toISOString();
+    const porPersona = new Map<number, Map<string, number>>();
+    for (const r of results) {
+      // Vienen de la más nueva a la más vieja: la primera de cada persona dice si sigue activa.
+      if (!porPersona.has(r.persona)) {
+        if (r.cuando < desde) continue;
+        porPersona.set(r.persona, new Map());
+      }
+      porPersona.get(r.persona)!.set(r.sala, r.hasta);
+    }
+    return [...porPersona.values()];
+  }
+
   /** Sin marca guardada, se toma lo último que esa persona escribió: hasta ahí seguro que estuvo. */
   async ultimoSuyo(nombre: string): Promise<number | undefined> {
     return (await this.db.prepare("SELECT MAX(id) AS id FROM mensajes WHERE autor = ? AND autor_oficio = 'dueno'").bind(nombre).first<{ id: number | null }>())?.id ?? undefined;

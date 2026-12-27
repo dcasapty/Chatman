@@ -232,6 +232,10 @@ export interface DatosDeHilo extends Elegibles {
   cita?: Traido;
   /** Lo que ya había escrito, si el envío se rechazó. */
   borrador: string;
+  /** Cuántos mensajes tiene el tema en realidad: si son más de los que van aquí, la pantalla lo dice. */
+  total?: number;
+  /** Se pidió leerlo desde el principio (van los primeros, no los últimos). */
+  desdeElInicio?: boolean;
   sinEnviar: boolean;
   faltanArchivos: boolean;
   envio: string;
@@ -298,9 +302,12 @@ export function paginaHilo(d: DatosDeHilo): string {
   const ultimoMio = Math.max(0, ...d.mensajes.filter((m) => m.clase === "mensaje" && m.autor === d.yo && m.autor_oficio === "dueno").map((m) => m.id));
   // Un tema que nunca ha abierto se lee desde el principio: sin línea ni salto.
   const linea = d.primerNuevo && d.mensajes.some((m) => m.id < d.primerNuevo && m.clase === "mensaje") ? d.primerNuevo : 0;
+  // Nada se corta en silencio: un tema más largo que su pantalla dice cuántos no van aquí y cómo verlos.
+  const fuera = Math.max(0, (d.total ?? 0) - d.mensajes.length);
+  const salto = (texto: string): string => `<li class="evento salto"><span>${texto}</span></li>`;
   const burbujas = d.mensajes
-    .map((m) => (m.id === linea ? lineaDeNuevos(d.nuevos) : "") + turno(m))
-    .join("\n");
+    .map((m, i) => (m.id === linea ? lineaDeNuevos(d.nuevos) : "") + turno(m) + (fuera && !d.desdeElInicio && i === 0 ? salto(`Este tema tiene ${d.total} mensajes: aquí van el primero y los últimos ${d.mensajes.length - 1}. <a href="/chat/hilo?id=${hilo.id}&amp;inicio=1">Leer desde el principio</a>`) : ""))
+    .join("\n") + (fuera && d.desdeElInicio ? salto(`Hasta aquí los primeros ${d.mensajes.length} de ${d.total} mensajes. <a href="/chat/hilo?id=${hilo.id}">Ir a lo último</a> · Los de en medio están en el chat, subiendo con «Ver anteriores».`) : "");
   function turno(m: Mensaje): string {
       if (m.clase === "evento")
         return `<li class="evento" id="m${m.id}"><span><strong>${h(m.autor)}</strong> · ${cuerpo(m.texto, d.menciones.filter((x) => x.mensaje === m.id), d.traidos)}${m.commit_ref ? ` · commit <code>${h(m.commit_ref)}</code>${marca(d, m.commit_ref, m.autor_sistema)}` : ""} · ${haceCuanto(m.cuando, d.ahora)}</span></li>`;
@@ -342,7 +349,7 @@ ${falta ? caminoDeCierre(hilo, falta) : ""}
 ${esDeEquipo(hilo) ? `<p class="tenue">Tema de la <a href="/chat?sala=${encodeURIComponent(hilo.para)}">sala del equipo de ${h(nombreDeSistema(d, hilo.para))}</a>: su gente hablando entre sí.</p>` : ""}
 ${vistoPor(hilo, d.lecturas, d.agentes, d.sistemas)}
 ${d.error ? `<p class="aviso" role="alert">${h(d.error)}</p>` : ""}
-<ol class="conversacion" data-lee="hilo:${hilo.id}" data-leido="${d.leido}" data-nuevo="${d.primerNuevo}" data-abrir="${linea ? "nuevos" : ""}" data-vivo>${burbujas}</ol>${SITIO_DEL_GUION}
+<ol class="conversacion" data-lee="hilo:${hilo.id}" data-leido="${d.leido}" data-nuevo="${d.primerNuevo}" data-abrir="${linea ? "nuevos" : ""}"${fuera && d.desdeElInicio ? "" : " data-vivo"}>${burbujas}</ol>${SITIO_DEL_GUION}
 ${!d.escribe ? `<p class="tenue">Tu acceso es de lectura: puedes leer todo, pero no escribir.</p>` : `${cerrado ? `<p class="tenue">Este tema está cerrado. Para escribir en él, vuelve a abrirlo.</p>${d.borrador.trim() ? `<div class="tarjeta responder quedo"><p class="sin-enviar" role="status">Esto quedó sin enviar porque el tema se cerró. Cópialo, o vuelve a abrir el tema: ahí lo encuentras en la caja.</p><label>Lo que habías escrito <textarea readonly rows="4">${h(d.borrador)}</textarea></label></div>` : ""}` : `<form class="tarjeta responder" id="responder" method="post" action="/chat/responder" enctype="multipart/form-data">
 <input type="hidden" name="hilo" value="${hilo.id}"><input type="hidden" name="envio" value="${h(d.envio)}"><input type="hidden" name="traia" value="${d.sinEnviar ? 1 : ""}">
 ${d.sinEnviar ? `<p class="sin-enviar" role="status">Sin enviar.${d.faltanArchivos ? " Los archivos hay que volver a elegirlos." : ""}</p>` : ""}

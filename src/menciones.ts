@@ -10,6 +10,12 @@ import { enTandas } from "./almacen";
 import type { Agente, Quien } from "./chat";
 import { Rechazo } from "./rechazo";
 
+/**
+ * Un mensaje (alias `m`) que escribió quien es dueño, o Chatman mismo. Todo lo que sale del panel lleva el oficio «dueno», también lo de una
+ * supervisora: por eso se mira además que su nombre NO sea el de una persona del panel que no es dueña.
+ */
+export const SQL_LO_ESCRIBIO_EL_DUENO = "(m.autor_oficio = 'dueno' AND m.autor NOT IN (SELECT nombre FROM usuarios WHERE rol <> 'dueno' AND activo = 1))";
+
 /** Cuántas menciones se traen de una vez. */
 const MAX_FILAS = 1000;
 
@@ -360,7 +366,7 @@ export class Menciones {
     const { results } = await this.db
       .prepare(
         `SELECT me.hilo, h.titulo, m.autor, me.cuando FROM menciones me JOIN mensajes m ON m.id = me.mensaje JOIN hilos h ON h.id = me.hilo
-         WHERE me.clase = 'persona' AND me.visto = '' AND me.cuando > ? AND m.autor_oficio <> 'dueno'
+         WHERE me.clase = 'persona' AND me.visto = '' AND me.cuando > ? AND NOT ${SQL_LO_ESCRIBIO_EL_DUENO}
            AND (me.quien = '0' OR me.quien IN (SELECT CAST(id AS TEXT) FROM usuarios WHERE rol = 'dueno' AND activo = 1)) ORDER BY me.id LIMIT 30`,
       )
       .bind(desde)

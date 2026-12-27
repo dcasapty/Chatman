@@ -50,8 +50,13 @@ describe("el puente", () => {
     const r = await llamar(ana.llave, PUENTE, { nombre: "borrar_todo" });
     expect(r.esError).toBe(true);
     expect(r.no_se_hizo).toContain("borrar_todo");
-    expect((await llamar(ana.llave, PUENTE, { nombre: "quien_soy", argumentos: "texto suelto" })).nombre).toBe("Ana");
-    expect((await llamar(ana.llave, PUENTE, { nombre: "quien_soy", argumentos: [1, 2] })).nombre).toBe("Ana");
+    // Unos argumentos que no son un objeto ya no se tiran en silencio (la herramienta contestaba «falta tal dato»): se dice la forma correcta.
+    for (const argumentos of ["texto suelto", [1, 2]]) {
+      const raro = await llamar(ana.llave, PUENTE, { nombre: "quien_soy", argumentos });
+      expect(raro.esError).toBe(true);
+      expect(raro.no_se_hizo).toContain("tiene que ser un objeto");
+    }
+    expect((await llamar(ana.llave, PUENTE, { nombre: "quien_soy", argumentos: "{}" })).nombre).toBe("Ana");
     expect((await llamar(ana.llave, PUENTE, { nombre: PUENTE, argumentos: { nombre: "decir", argumentos: { texto: "x" } } })).cuantas).toBeGreaterThan(10);
     // Un rechazo de la herramienta de dentro llega igual de claro.
     expect((await llamar(ana.llave, PUENTE, { nombre: "decir", argumentos: {} })).esError).toBe(true);
