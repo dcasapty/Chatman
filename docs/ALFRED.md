@@ -493,18 +493,17 @@ del despliegue cuando Alfred exista como agente.
 Preguntas de sí o no. Con cada una va lo que recomiendo.
 
 1. ¿Alfred **nunca aprueba por ti**? **DECIDIDO (2026-12-26): solo la persona dueña aprueba.** Alfred le trae lo que pide un «sí» y espera.
-2. ¿Alfred **nunca une ni publica código**? *(Recomiendo: sí, nunca.)*
-3. ¿Alfred **no borra, solo archiva**, y todo se puede deshacer? *(Recomiendo: sí.)*
-4. ¿Alfred **no toca el Odoo** de ningún negocio? *(Recomiendo: sí, nunca.)*
-5. ¿Empezamos con un **tope de 2 USD al día**? *(Recomiendo: sí. En un día normal gastaría menos de 1.)*
-6. ¿Dejamos **apagado el modelo más caro** (Muse Wonder) hasta que haga falta? *(Recomiendo: sí.)*
-7. ¿Alfred te contesta **solo cuando lo nombras o le respondes**, y no a todo lo que escribas? *(Recomiendo: sí.)*
-8. ¿El **parte a las 7 de la noche**, hora de Panamá? *(Recomiendo: sí.)*
-9. ¿Las primeras semanas de ordenar van en **«solo propone»** (él dice, tú tocas sí)? *(Recomiendo: sí.)*
+2. ¿Alfred **nunca une ni publica código**? **DECIDIDO (2026-12-26): sí, tal como se recomendaba.**
+3. ¿Alfred **no borra, solo archiva**, y todo se puede deshacer? **DECIDIDO (2026-12-26): sí, tal como se recomendaba.**
+4. ¿Alfred **no toca el Odoo** de ningún negocio? **DECIDIDO (2026-12-26): sí, tal como se recomendaba.**
+5. ¿Empezamos con un **tope de 2 USD al día**? **DECIDIDO (2026-12-26): sí, tal como se recomendaba.**
+6. ¿Dejamos **apagado el modelo más caro** (Muse Wonder) hasta que haga falta? **DECIDIDO (2026-12-26): sí, tal como se recomendaba.**
+7. ¿Alfred te contesta **solo cuando lo nombras o le respondes**, y no a todo lo que escribas? **DECIDIDO (2026-12-26): sí, tal como se recomendaba.**
+8. ¿El **parte a las 7 de la noche**, hora de Panamá? **DECIDIDO (2026-12-26): sí, tal como se recomendaba.**
+9. ¿Las primeras semanas de ordenar van en **«solo propone»** (él dice, tú tocas sí)? **DECIDIDO (2026-12-26): sí, tal como se recomendaba.**
 10. Meta **no usa lo enviado para entrenar**, pero **lo guarda sin decir por cuánto tiempo** y personas suyas
-    pueden revisarlo. ¿Sigues de acuerdo con que el texto técnico viaje a Meta? *(Ya dijiste que sí; lo pregunto
-    porque el plazo no se sabía.)*
-11. ¿Creas en Meta un **equipo y una llave solo para Chatman**, con el aviso de gasto por correo? *(Recomiendo: sí.)*
+    pueden revisarlo. ¿Sigues de acuerdo con que el texto técnico viaje a Meta? **DECIDIDO (2026-12-26): sí, sabiendo que el plazo no se conoce.**
+11. ¿Creas en Meta un **equipo y una llave solo para Chatman**, con el aviso de gasto por correo? **DECIDIDO (2026-12-26): sí, tal como se recomendaba.**
 
 Y dos cosas que solo se saben haciéndolas (son tareas, no preguntas):
 
