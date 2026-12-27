@@ -161,3 +161,19 @@ it("ninguna pantalla se queda sin salida: las que no son una pestaña dicen a d�
   expect(sinReflejo(marco("Inicio", "/", "<h1>x</h1>"))).not.toContain('class="volver"');
   expect(marco("Agentes", "/agentes", "<h1>x</h1>", false)).not.toContain('class="volver"');
 });
+
+it("la hoja se arma con todas las partes de src/estilos/, en orden y sin que sobre ni falte un archivo", async () => {
+  const { readdirSync, readFileSync } = await import("node:fs");
+  const { PARTES } = await import("../src/estilos");
+  const archivos = readdirSync(new URL("../src/estilos/", import.meta.url)).filter((a) => a !== "lente.ts");
+  // Un archivo que nadie junta sería una parte de la hoja que no llega al teléfono, sin que nada avise.
+  expect(archivos).toHaveLength(PARTES.length);
+  const junta = readFileSync(new URL("../src/estilos.ts", import.meta.url), "utf8");
+  for (const a of archivos) expect(junta, a).toContain(`from "./estilos/${a.replace(/\.ts$/, "")}"`);
+  // La hoja es las partes pegadas, y nada más: nadie escribe estilos sueltos en el archivo que junta.
+  expect(ESTILOS).toBe(`\n${PARTES.join("\n")}\n`);
+  // El orden manda (a igual peso gana lo de después): los colores primero y lo último que entró, al final.
+  expect(PARTES[0]).toContain(":root{");
+  expect(PARTES.at(-1)).toContain("/* RENDIMIENTO (2026-12-27");
+  for (const parte of PARTES) expect(parte.length).toBeGreaterThan(500);
+});

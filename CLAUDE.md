@@ -29,7 +29,7 @@ Antes de programar: `README.md` (dónde está cada cosa), `docs/COMUNICACION.md`
 9. **Toda consulta lleva tope** (`LIMIT`) y toda lista en `IN (…)` pasa por `enTandas`.
 10. **El panel no usa JavaScript ni recursos de terceros.** Únicas excepciones, pedidas por el dueño (2026-12-24): el guion del chat
     (`src/guion_chat.ts`: escuchar, copiar, abrir donde se dejó de leer y, desde el 2026-12-26, la lista de a quién mencionar al escribir «@»: va en el chat, en un tema y en Temas para quien puede escribir, con la lista puesta por el servidor en la página; y, también desde el 2026-12-26, el chat en vivo: con el chat o un tema a la vista pregunta cada 4 segundos a `/chat/vivo` y agrega lo que llegó, sin recargar), el que da por visto lo nuevo de una lista (`src/guion_visto.ts`, solo si hay algo nuevo), el que copia el estado de las ramas (`src/guion_copiar.ts`, pedido el 2026-12-27, solo en `/ramas/estado`) y los dos de las notificaciones (`src/push.ts`). Cada uno, solo en su pantalla. **En el celular no hay zoom** (lo pidió el dueño el 2026-12-26): el tope va en la etiqueta «viewport» y en `touch-action`, y ninguna caja de escribir mide menos de 16 px. Estilo: gris oscuro, naranja y aguamarina, vidrio líquido,
-    sin bordes. Los colores salen de las variables de `src/estilos.ts`. En una pantalla donde se escribe, los enlaces pasan
+    sin bordes. Los colores salen de las variables de la hoja (`src/estilos/base.ts`; `src/estilos.ts` junta las partes de `src/estilos/` en orden, y una parte nueva va al final). En una pantalla donde se escribe, los enlaces pasan
     por `llevandoLoEscrito` (así no se pierde el texto).
 11. **Todo cambio lleva prueba.** Las migraciones no se editan después de subidas: se agrega otra. Una tabla nueva se
     apunta en `src/respaldo.ts` (se copia, o por qué no): una prueba lo exige.
@@ -52,7 +52,7 @@ lista de herramientas, el filtro por oficio y las pruebas la toman solas. Se nom
 ## Comandos
 
 - `npm test` · `npm run typecheck` · `python3 scripts/revisar_datos.py`
-- `npm run test:navegador`: la barra del celular medida en un navegador de verdad (pide `npx playwright install chromium`). **Si se toca la barra, el marco o `src/estilos.ts`, se corre.** El CI la repite con el motor de Safari (`NAVEGADOR=webkit`).
+- `npm run test:navegador`: la barra del celular medida en un navegador de verdad (pide `npx playwright install chromium`). **Si se toca la barra, el marco, `src/estilos.ts` o `src/estilos/`, se corre.** El CI la repite con el motor de Safari (`NAVEGADOR=webkit`).
 - `npx wrangler d1 migrations apply chatman --local` y `npx wrangler dev` para verlo en la propia máquina.
 
 ## Al terminar una sesión

@@ -40,7 +40,7 @@ receta de despliegue en [`docs/DESPLIEGUE.md`](docs/DESPLIEGUE.md). Quien vaya a
 | `src/chat.ts` · `src/memoria.ts` · `src/media.ts` · `src/usuarios.ts` · `src/sistemas.ts` · `src/versiones.ts` · `src/oauth.ts` · `src/almacen.ts` | Las reglas de cada tema, sin nada de Cloudflare: se prueban solas. |
 | `src/mcp.ts` y `src/mcp/` | El conector: el protocolo y las herramientas, un archivo por tema. |
 | `src/registro.ts` · `src/limpiador.ts` | El lector de registros y el que quita datos de personas y llaves. |
-| `src/paginas*.ts` · `src/estilos.ts` | Las pantallas del panel y su hoja de estilos. |
+| `src/paginas*.ts` · `src/estilos.ts` · `src/estilos/` | Las pantallas del panel y su hoja de estilos: `estilos.ts` junta, en orden, las partes de `src/estilos/` (una parte nueva va al final). |
 | `migrations/` | Las tablas de D1, en orden. |
 | `cliente/ficha_chatman.py` | El script que arma la ficha de un sistema (solo biblioteca estándar). |
 | `scripts/revisar_datos.py` | La puerta del repositorio público: falla si un archivo trae un teléfono, un correo, un RUC o una llave. |
