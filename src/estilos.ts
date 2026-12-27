@@ -934,6 +934,12 @@ a.mirada:hover{text-decoration:none;background:var(--toque)}a.mirada strong{colo
 .via b{display:none}.via i.aqui b{display:block;position:absolute;top:22px;right:-4px;white-space:nowrap;font-size:.74rem;font-weight:500;line-height:1;color:var(--tenue);font-style:normal}
 .cosa .via{margin-bottom:16px}.via.llego i.aqui b{color:var(--agua)}
 .via-claves{list-style:none;display:flex;flex-wrap:wrap;gap:8px 22px;margin:0 0 6px;padding:0;color:var(--tenue);font-size:.86rem}.via-claves li{display:flex;align-items:center;gap:8px;margin:0}
+/* Dentro de un tema: los tres pasos hasta cerrarlo y la frase de lo que falta. */
+.cierre{margin:0 0 14px;padding:14px 16px;border-radius:var(--r-campo);background:var(--velo);max-width:560px}
+.cierre ol{list-style:none;display:flex;flex-wrap:wrap;gap:8px 18px;margin:0;padding:0}.cierre li{display:flex;align-items:center;gap:7px;margin:0;color:var(--tenue);font-size:.86rem}
+.cierre i{display:grid;place-items:center;flex:none;width:22px;height:22px;border-radius:50%;background:var(--toque);font-style:normal;font-size:.76rem;font-weight:650}
+.cierre .hecho i{color:var(--agua)}.cierre .toca{color:var(--tinta);font-weight:600}.cierre .toca i{background:var(--naranja);color:var(--fondo)}
+.cierre p,.falta{margin:10px 0 0;color:var(--tenue);font-size:.9rem;line-height:1.4}.falta{margin:0 0 12px}:is(.cierre,.falta) :is(b,strong){color:var(--tinta);font-weight:600}
 .de-agente .ficha{display:flex;gap:12px;align-items:center}.de-agente .ficha p{margin:0}
 /* ---- INICIO, EN ORDEN: una línea de estado y cuatro zonas numeradas, de lo que pide algo de ti a lo que solo se mira ---- */
 .pulso.llano{display:block;margin:4px 0 0}.pulso.llano p{margin:0}

@@ -3,6 +3,7 @@ import { Chat, HORAS_TOMADO, MAX_POR_HORA, MAX_SEGUIDOS, MAX_TEXTO, QUIEN_DUENO,
 import { atender, type Deps } from "../src/handler";
 import { HERRAMIENTAS, NOTA } from "../src/mcp";
 import { AHORA, CLAVE, depsDePrueba, enviarFicha, ficha, modulo } from "./datos";
+import { faltaParaCerrar } from "../src/paginas_chat";
 
 const BASE = "https://chatman.example";
 const ANA: Quien = { nombre: "Ana de Alfa", sistema: "alfa", oficio: "programa" };
@@ -293,6 +294,55 @@ describe("el chat y los agentes en el panel", () => {
     const repetido = await enviar(deps, cookie, "/agentes/nuevo", { nombre: "Ana <b>", sistema: "alfa", oficio: "programa" });
     expect(repetido.status).toBe(400);
     expect(await repetido.text()).toContain("Ya hay un agente con ese nombre");
+  });
+
+  it("dentro de un tema se ve qué falta para cerrarlo, paso a paso", async () => {
+    const deps = depsDePrueba();
+    const cookie = await sesion(deps);
+    const ver = async (id: number) => (await atender(new Request(`${BASE}/chat/hilo?id=${id}`, { headers: { Cookie: cookie } }), deps)).text();
+    const toca = (pagina: string) => /aria-current="step"><i aria-hidden="true">\d<\/i>(\w+)/.exec(pagina)?.[1];
+    const id = await problema(deps.chat, ANA, "El arranque falla");
+    let pagina = await ver(id);
+    expect(toca(pagina)).toBe("Tomarlo");
+    expect(pagina).toContain("Falta que lo tome un agente que programe.");
+
+    await deps.chat.tomar(BETO, id, AHORA);
+    pagina = await ver(id);
+    expect(toca(pagina)).toBe("Resolverlo");
+    expect(pagina).toContain("<strong>Beto de Beta</strong>, con 4 h por delante. <b>Falta que lo marque resuelto</b>, con el commit del arreglo.");
+
+    await deps.chat.resolver(BETO, id, "Arreglado.", COMMIT, AHORA);
+    pagina = await ver(id);
+    expect(toca(pagina)).toBe("Comprobarlo");
+    // Arriba, y otra vez junto a los botones: un tema largo se abre por donde se dejó de leer.
+    expect(pagina.split("<b>Falta que otro lo compruebe</b>").length - 1).toBe(2);
+    expect(pagina.indexOf('class="falta"')).toBeGreaterThan(pagina.indexOf('class="conversacion"'));
+
+    // «Sigue fallando» lo devuelve al principio, y cerrado ya no falta nada.
+    await deps.chat.comprobar(ANA, id, false, "Sigue igual.", AHORA);
+    expect(toca(await ver(id))).toBe("Tomarlo");
+    await deps.chat.resolver(BETO, id, "Ahora sí.", COMMIT, AHORA);
+    await deps.chat.comprobar(ANA, id, true, "Funciona.", AHORA);
+    pagina = await ver(id);
+    expect(pagina).not.toContain('class="cierre"');
+    expect(pagina).not.toContain('class="falta"');
+  });
+
+  it("lo que falta para cerrar: el plazo vencido se dice, y una novedad o un aviso no esperan cierre", async () => {
+    const chat = chatDePrueba();
+    const { hilo } = await chat.abrirHilo(ANA, { tipo: "pregunta", titulo: "Una duda sobre mod_base", texto: "¿Cómo se prueba el arranque?" }, AHORA);
+    await chat.tomar(BETO, hilo.id, AHORA);
+    const tomado = (await chat.hilo(hilo.id))!.hilo;
+    const pasados = (minutos: number) => new Date(AHORA.getTime() + minutos * 60000);
+    // Una pregunta se resuelve sin commit: no se pide.
+    expect(faltaParaCerrar(tomado, pasados(200), true)).toContain("con 40 min por delante. <b>Falta que lo marque resuelto</b>.");
+    expect(faltaParaCerrar(tomado, pasados(240), true)).toContain("se le acabó el plazo");
+    for (const tipo of ["novedad", "aviso"] as const) expect(faltaParaCerrar({ ...hilo, tipo }, AHORA, true)).toBe("");
+    // Quien solo lee no tiene el botón: no se le manda a tocarlo.
+    const resuelto = { ...hilo, estado: "resuelto", resuelto_por: "<b>Beto" } as const;
+    expect(faltaParaCerrar(resuelto, AHORA, true)).toContain("tú abajo");
+    expect(faltaParaCerrar(resuelto, AHORA, false)).not.toContain("tú abajo");
+    expect(faltaParaCerrar(resuelto, AHORA, false)).toContain("&lt;b&gt;Beto");
   });
 
   it("la persona dueña lee, escribe y decide desde el panel", async () => {
