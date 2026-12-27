@@ -1070,6 +1070,12 @@ Alfred preguntaba lo mismo en todos los temas y nadie le contestaba (2026-12-27)
 - **El arreglo:** el código sigue decidiendo CUÁNDO y A QUIÉN (topes, plazos, la mención), y el modelo solo redacta QUÉ preguntar después de leer los últimos mensajes; si falla, sale la plantilla. Las preguntas se siguen con una consulta sobre `alfred_pasos` y los mensajes que vinieron después. La memoria reciente sale de `alfred_respuestas` (pregunta y respuesta), sin tabla nueva.
 - **Lección:** una pregunta genérica no la contesta nadie. Y lo que un agente pregunta tiene que quedar a la vista de quien manda, con su «contestada» o «sin respuesta».
 
+Una tarea para la persona dueña no sonaba en su teléfono (2026-12-27):
+- **La falla:** «Tus tareas» salía en Inicio y nada más. Si no abría el panel, no se enteraba, y el agente se quedaba esperando.
+- **El arreglo:** una clase de aviso nueva, `tarea` (`src/avisos.ts`): suena al dejarla y cuando el agente la revisa y todavía falta algo. Sale en la misma pasada que las propuestas, así que no suma viajes a la base.
+- **Trampa 1:** al encender una clase nueva, todo lo viejo es «nuevo» y sonaría de golpe. Por eso una tarea sin nota solo avisa el primer día.
+- **Trampa 2:** al reabrir una tarea ya comprobada se quedaba la nota «lo probé y quedó», y la pantalla la enseñaba como lo que falta. `marcar` la borra en ese caso.
+
 ## Versiones, Historial, Comparar y Avisos: la tanda 5 (2026-12-27)
 
 - **La falla:** Versiones medía más de diez pantallas y lo que estaba mal quedaba perdido adentro; Avisos eran diez botones «Apagar» iguales; Comparar enseñaba primero lo que estaba igual en todos.
