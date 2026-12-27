@@ -765,3 +765,10 @@ El plan por áreas y fases está en `docs/PLAN_RENDIMIENTO.md`. Hecho: la base n
 pantalla cuando el proceso ya sabía de una novedad), Inicio no anima en el celular lo que queda fuera de la pantalla y cuatro botones
 pasan a 44. Sigue la fase 2 (la base más cerca, con el «sí» de la persona dueña).
 
+
+## Rendimiento, fases 2 y 6 (2026-12-27)
+
+- Fase 2 (leer de la copia más cercana): código listo, sale apagado. Falta que la persona dueña encienda las copias en Cloudflare
+  y medir con `ver_velocidad` antes y después.
+- Fase 6: `src/estilos.ts` partido en `src/estilos/`, sin cambiar una letra.
+- Fases 2b, 3 y 4: medidas y dejadas a propósito; el porqué, en `docs/PLAN_RENDIMIENTO.md`.

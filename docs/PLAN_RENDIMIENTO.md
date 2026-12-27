@@ -52,7 +52,7 @@ pantalla hace uno). Lo que queda es acercar la base (fase 2).
 | **3. Navegar sin espera** | Pedir la página al apoyar el dedo, sin JavaScript (reglas de especulación; hoy solo Chrome y Android). Volver atrás al instante | El toque se siente inmediato | Volver atrás al instante pide dejar de mandar `no-store`: es una decisión de seguridad, se pregunta antes |
 | **4. Inicio liviano** | Menos piezas en Inicio; que la copia del iPhone no doble la página entera; abaratar la barra que se achica | La pantalla más pesada y la más vista | Toca la barra: lleva `npm run test:navegador` y capturas en iPhone |
 | **5. Dedo y lector de pantalla** | Las filas del mapa a 44, título principal en Inicio, el salto de título de Propuestas | Lo que queda de botones y accesibilidad | Solo código y pruebas |
-| **6. Código cómodo** | Partir `src/estilos.ts` por pantalla (se sigue sirviendo una sola hoja) y quitar las reglas que se pisan | Cambiar una pantalla sin miedo a romper otra | Ni un píxel distinto: se comprueba con capturas antes y después |
+| **6. Código cómodo** (hecha, ver abajo) | Partir `src/estilos.ts` por pantalla (se sigue sirviendo una sola hoja) y quitar las reglas que se pisan | Cambiar una pantalla sin miedo a romper otra | Ni un píxel distinto: se comprueba con capturas antes y después |
 
 ## Reglas de este plan
 
@@ -75,3 +75,30 @@ pantalla hace uno). Lo que queda es acercar la base (fase 2).
   en modo «base». Si algo sale raro, el freno de mano es el valor `SIN_COPIAS` (con cualquier texto) en el programa.
 - **Lo que hay que saber**: una copia puede ir unas milésimas detrás de la principal. Lo que escribió un agente hace un
   instante puede tardar ese poco en verse en el panel; el chat abierto vuelve a preguntar cada 4 segundos.
+
+## Fase 6 · hecha: la hoja, en partes (2026-12-27)
+
+`src/estilos.ts` ya no es un texto de 1.168 renglones: junta, en orden, las nueve partes de `src/estilos/` (`base`, `movil`,
+`barra`, `compacto`, `pantallas`, `escritorio`, `mapa`, `chat` y `ultimas`); el lente y `SABE_DOBLAR` van en
+`src/estilos/lente.ts`. La hoja que llega al teléfono quedó **idéntica letra por letra** (se guardó la de antes y se comparó con la
+de después; la dirección con su sello no cambió). Regla: en CSS, a igual peso gana lo de después, así que **el orden no se cambia
+y lo nuevo va al final de `ultimas.ts`**. Una prueba exige que ningún archivo de la carpeta se quede sin juntar. Quitar las reglas
+que se pisan NO se hizo: eso sí cambia letras y pide capturas pantalla por pantalla.
+
+## Fases 2b, 3 y 4 · medidas y dejadas a propósito (2026-12-27)
+
+Se midieron antes de programarlas, y no rinden lo que arriesgan. Para que nadie las repita a ciegas:
+
+- **2b, enviar un mensaje (762 ms en vivo).** El código ya está en su tope: 3 viajes al enviar y 1 al volver
+  (`test/viajes.test.ts`). Lo que queda es la distancia a la base principal, y eso no lo arregla el código: lo arregla dónde vive
+  la base (decisión de la persona dueña, con riesgo). Las copias de la fase 2 no ayudan aquí: escribir va siempre a la principal.
+- **3, navegar sin espera.** Las reglas de especulación piden la página antes del toque. Dos frenos: no se pudo confirmar que el
+  Safari del iPhone las tenga encendidas (el teléfono de la persona dueña es un iPhone), y abrir una pantalla tiene efectos (da por
+  visto lo nuevo): pedirla sin que nadie la abra los dispararía. «Volver atrás al instante» pide quitar `no-store`, que es una
+  decisión de seguridad. Queda como pregunta, no como tarea.
+- **4, Inicio liviano.** Con `content-visibility:auto` en las tarjetas, abrir Inicio baja de ~59 a ~27 ms (Chromium) y de ~140 a
+  ~65 ms (camino del iPhone), con el procesador frenado 4 veces: en un teléfono de verdad son unas 20 ms. A cambio, la copia del
+  iPhone y la página dejan de medir lo mismo cuando se llega por un ancla (la página calcula 400 px por tarjeta que no dibujó y la
+  copia no), y el reflejo de la barra se correría. Aquí no hay motor de Safari para comprobarlo. No se hizo.
+
+Lo que SÍ mueve la aguja desde aquí es encender las copias de la fase 2 y medir con `ver_velocidad` antes y después.

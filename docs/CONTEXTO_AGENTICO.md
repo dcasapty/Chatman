@@ -1118,3 +1118,13 @@ El plan entero, con la nota de cada área, está en `docs/PLAN_RENDIMIENTO.md`.
 - **Trampa 3:** la galleta solo se acepta si tiene forma de marca: lo que viene del navegador no se le pasa a la base sin mirar.
 - **Para probarlo en la propia máquina:** `wrangler dev` necesita una configuración sin `ai` (esa pieza pide entrar a Cloudflare); la base local sí entiende sesiones y da marcas.
 
+
+## Rendimiento, fase 6: partir la hoja sin cambiar una letra (2026-12-27)
+
+- **Cómo se parte un texto enorme sin miedo:** se guarda el texto de antes en un archivo, se parte con un guion (no a mano) y se
+  compara el de después con `cmp`. Si no es idéntico, no se sube. Así la partida no pide capturas: no hay nada distinto que ver.
+- **La trampa:** las partes necesitan `SABE_DOBLAR` y la hoja necesita las partes. Si las dos cosas viven en `src/estilos.ts`, se
+  importan en círculo y falla al arrancar. Por eso el lente va en `src/estilos/lente.ts` y `estilos.ts` solo lo vuelve a exportar.
+- **Medir antes de programar ahorra una fase entera:** `content-visibility:auto` se veía prometedor (la mitad del trabajo al abrir
+  Inicio) pero son ~20 ms en un teléfono de verdad y descuadra el reflejo del iPhone. Enviar un mensaje ya estaba en 3 viajes: lo
+  lento es la distancia a la base, no el código.
