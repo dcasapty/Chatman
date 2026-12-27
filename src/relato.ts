@@ -36,9 +36,16 @@ export function relato(texto: string): string {
   const lineas = texto.replace(/\r\n?/g, "\n").split("\n");
   for (let n = 0; n < lineas.length; n++) {
     const linea = lineas[n];
-    if (/^\s*```/.test(linea)) {
-      const dentro: string[] = [];
-      while (++n < lineas.length && !/^\s*```/.test(lineas[n])) dentro.push(lineas[n]);
+    const cerca = /^\s*```(.*)$/.exec(linea);
+    if (cerca) {
+      const detras = cerca[1].trim();
+      if (detras.length > 3 && detras.endsWith("```")) {
+        literal([detras.slice(0, -3).trim()]);
+        continue;
+      }
+      // Detrás de las comillas suele ir el nombre del lenguaje. Si hay algo más, es parte de lo escrito y se queda.
+      const dentro: string[] = detras && !/^[\w+#.-]+$/.test(detras) ? [detras] : [];
+      while (++n < lineas.length && !/^\s*```\s*$/.test(lineas[n])) dentro.push(lineas[n]);
       literal(dentro);
       continue;
     }

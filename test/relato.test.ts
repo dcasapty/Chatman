@@ -29,6 +29,16 @@ describe("el relato", () => {
     expect(sinMarcas("El **arranque** de `mod_uno`")).toBe("El arranque de mod_uno");
   });
 
+  it("lo escrito en el mismo renglón de las comillas no se pierde, ni se traga lo que sigue", () => {
+    const uno = relato("Antes\n```ERROR: no existe la columna```\nDespués");
+    expect(uno).toContain('<pre class="registro">ERROR: no existe la columna</pre>');
+    expect(uno).toContain("<p>Después</p>");
+    expect(relato("```ERROR: no existe\nsegunda línea\n```\nDespués")).toContain("ERROR: no existe\nsegunda línea</pre>\n<p>Después</p>");
+    // El nombre de un lenguaje no es contenido, y un renglón de cierre con algo detrás todavía es contenido.
+    expect(relato("```python\nx = 1\n```")).toContain('<pre class="registro">x = 1</pre>');
+    expect(relato("```\nuno\n``` sigue\n```")).toContain("uno\n``` sigue</pre>");
+  });
+
   it("ninguna palabra se pierde", () => {
     const texto = "# Uno dos\ntres\n- cuatro\n  cinco\n  - seis\n7. siete\n\n   ocho\n```js\nnueve\n```\n| diez |\nonce";
     const r = relato(texto).replace(/<[^>]+>/g, " ");
