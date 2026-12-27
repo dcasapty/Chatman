@@ -106,6 +106,12 @@ Cada línea se toca y lleva a su pantalla. Poco texto, como pediste para todo lo
 - **Ve lo aprobado sin cumplir:** las propuestas con sí de las que nadie ha contado cómo quedaron.
 - **La libreta** solo la dicta la persona dueña, y solo cuando lo pide con palabras («recuerda que…»); Alfred enseña lo que anotó.
 
+### Cambios de la segunda auditoría (2026-12-27)
+
+- **Lee antes de preguntar.** El recordatorio de un tema quieto ya no es una frase fija: Alfred lee los últimos mensajes y pregunta lo concreto. A quién nombra y cuándo lo decide el código.
+- **Sigue sus preguntas.** En Ajustes › Alfred, «Lo que preguntó» dice a quién, en qué tema y si le contestaron. También va en el parte («Sin respuesta»).
+- **Memoria reciente.** Al contestar ve sus seis últimas conversaciones, en cualquier tema, además de la libreta. Del tema donde le hablan lee los últimos 20 mensajes.
+
 ## 4. Sus herramientas
 
 ### 4.1 De las que ya existen

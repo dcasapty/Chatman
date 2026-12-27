@@ -1,7 +1,7 @@
 /** Alfred, el bibliotecario: recuerda lo quieto, propone qué ordenar (y se deshace), su libreta, sus indicaciones y lo que sabe al contestar. */
 import { describe, expect, it } from "vitest";
-import { Alfred, lineasDeRamas, negocioNombrado, palabrasClave, separarNota } from "../src/alfred";
-import { ARCHIVADOS_POR_PASADA, MAX_INDICACIONES, MAX_NOTAS, RECORDATORIOS_AL_DIA, RECORDATORIOS_POR_PASADA } from "../src/alfred_casa";
+import { Alfred, INSTRUCCIONES_DE_RECORDATORIO, lineasDeRamas, negocioNombrado, palabrasClave, separarNota } from "../src/alfred";
+import { MAX_RECORDATORIO, ARCHIVADOS_POR_PASADA, MAX_INDICACIONES, MAX_NOTAS, RECORDATORIOS_AL_DIA, RECORDATORIOS_POR_PASADA } from "../src/alfred_casa";
 import type { Pensador } from "../src/alfred_meta";
 import { atender, tareasDeCadaHora } from "../src/handler";
 import type { Rama } from "../src/ramas";
@@ -51,8 +51,8 @@ async function casa(pensador: Pensador | null = pensadorDePrueba(), encendido = 
 
 describe("recuerda lo que se quedó quieto", () => {
   it("un tema tomado y quieto recibe UN mensaje que nombra a quien lo lleva; no insiste, y lo que él escribe no cuenta como movimiento", async () => {
-    const pensador = pensadorDePrueba();
-    const m = await casa(pensador);
+    // Sin llave del modelo sale el mensaje de siempre, armado por el código.
+    const m = await casa(null);
     const id = await m.tema("mod_adjuntos se corta al subir");
     await m.deps.chat.tomar(ANA, id, m.reloj.ahora);
     m.pasan(2);
@@ -76,12 +76,10 @@ describe("recuerda lo que se quedó quieto", () => {
     await m.deps.chat.responder(ANA, id, "Sigo con esto: falta probar el arranque.", m.reloj.ahora);
     m.pasan(3);
     expect(await m.ordenar()).toMatchObject({ recordados: 1 });
-    // Nada de esto pensó: no llamó al modelo ni una vez.
-    expect(pensador.pedidos).toHaveLength(0);
   });
 
   it("un tema resuelto que nadie comprobó en un día: pide que lo compruebe otro, nombrando a quien lo abrió", async () => {
-    const m = await casa();
+    const m = await casa(null);
     const id = await m.tema("mod_adjuntos no arranca", BETO);
     await m.deps.chat.resolver(ANA, id, "Quedó listo con el cambio del arranque.", COMMIT, m.reloj.ahora);
     m.pasan(1);
@@ -93,7 +91,7 @@ describe("recuerda lo que se quedó quieto", () => {
   });
 
   it("un tema abierto que nadie lleva: pregunta si sigue haciendo falta; a una persona no la nombra", async () => {
-    const m = await casa();
+    const m = await casa(null);
     const id = await m.tema("¿Quién revisa mod_adjuntos?", DUENA);
     m.pasan(3);
     await m.ordenar();
@@ -418,9 +416,11 @@ describe("solo persigue trabajo, y no se confunde con lo suyo", () => {
     m.pasan(3);
     await m.ordenar();
     const [suyo] = await m.deAlfred(id);
+    // Leer el tema para preguntar sí pensó, una vez. Que le contesten, no.
+    expect(pensador.pedidos).toHaveLength(1);
     await m.usar("decir", { texto: "Sigue haciendo falta, lo tomo mañana.", responde_a: suyo.id });
     await m.deps.alfred.pendientes(m.casaDe, m.reloj.ahora);
-    expect(pensador.pedidos).toHaveLength(0);
+    expect(pensador.pedidos).toHaveLength(1);
   });
 
   it("un recordatorio de la noche no cuenta como el parte del día", async () => {
@@ -523,5 +523,81 @@ describe("las ramas le llegan clasificadas y por negocio", () => {
     expect((await m.deps.propuestas.sinCumplir()).map((p) => p.id)).toEqual([propuesta.id]);
     await m.enviar("/chat/decir", { texto: "@ALFRED ¿qué falta por cumplir?" });
     expect(pensador.pedidos.at(-1)!.mensajes[0].texto).toContain("(lo aprobado sin cumplir): 1 («Permiso para tocar mod_adjuntos» de Ana, aprobada hace 0 días)");
+  });
+});
+
+describe("lee el tema antes de preguntar, y sigue sus preguntas", () => {
+  it("con modelo, el recordatorio sale de leer la conversación: el nombre y lo que pasa después los pone el código", async () => {
+    const pensador = pensadorDePrueba("Lo último fue de Beto: dijo que ya quedó listo de su lado.\n@Beto ¿lo marcas resuelto con resolver_hilo, o falta algo?");
+    const m = await casa(pensador);
+    const id = await m.tema("mod_adjuntos se corta al subir");
+    await m.deps.chat.responder(BETO, id, "Listo, cerrado de mi lado.", m.reloj.ahora);
+    m.pasan(3);
+    expect(await m.ordenar()).toMatchObject({ recordados: 1 });
+    const [suyo] = await m.deAlfred(id);
+    // El «@» que escribió el modelo se quita: a quién nombra lo decide el código (quien abrió el tema).
+    expect(suyo.texto).toBe("@Ana: Lo último fue de Beto: dijo que ya quedó listo de su lado.\nBeto ¿lo marcas resuelto con resolver_hilo, o falta algo? A los 10 días quieto propongo archivarlo.");
+    expect(pensador.pedidos).toHaveLength(1);
+    const pedido = pensador.pedidos[0];
+    expect(pedido.instrucciones).toBe(INSTRUCCIONES_DE_RECORDATORIO);
+    expect(pedido.mensajes[0].texto).toContain(`Tema #tema${id} «mod_adjuntos se corta al subir». Estado: abierto, nadie lo lleva.`);
+    expect(pedido.mensajes[0].texto).toContain("Tu mensaje va para: Ana.");
+    expect(pedido.mensajes[0].texto).toContain("- Beto, hace 3 días: Listo, cerrado de mi lado.");
+    // Queda en el registro con lo que costó, y cuenta para el tope del día.
+    expect((await m.deps.alfred.pasadas())[0]).toMatchObject({ motivo: "recordatorio", salio: "bien" });
+    expect(await m.ver("/alfred")).toContain("Leyó el tema y dejó su pregunta.");
+  });
+
+  it("si el modelo falla, escribe de más o no hay presupuesto, sale el mensaje de siempre: el recordatorio no se pierde", async () => {
+    const largo = await casa(pensadorDePrueba("x".repeat(MAX_RECORDATORIO + 1)));
+    const id = await largo.tema("mod_adjuntos se corta al subir");
+    largo.pasan(3);
+    await largo.ordenar();
+    expect((await largo.deAlfred(id))[0].texto).toContain("Este tema lleva 3 días sin moverse y nadie lo lleva. ¿Sigue haciendo falta?");
+    expect((await largo.deps.alfred.pasadas())[0]).toMatchObject({ motivo: "recordatorio", salio: "muy_largo" });
+    const roto = await casa({ pensar: async () => Promise.reject(new Error("se cayó")) });
+    const otro = await roto.tema("mod_adjuntos se corta al subir");
+    roto.pasan(3);
+    expect(await roto.ordenar()).toMatchObject({ recordados: 1 });
+    expect((await roto.deAlfred(otro))[0].texto).toContain("¿Sigue haciendo falta?");
+  });
+
+  it("lleva la cuenta de lo que preguntó: sin respuesta, contestada o con el tema ya tomado; y la persona dueña lo ve", async () => {
+    const m = await casa(null);
+    const uno = await m.tema("mod_adjuntos se corta al subir");
+    const dos = await m.tema("mod_adjuntos no arranca", BETO);
+    m.pasan(3);
+    await m.ordenar();
+    let preguntas = await m.deps.alfred.orden.preguntas();
+    expect(preguntas.map((q) => [q.hilo, q.para, q.contesto]).sort()).toEqual([[uno, "Ana", ""], [dos, "Beto", ""]]);
+    expect(await m.ver("/alfred")).toContain("Lo que preguntó · 2 sin respuesta");
+    m.pasan(0.1);
+    await m.deps.chat.responder(BETO, dos, "Sigue haciendo falta: lo retomo el lunes.", m.reloj.ahora);
+    preguntas = await m.deps.alfred.orden.preguntas();
+    expect(preguntas.find((q) => q.hilo === dos)).toMatchObject({ contesto: "Beto" });
+    const pagina = await m.ver("/alfred");
+    expect(pagina).toContain("Lo que preguntó · 1 sin respuesta");
+    expect(pagina).toContain("Contestó Beto");
+    expect(pagina).toContain("A Ana");
+    // Al contestar le viaja qué sigue sin respuesta y qué ya le contestaron.
+    const pensador = pensadorDePrueba("Falta que conteste Ana.");
+    m.deps.alfred = new Alfred(m.db, pensador);
+    await m.enviar("/chat/decir", { texto: "@ALFRED ¿te contestaron lo que preguntaste?" });
+    const datos = pensador.pedidos.at(-1)!.mensajes[0].texto;
+    expect(datos).toContain(`siguen SIN RESPUESTA: 1 (#tema${uno} «mod_adjuntos se corta al subir», al agente Ana, hace`);
+    expect(datos).toContain(`ya le contestaron: 1 (#tema${dos} «mod_adjuntos no arranca», contestó Beto)`);
+  });
+
+  it("tiene memoria reciente: al contestar le viaja lo que le dijeron antes y lo que él contestó, en otros temas también", async () => {
+    const pensador = pensadorDePrueba("Anotado: lo de alfa va primero esta semana.");
+    const m = await casa(pensador);
+    await m.enviar("/chat/decir", { texto: "@ALFRED esta semana lo de alfa va primero" });
+    expect(pensador.pedidos[0].mensajes[0].texto).toContain("(todavía no has conversado con nadie)");
+    m.pasan(1);
+    const id = await m.tema("¿Qué sigue con mod_adjuntos?", DUENA);
+    await m.enviar("/chat/responder", { hilo: String(id), texto: "@ALFRED ¿qué te dije ayer?" });
+    const datos = pensador.pedidos.at(-1)!.mensajes[0].texto;
+    expect(datos).toContain("TU MEMORIA RECIENTE");
+    expect(datos).toContain("Dueño (persona) te dijo: «@ALFRED esta semana lo de alfa va primero» · Tú contestaste: «Anotado: lo de alfa va primero esta semana.»");
   });
 });
