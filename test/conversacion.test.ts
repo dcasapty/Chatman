@@ -226,7 +226,7 @@ describe("la bitácora de los repositorios", () => {
     const p = await ver("/versiones");
     expect(p).toContain("Arregla &lt;mod&gt;");
     expect(p).toContain(`https://github.com/cuenta/alfa/compare/${OTRO}...${SHA}`);
-    expect(p).toContain("1 issue abierto");
+    expect(p).toContain("1 pendiente abierto");
     expect(p).toContain("Falta su repositorio");
     expect((await usar(deps, ana, "ver_bitacora", { clase: "issue" })).bitacora).toHaveLength(1);
     expect((await deps.almacen.commitsCitados([SHA.slice(0, 12)]))[0].sistema).toBe("alfa");
