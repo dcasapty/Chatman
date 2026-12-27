@@ -37,6 +37,10 @@ describe("el relato", () => {
     // El nombre de un lenguaje no es contenido, y un renglón de cierre con algo detrás todavía es contenido.
     expect(relato("```python\nx = 1\n```")).toContain('<pre class="registro">x = 1</pre>');
     expect(relato("```\nuno\n``` sigue\n```")).toContain("uno\n``` sigue</pre>");
+    // Con cuatro comillas se abre y se cierra con cuatro (o más); las de tres de adentro son contenido.
+    expect(relato("````md\nuno\n````\nDespués")).toContain('<pre class="registro">uno</pre>\n<p>Después</p>');
+    expect(relato("````\n```\nuno\n```\n````\nDespués")).toContain("```\nuno\n```</pre>\n<p>Después</p>");
+    expect(relato("```\nuno\n````\nDespués")).toContain("uno</pre>\n<p>Después</p>");
   });
 
   it("ninguna palabra se pierde", () => {
