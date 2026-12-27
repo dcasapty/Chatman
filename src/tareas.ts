@@ -4,6 +4,7 @@ import { horaEnPunto } from "./base_rapida";
 import type { Almacen } from "./almacen";
 import { avisoDeMensajes, candidatos, JUNTAR_MENSAJES_MS } from "./avisos";
 import { porTodos } from "./push";
+import { leidoEn } from "./leido";
 import { armarVersiones } from "./versiones";
 import { leerSalud, sinRespuesta } from "./salud";
 import { CON_LLAVE, SIN_LLAVE, type Topes } from "./historial";
@@ -25,7 +26,11 @@ async function mensajesNuevos(deps: Deps, yaAvisados: ReadonlySet<number>, ahora
   const { hasta, cuando } = await deps.avisos.ultimoDeMensajes();
   if (cuando && ahora.getTime() - Date.parse(cuando) < JUNTAR_MENSAJES_MS) return null;
   const desde = ahora.getTime() - MENSAJE_NUEVO_MS;
-  return avisoDeMensajes((await deps.chat.recientes(hasta)).filter((m) => Date.parse(m.cuando) >= desde && !yaAvisados.has(m.hilo)));
+  const [recientes, leidos] = await Promise.all([deps.chat.recientes(hasta), deps.leido.deLosDuenos(ahora)]);
+  // Lo que quien es dueño ya leyó en el panel no es novedad: avisarlo era hacer sonar el teléfono por algo que acababa de ver.
+  // Si hay varios dueños, basta que a uno le falte leerlo. Sin ninguna marca guardada, todo cuenta como nuevo.
+  const yaLeido = (m: (typeof recientes)[number]): boolean => leidos.length > 0 && leidos.every((leido) => m.id <= leidoEn(leido, { id: m.hilo, para: m.para, autor_sistema: m.autor_sistema }));
+  return avisoDeMensajes(recientes.filter((m) => Date.parse(m.cuando) >= desde && !yaAvisados.has(m.hilo) && !yaLeido(m)));
 }
 
 /**

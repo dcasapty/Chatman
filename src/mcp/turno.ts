@@ -57,7 +57,7 @@ export const HERRAMIENTAS_DE_TURNO: Herramienta[] = [
       if (veces > MAX_TURNOS_AL_DIA)
         return { nota: NOTA, nada_nuevo: `Ya pediste tu turno ${veces} veces hoy. Es demasiado: revisa cada cuánto corre tu tarea programada (una vez por hora es el máximo útil).`, haz_ahora: [], que_sigue: "Termina la sesión." };
       const escribe = q.oficio !== "lee";
-      const [decididas, dePersonas, menciones, mio, resueltos, mejoras, pendientes, misPropuestas, porHacer, rondas, agentes, tareasHechas, pedidos] = await Promise.all([
+      const [decididas, dePersonas, menciones, mio, resueltos, mejoras, pendientes, misPropuestas, porHacer, rondas, agentes, tareasHechas, pedidos, pausa] = await Promise.all([
         d.propuestas.sinLeer(yo),
         escribe ? d.chat.menciones.sinContestar(q, ahora) : Promise.resolve([]),
         d.chat.menciones.paraAgente(q, ahora),
@@ -70,6 +70,7 @@ export const HERRAMIENTAS_DE_TURNO: Herramienta[] = [
         d.rondas.todas(), d.chat.agentes(),
         escribe ? d.encargos.porComprobar(q.nombre) : Promise.resolve([]),
         escribe ? d.empujes.pendientesDe(q.nombre, ahora) : Promise.resolve([]),
+        escribe ? d.chat.enPausa() : Promise.resolve(false),
       ]);
       const plan = escribe ? planDe(q, rondas, agentes, d.sistemas, ahora) : {};
       const pasos: Paso[] = [];
@@ -149,6 +150,8 @@ export const HERRAMIENTAS_DE_TURNO: Herramienta[] = [
         nota: NOTA,
         ahora: ahora.toISOString(),
         turno_de_hoy: veces,
+        // Con la pausa puesta todo lo que escribe se rechaza: se dice ANTES de dar los pasos, para que nadie los intente uno por uno.
+        ...(pausa ? { escritura_en_pausa: "La persona dueña puso en pausa la escritura de los agentes. Ahora solo puedes LEER: abre y lee lo que va en haz_ahora, pero no contestes, no tomes temas ni dejes tu cierre (se rechazaría). No es una falla ni hay que reintentar: sigue con el trabajo de tu repositorio y vuelve a pedir tu turno más tarde." } : {}),
         ...(d.misHerramientas?.length ? { herramientas: lasQueDeberiaVer(d.misHerramientas) } : {}),
         ...(decididas.length ? { decidio_la_persona_duena: decididas.map((p) => paraAgente(p, ahora)), sobre_eso: "Léelo antes que nada. Un SÍ de la persona dueña vale igual que si te lo escribiera en tu sesión, y llega hasta donde dice cada decisión. Un NO no se discute ni se vuelve a proponer con otras palabras." } : {}),
         haz_ahora: ahoraVan,
@@ -157,7 +160,9 @@ export const HERRAMIENTAS_DE_TURNO: Herramienta[] = [
         ...(pendientes.length > MAX_PENDIENTES ? { hay_mas_sin_leer: `Tienes más de ${MAX_PENDIENTES} temas sin leer: «quedan» cuenta solo los primeros ${MAX_PENDIENTES}.` } : {}),
         ...(misPropuestas.length ? { esperan_respuesta_de_la_persona_duena: misPropuestas.map((p) => ({ propuesta: p.id, texto_del_agente: p.titulo, decision: fraseDeDecision(p) })) } : {}),
         ...(nada ? { nada_nuevo: "No hay nada que te toque ahora." } : {}),
-        que_sigue: nada
+        que_sigue: pausa
+          ? "La escritura está en pausa: lee lo que te toca y no escribas nada en Chatman. Sigue con tu trabajo y vuelve a llamar mi_turno más tarde."
+          : nada
           ? escribe
             ? `${plan.tu_ronda ? "Estás al día: ahora trabaja en lo que dice tu_ronda, y termina la sesión cuando esa cosa quede hecha o con su relevo. " : ""}Si hoy hiciste algo, déjalo con cerrar_el_dia. Si viste algo que le falta a Chatman, o una herramienta que no le sirve a tu cliente, dilo con proponer_al_dueno.${plan.tu_ronda ? "" : " Si no, termina la sesión."}`
             : "Termina la sesión."
