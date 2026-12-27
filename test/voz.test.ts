@@ -149,6 +149,18 @@ describe("las voces de ElevenLabs", () => {
     expect([de(stacy.id).slice(0, 5), de(mida.id).slice(0, 5), de(grok.id)]).toEqual(["mm-f-", "xi-m-", `xi-m-${ID}`]);
   });
 
+  it("la voz nueva de GROK es válida y solo cambia la suya", async () => {
+    const sql = readFileSync("migrations/0045_voz_de_grok.sql", "utf8");
+    const deps = depsDePrueba();
+    const db = (deps.voz as unknown as { db: D1Database }).db;
+    const { agente: grok } = await deps.chat.crearAgente({ nombre: "GROK", sistema: "alfa", oficio: "programa" }, AHORA);
+    const { agente: ana } = await deps.chat.crearAgente({ nombre: "Ana", sistema: "alfa", oficio: "programa" }, AHORA);
+    await db.prepare(sql.slice(sql.indexOf("UPDATE"), sql.indexOf(";"))).run();
+    const { results } = await db.prepare("SELECT id, voz FROM agentes ORDER BY id LIMIT 5").all<{ id: number; voz: string }>();
+    expect(esDeFuera(results.find((r) => r.id === grok.id)!.voz)).toBe(true);
+    expect(results.find((r) => r.id === ana.id)!.voz).toBe("");
+  });
+
   it("dos agentes cruzan sus voces, y repetirlo no las devuelve", async () => {
     const sql = readFileSync("migrations/0034_cruzar_dos_voces.sql", "utf8");
     const deps = depsDePrueba();
