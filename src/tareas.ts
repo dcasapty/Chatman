@@ -71,6 +71,8 @@ export async function tareasDeCadaHora(base: Deps): Promise<void> {
   } catch (error) {
     console.error("chatman: los avisos fallaron", error instanceof Error ? error.message : error);
   }
+  // Alfred: si está encendido y es la hora, deja su parte. Nunca frena lo demás.
+  await deps.alfred.ronda(deps, deps.ahora());
   // Lo más largo, de último: si se queda sin tiempo, todo lo demás ya quedó hecho y la próxima hora sigue desde donde iba.
   await revisarRamas(deps);
   await cargarHistorial(deps);

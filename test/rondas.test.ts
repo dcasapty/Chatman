@@ -166,7 +166,8 @@ describe("la migración 0037", () => {
     const vacia = armar(false);
     expect(vacia.prepare("SELECT COUNT(*) AS n FROM sistemas WHERE id = 'chatman'").get()).toEqual({ n: 0 });
     const db = armar(true);
-    expect(db.prepare("SELECT nombre, invitado_en FROM agentes ORDER BY id").all().map((x: any) => x.invitado_en)).toEqual([",chatman,", ",caleb,chatman,", ",chatman,", ",chatman,"]);
+    // Sin ALFRED, que llega después (migración 0043) y no es un invitado: Chatman es su casa.
+    expect(db.prepare("SELECT nombre, invitado_en FROM agentes WHERE nombre <> 'ALFRED' ORDER BY id").all().map((x: any) => x.invitado_en)).toEqual([",chatman,", ",caleb,chatman,", ",chatman,", ",chatman,"]);
     expect(db.prepare("SELECT COUNT(*) AS n FROM rondas r JOIN agentes a ON a.id = r.agente_id WHERE a.nombre = 'D´CASA'").get()).toEqual({ n: 3 });
     // Todos los días, cada uno pasa por su negocio y por Chatman.
     for (const n of ["D´CASA", "MIDA", "DIMITRI"]) expect((db.prepare("SELECT COUNT(DISTINCT r.sistema) AS n FROM rondas r JOIN agentes a ON a.id = r.agente_id WHERE a.nombre = ?").get(n) as any).n, n).toBe(2);

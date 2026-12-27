@@ -2,6 +2,7 @@
 import type { Despertadores } from "./despertar";
 import type { Rondas } from "./rondas";
 import type { Voz } from "./voz";
+import type { Alfred } from "./alfred";
 import type { Almacen } from "./almacen";
 import { Chat } from "./chat";
 import { Media } from "./media";
@@ -107,6 +108,8 @@ export interface Deps {
   encargos: Encargos;
   /** «Que continúe»: lo que la persona dueña le pidió seguir a un agente. */
   empujes: Empujes;
+  /** El mayordomo: su interruptor, su freno y su parte diario. Sin la llave del modelo existe, pero no piensa. */
+  alfred: Alfred;
   /** Para que un agente empiece en el momento en que se le aprueba algo. */
   despertadores: Despertadores;
   /** Opcional (secreto LLAVE_GITHUB): solo para que GitHub deje preguntar más seguido. */

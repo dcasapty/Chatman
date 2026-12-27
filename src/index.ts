@@ -10,6 +10,9 @@ import { Memoria } from "./memoria";
 import { Chat } from "./chat";
 import { Media, type Deposito } from "./media";
 import { elevenLabs } from "./elevenlabs";
+import { miniMax } from "./minimax";
+import { Alfred } from "./alfred";
+import { meta } from "./alfred_meta";
 import { Voz, type Locutor } from "./voz";
 import { Usuarios } from "./usuarios";
 import { atender, tareasDeCadaHora, type Deps } from "./handler";
@@ -52,6 +55,12 @@ export interface Env {
   LLAVE_GITHUB?: string;
   /** Opcional: la llave de ElevenLabs, para leer el chat con las voces que la persona dueña guardó allá. Gasta de su saldo. */
   LLAVE_ELEVENLABS?: string;
+  /** Opcional: la llave de MiniMax, para leer con la voz que la persona dueña clonó allá. Gasta de su saldo. */
+  LLAVE_MINIMAX?: string;
+  /** El mismo secreto con el nombre que le puso la persona dueña al pegarlo directo en Cloudflare. */
+  MINIMAX_API_KEY?: string;
+  /** Opcional: la llave de los modelos de Meta, con la que piensa Alfred. Gasta por consumo; el tope del día lo pone Chatman. */
+  META_API_KEY?: string;
   /** Secretos del bot de Telegram que manda los avisos al teléfono (docs/DESPLIEGUE.md). Sin ellos no sale ninguno. */
   TELEGRAM_TOKEN?: string;
   TELEGRAM_CHAT_ID?: string;
@@ -96,7 +105,7 @@ function deps(env: Env): Deps {
     memoria: new Memoria(env.DB, () => registro.ids()),
     usuarios: new Usuarios(env.DB),
     media: new Media(env.DB, env.MEDIA as unknown as Deposito | undefined),
-    voz: new Voz(env.DB, env.MEDIA as unknown as Deposito | undefined, env.AI, env.LLAVE_ELEVENLABS ? elevenLabs(env.LLAVE_ELEVENLABS, (e, o) => fetch(e, o)) : undefined),
+    voz: new Voz(env.DB, env.MEDIA as unknown as Deposito | undefined, env.AI, env.LLAVE_ELEVENLABS ? elevenLabs(env.LLAVE_ELEVENLABS, (e, o) => fetch(e, o)) : undefined, llaveDeMiniMax(env) ? miniMax(llaveDeMiniMax(env), (e, o) => fetch(e, o)) : undefined),
     google: env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET ? { clienteId: env.GOOGLE_CLIENT_ID, secreto: env.GOOGLE_CLIENT_SECRET } : undefined,
     duenoCorreo: env.DUENO_CORREO || undefined,
     sistemas: registro.activos,
@@ -123,6 +132,7 @@ function deps(env: Env): Deps {
     propuestas: new Propuestas(env.DB),
     encargos: new Encargos(env.DB),
     empujes: new Empujes(env.DB),
+    alfred: new Alfred(env.DB, typeof env.META_API_KEY === "string" && env.META_API_KEY.length >= 20 ? meta(env.META_API_KEY, (e, o) => fetch(e, o)) : undefined),
     despertadores: new Despertadores(env.DB, env.SECRETO_SESION || undefined, (e, o) => fetch(e, o)),
     llaveGithub: env.LLAVE_GITHUB || undefined,
     decisiones: new Decisiones(env.DB, new Almacen(env.DB)),
@@ -216,6 +226,9 @@ function medir(peticion: Request, env: Env, ctx: ExecutionContext, m: Pick<Medid
   const tanda = MEDIDAS.splice(0);
   ctx.waitUntil(new Almacen(baseRapida(env.DB, DESPENSA)).anotarVelocidad(tanda).catch(() => undefined));
 }
+
+/** La llave de MiniMax, venga de GitHub (LLAVE_MINIMAX) o puesta a mano en Cloudflare (MINIMAX_API_KEY). */
+const llaveDeMiniMax = (env: Env): string => env.LLAVE_MINIMAX || env.MINIMAX_API_KEY || "";
 
 export default {
   async fetch(peticion: Request, env: Env, ctx: ExecutionContext): Promise<Response> {

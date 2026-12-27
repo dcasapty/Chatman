@@ -4,3 +4,4 @@ test/limpiador.test.ts    # teléfonos, correos y llaves inventados para probar 
 test/handler.test.ts      # un teléfono y un correo inventados en la prueba de la ingesta
 test/chat.test.ts         # un teléfono y un correo inventados para probar que el chat los quita
 test/memoria.test.ts      # un teléfono y un correo inventados para probar que el lector de registros los quita
+test/alfred.test.ts       # un teléfono y un correo inventados para probar que lo que escribe Alfred pasa por el limpiador

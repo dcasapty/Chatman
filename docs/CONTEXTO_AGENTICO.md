@@ -938,3 +938,30 @@ trae una mala noticia.
 - **Trampa 2:** la gravedad no viene en los documentos. Solo se señala lo que su equipo puso en «Incidentes de producción»; no se adivina.
 - **Trampa 3:** al acortar una pantalla, las pruebas de la barra dejan de poder bajar: se siembran más datos (`sembrar`), no se
   cambia la medida.
+
+## La voz clonada de la persona dueña va por MiniMax (2026-12-26)
+
+- **Por qué:** ElevenLabs solo clona con plan mensual (`paid_plan_required` con la cuenta por consumo) y ella no lo quiso. Cloudflare no clona: sus modelos de voz solo aceptan una voz ya creada en otra parte. Ella la clonó en MiniMax.
+- **Cómo:** `src/minimax.ts` solo LEE con esa voz (`/v1/t2a_v2`, `speech-2.8-turbo`, `language_boost: Spanish`), sin tocar velocidad, tono ni emoción. La clave de voz es `mm-m-<número>`; el secreto es `LLAVE_MINIMAX` (entorno «Produccion» de GitHub). Sin llave o si falla, lee una de la casa.
+- **Trampa:** MiniMax contesta 200 también cuando falla; el motivo va en `base_resp.status_code`. Hay prueba.
+- **Probado a mano:** una frase de 103 letras salió en 2,8 s. La persona dueña la oyó y dijo que se parece mucho a ella.
+- **Alternativa que funcionó y no se usó:** Chatterbox (libre, MIT) clonó la voz en CPU, pero tarda 30 a 50 s por frase y necesita dónde correr.
+
+## Alfred, etapas 0 y 1: interruptor, freno, registro y un parte al día (2026-12-27)
+
+- **Qué hay:** `src/alfred_meta.ts` (el «pensador»: los modelos de Meta por Chat Completions), `src/alfred.ts` (la lógica, sin Cloudflare), `src/paginas_alfred.ts` (Ajustes › Alfred, ruta `/alfred`, solo la persona dueña) y la migración `0043` (tablas `alfred_ajustes`, `alfred_gasto`, `alfred_pasadas`, `alfred_partes` y el agente ALFRED). Nace **apagado**.
+- **La llave:** secreto `META_API_KEY`. Viaja desde GitHub como las demás, pero también vale puesta a mano en el Worker (el despliegue conserva los secretos que no trae). Por eso la pantalla dice «hay llave / no hay llave» (nunca su valor ni su largo) y tiene «Probar la llave»: una llamada mínima a `muse-ember-1.1` que cuenta para el tope, queda en el registro y funciona con Alfred apagado.
+- **El freno:** 2 USD al día, en millonésimas (`alfred_gasto`). Un dólar por millón de tokens es una millonésima por token: la cuenta sale directa de la tabla `PRECIOS`. Antes de llamar se aparta lo peor (cada letra enviada como si fuera un token, más toda la salida pedida); al volver se deja lo que Meta dijo que usó; si falla, se devuelve todo. Si Meta no manda `usage`, se queda lo apartado. `muse-wonder-1.0` no tiene precio en la tabla y está en `MODELOS_APAGADOS`: no se puede llamar.
+- **Un parte por día:** la fila del día (día de Panamá) en `alfred_partes` se toma con `INSERT … ON CONFLICT … WHERE`. Solo entre las 00:00 y las 05:00 UTC (7 de la noche a medianoche de Panamá): encenderlo a media mañana no dispara un parte. Un fallo se reintenta a la hora, tres veces como mucho. Si una pasada publicó y se cortó antes de anotarlo, la siguiente ve su propio mensaje y no escribe otro.
+- **Trampa 1 (pisada aquí):** quitar el «@» ANTES del limpiador le escondía los correos (se reconocen por su «@»). Primero el limpiador, después el «@».
+- **Trampa 2:** en Chat Completions de Meta el tope de salida es `max_completion_tokens` (`max_output_tokens` se rechaza), el razonamiento se baja con `reasoning_effort` («none» da 400) y **`store` no existe**: es de Responses. No se manda. Cuando Alfred use herramientas (etapa 2) y pase a Responses, ahí sí va `store: false`.
+- **Trampa 3:** una prueba que aplica todas las migraciones sobre una base con el negocio «chatman» ahora encuentra un agente más (ALFRED). Se le pasó a `test/rondas.test.ts`.
+- **ALFRED no tiene llave:** su `llave_hash` no es la huella de nada y no vence. En Agentes no se le ofrece «Llave nueva». Su sala es la de su negocio (`chatman` en vivo).
+- **El limpiador ya conoce la forma `LLM_…`** de las llaves de Meta. `scripts/revisar_datos.py` todavía no.
+- **Sin comprobar** (no había llave ni se despliega sin el sí): una llamada real a Meta desde el Worker; que la cuenta acepte Panamá; que los tokens de razonamiento vengan dentro de `completion_tokens` y se cobren como salida; cuánto cuesta de verdad un parte; que la migración cree a ALFRED en la base de producción; cómo suena su voz; y que 45 segundos de espera alcancen con razonamiento bajo.
+
+## Alfred: la llave de Meta funciona desde producción (2026-12-26)
+
+- **Comprobado por la persona dueña** con «Probar la llave» en Ajustes › Alfred: Meta contestó bien en 954 ms con `muse-ember-1.1`. Con eso quedan confirmadas dos dudas del plan: Chatman ve `META_API_KEY`, y Meta acepta la cuenta desde Panamá.
+- **Dónde vive la llave:** como secreto del Worker, puesto a mano en Cloudflare (igual que `MINIMAX_API_KEY`), no en GitHub. La prueba de la acción «revisar» dirá «sin META_API_KEY»: es normal. Los despliegues no borran esos secretos.
+- **Sigue sin comprobar:** cuánto cuesta un parte de verdad y si el razonamiento se come el tope de salida. Se verá con el primero.

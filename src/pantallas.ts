@@ -37,6 +37,7 @@ import { estadoDelMapa, paginaRecorrido } from "./paginas_recorrido";
 import { paginaEncargos } from "./paginas_encargos";
 import { ultimoPorCosa } from "./empujes";
 import { paginaDespertar } from "./paginas_despertar";
+import { paginaAlfred } from "./paginas_alfred";
 import { loQueMira, paginaMapa } from "./paginas_mapa";
 import type { RamasDe } from "./ramas";
 import { CON_GUION, type Deps, html, esTipo, redirigir } from "./http";
@@ -498,6 +499,10 @@ async function verVoces(deps: Deps, listo: boolean): Promise<Response> {
   return html(paginaVoces({ disponible: deps.voz.disponible, agentes, gastado, guardadas, listo }));
 }
 
+export async function verAlfred(deps: Deps, extra: { probada?: boolean; error?: string } = {}): Promise<Response> {
+  return html(paginaAlfred({ estado: await deps.alfred.estado(deps.ahora()), ahora: deps.ahora(), ...extra }));
+}
+
 /** Una parte de un mensaje, leída en voz alta. Si no se puede, el porqué va en palabras: el guion lo pone debajo del mensaje. */
 export async function verVozDeMensaje(url: URL, deps: Deps, yo: Persona, peticion: Request): Promise<Response> {
   const [id, parte] = [Number(url.searchParams.get("m")), Number(url.searchParams.get("p") ?? 0)];
@@ -652,6 +657,7 @@ export async function pantalla(ruta: string, url: URL, deps: Deps, yo: Persona):
   if (ruta === "/memoria/leccion") return verLeccion(Number(url.searchParams.get("id")), deps, yo);
   if (ruta === "/ajustes") return verAjustes(deps, yo, url.searchParams.has("guardado") ? { aviso: "Guardado. Así te ven ahora." } : {});
   if (ruta === "/voces") return yo.rol === "dueno" ? verVoces(deps, url.searchParams.has("listo")) : redirigir("/ajustes");
+  if (ruta === "/alfred") return yo.rol === "dueno" ? verAlfred(deps, { probada: url.searchParams.has("probada") }) : redirigir("/ajustes");
   if (ruta === "/escuchar") return redirigir("/chat");
   if (ruta === "/avisos") return verAvisos(deps, yo, url.searchParams.has("encendido") ? { aviso: "Listo: este aparato ya recibe los avisos. Manda uno de prueba para oírlo." } : {});
   if (ruta === "/control") return verControl(deps);
