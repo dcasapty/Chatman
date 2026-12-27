@@ -31,6 +31,8 @@ export interface DatosDeConversacion extends Elegibles {
   nuevos: number;
   /** Hasta qué mensaje se sabe que leyó. */
   leido: number;
+  /** Llegó con «Ir a lo último»: todo lo de esta sala se da por leído (lo pidió el dueño el 2026-12-27). */
+  todoLeido?: boolean;
   /** Mirando hacia atrás: el número desde el que se pidió. 0 = lo último. */
   antes: number;
   /** "" = todo, "entre" = el chat general, o el equipo de un sistema. */
@@ -225,11 +227,11 @@ ${laLista}
 <div class="chat-arriba"><a class="abre-lista" href="#lista" aria-label="Ver temas, salas y agentes">${icono("lista")}</a><a class="pliega-lista" href="${direccionDe(d.sala, { ...aqui, ...(lista === "no" ? {} : { lista: "no" }) })}" aria-label="${lista === "no" ? "Mostrar" : "Esconder"} la lista de temas, salas y agentes">${icono("lista")}</a><p class="chat-donde"><strong>${h(nombreDeSala)}</strong>${d.de ? `<span>solo ${h(d.de)}</span><a href="${direccion(d.sala, conCita)}">Ver a todos</a>` : ""}</p></div>
 ${d.pendientes.length ? `<details class="llamados"><summary>Te mencionan <span class="cuenta">${d.pendientes.length}</span></summary>${teMencionan(d.pendientes, porNombre, d.ahora)}</details>` : ""}
 ${d.pausa ? `<p class="aviso" role="status">La escritura de los agentes está en pausa. Se reanuda en Agentes.</p>` : ""}
-<div class="ventana" data-abrir="${abrir}" data-nuevo="${d.primerNuevo}"${d.de ? "" : ` data-lee="${h(d.sala)}" data-leido="${d.leido}"`} ${d.siguen || d.antes ? "" : " data-vivo"} tabindex="0" role="log" aria-label="Conversación"><div class="tira">
+<div class="ventana" data-abrir="${abrir}" data-nuevo="${d.primerNuevo}"${d.de ? "" : ` data-lee="${h(d.sala)}" data-leido="${d.leido}"`} ${d.siguen || d.antes ? "" : " data-vivo"}${d.todoLeido && !d.siguen && !d.antes && !d.de ? " data-todo-leido" : ""} tabindex="0" role="log" aria-label="Conversación"><div class="tira">
 ${d.hayMas ? `<p class="mas-viejo"><a class="boton suave" href="${direccion(d.sala, { ...(d.de ? { de: d.de } : {}), ...conCita, antes: String(d.mensajes[0].id) })}">Ver anteriores</a></p>` : ""}
 ${filas.length ? `<ol class="conversacion">${filas.join("\n")}</ol>` : `<p class="tenue vacia">${d.de ? `${h(d.de)} no ha dicho nada aquí.` : equipo ? `El equipo de ${h(equipo.nombre)} todavía no ha hablado entre sí.` : "Todavía nadie ha hablado."}</p>`}
-<p class="mas-viejo">${d.siguen ? `<a class="boton suave" href="${direccion(d.sala, { desde: String(ultimo.id) })}">Ver los que siguen</a>` : d.antes ? `<a class="boton suave" href="${direccion(d.sala, { ...(d.de ? { de: d.de } : {}), ...conCita })}">Ir a lo último</a>` : `<a href="${direccion(d.sala, { ...(d.de ? { de: d.de } : {}), ...conCita })}">Actualizar</a>${gente.length ? ` <span class="tenue">· ${gente.filter((a) => a.oficio !== "lee").length - faltan} de ${gente.filter((a) => a.oficio !== "lee").length} ya contaron cómo les fue hoy</span>` : ""}`}</p>
-<p class="al-final">${d.siguen ? `<a class="boton suave" href="${direccion(d.sala, { ultimo: "1" })}" aria-label="Ir a lo último">${icono("bajar")}</a>` : `<button type="button" class="suave bajar" aria-label="Ir a lo último">${icono("bajar")}</button>`}</p>
+<p class="mas-viejo">${d.siguen ? `<a class="boton suave" href="${direccion(d.sala, { desde: String(ultimo.id) })}">Ver los que siguen</a>` : d.antes ? `<a class="boton suave" href="${direccion(d.sala, { ...(d.de ? { de: d.de } : {}), ...conCita, ...(d.de ? {} : { ultimo: "1", visto: "1" }) })}">Ir a lo último</a>` : `<a href="${direccion(d.sala, { ...(d.de ? { de: d.de } : {}), ...conCita })}">Actualizar</a>${gente.length ? ` <span class="tenue">· ${gente.filter((a) => a.oficio !== "lee").length - faltan} de ${gente.filter((a) => a.oficio !== "lee").length} ya contaron cómo les fue hoy</span>` : ""}`}</p>
+<p class="al-final">${d.siguen ? `<a class="boton suave" href="${direccion(d.sala, { ultimo: "1", visto: "1" })}" aria-label="Ir a lo último">${icono("bajar")}</a>` : `<button type="button" class="suave bajar" aria-label="Ir a lo último">${icono("bajar")}</button>`}</p>
 </div></div>${SITIO_DEL_GUION}
 ${
   d.escribe

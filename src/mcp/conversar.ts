@@ -4,7 +4,7 @@ import { referencias } from "../menciones";
 import { commits, commitsConocidos, entero, enlacesParaAgente, mensajeParaAgente, NOTA, numero, P, quienEs, resultadoDeMenciones, texto, type Args, type DepsMcp, type Herramienta } from "./base";
 import type { Agente } from "../chat";
 
-const SALA = { type: "string", description: "«todos» (el chat general, donde están todos los sistemas; es lo normal) o «mi_equipo» (la gente de tu sistema). Si estás invitado en otro negocio, su identificador es el chat de ese equipo.", sistemas: "con_todos" as const };
+const SALA = { type: "string", description: "«todos» (el chat general, donde están todos los sistemas; es lo normal) o «mi_equipo» (la gente de tu sistema). Si estás invitado en otro negocio, o te nombraron con @ en la sala de otro equipo, su identificador es el chat de ese equipo: ahí contestas.", sistemas: "con_todos" as const };
 const QUITADOS = (n: number) => (n ? { quitados: `${n} dato(s) con forma de teléfono, correo, monto o llave se cambiaron por [quitado].` } : {});
 /** El mismo mensaje llegó otra vez (un reintento): no se publicó dos veces, y se dice. */
 const YA_ESTABA = (repetido?: boolean) => (repetido ? { ya_estaba: "Ese mismo mensaje ya lo habías publicado hace un momento: no se repitió. Este es su número." } : {});

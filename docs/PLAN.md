@@ -754,3 +754,7 @@ Resumen de Alfred arriba del estado copiado (2026-12-27, con el «sí» de la pe
 ## Mencionar a un agente desde el panel lo despierta (2026-12-27): hecho
 
 Pruebas en `test/despertar.test.ts`. Quedan para decidir la persona dueña: un agente contestando en la sala de otro equipo, y que «Ir a lo último» marque todo como leído.
+
+## Dos decisiones del chat (2026-12-27): hecho
+
+Contestar en la sala de otro equipo cuando lo nombran ahí, y «Ir a lo último» da todo por leído (`test/decisiones_del_chat.test.ts`, `test/navegador/vivo.navegador.ts`). Con esto no quedan decisiones abiertas de la auditoría del chat.

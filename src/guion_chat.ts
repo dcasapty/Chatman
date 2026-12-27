@@ -270,7 +270,19 @@ export const GUION_DEL_CHAT = `(() => {
     for (const e of ["pointerdown", "touchstart", "wheel", "keydown"]) (caja || document).addEventListener(e, () => (toco = true), { passive: true });
     // «capture»: en el celular se desplaza la página por dentro, y ese aviso no sube solo hasta el documento.
     (caja || document).addEventListener("scroll", () => { mirar(); clearTimeout(espera); espera = setTimeout(recordar, 500); }, { passive: true, capture: true });
-    ventana.querySelector(".bajar")?.addEventListener("click", () => ventana.scrollTo({ top: 0, behavior: "smooth" }));
+    // «Ir a lo último» da por leído todo lo de esta sala (lo pidió el dueño el 2026-12-27): quien salta al final ya no quiere que lo de
+    // en medio le siga saliendo como nuevo. Vale para el botón de bajar y para llegar con ese enlace desde otra página.
+    const todoLeido = () => {
+      const ultimo = filas.length ? numero(filas[filas.length - 1]) : 0;
+      paso = true;
+      if (!("lee" in ventana.dataset) || ultimo <= dicho) return;
+      dicho = ultimo;
+      const campo = raiz.querySelector("input[name=leido]");
+      if (campo) campo.value = ultimo;
+      fetch("/chat/leido", { method: "POST", body: new URLSearchParams({ sala: ventana.dataset.lee, leido: ultimo }), keepalive: true }).catch(() => {});
+    };
+    ventana.querySelector(".bajar")?.addEventListener("click", () => { ventana.scrollTo({ top: 0, behavior: "smooth" }); todoLeido(); });
+    if ("todoLeido" in ventana.dataset) todoLeido();
     const alEntrar = () => setTimeout(recordar, 1200);
     if (document.prerendering) document.addEventListener("prerenderingchange", alEntrar, { once: true });
     else alEntrar();
