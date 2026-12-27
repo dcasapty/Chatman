@@ -3,6 +3,8 @@ import { esVoz } from "./voz";
 import { SIN_LLAVE } from "./historial";
 import { cargarHistorial, revisarRamas, revisarRepos } from "./tareas";
 import { Rechazo, type Quien } from "./chat";
+import { RAMAS_POR_LECTURA } from "./ramas";
+import { ErrorDeGithub, lector } from "./repos";
 import { NOMBRE_DE_ALFRED } from "./alfred";
 import type { Reconocido } from "./menciones";
 import { MAX_ARCHIVOS_POR_MENSAJE } from "./media";
@@ -12,7 +14,7 @@ import { lugarDe, rutaPropia } from "./borradores";
 import { MAX_BYTES_ENVIO, type Deps, esTipo, html, redirigir } from "./http";
 import { nombreDeAparato, porTodos } from "./push";
 import { galletaDeBarra } from "./sesion";
-import { elemento, verAvisos, verEditarAgente, verParticipan, verRondas, verDespertar, puedeEscribir, verChat, verMejoras, verTemas, verVersiones, verHilo, verAjustes, verAgentes, verSistemas, verLeccion, verPropuestas, verEncargos, verRecorrido, verAlfred } from "./pantallas";
+import { elemento, verAvisos, verEditarAgente, verParticipan, verRondas, verDespertar, puedeEscribir, verChat, verMejoras, verTemas, verVersiones, verHilo, verAjustes, verAgentes, verSistemas, verLeccion, verPropuestas, verEncargos, verRecorrido, verAlfred, verRamas, verEstadoDeRamas } from "./pantallas";
 
 export interface Subido {
   nombre: string;
@@ -20,6 +22,8 @@ export interface Subido {
 }
 
 const MINUTOS_ENTRE_LECTURAS = 10;
+/** Las ramas de un solo negocio se dejan releer más seguido: son menos preguntas a GitHub que leerlos todos. */
+const MINUTOS_ENTRE_LECTURAS_DE_RAMAS = 2;
 /** Un repositorio recién puesto se lee después de contestar: la persona no espera a GitHub. */
 async function leerYa(deps: Deps, sistema: string): Promise<void> {
   const tarea = revisarRepos(deps, sistema);
@@ -165,6 +169,21 @@ export async function escribir(ruta: string, url: URL, peticion: Request, deps: 
       // Lo viejo sigue cargando por detrás, un pedazo pequeño: la página no se queda esperando.
       if (deps.luego) deps.luego(revisarRamas(deps).then(() => cargarHistorial(deps, deps.llaveGithub ? { paginas: 10, estados: 20, detalles: 30 } : SIN_LLAVE)));
       return redirigir("/versiones");
+    }
+    if (ruta === "/ramas/leer") {
+      if (yo.rol !== "dueno") throw new Rechazo("Leer las ramas al momento lo hace quien tiene rol de dueño. Solas se leen cada hora.");
+      const s = deps.registro.activos.find((x) => x.repo && x.id === c.sistema);
+      if (!s) throw new Rechazo("Ese negocio no tiene repositorio puesto. Se pone en Negocios.");
+      const [leidas] = await deps.ramas.de([s.id]);
+      if (leidas.leido && ahora.getTime() - Date.parse(leidas.leido) < MINUTOS_ENTRE_LECTURAS_DE_RAMAS * 60000) throw new Rechazo(`Se acaban de leer. Espera ${MINUTOS_ENTRE_LECTURAS_DE_RAMAS} minutos: GitHub pone un tope de lecturas por hora.`);
+      // Se espera a GitHub: quien toca el botón quiere ver lo de ahora, no lo de hace una hora.
+      try {
+        await deps.ramas.leer(s.id, s.repo, lector(s.repo, deps.traer, deps.llaveGithub), deps.llaveGithub ? RAMAS_POR_LECTURA.con : RAMAS_POR_LECTURA.sin, ahora);
+      } catch (error) {
+        if (!(error instanceof ErrorDeGithub)) throw error;
+        await deps.repos.fallo(s.id, s.repo, error.message);
+      }
+      return redirigir(`${c.vuelve === "estado" ? "/ramas/estado" : "/ramas"}?sistema=${encodeURIComponent(s.id)}`);
     }
     if (ruta === "/propuestas/decidir") {
       if (yo.rol !== "dueno") throw new Rechazo("Contestar una propuesta lo hace solo quien tiene rol de dueño.");
@@ -467,6 +486,7 @@ export async function escribir(ruta: string, url: URL, peticion: Request, deps: 
     if (ruta === "/continuar") return verRecorrido(new URL(/^\/recorrido\?/.test(c.volver ?? "") ? c.volver : "/recorrido", url), deps, yo, error.message);
     if (ruta.startsWith("/mejoras/")) return verMejoras(url, deps, yo, { error: error.message, ...(ruta === "/mejoras/nueva" ? { borrador: c } : {}) });
     if (ruta === "/versiones/leer") return verVersiones(url, deps, yo, { error: error.message });
+    if (ruta === "/ramas/leer") return (c.vuelve === "estado" ? verEstadoDeRamas : verRamas)(new URL(`/ramas?sistema=${encodeURIComponent(c.sistema ?? "")}`, url), deps, yo, { error: error.message });
     return verHilo(idHilo, deps, yo, { error: error.message, borrador: ruta === "/chat/responder" || ruta === "/chat/ir" ? c.texto : "" });
   }
   return html(paginaNoEncontrada(), 404);

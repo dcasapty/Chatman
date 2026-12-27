@@ -27,6 +27,8 @@ export interface Rama {
   dentro: number;
   borrador: number;
   pruebas: "" | "bien" | "mal" | "corren";
+  /** Los nombres de las pruebas que fallan, como los pone GitHub («» = ninguna, o no se sabe). */
+  falla: string;
   choca: number;
   /** Cuántos archivos cambia de verdad frente a la principal. -1 = no se ha contado. */
   archivos: number;
@@ -89,6 +91,13 @@ export function resumenDePruebas(dato: unknown): Rama["pruebas"] {
   if (corridas.some((c) => c.conclusion === "failure" || c.conclusion === "timed_out")) return "mal";
   if (corridas.some((c) => c.status !== "completed")) return "corren";
   return corridas.some((c) => c.conclusion === "success") ? "bien" : "";
+}
+
+/** Cuáles pruebas fallaron, por su nombre en GitHub. Nada se corta en silencio: si no caben todas, dice cuántas más son. */
+export const MAX_FALLAS = 5;
+export function fallasDePruebas(dato: unknown): string {
+  const nombres = [...new Set(lista((dato as any)?.check_runs).filter((c) => c.conclusion === "failure" || c.conclusion === "timed_out").map((c) => limpiar(String(c.name ?? "").slice(0, 60)).texto.replace(/[\s,]+/g, " ").trim()).filter(Boolean))];
+  return nombres.length > MAX_FALLAS ? `${nombres.slice(0, MAX_FALLAS).join(", ")} y ${nombres.length - MAX_FALLAS} más` : nombres.join(", ");
 }
 
 /** Lee la lista que un negocio guarda en su repositorio. Lo que no trae un commit completo (un «PENDIENTE») no cuenta. */
@@ -227,7 +236,7 @@ export class Ramas {
   }
 
   private async mirar(sistema: string, repo: string, principal: { nombre: string; sha: string }, b: { nombre: string; sha: string }, antes: Rama | undefined, pedir: Pedir): Promise<Rama> {
-    const r: Rama = { sistema, nombre: b.nombre, sha: b.sha, titulo: "", autor: "", cuando: "", estado: "suelta", propuesta: "", dentro: 0, borrador: 0, pruebas: "", choca: 0, archivos: -1, notas: 0, ...deQuien(antes) };
+    const r: Rama = { sistema, nombre: b.nombre, sha: b.sha, titulo: "", autor: "", cuando: "", estado: "suelta", propuesta: "", dentro: 0, borrador: 0, pruebas: "", falla: "", choca: 0, archivos: -1, notas: 0, ...deQuien(antes) };
     if (antes?.sha === b.sha && antes.cuando) Object.assign(r, { titulo: antes.titulo, autor: antes.autor, cuando: antes.cuando });
     else {
       const [ultimo] = aLeido.commit((await pedir(`commits?sha=${b.sha}&per_page=1`)).dato);
@@ -270,18 +279,20 @@ export class Ramas {
       }
       if (r.archivos === 0) return { ...r, estado: "unida" };
     }
-    r.pruebas = resumenDePruebas((await siEsta(pedir(`commits/${b.sha}/check-runs?per_page=100`)))?.dato);
+    const corridas = (await siEsta(pedir(`commits/${b.sha}/check-runs?per_page=100`)))?.dato;
+    r.pruebas = resumenDePruebas(corridas);
+    if (r.pruebas === "mal") r.falla = fallasDePruebas(corridas);
     return r;
   }
 
   private guardar(r: Rama): D1PreparedStatement {
     return this.db
       .prepare(
-        `INSERT INTO ramas (sistema, nombre, sha, titulo, autor, cuando, estado, propuesta, dentro, borrador, pruebas, choca, archivos, notas) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `INSERT INTO ramas (sistema, nombre, sha, titulo, autor, cuando, estado, propuesta, dentro, borrador, pruebas, falla, choca, archivos, notas) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (sistema, nombre) DO UPDATE SET sha = excluded.sha, titulo = excluded.titulo, autor = excluded.autor, cuando = excluded.cuando, estado = excluded.estado, propuesta = excluded.propuesta,
-           dentro = excluded.dentro, borrador = excluded.borrador, pruebas = excluded.pruebas, choca = excluded.choca, archivos = excluded.archivos, notas = excluded.notas`,
+           dentro = excluded.dentro, borrador = excluded.borrador, pruebas = excluded.pruebas, falla = excluded.falla, choca = excluded.choca, archivos = excluded.archivos, notas = excluded.notas`,
       )
-      .bind(r.sistema, r.nombre, r.sha, r.titulo, r.autor, r.cuando, r.estado, r.propuesta, r.dentro, r.borrador, r.pruebas, r.choca, r.archivos, r.notas);
+      .bind(r.sistema, r.nombre, r.sha, r.titulo, r.autor, r.cuando, r.estado, r.propuesta, r.dentro, r.borrador, r.pruebas, r.falla, r.choca, r.archivos, r.notas);
   }
 
   /** La lista del repositorio y las etiquetas que se llaman «estable». Se comprueba que ese código sí esté en él. */
@@ -370,7 +381,7 @@ function nombra(texto: string, rama: string): boolean {
   return false;
 }
 
-const CAMPOS = ["sha", "titulo", "autor", "cuando", "estado", "propuesta", "dentro", "borrador", "pruebas", "choca", "archivos", "notas"] as const;
+const CAMPOS = ["sha", "titulo", "autor", "cuando", "estado", "propuesta", "dentro", "borrador", "pruebas", "falla", "choca", "archivos", "notas"] as const;
 const igual = (a: Rama, b: Rama | undefined): boolean => !!b && CAMPOS.every((c) => a[c] === b[c]);
 
 /** Las ramas de un negocio, repartidas en lo que hay que hacer con ellas. */

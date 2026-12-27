@@ -19,7 +19,11 @@ import { explicacion } from "./mcp/historial";
 import { paginaCambio, paginaHistorial, POR_PAGINA } from "./paginas_historial";
 import { Rechazo } from "./rechazo";
 import { paginaVersiones } from "./paginas_versiones";
-import { paginaRamas } from "./paginas_ramas";
+import { paginaEstadoDeRamas, paginaRamas } from "./paginas_ramas";
+import { estadoParaSesion } from "./estado_ramas";
+import { RUTA_DE_COPIAR } from "./guion_copiar";
+import { entraA } from "./ramas";
+import { enCamino } from "./propuestas";
 import { armarVersiones, lineaDeTiempo } from "./versiones";
 import type { SistemaGuardado } from "./sistemas";
 import { diasDelTablero, diasDeLaSemana } from "./tablero";
@@ -189,11 +193,24 @@ export async function verVersiones(url: URL, deps: Deps, yo: Persona, extra: { e
 }
 
 /** Las ramas de un negocio y a qué versión puede volver. */
-export async function verRamas(url: URL, deps: Deps): Promise<Response> {
+export async function verRamas(url: URL, deps: Deps, yo?: Persona, extra: { error?: string } = {}): Promise<Response> {
   const sistemas = deps.registro.activos.filter((s) => s.repo);
   const elegido = sistemas.find((s) => s.id === url.searchParams.get("sistema")) ?? sistemas[0];
   const [todas, salidas, agentes] = await Promise.all([deps.ramas.de(sistemas.map((s) => s.id)), elegido ? deps.ramas.salidas(elegido.id) : Promise.resolve([]), deps.chat.agentes()]);
-  return html(paginaRamas({ sistemas, elegido, todas, salidas, agentes, de: url.searchParams.get("de") ?? "", ahora: deps.ahora() }));
+  return html(paginaRamas({ sistemas, elegido, todas, salidas, agentes, de: url.searchParams.get("de") ?? "", esDueno: yo?.rol === "dueno", error: extra.error, ahora: deps.ahora() }), extra.error ? 400 : 200);
+}
+
+/** El estado de un repositorio, escrito para pegárselo a una sesión nueva. Lleva el guion que lo copia. */
+export async function verEstadoDeRamas(url: URL, deps: Deps, yo?: Persona, extra: { error?: string } = {}): Promise<Response> {
+  const sistemas = deps.registro.activos.filter((s) => s.repo);
+  const elegido = sistemas.find((s) => s.id === url.searchParams.get("sistema")) ?? sistemas[0];
+  if (!elegido) return verRamas(url, deps, yo);
+  const ahora = deps.ahora();
+  const [[ramas], salidas, agentes, propuestas, temas] = await Promise.all([deps.ramas.de([elegido.id]), deps.ramas.salidas(elegido.id, 1), deps.chat.agentes(), deps.propuestas.recientes(PROPUESTAS_DEL_MAPA), deps.chat.hilos({ para: elegido.id, vivos: true, limite: 100 })]);
+  const suyas = propuestas.filter((p) => (p.negocio || p.autor_sistema) === elegido.id && (p.estado === "espera" || enCamino(p))).reverse();
+  const texto = estadoParaSesion({ sistema: elegido, ramas, salidas, propuestas: suyas, temas: temas.filter((t) => t.para === elegido.id || t.autor_sistema === elegido.id), entra: entraA(agentes, ahora), ahora });
+  const pagina = paginaEstadoDeRamas({ sistemas, elegido, texto, leido: ramas.leido, esDueno: yo?.rol === "dueno", error: extra.error, ahora });
+  return html(pagina.replace("</body>", `<script src="${RUTA_DE_COPIAR}" defer></script>\n</body>`), extra.error ? 400 : 200, CON_GUION);
 }
 
 export async function verHistorial(url: URL, deps: Deps): Promise<Response> {
@@ -635,7 +652,8 @@ export async function pantalla(ruta: string, url: URL, deps: Deps, yo: Persona):
   if (ruta === "/historial") return verHistorial(url, deps);
   if (ruta === "/cambio") return verCambio(url, deps);
   if (ruta === "/versiones") return verVersiones(url, deps, yo);
-  if (ruta === "/ramas") return verRamas(url, deps);
+  if (ruta === "/ramas") return verRamas(url, deps, yo);
+  if (ruta === "/ramas/estado") return verEstadoDeRamas(url, deps, yo);
   if (ruta === "/elemento") return elemento(url, deps, yo);
   if (ruta === "/chat") return verChat(url, deps, yo);
   if (ruta === "/temas") return verTemas(url, deps, yo);
