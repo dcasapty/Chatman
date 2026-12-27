@@ -216,6 +216,11 @@ class Capa {
   private validando: Promise<void> | null = null;
   private cola: EnCola[] = [];
   private programada = false;
+  /**
+   * Las lecturas de esta visita que ya salieron hacia la base y aún no vuelven. Quien pida la misma mientras tanto espera a
+   * esa en vez de mandar otra igual: lo adelantado y lo que el código pide un instante después salían en dos viajes.
+   */
+  private enVuelo = new Map<string, Promise<void>>();
   /** Para no retroceder: el orden en que salieron los lotes y en que terminaron las escrituras propias. */
   private salidas = 0;
   private aplicada = 0;
@@ -264,6 +269,7 @@ class Capa {
     this.yaRespondio = false;
     this.clave = "";
     this.hidratando = null;
+    this.enVuelo.clear();
     const d = this.despensa;
     if (fiarse && d.sellos && this.reloj() >= d.estrictoHasta) {
       this.sellos = new Map(d.sellos);
@@ -470,6 +476,10 @@ class Capa {
           return this.validando.then(() => this.leer(sentencia, analisis, true));
         } else motivo = "primer viaje";
       }
+      // La misma lectura ya va camino a la base (y trae su sello fresco): se espera a esa, no se manda otra igual. Al volver,
+      // lo recordado sirve; si no quedó guardada (pesaba mucho, o falló), esta sale por su cuenta como siempre.
+      const yaSalio = this.enVuelo.get(clave);
+      if (yaSalio) return yaSalio.then(() => this.leer(sentencia, analisis, true));
     }
     return new Promise((listo, fallo) => {
       this.cola.push({ motivo, clave, sentencia, analisis, listo, fallo });
@@ -486,6 +496,7 @@ class Capa {
       this.programada = false;
       const tanda = this.cola.splice(0, MAX_POR_LOTE);
       if (this.cola.length) this.programar();
+      this.anotarEnVuelo(tanda);
       // Pase lo que pase dentro, nadie se queda esperando.
       const viaje = this.viajar(tanda).catch((error) => {
         for (const t of tanda) t.fallo(error);
@@ -498,6 +509,20 @@ class Capa {
       }
       await viaje;
     })();
+  }
+
+  /** Apunta lo que sale en este viaje, hasta que vuelva. Solo lo que se puede nombrar sin dudas (lo recordable). */
+  private anotarEnVuelo(tanda: EnCola[]): void {
+    for (const t of tanda) {
+      if (!t.analisis.recordable || this.enVuelo.has(t.clave)) continue;
+      const clave = t.clave;
+      const { listo, fallo } = t;
+      const vuelta = new Promise<void>((volvio) => {
+        t.listo = (filas) => (listo(filas), volvio());
+        t.fallo = (error) => (fallo(error), volvio());
+      }).then(() => void (this.enVuelo.get(clave) === vuelta && this.enVuelo.delete(clave)));
+      this.enVuelo.set(clave, vuelta);
+    }
   }
 
   private async viajar(tanda: EnCola[]): Promise<void> {
@@ -592,6 +617,8 @@ class Capa {
       if (!a.lee) tablas.add(a.tabla);
     }
     const crudas = sentencias.map((s) => s.cruda());
+    // Lo que salió antes de esta escritura no la vio: quien lea después manda su propia lectura.
+    if (tablas.size) this.enVuelo.clear();
     if (tablas.size) this.escribio = true;
     this.avisar(sentencias.map((s) => ({ sql: s.sql, motivo: tablas.size ? "escritura" : "lote de lecturas" })));
     if (!tablas.size) return this.db.batch(crudas);

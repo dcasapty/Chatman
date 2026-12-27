@@ -5,7 +5,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { analizar, baseRapida, MAX_CONFIANZA_MS, MAX_EDAD_MS, MAX_POR_LOTE, nuevaDespensa, type Despensa } from "../src/base_rapida";
-import { baseDePrueba } from "./d1";
+import { baseDePrueba, medidor } from "./d1";
 
 /** Una base de verdad (SQLite) y, encima, una o varias capas: cada capa hace de «un proceso» distinto. */
 function escenario() {
@@ -273,6 +273,58 @@ describe("se adelanta y acompaña", () => {
     a.viajes.length = 0;
     expect(await pantalla()).toEqual(["1", "22", 3]);
     expect(a.viajes).toHaveLength(1);
+  });
+
+  it("lo que ya va camino a la base no se pide otra vez: lo adelantado y lo que el código pide un instante después son un solo viaje", async () => {
+    const { capa } = escenario();
+    const despensa = nuevaDespensa();
+    const a = capa(despensa);
+    const b = capa(despensa);
+    await poner(a.db, "uno", "1");
+    await poner(a.db, "dos", "2");
+    const pantalla = async (fiarse: boolean) => {
+      b.db.visita(fiarse);
+      b.db.repetir("GET /ejemplo");
+      // Como en vivo: el código de la pantalla llega a sus lecturas cuando lo adelantado ya salió y todavía no vuelve.
+      await new Promise((r) => setTimeout(r, 1));
+      const [uno, dos] = await Promise.all([leer(b.db, "uno"), leer(b.db, "dos")]);
+      return [uno?.valor, dos?.valor];
+    };
+    medidor.demora = 8;
+    try {
+      await pantalla(false);
+      await pantalla(false);
+      // El mismo proceso atiende a un agente que escribe: desde ahí sabe que lo recordado de esa tabla ya no sirve.
+      await poner(a.db, "dos", "22");
+      b.viajes.length = 0;
+      expect(await pantalla(true)).toEqual(["1", "22"]);
+      expect(b.viajes.filter((v) => v.some((x) => x.motivo !== "comprobación"))).toHaveLength(1);
+      // Y sin fiarse de la memoria, igual.
+      await poner(a.db, "uno", "11");
+      b.viajes.length = 0;
+      expect(await pantalla(false)).toEqual(["11", "22"]);
+      expect(b.viajes).toHaveLength(1);
+    } finally {
+      medidor.demora = 0;
+    }
+  });
+
+  it("lo que salió antes de una escritura no se le da a quien lee después de ella", async () => {
+    const { capa } = escenario();
+    const a = capa();
+    await poner(a.db, "uno", "1");
+    medidor.demora = 8;
+    try {
+      a.db.visita();
+      const antes = leer(a.db, "uno");
+      await new Promise((r) => setTimeout(r, 1));
+      const escrito = poner(a.db, "uno", "2");
+      const despues = escrito.then(() => leer(a.db, "uno"));
+      expect((await antes)?.valor).toBe("1");
+      expect((await despues)?.valor).toBe("2");
+    } finally {
+      medidor.demora = 0;
+    }
   });
 
   it("adelantarse no cambia qué se lee: otra pantalla no recibe las lecturas de esta", async () => {

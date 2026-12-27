@@ -217,7 +217,7 @@ summary{cursor:pointer;color:var(--agua);width:fit-content;min-width:44px;paddin
 /* El dedo necesita unos 44 px: el área crece sin mover lo que se ve. */
 figcaption>a,td a,th a,main li>a:not([class]),.filtros a:not(.boton),.pie :is(a,button),.volver :is(a,button),.dato :is(a,button),.mas-viejo>:is(a,button):not(.boton),.citando p :is(a,button),.traida :is(a,button),main>p :is(a,button):not(.boton),.tarjeta>p :is(a,button):not(.boton){display:inline-block;padding:12px 6px;margin:-12px -6px}
 details+details{margin-top:22px}
-.de-tema{padding:10px 0!important;margin:-10px 0!important}
+.de-tema{padding:15px 0!important;margin:-15px 0!important}
 .leyenda{margin-top:10px}
 .leyenda ul{list-style:none;padding:0;margin:10px 0;color:var(--tenue)}
 .leyenda li{margin:7px 0}
@@ -1149,6 +1149,16 @@ main:has(.charla){padding-left:16px;padding-right:16px}
 .veredicto{margin:0 0 8px;font-size:1.02rem;line-height:1.5}
 .nombres .codigo,.matriz .codigo{display:block;color:var(--tenue);font-size:.78rem}
 .fila-dentro p>a:not(.boton){display:inline-block;padding:12px 0;margin:-6px 0}
+/* RENDIMIENTO (2026-12-27, docs/PLAN_RENDIMIENTO.md). Medido en un celular de 390 con el procesador frenado cuatro veces.
+   Las barras de Inicio crecían al cargar, pero en el celular quedan tres pantallas y media más abajo: nadie las veía crecer y
+   sus 42 animaciones eran lo más caro de abrir Inicio. En pantalla ancha, donde sí se ven al entrar, siguen creciendo. */
+@media (max-width:640px){.barras i{animation:none}}
+/* Lo que se toca mide 44: «Citar» (medía 38 de ancho), las cifras de Inicio (39) y «Pedírselo a alguien» en el recorrido (36).
+   El título del tema en cada mensaje del chat (37) se arregló en su regla, arriba («.de-tema»). Donde se puede, lo que se
+   suma va en relleno con margen negativo: nada se mueve de lugar. */
+@media (max-width:640px){.conversacion .pie :is(a,button){padding-left:10px;padding-right:10px;margin-left:-10px;margin-right:-10px}}
+.pulso a{min-height:44px}
+details.cosa-pide>summary{padding:13px 0;margin:-5px 0}
 `;
 
 /**
