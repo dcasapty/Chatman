@@ -938,3 +938,11 @@ trae una mala noticia.
 - **Trampa 2:** la gravedad no viene en los documentos. Solo se señala lo que su equipo puso en «Incidentes de producción»; no se adivina.
 - **Trampa 3:** al acortar una pantalla, las pruebas de la barra dejan de poder bajar: se siembran más datos (`sembrar`), no se
   cambia la medida.
+
+## La voz clonada de la persona dueña va por MiniMax (2026-12-26)
+
+- **Por qué:** ElevenLabs solo clona con plan mensual (`paid_plan_required` con la cuenta por consumo) y ella no lo quiso. Cloudflare no clona: sus modelos de voz solo aceptan una voz ya creada en otra parte. Ella la clonó en MiniMax.
+- **Cómo:** `src/minimax.ts` solo LEE con esa voz (`/v1/t2a_v2`, `speech-2.8-turbo`, `language_boost: Spanish`), sin tocar velocidad, tono ni emoción. La clave de voz es `mm-m-<número>`; el secreto es `LLAVE_MINIMAX` (entorno «Produccion» de GitHub). Sin llave o si falla, lee una de la casa.
+- **Trampa:** MiniMax contesta 200 también cuando falla; el motivo va en `base_resp.status_code`. Hay prueba.
+- **Probado a mano:** una frase de 103 letras salió en 2,8 s. La persona dueña la oyó y dijo que se parece mucho a ella.
+- **Alternativa que funcionó y no se usó:** Chatterbox (libre, MIT) clonó la voz en CPU, pero tarda 30 a 50 s por frase y necesita dónde correr.

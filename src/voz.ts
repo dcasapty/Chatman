@@ -10,6 +10,7 @@
  */
 import { SOLO_ADJUNTO, type Agente, type MensajeEnChat } from "./chat";
 import type { Estudio, VozGuardada } from "./elevenlabs";
+import type { EstudioQueLee } from "./minimax";
 import type { Deposito } from "./media";
 import { paraOir } from "./para_oir";
 
@@ -29,11 +30,12 @@ export const VOCES = {
   aquila: { nombre: "Aquila", acento: "Latina" },
 } as const;
 export type VozDeLaCasa = keyof typeof VOCES;
-/** Una de ElevenLabs: «xi», si es de mujer (f) o de hombre (m) —para que su respaldo también lo sea— y su número allá. */
-export type VozDeFuera = `xi-${"f" | "m"}-${string}`;
+/** Una de fuera: la marca («xi» ElevenLabs, «mm» MiniMax), si es de mujer (f) o de hombre (m) —para que su respaldo también lo sea— y su número allá. */
+export type VozDeFuera = `${"xi" | "mm"}-${"f" | "m"}-${string}`;
 export type NombreDeVoz = VozDeLaCasa | VozDeFuera;
 export const NOMBRES_DE_VOZ = Object.keys(VOCES) as VozDeLaCasa[];
-const DE_FUERA = /^xi-([fm])-([A-Za-z0-9]{10,40})$/;
+const DE_FUERA = /^(?:xi-([fm])-([A-Za-z0-9]{10,40})|mm-([fm])-([A-Za-z0-9_-]{6,80}))$/;
+const deMiniMax = (v: string): boolean => v.startsWith("mm-");
 export const esDeFuera = (v: unknown): v is VozDeFuera => typeof v === "string" && DE_FUERA.test(v);
 export const esVoz = (v: unknown): v is NombreDeVoz => esDeFuera(v) || (typeof v === "string" && Object.hasOwn(VOCES, v));
 export const claveDeVoz = (v: VozGuardada): VozDeFuera => `xi-${v.mujer ? "f" : "m"}-${v.id}`;
@@ -41,7 +43,8 @@ export const claveDeVoz = (v: VozGuardada): VozDeFuera => `xi-${v.mujer ? "f" : 
 const POR_DEFECTO: readonly VozDeLaCasa[] = ["sirio", "javier", "aquila"];
 /** Quién lee si la de ElevenLabs no sale: siempre la misma para cada voz. */
 function respaldoDe(v: VozDeFuera): VozDeLaCasa {
-  const [, sexo, id] = DE_FUERA.exec(v)!;
+  const m = DE_FUERA.exec(v)!;
+  const [sexo, id] = [m[1] ?? m[3], m[2] ?? m[4]];
   return sexo === "f" ? "celeste" : POR_DEFECTO[[...id].reduce((n, c) => n + c.charCodeAt(0), 0) % POR_DEFECTO.length];
 }
 /** La voz escogida; si no tiene, una fija según su número (así no cambia de voz de un día para otro). */
@@ -125,6 +128,8 @@ export class Voz {
     private readonly deposito: Deposito | undefined,
     private readonly locutor: Locutor | undefined,
     private readonly estudio?: Estudio,
+    /** MiniMax: la voz clonada de la persona dueña. */
+    private readonly otro?: EstudioQueLee,
   ) {}
 
   /** Cómo salió el último audio, para la medida de velocidad: quién lo hizo y si se hizo, ya estaba guardado o falló (y por qué). */
@@ -170,7 +175,7 @@ export class Voz {
     if (!this.deposito || !this.disponible) return null;
     const clave = await claveDe(d);
     const guardado = await this.deposito.get(clave);
-    const quien = esDeFuera(d.voz) ? "eleven" : "casa";
+    const quien = deMiniMax(d.voz) ? "minimax" : esDeFuera(d.voz) ? "eleven" : "casa";
     if (guardado) {
       this.como = `${quien} guardada`;
       return new Uint8Array(await guardado.arrayBuffer());
@@ -204,6 +209,10 @@ export class Voz {
 
   private async hacer(d: Dicho): Promise<Uint8Array> {
     const fuera = DE_FUERA.exec(d.voz);
+    if (fuera && deMiniMax(d.voz)) {
+      if (!this.otro) throw new Error("sin llave");
+      return this.otro.hacer(fuera[4], d.texto);
+    }
     if (fuera) {
       if (!this.estudio) throw new Error("sin llave");
       return this.estudio.hacer(fuera[2], d.texto);

@@ -84,6 +84,7 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           LLAVE_GITHUB: ${{ secrets.LLAVE_GITHUB }}
           LLAVE_ELEVENLABS: ${{ secrets.LLAVE_ELEVENLABS }}
+          LLAVE_MINIMAX: ${{ secrets.LLAVE_MINIMAX }}
           CHATMAN_DOMINIO: ${{ vars.CHATMAN_DOMINIO }}
         run: node scripts/preparar_despliegue.mjs "$MODO"
       - name: Probar la llave de las voces

@@ -10,6 +10,7 @@ import { Memoria } from "./memoria";
 import { Chat } from "./chat";
 import { Media, type Deposito } from "./media";
 import { elevenLabs } from "./elevenlabs";
+import { miniMax } from "./minimax";
 import { Voz, type Locutor } from "./voz";
 import { Usuarios } from "./usuarios";
 import { atender, tareasDeCadaHora, type Deps } from "./handler";
@@ -52,6 +53,8 @@ export interface Env {
   LLAVE_GITHUB?: string;
   /** Opcional: la llave de ElevenLabs, para leer el chat con las voces que la persona dueña guardó allá. Gasta de su saldo. */
   LLAVE_ELEVENLABS?: string;
+  /** Opcional: la llave de MiniMax, para leer con la voz que la persona dueña clonó allá. Gasta de su saldo. */
+  LLAVE_MINIMAX?: string;
   /** Secretos del bot de Telegram que manda los avisos al teléfono (docs/DESPLIEGUE.md). Sin ellos no sale ninguno. */
   TELEGRAM_TOKEN?: string;
   TELEGRAM_CHAT_ID?: string;
@@ -96,7 +99,7 @@ function deps(env: Env): Deps {
     memoria: new Memoria(env.DB, () => registro.ids()),
     usuarios: new Usuarios(env.DB),
     media: new Media(env.DB, env.MEDIA as unknown as Deposito | undefined),
-    voz: new Voz(env.DB, env.MEDIA as unknown as Deposito | undefined, env.AI, env.LLAVE_ELEVENLABS ? elevenLabs(env.LLAVE_ELEVENLABS, (e, o) => fetch(e, o)) : undefined),
+    voz: new Voz(env.DB, env.MEDIA as unknown as Deposito | undefined, env.AI, env.LLAVE_ELEVENLABS ? elevenLabs(env.LLAVE_ELEVENLABS, (e, o) => fetch(e, o)) : undefined, env.LLAVE_MINIMAX ? miniMax(env.LLAVE_MINIMAX, (e, o) => fetch(e, o)) : undefined),
     google: env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET ? { clienteId: env.GOOGLE_CLIENT_ID, secreto: env.GOOGLE_CLIENT_SECRET } : undefined,
     duenoCorreo: env.DUENO_CORREO || undefined,
     sistemas: registro.activos,
