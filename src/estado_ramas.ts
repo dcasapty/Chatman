@@ -34,6 +34,7 @@ const cuantas = (n: number, una: string, varias: string): string => `${n} ${n ==
 export function queSigue(r: Rama, ahora: Date): string {
   if (r.estado === "espera") {
     if (r.dentro) return "va dentro del pull request de otra rama: al unir esa, entra esta. No hay que hacer nada aparte.";
+    if (r.ya_entro) return "su contenido ya está igual en la principal (entró por otro camino): no tiene trabajo pendiente. Solo falta cerrar su pull request y borrar la rama; lo decide quien la abrió o la persona dueña.";
     if (r.choca) return "ponerla al día con la principal y resolver el choque; después volver a correr las pruebas.";
     if (r.pruebas === "mal") return `leer el registro de ${r.falla ? "esas pruebas" : "las pruebas que fallan"}, arreglar la causa (no saltarse la prueba) y volver a subir.`;
     if (r.pruebas === "corren") return "esperar a que terminen las pruebas y mirar cómo salieron.";

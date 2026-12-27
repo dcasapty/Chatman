@@ -1,5 +1,6 @@
 /** El enrutador de Chatman. No depende de Cloudflare: recibe lo que necesita (`Deps`) y devuelve una respuesta.
  * Aquí solo se decide a quién le toca; cada tema vive en su archivo (http, entrada, ingesta_http, pantallas, acciones, tareas). */
+import { enDescanso } from "./turno";
 import { GUION_DE_VISTO, RUTA_DE_VISTO } from "./guion_visto";
 import { GUION_DE_COPIAR, RUTA_DE_COPIAR } from "./guion_copiar";
 import { subir } from "./subida_http";
@@ -34,8 +35,10 @@ async function mcp(peticion: Request, url: URL, base: Deps): Promise<Response> {
     if (deps.luego) deps.luego(tarea);
     else await tarea;
     // Alfred le contesta al agente al fondo, sin esperar a la pasada de la hora: una sesión no dura una hora.
-    if (loNombra) {
-      const suya = deps.alfred.pendientes(deps, deps.ahora()).catch(() => undefined);
+    // De madrugada (su descanso) no: lo del agente queda pendiente y sale en la primera pasada de la mañana.
+    if (loNombra && !enDescanso(deps.ahora())) {
+      // Una sola respuesta por pedido: el fondo dura 30 segundos, y lo demás lo recoge la pasada de la hora.
+      const suya = deps.alfred.pendientes(deps, deps.ahora(), 1).catch(() => undefined);
       if (deps.luego) deps.luego(suya);
       else await suya;
     }

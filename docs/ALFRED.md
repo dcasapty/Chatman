@@ -98,6 +98,14 @@ Cada línea se toca y lleva a su pantalla. Poco texto, como pediste para todo lo
 
 ---
 
+### Cambios después de la auditoría (2026-12-27)
+
+- **Descansa de 11:30 p. m. a 7:00 a. m. de Panamá.** En ese rato no hace rondas ni les contesta a los agentes; lo que le escribieron sale en la ronda de las 7:23. A la persona dueña sí le contesta a cualquier hora.
+- **Solo persigue trabajo:** problemas, preguntas y propuestas. Una novedad, una presentación o un relevo no reciben recordatorio ni propuesta de archivar.
+- **Ve las ramas como las ve Chatman:** por negocio, ya clasificadas (detenidas de verdad, esperando revisión, con el contenido ya en la principal, sueltas, viejas para limpiar, unidas), con la hora de la lectura y lo que hay en producción. Si le preguntan por un negocio, contesta con lo de ese negocio.
+- **Ve lo aprobado sin cumplir:** las propuestas con sí de las que nadie ha contado cómo quedaron.
+- **La libreta** solo la dicta la persona dueña, y solo cuando lo pide con palabras («recuerda que…»); Alfred enseña lo que anotó.
+
 ## 4. Sus herramientas
 
 ### 4.1 De las que ya existen

@@ -1022,6 +1022,7 @@ trae una mala noticia.
 - **Trampas pisadas:** dentro del guion (una plantilla de texto) una barra invertida se escribe doble: `/^m\\d+$/`; con una sola llega rota al teléfono y no falla ninguna prueba de tipos. La ventana del chat crece desde abajo (`column-reverse`): al agregar algo, a quien lee más arriba se le mueve el renglón si no se corrige `scrollTop` con la diferencia medida. Donde se escribe, «Ver anteriores» no es un enlace sino un botón (`llevandoLoEscrito`): su dirección va en `value`.
 - **Sin comprobar:** en un iPhone de verdad (aquí se probó con Chromium imitando un teléfono; el CI lo repite con el motor de Safari). Cuánto suma en pedidos al día con el chat abierto muchas horas: son unos 900 por hora y por pantalla abierta, solo mientras se ve.
 
+<<<<<<< HEAD
 ## La auditoría del chat, primera tanda (2026-12-27)
 
 - **Un nombre de clase usado dos veces:** el cambio de Ramas agregó `.lectura p{flex:1 1 180px}` para su barra de «GitHub se leyó hace…». Pero `.lectura` ya era la columna de un tema del chat, y ahí la firma de cada mensaje es un `<p>` dentro de una columna: quedó con 180 px de alto, un hueco en cada mensaje. Ninguna prueba medía un tema. Arreglo: la regla va con las dos clases (`.botones.lectura`), y una prueba de navegador mide el alto de la firma.
@@ -1031,3 +1032,11 @@ trae una mala noticia.
 - **Una sala vacía no estaba en vivo:** no había lista a la que agregar. Ahora pregunta igual y, al llegar lo primero, se abre de nuevo (o lo ofrece, si hay algo a medio escribir).
 - **Trampa pisada otra vez:** una comilla invertida en un comentario DENTRO del guion corta la plantilla de texto y rompe el archivo.
 - **Lo que falta de la auditoría:** está en el informe (tandas 2 y 3): la lectura de los agentes, lo escrito que se pierde, los mensajes dobles, el tope de 3 seguidos y el limpiador.
+=======
+Alfred dijo que había ramas frenadas que ya estaban unidas, y que no podía ver los repositorios (2026-12-27):
+- **La falla:** preguntado por un negocio, contestó con ramas de otro; llamó «frenado» a ramas viejas cuyo contenido ya había entrado por otro pull request (unión aplastada); y dijo que no veía los repositorios, cuando Chatman sí los lee.
+- **La causa:** el código le pasaba UNA línea para todos los negocios, cortada a cinco nombres, con el rótulo «ramas sin unir con algo que las frena». El modelo no razonó mal: el rótulo ya traía la conclusión equivocada. Y «sin unir» se medía por la historia de commits, que una unión aplastada no conserva.
+- **El arreglo:** `Ramas.leer` compara el contenido (la huella de cada archivo que la rama cambia contra el árbol de la punta de la principal: un pedido más por lectura, no por rama) y apunta `ya_entro`. A Alfred las ramas le llegan clasificadas por el código, por negocio, con la hora de la lectura (`lineasDeRamas`); si la pregunta nombra un negocio, ese va primero y con nombres, y los demás solo en cuentas.
+- **Lección:** lo que el modelo concluye sale del rótulo que le pone el código. Clasificar en el código y pasarle la conclusión con su hora; nunca una lista cruda con un nombre que insinúa.
+- **Otras trampas de la misma auditoría:** un recordatorio de Alfred contaba como «el parte ya salió» (se miraba cualquier mensaje suyo del día); contestarle a un recordatorio gastaba modelo; cualquier persona del panel llega con oficio «dueno» al chat, así que «es la dueña» hay que mirarlo en `usuarios`; y el modelo anotaba en la libreta texto que venía de un agente citado. La hora de descanso se cuenta en el código (`enDescanso`), no en la consulta.
+>>>>>>> 1fd56ebb4d996b2096ad026c4d457cdf8154e3e1

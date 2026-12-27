@@ -35,6 +35,9 @@ export const RECORDATORIOS_AL_DIA = 6;
 export const PROPUESTAS_A_LA_VEZ = 10;
 export const ARCHIVADOS_POR_PASADA = 3;
 
+/** Los temas que son trabajo por terminar. Una novedad, una presentación, un relevo o un aviso son de consulta: no se «terminan», así que ni se recuerdan ni se propone archivarlos. */
+export const TIPOS_DE_TRABAJO: readonly string[] = ["problema", "pregunta", "propuesta"];
+
 export type ClaseDePaso = "recordar" | "archivar" | "cerrar";
 export interface Paso {
   id: number;
@@ -127,8 +130,8 @@ export class Bibliotecario {
       this.db
         .prepare(
           `SELECT h.id, h.titulo, h.estado, h.autor, h.tomado_por, h.resuelto_por, h.creado,
-             (SELECT MAX(m.cuando) FROM mensajes m WHERE m.hilo = h.id AND NOT (m.autor = ?1 AND m.autor_oficio <> 'dueno')) AS movido
-           FROM hilos h WHERE h.estado IN ${VIVOS} AND h.tipo <> 'aviso' AND NOT EXISTS (SELECT 1 FROM charlas c WHERE c.hilo = h.id)
+             (SELECT MAX(m.cuando) FROM mensajes m WHERE m.hilo = h.id AND NOT (m.autor = ?1 AND m.autor_oficio <> 'dueno') AND NOT (m.clase = 'evento' AND m.autor = 'Chatman')) AS movido
+           FROM hilos h WHERE h.estado IN ${VIVOS} AND h.tipo IN (${TIPOS_DE_TRABAJO.map((t) => `'${t}'`).join(", ")}) AND NOT EXISTS (SELECT 1 FROM charlas c WHERE c.hilo = h.id)
            ORDER BY h.actualizado LIMIT 200`,
         )
         .bind(this.nombre)
@@ -142,6 +145,12 @@ export class Bibliotecario {
     const cuando = ahora.toISOString();
     const salio = { recordados: 0, propuestos: 0, archivados: 0, retirados: 0 };
 
+    // Un paso de ordenar que quedó a medias (el programa se cortó antes de tocar el tema) o que caducó, con el tema todavía vivo,
+    // se quita: si no, por su clave única ese tema no se volvería a proponer nunca.
+    for (const p of pasos.results.filter((x) => x.clase !== "recordar" && (x.estado === "hecho" || x.estado === "caducado") && vivos.has(x.hilo))) {
+      await this.db.prepare("DELETE FROM alfred_pasos WHERE id = ? AND estado = ?").bind(p.id, p.estado).run();
+      porTema.set(p.hilo, (porTema.get(p.hilo) ?? []).filter((x) => x.id !== p.id));
+    }
     // Una propuesta cuyo tema ya se cerró o se movió deja de valer: se retira sola, y si vuelve a quedarse quieto se propone otra vez.
     let abiertas = 0;
     for (const p of pasos.results.filter((x) => x.estado === "propuesto")) {
@@ -238,6 +247,15 @@ export class Bibliotecario {
       return { ...paso, estado: "rechazado" };
     }
     if (que === "si") {
+      // Entre la propuesta y el toque alguien pudo retomar el tema: entonces ya no vale, y no se toca.
+      const movido = await this.db
+        .prepare("SELECT MAX(m.cuando) AS cuando FROM mensajes m WHERE m.hilo = ?1 AND NOT (m.autor = ?2 AND m.autor_oficio <> 'dueno') AND NOT (m.clase = 'evento' AND m.autor = 'Chatman')")
+        .bind(paso.hilo, this.nombre)
+        .first<{ cuando: string | null }>();
+      if (paso.estado === "propuesto" && (movido?.cuando ?? "") > paso.cuando) {
+        await this.db.prepare("DELETE FROM alfred_pasos WHERE id = ? AND estado = 'propuesto'").bind(id).run();
+        throw new Rechazo("Ese tema se movió después de que Alfred lo propuso: alguien lo retomó. No se tocó, y la propuesta se retiró.");
+      }
       await pasar("propuesto", "hecho");
       try {
         if (paso.clase === "archivar") await chat.descartar(yo, paso.hilo, `Archivado por Alfred con el sí de ${duena.nombre}: ${paso.motivo} Se puede volver a abrir.`, ahora);
@@ -249,8 +267,20 @@ export class Bibliotecario {
       return { ...paso, estado: "hecho" };
     }
     if (que === "deshacer") {
+      // Solo si el tema sigue como Alfred lo dejó: si otro ya lo reabrió y lo tomó, deshacer le quitaría lo suyo.
+      const tema = await this.db.prepare("SELECT estado FROM hilos WHERE id = ? LIMIT 1").bind(paso.hilo).first<{ estado: EstadoDeHilo }>();
+      if (paso.estado === "hecho" && tema?.estado !== (paso.clase === "cerrar" ? "comprobado" : "descartado")) {
+        await this.db.prepare("UPDATE alfred_pasos SET estado = 'deshecho', decidido = ?, quien = ? WHERE id = ? AND estado = 'hecho'").bind(cuando, duena.nombre.slice(0, 60), id).run();
+        throw new Rechazo("Ese tema ya no está como Alfred lo dejó: alguien lo volvió a abrir. No hay nada que deshacer.");
+      }
       await pasar("hecho", "deshecho");
-      await chat.reabrir(duena, paso.hilo, ahora);
+      try {
+        await chat.reabrir(duena, paso.hilo, ahora);
+      } catch (error) {
+        // No se pudo reabrir: el paso vuelve a quedar como hecho, para que el botón siga ahí.
+        await this.db.prepare("UPDATE alfred_pasos SET estado = 'hecho' WHERE id = ? AND estado = 'deshecho'").bind(id).run();
+        throw error;
+      }
       return { ...paso, estado: "deshecho" };
     }
     throw new Rechazo("Se contesta sí, no o deshacer. No se cambió nada.");
