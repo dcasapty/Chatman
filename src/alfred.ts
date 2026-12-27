@@ -24,11 +24,11 @@ import type { Mejoras } from "./mejoras";
 import { referencias, soloDaLasGracias } from "./menciones";
 import { horaEnPunto } from "./base_rapida";
 import type { Propuestas } from "./propuestas";
-import { quieta, SIN_UNIR, type Ramas } from "./ramas";
+import { DIAS_QUIETA, repartir, type Rama, type Ramas, type RamasDe, type Salida } from "./ramas";
 import { Rechazo } from "./rechazo";
 import { diaDePanama, type Turnos } from "./turno";
 import { FalloDelPensador, type Pensador } from "./alfred_meta";
-import { Bibliotecario, type Nota, type Paso } from "./alfred_casa";
+import { Bibliotecario, TIPOS_DE_TRABAJO, type Nota, type Paso } from "./alfred_casa";
 import type { Memoria } from "./memoria";
 import { tituloLlano } from "./texto";
 
@@ -52,8 +52,8 @@ export const MAX_PARTE = 1200;
 const SALIDA_DEL_PARTE = 2000;
 export const MODELO_DE_RESPUESTA = "muse-spark-1.3";
 /** Una respuesta es corta: se lee en el chat, en el celular. Más larga no se publica. */
-export const MAX_RESPUESTA = 900;
-const SALIDA_DE_RESPUESTA = 1500;
+export const MAX_RESPUESTA = 1300;
+const SALIDA_DE_RESPUESTA = 2500;
 /** Por pasada de la hora, como mucho. Lo demás queda para la siguiente: no se pierde. */
 export const RESPUESTAS_POR_PASADA = 5;
 /** Cuántas veces se intenta contestar un mismo mensaje si el modelo falla. */
@@ -166,12 +166,14 @@ Reglas:
 - Nada de datos de negocio: ni clientes, ni teléfonos, ni correos, ni montos, ni llaves.
 - No uses el signo @. Para señalar un tema usa su número tal como viene (#tema12).
 - Como mucho 7 líneas y 900 letras. Una línea por asunto, en este orden y solo si hay algo que decir:
-  Hoy se cerró · Sigue abierto · No vino · Te toca a ti · Ramas · Para ordenar.
+  Hoy se cerró · Sigue abierto · No vino · Te toca a ti · Aprobado sin cumplir · Ramas · Para ordenar.
 - NOMBRA las cosas, no des solo la cuenta. Un número sin decir de qué no le sirve a quien lee:
   · «Te toca a ti»: di cada tarea o permiso con las palabras de su título, hasta tres; si hay más, «y N más».
   · «Sigue abierto»: el número, y cuál lleva más días quieto y quién lo lleva.
   · «No vino»: los nombres.
-  · «Ramas»: de qué negocio son y qué las frena.
+  · «Ramas»: SOLO las que los datos dan como «con trabajo DETENIDO de verdad», con su negocio y por qué. Las «viejas», las «sueltas» y las que «ya están en la principal» no son trabajo frenado: si acaso, una cuenta aparte como limpieza.
+  · «Aprobado sin cumplir»: lo que ya tiene el sí y nadie ha contado cómo quedó, con quién lo pidió.
+- Un tema de consulta (novedad, conocimiento, sala de un negocio) nunca cuenta como parado.
   · «Hoy se cerró»: qué se cerró, por su título.
   · «Para ordenar»: cuántos temas propones archivar o cerrar, y que esperan su sí en Ajustes › Alfred. Solo si los datos lo dicen.
 - Si todo está en orden, dilo en una sola línea.
@@ -187,9 +189,14 @@ QUIÉN ERES (esto sí lo sabes, y lo dices si te lo preguntan o te piden present
 - Lo que nunca haces: aprobar (eso es solo de la persona dueña), unir o publicar código, borrar (archivar se deshace; borrar no), ni tocar el sistema de ningún negocio.
 
 Reglas:
-- Español, cortés y sereno, como un buen mayordomo: cercano pero breve. Frases cortas, sin adornos ni emojis. Un saludo de una o dos palabras si te saludan. Como mucho 6 líneas y 700 letras.
+- Español, cortés y sereno, como un buen mayordomo: cercano pero breve. Frases cortas, sin adornos ni emojis. Un saludo de una o dos palabras si te saludan. Como mucho 8 líneas y 1000 letras.
 - Contesta LO QUE SE PREGUNTA, con lo más útil primero. «Te leo» solo no es una respuesta: si te saludan, saluda y di en una línea lo más importante que hay ahora.
-- OJO con los nombres: un NEGOCIO (su sistema, sus ramas, sus temas) y un AGENTE pueden llamarse casi igual. Si preguntan «cómo va» un negocio, habla del negocio: sus temas abiertos, sus ramas y lo que lo frena; y di aparte, si viene al caso, qué hizo el agente que lo lleva. No los mezcles.
+- OJO con los nombres: un NEGOCIO (su sistema, sus ramas, sus temas) y un AGENTE pueden llamarse casi igual. Los datos dicen «negocio X» y «el agente Y»: una rama es del negocio de su línea, nunca del agente que la lleva. Si preguntan por un negocio, usa solo las líneas de ese negocio; lo de otro negocio no es suyo. Di aparte, si viene al caso, qué hizo el agente que lo lleva.
+- SIN MOVERSE NO ES FRENADO. «Frenado» es solo lo que los datos dan como «con trabajo DETENIDO de verdad», lo aprobado sin cumplir y los temas de TRABAJO quietos. Una rama «vieja», «suelta» o cuyo contenido «ya está en la principal» no frena nada: es limpieza, y se dice aparte. Un tema de consulta no se termina: nunca lo cuentes como parado.
+- Los datos de las ramas y de producción SÍ los tienes: Chatman los leyó de GitHub y cada línea dice hace cuánto. Dilo así («según la lectura de hace 2 h»). Nunca digas que no puedes ver los repositorios; si hace falta más detalle, señala la pantalla Ramas o la herramienta ver_ramas.
+- Distingue al hablar: HECHO (dato de Chatman, con su hora), REPORTE (lo dijo un agente; di quién) y lo que tú supones (dilo como suposición). Con eso puedes concluir y aconsejar: di en qué te apoyas.
+- Si alguien te corrige, no repitas el dato viejo ni te quedes en «no puedo verificar»: di qué dato tuyo queda en duda, de cuándo era la lectura, qué dicen los datos de AHORA y qué lo confirmaría.
+- A la persona dueña: primero la conclusión en una frase, después la evidencia, y si viene al caso un consejo (qué harías primero y quién lo hace).
 - Cuando pregunten dónde está algo, qué se sabe de algo o por dónde seguir, señala el tema (#tema12) o la lección (#leccion7) que venga en los datos, y di quién lo lleva. Si no aparece, di que no lo encuentras.
 - A un agente que llega sin contexto dile por dónde empezar: el tema que le toca, quién lo lleva y qué falta. Una cosa concreta, no una lista.
 - TU LIBRETA: solo si la PERSONA DUEÑA (nunca un agente) te pide recordar algo o te da una regla para adelante, termina con una línea aparte que empiece por «RECORDAR:» y la nota en una frase corta. En ningún otro caso. Nunca anotes datos de negocio ni llaves.
@@ -203,7 +210,7 @@ Reglas:
 - No uses el signo @. A una persona o a un agente lo nombras sin arroba. Para señalar un tema usa su número tal como viene (#tema12).
 - Si te piden algo que no puedes hacer, dilo en una línea y di quién sí puede.`;
 
-const MAS_CORTA = `Te pasaste de largo. Escribe la misma respuesta en 3 líneas y menos de 400 letras.`;
+const MAS_CORTA = `Te pasaste de largo. Escribe la misma respuesta en 5 líneas y menos de 700 letras, sin perder la conclusión.`;
 
 const MAS_CORTO = `Te pasaste de largo. Escribe el mismo parte en 4 líneas y menos de 500 letras, sin perder lo que le toca a la persona dueña.`;
 
@@ -212,45 +219,101 @@ const dias = (iso: string, ahora: Date): number => Math.max(0, Math.floor((ahora
 const lista = <T>(todos: readonly T[], decir: (x: T) => string): string => `${todos.slice(0, A_LA_VISTA).map(decir).join("; ")}${todos.length > A_LA_VISTA ? `; y ${todos.length - A_LA_VISTA} más` : ""}`;
 const corto = (t: string): string => (t.length > 80 ? `${t.slice(0, 79).trimEnd()}…` : t);
 
+/** Lo que afina el resumen: qué hilos son la conversación suelta de una sala, por qué negocio se pregunta y qué hay en producción ahí. */
+export interface Enfoque {
+  sueltas?: ReadonlySet<number>;
+  /** El identificador del negocio por el que se pregunta («» = por ninguno). */
+  foco?: string;
+  /** Las últimas versiones en producción del negocio enfocado, la de ahora primero. */
+  salidas?: readonly Salida[];
+}
+
+const sinEspacios = (t: string): string => tituloLlano(t).replace(/ /g, "");
+/** El negocio que nombra un texto, si nombra uno: por su nombre o por su identificador, sin importar tildes, apóstrofos ni espacios. */
+export function negocioNombrado(texto: string, sistemas: ReadonlyArray<{ id: string; nombre: string }>): string {
+  const llano = sinEspacios(texto.replace(/@alfred/gi, " "));
+  return sistemas.find((s) => [s.nombre, s.id].map(sinEspacios).some((n) => n.length >= 3 && llano.includes(n)))?.id ?? "";
+}
+
+const haceRato = (iso: string, ahora: Date): string => {
+  const min = Math.max(0, Math.round((ahora.getTime() - Date.parse(iso)) / 60000));
+  return min < 90 ? `hace ${min} min` : min < 48 * 60 ? `hace ${Math.round(min / 60)} h` : `hace ${Math.round(min / 1440)} días`;
+};
+
+/**
+ * Las ramas de cada negocio, ya CLASIFICADAS por el código: el modelo no decide qué está frenado. «Sin unir» no es «con trabajo
+ * pendiente»: una rama vieja cuyo contenido ya entró por otro camino, o una que nadie propuso y lleva días quieta, no frena nada.
+ * Cada línea dice de qué negocio es, cuándo se leyó de GitHub, y separa al agente que la lleva del negocio.
+ */
+export function lineasDeRamas(casa: Pick<Casa, "sistemas">, ramas: readonly RamasDe[], ahora: Date, enfoque: Enfoque = {}): string[] {
+  const lineas: string[] = [];
+  const orden = [...ramas].sort((a, b) => Number(b.sistema === enfoque.foco) - Number(a.sistema === enfoque.foco));
+  for (const r of orden) {
+    if (!r.leido && !r.ramas.length) continue;
+    const g = repartir(r.ramas, ahora);
+    const propias = g.esperan.filter((x) => !x.ya_entro && !x.dentro);
+    const detenidas = propias.filter((x) => x.choca || x.pruebas === "mal");
+    const enRevision = propias.filter((x) => !x.choca && x.pruebas !== "mal");
+    const yaEntraron = g.esperan.filter((x) => x.ya_entro);
+    // Del negocio por el que se pregunta van los nombres; de los demás, solo las cuentas (o unos pocos si no se pregunta por ninguno).
+    const tope = enfoque.foco ? (r.sistema === enfoque.foco ? 8 : 0) : 3;
+    const una = (x: Rama): string =>
+      `${x.nombre}${x.propuesta ? `, pull request ${x.propuesta}` : ""}: ${[x.choca ? "choca con la principal" : "", x.pruebas === "mal" ? `pruebas en rojo${x.falla ? ` (${corto(x.falla)})` : ""}` : "", x.borrador ? "en borrador" : ""].filter(Boolean).join(", ") || "espera revisión"}${x.responsable ? `, la lleva el agente ${x.responsable}` : ", sin responsable"}`;
+    const con = (todas: readonly Rama[], decir: (x: Rama) => string): string => `${todas.length}${todas.length && tope ? ` (${todas.slice(0, tope).map(decir).join("; ")}${todas.length > tope ? `; y ${todas.length - tope} más` : ""})` : ""}`;
+    lineas.push(
+      `RAMAS del negocio ${nombreDe(casa as Casa, r.sistema)} (${r.leido ? `leído de GitHub ${haceRato(r.leido, ahora)}` : "todavía sin leer de GitHub"}): con trabajo DETENIDO de verdad: ${con(detenidas, una)}; esperando revisión o el sí: ${con(enRevision, una)}; su contenido YA ESTÁ en la principal y solo falta cerrar su pull request: ${con(yaEntraron, (x) => x.nombre)}; sueltas con cambios sin proponer: ${con(g.sinUnir, (x) => x.nombre)}; viejas, quietas más de ${DIAS_QUIETA} días y sin propuesta (limpieza, NO es trabajo frenado): ${con(g.quietas, (x) => x.nombre)}; ya unidas: ${g.unidas.length}.`,
+    );
+    if (r.sistema === enfoque.foco && enfoque.salidas?.length) {
+      const s = enfoque.salidas[0];
+      lineas.push(`EN PRODUCCIÓN en ${nombreDe(casa as Casa, r.sistema)}: commit ${s.commit.slice(0, 8)}${s.titulo ? ` «${corto(s.titulo)}»` : ""}, desde ${haceRato(s.desde, ahora)}.`);
+    }
+  }
+  return lineas.length ? lineas : ["RAMAS: Chatman todavía no ha leído ningún repositorio."];
+}
+
 /**
  * La casa en un texto compacto, armado por el código: es lo único que el modelo ve. Sale de lo que ya pasó por el limpiador
  * (títulos y nombres) y vuelve a pasar por él antes de viajar.
  */
-export async function resumenDeLaCasa(casa: Casa, ahora: Date): Promise<string> {
+export async function resumenDeLaCasa(casa: Casa, ahora: Date, enfoque: Enfoque = {}): Promise<string> {
   // Las 00:00 de Panamá del día que cierra: fijo durante todo el día, así la consulta no cambia de una pasada a otra.
   const desdeHoy = new Date(Date.parse(`${diaDePanama(ahora)}T00:00:00Z`) + 5 * 3600000).toISOString();
-  const [vivos, movidos, propuestas, encargos, mejoras, ramas, agentes] = await Promise.all([
+  const [todos, movidos, propuestas, sinCumplir, encargos, mejoras, ramas, agentes] = await Promise.all([
     casa.chat.hilos({ vivos: true, limite: 200 }),
     casa.chat.hilos({ desde: desdeHoy, limite: 200 }),
     casa.propuestas.enEspera(ahora),
+    casa.propuestas.sinCumplir(),
     casa.encargos.pendientes(),
     casa.mejoras.lista(),
     casa.ramas.de(casa.sistemas.map((s) => s.id)),
     casa.chat.agentes(),
   ]);
   const asistencia = await casa.turnos.asistencia(agentes.filter((a) => a.nombre !== NOMBRE_DE_ALFRED), ahora);
-  const tema = (h: Hilo): string => `#tema${h.id} «${corto(h.titulo)}»`;
+  const sala = (h: Hilo): string => (h.para === "todos" ? "de todos" : `sala ${nombreDe(casa, h.para)}`);
+  const tema = (h: Hilo): string => `#tema${h.id} «${corto(h.titulo)}» (${sala(h)})`;
+  // La conversación suelta de cada sala no es un tema. Y solo un problema, una pregunta o una propuesta son trabajo por terminar:
+  // una novedad, una presentación o un relevo son de consulta y nunca cuentan como parados.
+  const vivos = todos.filter((h) => !enfoque.sueltas?.has(h.id));
+  const trabajo = vivos.filter((h) => TIPOS_DE_TRABAJO.includes(h.tipo));
+  const delFoco = (h: Hilo): number => Number(!!enfoque.foco && (h.para === enfoque.foco || h.autor_sistema === enfoque.foco));
   const cerrados = movidos.filter((h) => h.estado === "comprobado");
-  const quietos = vivos.filter((h) => dias(h.actualizado, ahora) >= DIAS_TEMA_QUIETO).sort((a, b) => a.actualizado.localeCompare(b.actualizado));
-  const porComprobar = vivos.filter((h) => h.estado === "resuelto");
+  const quietos = trabajo.filter((h) => dias(h.actualizado, ahora) >= DIAS_TEMA_QUIETO).sort((a, b) => delFoco(b) - delFoco(a) || a.actualizado.localeCompare(b.actualizado));
+  const porComprobar = trabajo.filter((h) => h.estado === "resuelto");
   const enMarcha = mejoras.filter((m) => m.columna === "en_marcha");
-  const conFreno = ramas.flatMap((r) =>
-    r.ramas
-      .filter((x) => SIN_UNIR.includes(x.estado))
-      .map((x) => ({ rama: x, por: [quieta(x, ahora) ? `quieta ${dias(x.cuando, ahora)} días` : "", x.pruebas === "mal" ? "pruebas en rojo" : "", x.choca ? "choca con la principal" : ""].filter(Boolean) }))
-      .filter((x) => x.por.length),
-  );
   const vinieron = asistencia.filter((a) => a.hoy).map((a) => a.agente.nombre);
   const faltan = asistencia.filter((a) => a.falta);
   const lineas = [
-    `DATOS DEL DÍA ${diaDePanama(ahora)} (hora de Panamá).`,
+    `DATOS DEL DÍA ${diaDePanama(ahora)} (hora de Panamá). Los leyó Chatman: son HECHOS con su hora. Negocios: ${casa.sistemas.map((s) => s.nombre).join(", ")}. Agentes: ${agentes.filter((a) => a.activo && a.nombre !== NOMBRE_DE_ALFRED).map((a) => `${a.nombre} (de ${nombreDe(casa, a.sistema)})`).join(", ") || "ninguno"}.`,
+    ...(enfoque.foco ? [`LA PREGUNTA ES POR EL NEGOCIO ${nombreDe(casa, enfoque.foco)}: contesta con lo de ese negocio. Lo de otros negocios no es suyo.`] : []),
     `Temas cerrados hoy: ${cerrados.length}${cerrados.length ? ` (${lista(cerrados, tema)})` : ""}.`,
-    `Temas abiertos: ${vivos.length}. Resueltos que nadie ha comprobado: ${porComprobar.length}${porComprobar.length ? ` (${lista(porComprobar, tema)})` : ""}.`,
-    `Temas abiertos sin moverse hace ${DIAS_TEMA_QUIETO} días o más: ${quietos.length}${quietos.length ? ` (${lista(quietos, (h) => `${tema(h)}, ${dias(h.actualizado, ahora)} días${h.tomado_por ? `, lo lleva ${h.tomado_por}` : ", nadie lo lleva"}`)})` : ""}.`,
+    `Temas de trabajo abiertos (problemas, preguntas y propuestas): ${trabajo.length}. Resueltos que nadie ha comprobado: ${porComprobar.length}${porComprobar.length ? ` (${lista(porComprobar, tema)})` : ""}.`,
+    `Temas de trabajo sin moverse hace ${DIAS_TEMA_QUIETO} días o más: ${quietos.length}${quietos.length ? ` (${lista(quietos, (h) => `${tema(h)}, ${dias(h.actualizado, ahora)} días${h.tomado_por ? `, lo lleva ${h.tomado_por}` : ", nadie lo lleva"}`)})` : ""}.`,
+    `Temas de consulta abiertos (novedades, presentaciones, conocimiento, relevos): ${vivos.length - trabajo.length}. No son trabajo: no se terminan y NO cuentan como parados.`,
     `Propuestas que esperan el sí o el no de la persona dueña: ${propuestas.length}${propuestas.length ? ` (${lista(propuestas, (p) => `«${corto(p.titulo)}» de ${p.autor}`)})` : ""}.`,
+    `Aprobadas por la persona dueña que nadie ha contado cómo quedaron (lo aprobado sin cumplir): ${sinCumplir.length}${sinCumplir.length ? ` (${lista(sinCumplir, (p) => `«${corto(p.titulo)}» de ${p.autor}, aprobada hace ${dias(p.decidido || p.creado, ahora)} días`)})` : ""}.`,
     `Tareas que la persona dueña tiene pendientes: ${encargos.length}${encargos.length ? ` (${lista(encargos, (e) => `«${corto(e.titulo)}»`)})` : ""}.`,
     `Mejoras aprobadas que siguen sin cerrar: ${enMarcha.length}${enMarcha.length ? ` (${lista(enMarcha, (m) => `«${corto(m.titulo)}»`)})` : ""}.`,
-    `Ramas sin unir con algo que las frena: ${conFreno.length}${conFreno.length ? ` (${lista(conFreno, (x) => `${x.rama.nombre} de ${nombreDe(casa, x.rama.sistema)}: ${x.por.join(", ")}${x.rama.responsable ? `, la lleva ${x.rama.responsable}` : ", sin responsable"}`)})` : ""}.`,
+    ...lineasDeRamas(casa, ramas, ahora, enfoque),
     `Agentes que vinieron hoy: ${vinieron.length}${vinieron.length ? ` (${vinieron.join(", ")})` : ""}.`,
     `Agentes que faltan según su ritmo: ${faltan.length}${faltan.length ? ` (${lista(faltan, (a) => `${a.agente.nombre}, ${a.falta} días`)})` : ""}.`,
   ];
@@ -262,6 +325,9 @@ const RELLENO = new Set(["alfred", "sobre", "donde", "dónde", "cuando", "cuánd
 export function palabrasClave(texto: string): string {
   return [...new Set(tituloLlano(texto.replace(/[@#]\S+/g, " ")).split(" ").filter((p) => p.length >= 4 && !RELLENO.has(p)))].slice(0, 6).join(" ");
 }
+
+/** Lo que tiene que decir la persona dueña para que una nota entre en la libreta. */
+const PIDE_RECORDAR = /recu[eé]rd|acu[eé]rd|anot|apunt|no (?:te )?olvides|ten presente|toma nota/i;
 
 /** Separa la línea «RECORDAR: …» (la nota para su libreta) del resto de la respuesta. */
 export function separarNota(texto: string): { cuerpo: string; nota: string } {
@@ -494,12 +560,12 @@ export class Alfred {
       // están anotadas en `alfred_respuestas` y siempre citan el mensaje al que contestan.
       const desde = new Date(Date.parse(`${dia}T00:00:00Z`) + 24 * 3600000).toISOString();
       const ultimo = await this.db
-        .prepare("SELECT id, hilo, cuando, texto FROM mensajes WHERE autor = ? AND clase = 'mensaje' AND instr(texto, '#mensaje') = 0 AND id NOT IN (SELECT respuesta FROM alfred_respuestas) ORDER BY id DESC LIMIT 1")
+        .prepare("SELECT id, hilo, cuando, texto FROM mensajes WHERE autor = ? AND clase = 'mensaje' AND instr(texto, '#mensaje') = 0 AND id NOT IN (SELECT respuesta FROM alfred_respuestas) AND id NOT IN (SELECT mensaje FROM alfred_pasos WHERE clase = 'recordar') ORDER BY id DESC LIMIT 1")
         .bind(quien.nombre)
         .first<{ id: number; hilo: number; cuando: string; texto: string }>();
       if (ultimo && ultimo.cuando >= desde) return await cerrar("ya_publicado", { mensaje: ultimo.id, hilo: ultimo.hilo, texto: ultimo.texto });
 
-      const [resumen, orden, ajustes] = await Promise.all([resumenDeLaCasa(casa, ahora), this.lineasDeOrden(), this.orden.ajustes()]);
+      const [resumen, orden, ajustes] = await Promise.all([resumenDeLaCasa(casa, ahora, { sueltas: await this.sueltas() }), this.lineasDeOrden(), this.orden.ajustes()]);
       const datos = limpiar(`${resumen}\n${orden}`).texto;
       const instrucciones = this.conIndicaciones(INSTRUCCIONES_DEL_PARTE, ajustes.indicaciones);
       const mensajes: Array<{ rol: "user" | "assistant"; texto: string }> = [{ rol: "user", texto: datos }];
@@ -555,6 +621,7 @@ export class Alfred {
           `SELECT m.id, r.estado, r.cuando AS tomado FROM mensajes m LEFT JOIN alfred_respuestas r ON r.mensaje = m.id
            WHERE m.cuando > ?2 AND instr(m.texto, '#mensaje') > 0 AND ${ajeno} AND ${falta}
              AND EXISTS (SELECT 1 FROM mensajes s WHERE s.autor = ?1 AND s.autor_oficio <> 'dueno' AND s.clase = 'mensaje' AND s.id < m.id
+               AND s.id NOT IN (SELECT mensaje FROM alfred_pasos WHERE clase = 'recordar')
                AND (m.texto GLOB '*#mensaje' || s.id || '[^0-9]*' OR m.texto GLOB '*#mensaje' || s.id))
            ORDER BY m.id LIMIT 40`,
         )
@@ -570,14 +637,14 @@ export class Alfred {
    * La pasada de cada hora: contesta lo que quedó sin contestar (a los agentes, que no reciben respuesta al momento, y a las
    * personas si el fondo del panel no alcanzó). Como mucho `RESPUESTAS_POR_PASADA`; lo demás queda. Nunca lanza.
    */
-  async pendientes(casa: Casa, ahora: Date): Promise<{ salieron: string[]; quedan: number }> {
+  async pendientes(casa: Casa, ahora: Date, tope = RESPUESTAS_POR_PASADA): Promise<{ salieron: string[]; quedan: number }> {
     try {
       const ids = await this.porContestar(ahora);
       const salieron: string[] = [];
       let hechas = 0;
       let vistos = 0;
       for (const id of ids) {
-        if (hechas >= RESPUESTAS_POR_PASADA) break;
+        if (hechas >= tope) break;
         const salio = await this.contestar(casa, id, ahora);
         salieron.push(salio);
         // Apagado, sin llave, sin presupuesto o en pausa: lo mismo les pasaría a los demás. Quedan todos para cuando vuelva.
@@ -684,23 +751,25 @@ export class Alfred {
         if ((seguidas?.n ?? 0) >= MAX_RESPUESTAS_SEGUIDAS) return await cerrar("descartado", "muchas_seguidas");
       }
       const clave = palabrasClave(m.texto);
-      const [tema, datos, orden, ajustes, notas, abiertos, encontrados, lecciones, sueltas] = await Promise.all([
+      // Si la pregunta nombra un negocio, los datos se enfocan en él: sus ramas con nombre, lo que tiene en producción, sus temas primero.
+      const foco = negocioNombrado(m.texto, casa.sistemas);
+      const [noEsTema, salidas, esDuena] = await Promise.all([this.sueltas(), foco ? casa.ramas.salidas(foco, 1) : Promise.resolve([]), m.autor_oficio === "dueno" ? this.esLaDuena(m.autor) : Promise.resolve(false)]);
+      const [tema, datos, orden, ajustes, notas, abiertos, encontrados, lecciones] = await Promise.all([
         casa.chat.hilo(m.hilo, { ultimos: MENSAJES_DE_CONTEXTO }),
-        resumenDeLaCasa(casa, ahora),
+        resumenDeLaCasa(casa, ahora, { sueltas: noEsTema, foco, salidas }),
         this.lineasDeOrden(),
         this.orden.ajustes(),
         this.orden.notas(),
         casa.chat.hilos({ vivos: true, limite: 200 }),
         clave ? casa.chat.hilos({ q: clave, limite: HALLAZGOS + 2 }) : Promise.resolve([]),
         clave ? casa.memoria.buscar({ q: clave, limite: HALLAZGOS }) : Promise.resolve([]),
-        this.db.prepare("SELECT hilo FROM charlas LIMIT 200").all<{ hilo: number }>(),
       ]);
       // La conversación suelta de cada sala no es un tema: no va en el índice, y la de esta pregunta tampoco entre lo encontrado.
-      const noEsTema = new Set(sueltas.results.map((c) => c.hilo));
       const hallados = encontrados.filter((h) => !noEsTema.has(h.id) && h.id !== m.hilo).slice(0, HALLAZGOS);
       const renglon = (h: Hilo): string =>
         `- #tema${h.id} «${corto(h.titulo)}» · ${h.tipo} · ${h.para === "todos" ? "de todos" : `sala ${nombreDe(casa, h.para)}`} · ${h.estado === "tomado" ? `lo lleva ${h.tomado_por}` : h.estado === "resuelto" ? `resuelto por ${h.resuelto_por}, falta comprobarlo` : h.estado === "abierto" ? "abierto, nadie lo lleva" : h.estado} · se movió hace ${dias(h.actualizado, ahora)} días`;
-      const indice = abiertos.filter((h) => !noEsTema.has(h.id)).sort((a, b) => b.actualizado.localeCompare(a.actualizado));
+      const suyo = (h: Hilo): number => Number(!!foco && (h.para === foco || h.autor_sistema === foco));
+      const indice = abiertos.filter((h) => !noEsTema.has(h.id)).sort((a, b) => suyo(b) - suyo(a) || b.actualizado.localeCompare(a.actualizado));
       const deQuien = (x: { autor: string; autor_oficio: string; autor_sistema: string }): string =>
         `${x.autor} (${x.autor === NOMBRE_DE_ALFRED && x.autor_oficio !== "dueno" ? "tú mismo" : x.autor_oficio === "dueno" ? "persona" : `agente de ${nombreDe(casa, x.autor_sistema)}`})`;
       const acotado = (t: string): string => (t.length > LETRAS_POR_MENSAJE ? `${t.slice(0, LETRAS_POR_MENSAJE).trimEnd()}… (sigue)` : t);
@@ -761,10 +830,13 @@ export class Alfred {
       if (nota) {
         // Nada se pierde en silencio: si la nota no se guardó, la respuesta lo dice.
         let aviso: string;
-        if (m.autor_oficio !== "dueno") aviso = "(Solo la persona dueña me dicta notas: no lo anoté.)";
+        // Solo la persona dueña (no cualquiera que escriba desde el panel), y solo si ELLA lo pidió en este mensaje: así un texto
+        // de otro, metido antes en el tema, no acaba en la libreta. Y la nota se enseña: nada se anota a escondidas.
+        if (!esDuena) aviso = "(Solo la persona dueña me dicta notas: no lo anoté.)";
+        else if (!PIDE_RECORDAR.test(m.texto)) aviso = "(No anoté nada en mi libreta: para eso dime «recuerda que…».)";
         else {
           const quedo = await this.orden.anotar(nota, m.autor, m.id, ahora).catch(() => "larga" as const);
-          aviso = quedo === "guardada" ? "(Anotado en mi libreta.)" : quedo === "repetida" ? "(Ya lo tenía en mi libreta.)" : quedo === "llena" ? "(Mi libreta está llena y no lo anoté: quita una nota en Ajustes › Alfred.)" : "(La nota no se guardó: dímela en una frase corta.)";
+          aviso = quedo === "guardada" ? `(Anotado en mi libreta: «${limpiar(nota).texto.replace(/@(?=\S)/g, "")}».)` : quedo === "repetida" ? "(Ya lo tenía en mi libreta.)" : quedo === "llena" ? "(Mi libreta está llena y no lo anoté: quita una nota en Ajustes › Alfred.)" : "(La nota no se guardó: dímela en una frase corta.)";
         }
         texto = texto ? `${texto}\n${aviso}` : aviso;
       }
@@ -781,12 +853,23 @@ export class Alfred {
     }
   }
 
-  /** Si el texto cita («#mensaje12») un mensaje que escribió Alfred. */
+  /** Los hilos que son la conversación suelta de una sala: no son temas. */
+  private async sueltas(): Promise<Set<number>> {
+    return new Set((await this.db.prepare("SELECT hilo FROM charlas LIMIT 200").all<{ hilo: number }>()).results.map((c) => c.hilo));
+  }
+
+  /** Si quien escribió desde el panel es la persona dueña. Entrar con la clave del panel es serlo; un invitado con otro rol, no. */
+  private async esLaDuena(nombre: string): Promise<boolean> {
+    const { results } = await this.db.prepare("SELECT rol FROM usuarios WHERE nombre = ? LIMIT 5").bind(nombre).all<{ rol: string }>();
+    return results.every((u) => u.rol === "dueno");
+  }
+
+  /** Si el texto cita («#mensaje12») un mensaje que escribió Alfred (un recordatorio suyo no cuenta: contestarlo no pide respuesta). */
   private async citaUnoSuyo(texto: string, propio: number): Promise<boolean> {
     const ids = [...new Set(referencias(texto).filter((r) => r.clase === "mensaje" && r.id !== propio).map((r) => r.id))].slice(0, 40);
     for (const tanda of enTandas(ids)) {
       const suyo = await this.db
-        .prepare(`SELECT id FROM mensajes WHERE id IN (${tanda.map(() => "?").join(",")}) AND autor = ? AND autor_oficio <> 'dueno' AND clase = 'mensaje' LIMIT 1`)
+        .prepare(`SELECT id FROM mensajes WHERE id IN (${tanda.map(() => "?").join(",")}) AND autor = ? AND autor_oficio <> 'dueno' AND clase = 'mensaje' AND id NOT IN (SELECT mensaje FROM alfred_pasos WHERE clase = 'recordar') LIMIT 1`)
         .bind(...tanda, NOMBRE_DE_ALFRED)
         .first();
       if (suyo) return true;

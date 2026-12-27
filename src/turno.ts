@@ -110,3 +110,13 @@ export class Turnos {
     await this.db.prepare("DELETE FROM visitas WHERE dia < ?").bind(diaDePanama(new Date(ahora.getTime() - 120 * 86400000))).run();
   }
 }
+
+/**
+ * El descanso de Alfred (lo pidió la persona dueña el 2026-12-27): entre las 11:30 de la noche y las 7:00 de la mañana, hora de
+ * Panamá, no hace rondas ni les contesta a los agentes. Panamá va cinco horas detrás de UTC todo el año.
+ */
+export const DESCANSO = { desde: 23 * 60 + 30, hasta: 7 * 60 };
+export function enDescanso(ahora: Date): boolean {
+  const minutos = (((ahora.getUTCHours() * 60 + ahora.getUTCMinutes() - 300) % 1440) + 1440) % 1440;
+  return minutos >= DESCANSO.desde || minutos < DESCANSO.hasta;
+}

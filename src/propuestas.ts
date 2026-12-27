@@ -232,6 +232,11 @@ export class Propuestas {
     return (await this.db.prepare("SELECT * FROM propuestas WHERE autor = ? AND estado = 'si' AND salio <> 'bien' ORDER BY id LIMIT 5").bind(nombre).all<Propuesta>()).results;
   }
 
+  /** Todo lo que ya tiene el sí y nadie ha contado cómo quedó, lo más viejo primero: lo aprobado sin cumplir. */
+  async sinCumplir(limite = 20): Promise<Propuesta[]> {
+    return (await this.db.prepare("SELECT * FROM propuestas WHERE estado = 'si' AND salio <> 'bien' ORDER BY id LIMIT ?").bind(limite).all<Propuesta>()).results;
+  }
+
   async marcarEntregadas(ids: readonly number[], ahora: Date): Promise<void> {
     if (!ids.length) return;
     await this.db.batch(ids.slice(0, 10).map((id) => this.db.prepare("UPDATE propuestas SET entregada = ? WHERE id = ? AND estado = 'si'").bind(ahora.toISOString(), id)));

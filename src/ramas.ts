@@ -34,6 +34,8 @@ export interface Rama {
   archivos: number;
   /** 1 = todo lo que cambia son documentos. */
   notas: number;
+  /** 1 = su contenido ya está en la principal: cada archivo que cambia está hoy igual en la punta de la principal. No hay trabajo pendiente. */
+  ya_entro: number;
   /** El agente de Chatman que la lleva («» = nadie). No es `autor`, que es la cuenta de GitHub que firmó el último cambio. */
   responsable: string;
   /** Cómo se supo: «dicho» (lo declaró con llevar_rama), «chat» (habló de ella) o «suelta» (la dejó). */
@@ -83,6 +85,14 @@ const SHA = /^[0-9a-f]{40}$/;
 const lista = (dato: unknown): Array<Record<string, any>> => (Array.isArray(dato) ? dato : []);
 const noEsta = (e: unknown): boolean => e instanceof ErrorDeGithub && (e.estado === 404 || e.estado === 422);
 /** `null` si GitHub dice que eso no existe. Lo demás (que pida esperar, que falle) corta la lectura. */
+/** GitHub da como mucho 300 archivos en una comparación: con esa cuenta la lista puede venir incompleta. */
+const MAX_ARCHIVOS_DE_GITHUB = 300;
+/** Cada archivo de un commit con la huella de su contenido. `null`: GitHub no lo dio entero (un repositorio enorme) o no existe. */
+async function arbolDe(sha: string, pedir: Pedir): Promise<Map<string, string> | null> {
+  const dato = (await siEsta(pedir(`git/trees/${sha}?recursive=1`)))?.dato;
+  if (!dato || dato.truncated || !Array.isArray(dato.tree)) return null;
+  return new Map(dato.tree.filter((x: any) => x?.type === "blob" && typeof x.path === "string" && typeof x.sha === "string").map((x: any) => [x.path as string, x.sha as string]));
+}
 const siEsta = async (p: Promise<Pagina>): Promise<Pagina | null> => p.catch((e) => (noEsta(e) ? null : Promise.reject(e)));
 
 /** Cómo salieron las pruebas del último cambio de una rama. */
@@ -154,9 +164,12 @@ export class Ramas {
     const vivas = actuales.filter((b) => !movidas.includes(b) && SIN_UNIR.includes(antes.get(b.nombre)!.estado));
     const corrida = vivas.length ? (Math.floor(ahora.getTime() / 3600000) * tope) % vivas.length : 0;
     const porMirar = [...movidas, ...vivas.slice(corrida), ...vivas.slice(0, corrida)].slice(0, tope);
+    // Los archivos de la punta de la principal, para comprobar el contenido de cada rama. Se piden una vez por lectura, y solo si hacen falta.
+    let pedido: Promise<Map<string, string> | null> | undefined;
+    const arbol = (): Promise<Map<string, string> | null> => (pedido ??= arbolDe(punta.sha, pedir));
     let corte: PromiseRejectedResult | undefined;
     for (const tanda of enTandas(porMirar, A_LA_VEZ)) {
-      const r = await Promise.allSettled(tanda.map((b) => this.mirar(sistema, repo, { nombre: principal, sha: punta.sha }, b, antes.get(b.nombre), pedir)));
+      const r = await Promise.allSettled(tanda.map((b) => this.mirar(sistema, repo, { nombre: principal, sha: punta.sha }, b, antes.get(b.nombre), pedir, arbol)));
       const cambiaron = r.flatMap((x) => (x.status === "fulfilled" && !igual(x.value, antes.get(x.value.nombre)) ? [x.value] : []));
       if (cambiaron.length) await this.db.batch(cambiaron.map((x) => this.guardar(x)));
       corte = r.find((x): x is PromiseRejectedResult => x.status === "rejected");
@@ -235,8 +248,8 @@ export class Ramas {
     throw new Rechazo("Otro agente la estaba cambiando en este mismo momento. Mira cómo quedó con ver_ramas y, si hace falta, vuelve a llamar.");
   }
 
-  private async mirar(sistema: string, repo: string, principal: { nombre: string; sha: string }, b: { nombre: string; sha: string }, antes: Rama | undefined, pedir: Pedir): Promise<Rama> {
-    const r: Rama = { sistema, nombre: b.nombre, sha: b.sha, titulo: "", autor: "", cuando: "", estado: "suelta", propuesta: "", dentro: 0, borrador: 0, pruebas: "", falla: "", choca: 0, archivos: -1, notas: 0, ...deQuien(antes) };
+  private async mirar(sistema: string, repo: string, principal: { nombre: string; sha: string }, b: { nombre: string; sha: string }, antes: Rama | undefined, pedir: Pedir, arbol: () => Promise<Map<string, string> | null> = async () => null): Promise<Rama> {
+    const r: Rama = { sistema, nombre: b.nombre, sha: b.sha, titulo: "", autor: "", cuando: "", estado: "suelta", propuesta: "", dentro: 0, borrador: 0, pruebas: "", falla: "", choca: 0, archivos: -1, notas: 0, ya_entro: 0, ...deQuien(antes) };
     if (antes?.sha === b.sha && antes.cuando) Object.assign(r, { titulo: antes.titulo, autor: antes.autor, cuando: antes.cuando });
     else {
       const [ultimo] = aLeido.commit((await pedir(`commits?sha=${b.sha}&per_page=1`)).dato);
@@ -270,14 +283,24 @@ export class Ramas {
       if (!r.dentro && conTitulo) r.titulo = conTitulo.titulo;
       r.choca = (await siEsta(pedir(`pulls/${Number(abierta.number)}`)))?.dato?.mergeable_state === "dirty" ? 1 : 0;
     }
-    else {
+    // Qué archivos cambia frente a la base común. Se pregunta cada vez: la principal se mueve, y lo que ayer faltaba hoy pudo entrar.
+    const archivos = (await siEsta(pedir(`compare/${principal.sha}...${b.sha}?per_page=1`)))?.dato?.files;
+    if (Array.isArray(archivos)) {
+      Object.assign(r, { archivos: archivos.length, notas: archivos.length && archivos.every((a) => /\.(md|txt)$/i.test(String(a?.filename))) ? 1 : 0 });
       // Seguir después de unirse suele ser solo ponerse al día con la principal: si no cambia ningún archivo, no hay nada que unir.
-      if (antes?.sha === b.sha && antes.archivos >= 0) Object.assign(r, { archivos: antes.archivos, notas: antes.notas });
-      else {
-        const archivos = (await siEsta(pedir(`compare/${principal.sha}...${b.sha}?per_page=1`)))?.dato?.files;
-        if (Array.isArray(archivos)) Object.assign(r, { archivos: archivos.length, notas: archivos.length && archivos.every((a) => /\.(md|txt)$/i.test(String(a?.filename))) ? 1 : 0 });
+      if (!abierta && r.archivos === 0) return { ...r, estado: "unida" };
+      // Contar cambios no dice si el trabajo ya entró por otro camino (otro pull request, un cambio directo): se compara el
+      // CONTENIDO. Si cada archivo que toca está hoy igual en la punta de la principal, no le queda nada por entrar.
+      if (archivos.length > 0 && archivos.length < MAX_ARCHIVOS_DE_GITHUB) {
+        const enPrincipal = await arbol();
+        const igual = (a: Record<string, any>): boolean =>
+          typeof a?.filename === "string" && (a.status === "removed" ? !enPrincipal!.has(a.filename) : typeof a.sha === "string" && enPrincipal!.get(a.filename) === a.sha && (a.status !== "renamed" || !enPrincipal!.has(String(a.previous_filename))));
+        if (enPrincipal && archivos.every(igual)) {
+          r.ya_entro = 1;
+          // Sin pull request abierto no queda nada que hacer con ella: es una rama ya unida. Con uno abierto, falta cerrarlo.
+          if (!abierta) return { ...r, estado: "unida" };
+        }
       }
-      if (r.archivos === 0) return { ...r, estado: "unida" };
     }
     const corridas = (await siEsta(pedir(`commits/${b.sha}/check-runs?per_page=100`)))?.dato;
     r.pruebas = resumenDePruebas(corridas);
@@ -288,11 +311,11 @@ export class Ramas {
   private guardar(r: Rama): D1PreparedStatement {
     return this.db
       .prepare(
-        `INSERT INTO ramas (sistema, nombre, sha, titulo, autor, cuando, estado, propuesta, dentro, borrador, pruebas, falla, choca, archivos, notas) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `INSERT INTO ramas (sistema, nombre, sha, titulo, autor, cuando, estado, propuesta, dentro, borrador, pruebas, falla, choca, archivos, notas, ya_entro) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (sistema, nombre) DO UPDATE SET sha = excluded.sha, titulo = excluded.titulo, autor = excluded.autor, cuando = excluded.cuando, estado = excluded.estado, propuesta = excluded.propuesta,
-           dentro = excluded.dentro, borrador = excluded.borrador, pruebas = excluded.pruebas, falla = excluded.falla, choca = excluded.choca, archivos = excluded.archivos, notas = excluded.notas`,
+           dentro = excluded.dentro, borrador = excluded.borrador, pruebas = excluded.pruebas, falla = excluded.falla, choca = excluded.choca, archivos = excluded.archivos, notas = excluded.notas, ya_entro = excluded.ya_entro`,
       )
-      .bind(r.sistema, r.nombre, r.sha, r.titulo, r.autor, r.cuando, r.estado, r.propuesta, r.dentro, r.borrador, r.pruebas, r.falla, r.choca, r.archivos, r.notas);
+      .bind(r.sistema, r.nombre, r.sha, r.titulo, r.autor, r.cuando, r.estado, r.propuesta, r.dentro, r.borrador, r.pruebas, r.falla, r.choca, r.archivos, r.notas, r.ya_entro);
   }
 
   /** La lista del repositorio y las etiquetas que se llaman «estable». Se comprueba que ese código sí esté en él. */
@@ -381,7 +404,7 @@ function nombra(texto: string, rama: string): boolean {
   return false;
 }
 
-const CAMPOS = ["sha", "titulo", "autor", "cuando", "estado", "propuesta", "dentro", "borrador", "pruebas", "falla", "choca", "archivos", "notas"] as const;
+const CAMPOS = ["sha", "titulo", "autor", "cuando", "estado", "propuesta", "dentro", "borrador", "pruebas", "falla", "choca", "archivos", "notas", "ya_entro"] as const;
 const igual = (a: Rama, b: Rama | undefined): boolean => !!b && CAMPOS.every((c) => a[c] === b[c]);
 
 /** Las ramas de un negocio, repartidas en lo que hay que hacer con ellas. */
