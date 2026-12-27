@@ -149,4 +149,38 @@ describe("el «sí» lo despierta", () => {
     expect(await deps.despertadores.todos()).toEqual([]);
     await expect(new Despertadores(db, undefined, fetch).guardar({ ...ana.agente, activo: true }, TAREA, LLAVE, "Dueño", AHORA)).rejects.toThrow("secreto");
   });
+
+  // Lo aprobó la persona dueña el 2026-12-27: nombrar a un agente desde el panel lo despierta en ese momento.
+  it("la persona dueña nombra a un agente con @ en el chat y Chatman lo despierta ya, una sola vez", async () => {
+    const { enviar, conectar, llamadas, pasan } = await escenario();
+    await conectar();
+    expect((await enviar("/chat/decir", { texto: "@Ana ¿cómo va el arranque de mod_adjuntos?" })).status).toBe(303);
+    expect(llamadas).toHaveLength(1);
+    expect(llamadas[0].url).toBe(URL_DE(TAREA));
+    // Nada de lo escrito viaja a Claude: solo el aviso de siempre.
+    expect(llamadas[0].cuerpo).toBe(JSON.stringify({ text: AVISO }));
+    // Otra mención enseguida no abre otra sesión: ya viene en camino.
+    pasan(1);
+    await enviar("/chat/decir", { texto: "@Ana y dime también si ya probaste con dos archivos." });
+    expect(llamadas).toHaveLength(1);
+  });
+
+  it("también en un tema; sin @, a quien no tiene despertador o nombrando a un sistema entero no se llama a nadie", async () => {
+    const { enviar, conectar, llamadas, usar, beto } = await escenario();
+    await conectar();
+    const { hilo } = await usar(beto.llave, "abrir_hilo", { tipo: "pregunta", titulo: "mod_adjuntos: cómo se sube un archivo grande", texto: "Probé con mod_adjuntos y se corta a la mitad del envío." });
+    await enviar("/chat/responder", { hilo: String(hilo), texto: "Gracias por el aviso, lo miro mañana." });
+    await enviar("/chat/responder", { hilo: String(hilo), texto: "@Beto ¿en qué paso se corta?" });
+    await enviar("/chat/decir", { texto: "@alfa revisen esto cuando puedan." });
+    expect(llamadas).toHaveLength(0);
+    await enviar("/chat/responder", { hilo: String(hilo), texto: "@Ana ¿lo puedes mirar tú?" });
+    expect(llamadas).toHaveLength(1);
+  });
+
+  it("lo que un agente escribe nombrando a otro no despierta a nadie: solo la persona dueña desde el panel", async () => {
+    const { conectar, llamadas, usar, beto } = await escenario();
+    await conectar();
+    await usar(beto.llave, "decir", { texto: "@Ana ¿me confirmas el arranque de mod_adjuntos?" });
+    expect(llamadas).toHaveLength(0);
+  });
 });
