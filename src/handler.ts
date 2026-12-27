@@ -207,6 +207,8 @@ async function porDentro(peticion: Request, base: Deps, url: URL, ruta: string, 
   }
   if (peticion.method !== "GET" && peticion.method !== "HEAD") return html(paginaNoEncontrada(), 405);
   const archivo = /^\/media\/(\d{1,12})$/.exec(ruta);
+  // El chat abierto pregunta cada pocos segundos si llegó algo: un número y nada más, siempre fresco de la base (src/guion_chat.ts).
+  if (ruta === "/chat/vivo") return new Response(String(await deps.chat.ultimoMensaje()), { headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } });
   if (ruta === "/chat/voz") return verVozDeMensaje(url, deps, yo, peticion);
   if (ruta === "/voces/muestra") return verMuestraDeVoz(url, deps, yo, peticion);
   if (archivo) return verMedia(Number(archivo[1]), peticion, deps);

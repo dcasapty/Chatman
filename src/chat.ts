@@ -580,6 +580,11 @@ export class Chat {
     return { mensajes: sube ? mensajes : mensajes.reverse(), hayMas: results.length > limite };
   }
 
+  /** El número del último mensaje, de cualquier sala. Es lo que pregunta el chat abierto para saber si llegó algo (`/chat/vivo`). */
+  async ultimoMensaje(): Promise<number> {
+    return (await this.db.prepare("SELECT MAX(id) AS id FROM mensajes").first<{ id: number | null }>())?.id ?? 0;
+  }
+
   /** En qué sala cae un tema: la de un equipo, o la general. */
   private salaDe(h: Pick<Hilo, "para" | "autor_sistema">): string {
     return esDeEquipo(h) ? h.para : "todos";
