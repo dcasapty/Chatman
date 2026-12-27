@@ -11,6 +11,8 @@ import { Chat } from "../src/chat";
 import type { Deps } from "../src/handler";
 import { Media, type Deposito } from "../src/media";
 import { Voz } from "../src/voz";
+import { Alfred } from "../src/alfred";
+import type { Pensador } from "../src/alfred_meta";
 import { Usuarios } from "../src/usuarios";
 import { Puerta } from "../src/oauth";
 import { Incidentes } from "../src/incidentes";
@@ -86,6 +88,12 @@ export function depositoDePrueba(): Deposito & { objetos: Map<string, Uint8Array
   };
 }
 
+/** Un modelo de mentira: contesta siempre lo mismo y cuenta lo que le piden. Ninguna prueba llama a Meta. */
+export function pensadorDePrueba(texto = "Hoy la casa está en orden."): Pensador & { pedidos: Array<Parameters<Pensador["pensar"]>[0]> } {
+  const pedidos: Array<Parameters<Pensador["pensar"]>[0]> = [];
+  return { pedidos, pensar: async (p) => (pedidos.push(p), { texto, entrada: 900, salida: 60 }) };
+}
+
 /** Para las pruebas que cuentan viajes: `espia.ver` recibe cada viaje a la base. */
 export const espia: { ver?: Espia } = {};
 
@@ -129,6 +137,7 @@ export function depsDePrueba(cambios: Partial<Deps> = {}, cruda: D1Database = ba
     propuestas: new Propuestas(base),
     encargos: new Encargos(base),
     empujes: new Empujes(base),
+    alfred: new Alfred(base, pensadorDePrueba()),
     despertadores: new Despertadores(base, "secreto-de-sesion-de-prueba-0123456789-abcdef", async () => { throw new Error("sin red en las pruebas"); }),
     decisiones: new Decisiones(base, new Almacen(base)),
     borradores: new Borradores(base),

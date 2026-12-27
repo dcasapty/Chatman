@@ -10,7 +10,7 @@ import { lugarDe, rutaPropia } from "./borradores";
 import { MAX_BYTES_ENVIO, type Deps, esTipo, html, redirigir } from "./http";
 import { nombreDeAparato, porTodos } from "./push";
 import { galletaDeBarra } from "./sesion";
-import { elemento, verAvisos, verEditarAgente, verParticipan, verRondas, verDespertar, puedeEscribir, verChat, verMejoras, verTemas, verVersiones, verHilo, verAjustes, verAgentes, verSistemas, verLeccion, verPropuestas, verEncargos, verRecorrido } from "./pantallas";
+import { elemento, verAvisos, verEditarAgente, verParticipan, verRondas, verDespertar, puedeEscribir, verChat, verMejoras, verTemas, verVersiones, verHilo, verAjustes, verAgentes, verSistemas, verLeccion, verPropuestas, verEncargos, verRecorrido, verAlfred } from "./pantallas";
 
 export interface Subido {
   nombre: string;
@@ -345,6 +345,17 @@ export async function escribir(ruta: string, url: URL, peticion: Request, deps: 
       }
       return redirigir("/voces?listo=1");
     }
+    if (ruta === "/alfred/encender" || ruta === "/alfred/probar") {
+      if (yo.rol !== "dueno") throw new Rechazo(SOLO_DUENO);
+      if (ruta === "/alfred/encender") {
+        if (c.que !== "1" && c.que !== "0") throw new Rechazo("Se enciende o se apaga. No se cambió nada.");
+        await deps.alfred.encender(c.que === "1", yo.nombre, ahora);
+        return redirigir("/alfred");
+      }
+      if (!deps.alfred.hayLlave) throw new Rechazo("No hay llave del modelo que probar.");
+      await deps.alfred.probar(ahora);
+      return redirigir("/alfred?probada=1");
+    }
     if (ruta === "/sistemas/nuevo") {
       const r = await deps.registro.crear({ nombre: c.nombre ?? "", id: c.id ?? "", salud_url: c.salud_url ?? "", repo: c.repo ?? "" }, yo.nombre, ahora);
       await leerYa(deps, r.sistema.id);
@@ -406,6 +417,7 @@ export async function escribir(ruta: string, url: URL, peticion: Request, deps: 
     if (ruta.startsWith("/decidir/")) return elemento(new URL(`/elemento?${new URLSearchParams({ tipo: c.tipo ?? "", nombre: c.nombre ?? "" })}`, url), deps, yo, error.message);
     if (ruta.startsWith("/avisos")) return verAvisos(deps, yo, { error: error.message });
     if (ruta === "/memoria/retirar") return verLeccion(Number(c.id), deps, yo, error.message);
+    if (ruta.startsWith("/alfred/")) return yo.rol === "dueno" ? verAlfred(deps, { error: error.message }) : verAjustes(deps, yo, { error: error.message });
     if (ruta.startsWith("/despertar/")) return verDespertar(deps, { error: error.message, abierto: Number(c.agente) });
     if (ruta.startsWith("/rondas")) return verRondas(deps, yo, { error: error.message });
     if (ruta === "/participan") return verParticipan(deps, { error: error.message });

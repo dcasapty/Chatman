@@ -11,6 +11,8 @@ import { Chat } from "./chat";
 import { Media, type Deposito } from "./media";
 import { elevenLabs } from "./elevenlabs";
 import { miniMax } from "./minimax";
+import { Alfred } from "./alfred";
+import { meta } from "./alfred_meta";
 import { Voz, type Locutor } from "./voz";
 import { Usuarios } from "./usuarios";
 import { atender, tareasDeCadaHora, type Deps } from "./handler";
@@ -57,6 +59,8 @@ export interface Env {
   LLAVE_MINIMAX?: string;
   /** El mismo secreto con el nombre que le puso la persona dueña al pegarlo directo en Cloudflare. */
   MINIMAX_API_KEY?: string;
+  /** Opcional: la llave de los modelos de Meta, con la que piensa Alfred. Gasta por consumo; el tope del día lo pone Chatman. */
+  META_API_KEY?: string;
   /** Secretos del bot de Telegram que manda los avisos al teléfono (docs/DESPLIEGUE.md). Sin ellos no sale ninguno. */
   TELEGRAM_TOKEN?: string;
   TELEGRAM_CHAT_ID?: string;
@@ -128,6 +132,7 @@ function deps(env: Env): Deps {
     propuestas: new Propuestas(env.DB),
     encargos: new Encargos(env.DB),
     empujes: new Empujes(env.DB),
+    alfred: new Alfred(env.DB, typeof env.META_API_KEY === "string" && env.META_API_KEY.length >= 20 ? meta(env.META_API_KEY, (e, o) => fetch(e, o)) : undefined),
     despertadores: new Despertadores(env.DB, env.SECRETO_SESION || undefined, (e, o) => fetch(e, o)),
     llaveGithub: env.LLAVE_GITHUB || undefined,
     decisiones: new Decisiones(env.DB, new Almacen(env.DB)),

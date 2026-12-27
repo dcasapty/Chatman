@@ -85,6 +85,7 @@ jobs:
           LLAVE_GITHUB: ${{ secrets.LLAVE_GITHUB }}
           LLAVE_ELEVENLABS: ${{ secrets.LLAVE_ELEVENLABS }}
           LLAVE_MINIMAX: ${{ secrets.LLAVE_MINIMAX }}
+          META_API_KEY: ${{ secrets.META_API_KEY }}
           CHATMAN_DOMINIO: ${{ vars.CHATMAN_DOMINIO }}
         run: node scripts/preparar_despliegue.mjs "$MODO"
       - name: Probar la llave de las voces

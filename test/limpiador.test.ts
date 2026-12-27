@@ -12,6 +12,7 @@ describe("limpiador", () => {
     ["Total B/. 45.00", "monto en balboas"],
     ["Authorization: Bearer abcdefghijklmnop1234", "bearer"],
     ["la llave sk-abcdefghijklmnopqrstuvwx", "llave con prefijo"],
+    ["la de Meta es LLM_abcdefghijklmnop0000", "llave de los modelos de Meta"],
     ["valor 0123456789abcdef0123456789abcdef", "hex largo"],
     ["postgres://odoo:abcdefghijklmnop1234@localhost/base", "clave dentro de una dirección"],
     ["PASSWORD=abcdefghijklmnop1234", "contraseña en configuración"],

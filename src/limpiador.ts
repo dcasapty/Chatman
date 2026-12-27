@@ -9,7 +9,7 @@ export const QUITADO = "[quitado]";
 
 /** El orden importa: las llaves largas primero, para que un pedazo no quede reconocido como teléfono. */
 const PATRONES: ReadonlyArray<[nombre: string, patron: RegExp]> = [
-  ["llave", /\b(?:sk|pk|rk|ghp|gho|ghs|ghu|github_pat|xox[abp]|chm|AKIA|AIza|ya29|GOCSPX)[-_.]?[A-Za-z0-9_-]{16,}\b/g],
+  ["llave", /\b(?:sk|pk|rk|ghp|gho|ghs|ghu|github_pat|xox[abp]|chm|AKIA|AIza|ya29|GOCSPX|LLM)[-_.]?[A-Za-z0-9_-]{16,}\b/g],
   ["llave", /\bBearer\s+[A-Za-z0-9._~+/-]{16,}=*/gi],
   // Un comprobante con sus tres partes (JWT).
   ["llave", /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g],

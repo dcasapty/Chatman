@@ -26,6 +26,7 @@ const DE_GITHUB = [
   { nombre: "LLAVE_GITHUB", min: 20 },
   { nombre: "LLAVE_ELEVENLABS", min: 20 },
   { nombre: "LLAVE_MINIMAX", min: 20 },
+  { nombre: "META_API_KEY", min: 20 },
 ];
 /** De a dos: uno sin el otro no sirve y confunde. */
 const PAREJAS = [["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"], ["TELEGRAM_TOKEN", "TELEGRAM_CHAT_ID"]];

@@ -13,7 +13,7 @@ import type { Deposito } from "./media";
 /** En el orden en que se restauran: primero lo que otros nombran. */
 export const TABLAS_CON_COPIA = [
   "usuarios", "sistemas", "eventos_sistema", "agentes", "eventos_agente", "ajustes", "hilos", "charlas", "mensajes", "lecturas", "adjuntos", "menciones",
-  "lecciones", "ecos", "alias", "no_aplica", "despliegues", "avisos_apagados", "commits_vistos", "consultas", "cambios_de_pieza", "mejoras", "mejora_sistemas", "visitas", "propuestas", "propuesta_vistas", "rondas", "encargos", "empujes",
+  "lecciones", "ecos", "alias", "no_aplica", "despliegues", "avisos_apagados", "commits_vistos", "consultas", "cambios_de_pieza", "mejoras", "mejora_sistemas", "visitas", "propuestas", "propuesta_vistas", "rondas", "encargos", "empujes", "alfred_ajustes", "alfred_pasadas", "alfred_partes",
 ] as const;
 /** Lo que no se copia, y por qué. Una prueba exige que toda tabla esté en una de las dos listas. */
 export const TABLAS_SIN_COPIA: Record<string, string> = {
@@ -22,6 +22,7 @@ export const TABLAS_SIN_COPIA: Record<string, string> = {
   entradas: "vuelve con la próxima visita de cada agente", subidas: "son enlaces que vencen en minutos",
   despertadores: "son llaves: se vuelven a pegar",
   voz_gasto: "es la cuenta del día, y quien da las letras lleva la suya",
+  alfred_gasto: "es la cuenta del día, y quien cobra lleva la suya",
   borradores: "es lo que alguien está escribiendo", leido_por_persona: "se vuelve a marcar sola al leer el chat", visto_por_persona: "se vuelve a marcar sola al mirar cada lista", envios: "caduca en un día",
   avisos: "ya salieron", aparatos: "cada aparato se vuelve a encender desde Avisos", respaldos: "es la lista de esto mismo",
   marcas: "son sellos de un rato: se rehacen solos con la primera escritura",

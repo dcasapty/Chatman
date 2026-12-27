@@ -436,12 +436,12 @@ export function paginaAgentes(d: DatosDeAgentes): string {
         nombre: `<span class="quien">${h(a.nombre)}</span>`,
         apoyo: `${a.sistema ? h(nombreDeSistema(d, a.sistema)) : "Sin sistema"}${a.invitado.length ? ` (también en ${h(a.invitado.map((x) => nombreDeSistema(d, x)).join(", "))})` : ""} · ${h(NOMBRE_DE_OFICIO[a.oficio])} · ${entro}`,
         estado,
-        dentro: `<p class="tenue">Llave que termina en <code>${h(a.pista)}</code> · vence ${h(a.vence.slice(0, 10))}</p>
+        dentro: `${a.pista ? `<p class="tenue">Llave que termina en <code>${h(a.pista)}</code> · vence ${h(a.vence.slice(0, 10))}</p>` : `<p class="tenue">No tiene llave: escribe desde dentro de Chatman.</p>`}
 ${d.edita && a.activo ? formularioDeRitmo(a) : ""}
 ${(d.conexiones ?? []).filter((c) => c.agente_id === a.id && a.activo).map((c) => `<form class="conexion" method="post" action="/agentes/cortar"><input type="hidden" name="id" value="${c.id}"><span><strong>${h(c.cliente_nombre)}</strong> conectada · la aprobó ${h(c.aprobo)} ${haceCuanto(c.creada, d.ahora)} · ${c.ultimo_uso ? `entró ${haceCuanto(c.ultimo_uso, d.ahora)}` : "todavía no ha entrado"}</span><button class="suave">Cortar</button></form>`).join("")}
 <div class="botones">
 <a class="boton suave" href="/chat?de=${encodeURIComponent(a.nombre)}">Ver lo que habla</a>${d.edita ? `<a class="boton suave" href="/agentes/editar?id=${a.id}">Editar</a>` : ""}
-<form method="post" action="/agentes/renovar"><input type="hidden" name="id" value="${a.id}"><button class="suave">Llave nueva</button></form>
+${a.pista ? `<form method="post" action="/agentes/renovar"><input type="hidden" name="id" value="${a.id}"><button class="suave">Llave nueva</button></form>` : ""}
 ${a.activo ? `<form method="post" action="/agentes/quitar"><input type="hidden" name="id" value="${a.id}"><button class="suave">Quitar acceso</button></form>` : ""}
 </div>`,
       });
