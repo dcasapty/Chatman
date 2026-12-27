@@ -235,6 +235,23 @@ describe("el panel", () => {
     expect(tercero.pagina).toContain("Tercera y última.");
     expect(tercero.pagina).not.toContain("Hay novedades");
   });
+
+  it("nombrar a Alfred no hace esperar a quien escribe: su respuesta se arma después de responder", async () => {
+    const { deps, ver, decir } = await escenario();
+    await deps.chat.crearAgente({ nombre: "ALFRED", sistema: "alfa", oficio: "programa" }, AHORA);
+    await deps.alfred.encender(true, "Dueña", AHORA);
+    const suyos = async () => (await deps.chat.corriente({ de: "ALFRED" })).mensajes;
+    await ver("/chat");
+    await decir("Hola a todos, primera.");
+    await decir("Segunda cosa que digo.");
+    // Sin nombrarlo, Alfred no cuesta nada: ni un viaje, ni una llamada al modelo.
+    const sinEl = await decir("@Beto ¿cómo va mod_adjuntos?");
+    expect(await suyos()).toHaveLength(0);
+    // Nombrándolo, enviar espera lo mismo que nombrando a cualquiera; lo de Alfred va después.
+    const conEl = await decir("@ALFRED ¿cómo va la casa?");
+    expect(conEl.alEnviar).toBeLessThanOrEqual(sinEl.alEnviar);
+    expect((await suyos()).map((m) => m.texto.split("\n")[0])).toEqual(["Hoy la casa está en orden."]);
+  });
 });
 
 describe("los agentes", () => {

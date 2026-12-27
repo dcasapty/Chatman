@@ -151,6 +151,9 @@ export interface Destino {
   sala: string;
   suelto: boolean;
   cerrado: boolean;
+  /** Quién escribió el mensaje al que se contesta (así quien publica sabe a quién le contestó sin otro viaje). */
+  autor: string;
+  autor_oficio: string;
 }
 
 /** Un mensaje dentro del chat continuo: trae de qué tema es. */
@@ -589,40 +592,41 @@ export class Chat {
   async destinoDe(mensaje: number): Promise<Destino | null> {
     const h = await this.db
       .prepare(
-        `SELECT h.id, h.titulo, h.estado, h.para, h.autor_sistema, EXISTS (SELECT 1 FROM charlas c WHERE c.hilo = h.id) AS suelto
+        `SELECT h.id, h.titulo, h.estado, h.para, h.autor_sistema, EXISTS (SELECT 1 FROM charlas c WHERE c.hilo = h.id) AS suelto, m.autor AS m_autor, m.autor_oficio AS m_oficio
          FROM mensajes m JOIN hilos h ON h.id = m.hilo WHERE m.id = ? AND m.clase = 'mensaje'`,
       )
       .bind(mensaje)
-      .first<Pick<Hilo, "id" | "titulo" | "estado" | "para" | "autor_sistema"> & { suelto: number }>();
-    return h && { hilo: h.id, titulo: h.titulo, sala: this.salaDe(h), suelto: h.suelto === 1, cerrado: h.estado === "comprobado" || h.estado === "descartado" };
+      .first<Pick<Hilo, "id" | "titulo" | "estado" | "para" | "autor_sistema"> & { suelto: number; m_autor: string; m_oficio: string }>();
+    return h && { hilo: h.id, titulo: h.titulo, sala: this.salaDe(h), suelto: h.suelto === 1, cerrado: h.estado === "comprobado" || h.estado === "descartado", autor: h.m_autor, autor_oficio: h.m_oficio };
   }
 
   /**
    * Decir algo en el chat de una sala, sin abrir un tema. Si contesta a un mensaje, va al tema de ese mensaje (y lo
    * cita); si ese tema ya se cerró, va al chat de su sala, que es donde se sigue hablando.
    */
-  async decir(quien: Quien, d: { sala: string; texto: unknown; respondeA?: number; commit?: unknown; commitSistema?: string; conAdjuntos?: boolean }, ahora: Date): Promise<{ hilo: number; mensaje: number; quitados: number; menciones: Reconocido }> {
+  async decir(quien: Quien, d: { sala: string; texto: unknown; respondeA?: number; commit?: unknown; commitSistema?: string; conAdjuntos?: boolean }, ahora: Date): Promise<{ hilo: number; mensaje: number; quitados: number; menciones: Reconocido; citado?: Destino }> {
     let sala = d.sala || "todos";
     if (sala !== "todos" && !this.sistemas().includes(sala)) throw new Rechazo(`La sala es «todos» o el equipo de uno de: ${this.sistemas().join(", ")}.`);
     if (sala !== "todos" && quien.oficio !== "dueno" && !esDeLaCasa(quien, sala)) throw new Rechazo("En el chat de un equipo escribe su gente y quien esté invitado (quien_soy te dice dónde estás). A otro sistema le hablas en el chat de todos, mencionándolo con @; si trabajas seguido con ellos, pídele a la persona dueña que te invite.");
     let texto = typeof d.texto === "string" ? d.texto.trim() : "";
     const extra = { commit: d.commit, commitSistema: d.commitSistema, conAdjuntos: d.conAdjuntos };
+    let citado: Destino | undefined;
     if (d.respondeA !== undefined) {
-      const citado = await this.destinoDe(d.respondeA);
+      citado = (await this.destinoDe(d.respondeA)) ?? undefined;
       if (!citado) throw new Rechazo(`No existe el mensaje #${d.respondeA}. Mira los números en leer_conversacion.`);
       if (!new RegExp(`#mensaje ?${d.respondeA}(?!\\d)`, "i").test(texto)) texto = texto ? `${texto}\n#mensaje${d.respondeA}` : texto;
-      if (!citado.cerrado) return { hilo: citado.hilo, ...(await this.responder(quien, citado.hilo, texto, ahora, extra)) };
+      if (!citado.cerrado) return { hilo: citado.hilo, citado, ...(await this.responder(quien, citado.hilo, texto, ahora, extra)) };
       sala = citado.sala;
     }
     const vivo = await this.db.prepare("SELECT h.id FROM charlas c JOIN hilos h ON h.id = c.hilo WHERE c.sala = ? AND h.estado IN ('abierto', 'tomado', 'resuelto')").bind(sala).first<{ id: number }>();
-    if (vivo) return { hilo: vivo.id, ...(await this.responder(quien, vivo.id, texto, ahora, extra)) };
+    if (vivo) return { hilo: vivo.id, citado, ...(await this.responder(quien, vivo.id, texto, ahora, extra)) };
     const titulo = sala === "todos" ? "Chat general" : `Chat del equipo de ${sala}`;
     const commit = typeof d.commit === "string" ? d.commit : undefined;
     const r = await this.abrirHilo(quien, { tipo: "novedad", titulo, texto: d.conAdjuntos && !texto ? SOLO_ADJUNTO : texto, para: sala, commit, commitSistema: d.commitSistema }, ahora);
     await this.db.prepare("INSERT INTO charlas (sala, hilo) VALUES (?, ?) ON CONFLICT (sala) DO UPDATE SET hilo = excluded.hilo").bind(sala, r.hilo.id).run();
     // Otro lo abrió en este mismo momento: lo dicho va dentro.
-    if (r.duplicado) return { hilo: r.hilo.id, ...(await this.responder(quien, r.hilo.id, texto, ahora, extra)) };
-    return { hilo: r.hilo.id, mensaje: r.hilo.ultimo_mensaje, quitados: r.quitados, menciones: r.menciones! };
+    if (r.duplicado) return { hilo: r.hilo.id, citado, ...(await this.responder(quien, r.hilo.id, texto, ahora, extra)) };
+    return { hilo: r.hilo.id, mensaje: r.hilo.ultimo_mensaje, quitados: r.quitados, menciones: r.menciones!, citado };
   }
 
   /**

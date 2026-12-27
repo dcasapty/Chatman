@@ -3,6 +3,8 @@ import { esVoz } from "./voz";
 import { SIN_LLAVE } from "./historial";
 import { cargarHistorial, revisarRamas, revisarRepos } from "./tareas";
 import { Rechazo, type Quien } from "./chat";
+import { NOMBRE_DE_ALFRED } from "./alfred";
+import type { Reconocido } from "./menciones";
 import { MAX_ARCHIVOS_POR_MENSAJE } from "./media";
 import { type Persona } from "./paginas_ajustes";
 import { paginaNoEncontrada } from "./paginas";
@@ -259,23 +261,33 @@ export async function escribir(ruta: string, url: URL, peticion: Request, deps: 
       if (elegidos.mencion.length || elegidos.traer.length) c.texto = await deps.chat.menciones.componer(c.texto ?? "", elegidos);
       let hilo = idHilo;
       let mensaje: number;
+      // Si nombra a Alfred o le responde a un mensaje suyo. Se sabe por lo que ya devolvió el chat: sin un viaje más a la base.
+      let paraAlfred = false;
+      const loNombra = (m?: Reconocido): boolean => !!m?.avisados.some((a) => a.clase === "agente" && a.nombre === NOMBRE_DE_ALFRED);
       if (ruta === "/chat/nuevo") {
         const r = await deps.chat.abrirHilo(quien, { tipo: c.tipo ?? "", titulo: c.titulo ?? "", texto: c.texto ?? "", gravedad: c.gravedad, para: c.para }, ahora);
         // Ya había un tema vivo con ese título: no se pierde lo escrito ni se cuelgan archivos de un mensaje ajeno.
         if (r.duplicado) throw new Rechazo(`Ya hay un tema abierto con ese título (el #${r.hilo.id}). Entra a ese tema y escribe ahí; no se publicó nada.`);
         hilo = r.hilo.id;
+        paraAlfred = loNombra(r.menciones);
         mensaje = (await deps.chat.hilo(hilo, { limite: 1 }))?.mensajes[0]?.id ?? 0;
       } else if (ruta === "/chat/decir") {
         const sala = deps.sistemas.some((s) => s.id === c.sala) ? c.sala : "todos";
         const r = await deps.chat.decir(quien, { sala, texto: c.texto, respondeA: c.responde ? Number(c.responde) : undefined, conAdjuntos: listos.length > 0 }, ahora);
         ({ hilo, mensaje } = r);
+        paraAlfred = loNombra(r.menciones) || (r.citado?.autor === NOMBRE_DE_ALFRED && r.citado.autor_oficio !== "dueno");
         if (c.responde) await deps.chat.menciones.marcarContestada(yo, Number(c.responde), ahora);
       } else {
-        mensaje = (await deps.chat.responder(quien, idHilo, c.texto, ahora, { conAdjuntos: listos.length > 0 })).mensaje;
+        const r = await deps.chat.responder(quien, idHilo, c.texto, ahora, { conAdjuntos: listos.length > 0 });
+        mensaje = r.mensaje;
+        paraAlfred = loNombra(r.menciones);
       }
       for (const archivo of listos) await deps.media.guardar(archivo, { hilo, mensaje, autor: yo.nombre }, ahora);
       apartado = ""; // ya entró: desde aquí no se repite
       if (ruta !== "/chat/nuevo") await deps.borradores.borrar(yo.id, lugarDe(ruta === "/chat/responder" ? c.hilo : undefined));
+      // Alfred contesta al fondo: la pantalla no lo espera. Va de último y arranca cuando la respuesta a la persona ya salió, así
+      // ni su primer viaje a la base se cruza con ella. Si el fondo no alcanza o falla, lo contesta la pasada de la hora.
+      if (paraAlfred && mensaje) await alFondo(deps, new Promise<void>((ya) => setTimeout(ya, 0)).then(() => deps.alfred.contestar(deps, mensaje, deps.ahora())), "avisar a Alfred");
       if (ruta === "/chat/decir") return redirigir(c.sala ? `/chat?${new URLSearchParams({ sala: c.sala })}` : "/chat");
       return redirigir(`/chat/hilo?id=${hilo}#m${mensaje}`);
     }

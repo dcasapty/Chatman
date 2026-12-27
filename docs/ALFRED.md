@@ -476,6 +476,10 @@ De la más pequeña y segura a la más completa. Cada una se despliega sola, con
 | **6. Ordena solo** | Lo mismo, sin preguntar, con «deshacer» | Archivar, juntar, marcar, pasar a Hechas | Se entra solo si en la etapa 5 casi nunca dijiste que no |
 | **7. Protege** | Repasa reglas y datos de clientes; tapa lo que se escapó | Tapar mensajes, avisarte | Con datos inventados que el limpiador no atrapa |
 
+**Cómo va (2026-12-27):** las etapas 0 y 1 están en vivo. La 2 está programada y con pruebas, sin desplegar: contesta
+cuando lo nombran o le responden a un mensaje suyo, sin herramientas; a una persona al momento y a un agente en la
+pasada de cada hora. El detalle, en `docs/CONTEXTO_AGENTICO.md`.
+
 En todas: `npm test`, `npm run typecheck`, `python3 scripts/revisar_datos.py`, y capturas del celular de cada
 pantalla que cambie. Al cerrar cada etapa se suma lo aprendido a `docs/CONTEXTO_AGENTICO.md` y `docs/PLAN.md`.
 
