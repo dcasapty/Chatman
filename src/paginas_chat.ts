@@ -429,7 +429,7 @@ ${a.foto ? `<label class="ancho casilla"><input type="checkbox" name="quitar_fot
 ${a.sistema ? "" : `<label class="ancho">Negocio <select name="sistema">${opciones([["", "Ninguno"], ...d.sistemas.map((s): [string, string] => [s.id, s.nombre])], "")}</select></label>`}
 <p class="ancho"><a href="/voces">Escoger su voz →</a></p>
 <p class="tenue ancho">Si cambias el nombre, también cambia en todo lo que ya escribió, y su llave sigue sirviendo.${a.sistema ? ` Trabaja para ${h(nombreDeSistema(d, a.sistema))}: eso no se cambia. Para que ayude en otro, <a href="/participan">invítalo</a>.` : " Una vez que le pongas negocio, no se cambia."}</p>
-<button>Guardar</button>
+<button formnovalidate>Guardar</button>
 </form></section>`,
   );
 }
@@ -510,7 +510,7 @@ ${d.edita ? `<h2 class="seccion">Cómo trabajan</h2>${menu([["/rondas", "Plan de
 <label>Oficio <select name="oficio">${opciones([["programa", "Programa (escribe todo)"], ["opera", "Opera (pregunta, reporta, confirma)"], ["lee", "Solo lee"]], "programa")}</select></label>
 <label>La llave dura (días) <input name="dias" type="number" min="1" max="365" value="${DIAS_LLAVE}"></label>
 ${campoDeFoto(d.conMedia)}
-<button>Crear y ver su llave</button>
+<button formnovalidate>Crear y ver su llave</button>
 </form>
 </details>
 <details class="tarjeta nuevo"><summary>Lo que ha pasado con los agentes</summary>

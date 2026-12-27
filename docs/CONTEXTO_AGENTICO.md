@@ -1022,7 +1022,6 @@ trae una mala noticia.
 - **Trampas pisadas:** dentro del guion (una plantilla de texto) una barra invertida se escribe doble: `/^m\\d+$/`; con una sola llega rota al teléfono y no falla ninguna prueba de tipos. La ventana del chat crece desde abajo (`column-reverse`): al agregar algo, a quien lee más arriba se le mueve el renglón si no se corrige `scrollTop` con la diferencia medida. Donde se escribe, «Ver anteriores» no es un enlace sino un botón (`llevandoLoEscrito`): su dirección va en `value`.
 - **Sin comprobar:** en un iPhone de verdad (aquí se probó con Chromium imitando un teléfono; el CI lo repite con el motor de Safari). Cuánto suma en pedidos al día con el chat abierto muchas horas: son unos 900 por hora y por pantalla abierta, solo mientras se ve.
 
-<<<<<<< HEAD
 ## La auditoría del chat, primera tanda (2026-12-27)
 
 - **Un nombre de clase usado dos veces:** el cambio de Ramas agregó `.lectura p{flex:1 1 180px}` para su barra de «GitHub se leyó hace…». Pero `.lectura` ya era la columna de un tema del chat, y ahí la firma de cada mensaje es un `<p>` dentro de una columna: quedó con 180 px de alto, un hueco en cada mensaje. Ninguna prueba medía un tema. Arreglo: la regla va con las dos clases (`.botones.lectura`), y una prueba de navegador mide el alto de la firma.
@@ -1032,14 +1031,12 @@ trae una mala noticia.
 - **Una sala vacía no estaba en vivo:** no había lista a la que agregar. Ahora pregunta igual y, al llegar lo primero, se abre de nuevo (o lo ofrece, si hay algo a medio escribir).
 - **Trampa pisada otra vez:** una comilla invertida en un comentario DENTRO del guion corta la plantilla de texto y rompe el archivo.
 - **Lo que falta de la auditoría:** está en el informe (tandas 2 y 3): la lectura de los agentes, lo escrito que se pierde, los mensajes dobles, el tope de 3 seguidos y el limpiador.
-=======
 Alfred dijo que había ramas frenadas que ya estaban unidas, y que no podía ver los repositorios (2026-12-27):
 - **La falla:** preguntado por un negocio, contestó con ramas de otro; llamó «frenado» a ramas viejas cuyo contenido ya había entrado por otro pull request (unión aplastada); y dijo que no veía los repositorios, cuando Chatman sí los lee.
 - **La causa:** el código le pasaba UNA línea para todos los negocios, cortada a cinco nombres, con el rótulo «ramas sin unir con algo que las frena». El modelo no razonó mal: el rótulo ya traía la conclusión equivocada. Y «sin unir» se medía por la historia de commits, que una unión aplastada no conserva.
 - **El arreglo:** `Ramas.leer` compara el contenido (la huella de cada archivo que la rama cambia contra el árbol de la punta de la principal: un pedido más por lectura, no por rama) y apunta `ya_entro`. A Alfred las ramas le llegan clasificadas por el código, por negocio, con la hora de la lectura (`lineasDeRamas`); si la pregunta nombra un negocio, ese va primero y con nombres, y los demás solo en cuentas.
 - **Lección:** lo que el modelo concluye sale del rótulo que le pone el código. Clasificar en el código y pasarle la conclusión con su hora; nunca una lista cruda con un nombre que insinúa.
 - **Otras trampas de la misma auditoría:** un recordatorio de Alfred contaba como «el parte ya salió» (se miraba cualquier mensaje suyo del día); contestarle a un recordatorio gastaba modelo; cualquier persona del panel llega con oficio «dueno» al chat, así que «es la dueña» hay que mirarlo en `usuarios`; y el modelo anotaba en la libreta texto que venía de un agente citado. La hora de descanso se cuenta en el código (`enDescanso`), no en la consulta.
->>>>>>> 1fd56ebb4d996b2096ad026c4d457cdf8154e3e1
 
 ## La auditoría del chat, segunda tanda: que nadie pierda lo escrito ni un pedido (2026-12-27)
 
@@ -1061,17 +1058,23 @@ Alfred dijo que había ramas frenadas que ya estaban unidas, y que no podía ver
 - **Avisos al teléfono.** Todo lo que sale del panel lleva oficio «dueno», también lo de una supervisora: por eso lo suyo nunca avisaba (`SQL_LO_ESCRIBIO_EL_DUENO` en `src/menciones.ts` mira además el rol). Y lo que la persona dueña ya había leído en el panel sonaba igual en el aviso siguiente: `mensajesNuevos` ahora lo descarta con `Leido.deLosDuenos` (la persona 0 es quien entra con la clave).
 - **Un tema de más de 400 mensajes enseñaba los primeros 400 y callaba el resto**, justo lo último. Ahora abre con el primero y los últimos 399, dice cuántos son y ofrece «Leer desde el principio» (`?inicio=1`, sin chat en vivo). `Chat.hilo` con `ultimos` hace todo en un solo viaje.
 
-<<<<<<< HEAD
 ## El visor de imágenes (2026-12-27)
 
 - **Falla:** tocar una imagen del chat en el celular «rompía la pantalla» y había que cerrar la aplicación. **Causa:** el enlace abría el archivo pelado (`/media/7`, con `target="_blank"`); en la aplicación instalada eso deja la foto sola, sin barra ni botón para volver. **Arreglo:** una imagen se abre siempre en el visor del panel (`/chat/imagen`, `paginaImagen`): pantalla completa, «Cerrar» arriba que regresa al mensaje, y media pantalla a cada lado para pasar a la anterior o la siguiente del mismo tema (flechas en los bordes para la computadora). Sin JavaScript: cada lado es un enlace.
 - La ruta es `/chat/imagen` y no `/media/…` a propósito: `llevandoLoEscrito` deja quietos los enlaces a `/media/`, y así el visor sí pasa por `/chat/ir` y lo que se estaba escribiendo no se pierde.
 - «Cerrar» recibe a dónde volver en `v`, y solo vale el chat o un tema del propio panel (`VUELTA_DEL_VISOR`).
 - **Queda igual, a sabiendas:** un PDF o un registro todavía se abren sueltos; y no hay flechas del teclado ni deslizar con el dedo (pedirían un guion nuevo: regla 10).
-=======
 Alfred preguntaba lo mismo en todos los temas y nadie le contestaba (2026-12-27):
 - **La falla:** en un día dejó la misma frase («¿Sigue haciendo falta?») en tres temas distintos: uno donde los dos últimos mensajes ya decían «cerrado de mi lado», un tablero vivo y una pregunta ya contestada. Nadie respondió, y la persona dueña no tenía dónde ver si le habían contestado.
 - **La causa:** el recordatorio era una plantilla del código que no leía el tema; y de sus preguntas no quedaba más rastro que el mensaje. Además cada respuesta suya empezaba de cero: no veía lo que él mismo había dicho antes.
 - **El arreglo:** el código sigue decidiendo CUÁNDO y A QUIÉN (topes, plazos, la mención), y el modelo solo redacta QUÉ preguntar después de leer los últimos mensajes; si falla, sale la plantilla. Las preguntas se siguen con una consulta sobre `alfred_pasos` y los mensajes que vinieron después. La memoria reciente sale de `alfred_respuestas` (pregunta y respuesta), sin tabla nueva.
 - **Lección:** una pregunta genérica no la contesta nadie. Y lo que un agente pregunta tiene que quedar a la vista de quien manda, con su «contestada» o «sin respuesta».
->>>>>>> d213025a18170dac1975ecd6e2fe675bd3cedece
+
+## Versiones, Historial, Comparar y Avisos: la tanda 5 (2026-12-27)
+
+- **La falla:** Versiones medía más de diez pantallas y lo que estaba mal quedaba perdido adentro; Avisos eran diez botones «Apagar» iguales; Comparar enseñaba primero lo que estaba igual en todos.
+- **El arreglo:** una fila por negocio con lo que falta escrito en la propia fila (`comoVa`, `src/paginas_versiones.ts`); un interruptor por aviso (`role="switch"`, con el nombre de lo que enciende); la conclusión en una frase antes de la tabla.
+- **Trampa 1:** para decir «foto elegida» sin guion, el campo lleva `required` y la hoja mira `:valid`. Con eso el navegador exige la foto al guardar: el botón de enviar de ese formulario lleva `formnovalidate`. Una prueba lo exige en las tres pantallas; un formulario nuevo con `campoDeFoto` también lo necesita.
+- **Trampa 2:** la hoja termina en la constante `ESTILOS`, pero el último acento grave del archivo es el de `RUTA_ESTILOS`. Lo que se agregue «al final del archivo» rompe la dirección de la hoja, y los estilos no llegan.
+- **Trampa 3:** lo que falla no se guarda dentro de algo plegado: se dice en la línea que siempre se ve, y un pliegue con cosas nuevas dice cuántas.
+- **Ramas unidas con aplastado (squash):** la rama vieja sigue saliendo «adelante» de la principal aunque todo su contenido ya entró. Antes de darla por pendiente se compara el árbol (`git diff` contra el commit unido), no la cuenta de commits.

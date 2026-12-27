@@ -1123,6 +1123,32 @@ main:has(.charla){padding-left:16px;padding-right:16px}
 .charla .conversacion,.lectura .conversacion{gap:34px}.conversacion .burbuja:not(.mia,.cierre) .globo{padding-bottom:6px}
 .conversacion .hacer{margin-left:-8px}.conversacion .hacer button{width:34px;height:34px}.conversacion .al-pie{min-height:34px;margin-bottom:-4px}
 }
+/* TANDA 5 (2026-12-27): Versiones, Historial, Comparar, Avisos, Uso y la foto. */
+/* Interruptor de los avisos: la posición dice cómo está; el toque lo cambia. */
+.clases button.paso{position:relative;flex:none;width:52px;min-width:52px;height:44px;min-height:44px;margin:0;padding:0;border-radius:999px;background:none;box-shadow:none}
+.paso::before{content:"";position:absolute;inset:7px 0;border-radius:999px;background:color-mix(in srgb,var(--tinta) 26%,transparent);transition:background .18s}
+.paso i{position:absolute;top:10px;left:3px;width:24px;height:24px;border-radius:999px;background:var(--fondo);transition:transform .18s}
+.paso[aria-checked=true]::before{background:var(--agua)}.paso[aria-checked=true] i{transform:translateX(22px)}
+@media (prefers-reduced-motion:reduce){.paso::before,.paso i{transition:none}}
+@media (forced-colors:active){.paso::before{outline:1px solid ButtonText;outline-offset:-1px}.paso i{background:ButtonText}}
+/* El botón de la foto lo dibuja el panel: el del navegador sale en el idioma del aparato. */
+.adjuntar.foto{position:relative}.adjuntar.foto .elegir-foto{align-self:flex-start;color:var(--tinta)}
+.adjuntar.foto:has(input:focus-visible) .elegir-foto{outline:2px solid var(--agua);outline-offset:2px}
+.foto-lista{display:none;font-weight:600;color:var(--agua)}.adjuntar.foto:has(input[type=file]:valid) .foto-lista{display:block}
+/* Historial: el día se lee una vez, y el título entero de cada cambio se toca con el dedo. */
+.dia-de-cambios>h2{margin:24px 0 8px;font-size:1.05rem}.dia-de-cambios>h2 .tenue{font-weight:400;font-size:.85rem}
+.cambio>h3{margin:0}.cambio>h3>a{display:flex;align-items:center;min-height:44px;padding:4px 0}.dia-de-cambios .cambio{margin:0;padding:4px 0 12px}
+.bitacora li a{display:block;min-height:44px;padding:4px 0 12px}
+/* Comparar: si la tabla no cabe, el nombre se queda quieto al deslizar y se avisa que hay más. */
+.pista{display:none}
+.matriz:not(.cabe) :is(thead th:first-child,tbody th){position:sticky;left:0;z-index:1;background:var(--fondo)}
+@media (max-width:640px){.pista{display:block;margin:0 0 8px}.matriz:not(.cabe) :is(thead th:first-child,tbody th){min-width:132px;max-width:44vw;overflow-wrap:anywhere}}
+.areas section{scroll-margin-top:80px}
+.matriz td .chip{display:flex;gap:.3em;width:fit-content}
+.fila+.botones{margin-top:16px}
+.veredicto{margin:0 0 8px;font-size:1.02rem;line-height:1.5}
+.nombres .codigo,.matriz .codigo{display:block;color:var(--tenue);font-size:.78rem}
+.fila-dentro p>a:not(.boton){display:inline-block;padding:12px 0;margin:-6px 0}
 `;
 
 /**

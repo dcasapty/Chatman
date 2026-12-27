@@ -43,7 +43,7 @@ const SIN_COPIA = [...CON_CHARLA, "/avisos"];
 /** Pantallas largas con los datos sembrados: aquí sí hay qué bajar. */
 const LARGAS = ["/", "/memoria", "/mejoras", "/ajustes", "/agentes", "/mapa", "/matriz", "/versiones", "/ramas", "/temas", "/chat/hilo?id=1"];
 // Las que caben enteras: no hay nada que bajar, y la copia es más baja que la pantalla.
-const CORTAS = ["/sistemas", "/propuestas"];
+const CORTAS = ["/sistemas", "/propuestas", "/control"];
 
 let panel: Panel;
 let navegador: Browser;
@@ -506,7 +506,7 @@ describe.each(CAMINOS)("la barra del celular (camino de %s)", (camino) => {
 describe.runIf(CAMINOS.includes("iphone"))("el agua del iPhone: la copia de la página dentro de la píldora", () => {
   it("calza con la página en todas las pantallas, a varias alturas, con la barra entera y achicada", async () => {
     const pagina = await abrir({ camino: "iphone" });
-    for (const ruta of [...LARGAS, "/historial", "/diferencias", "/control", ...CORTAS]) {
+    for (const ruta of [...LARGAS, "/historial", "/diferencias", ...CORTAS]) {
       await ir(pagina, ruta);
       let comparadas = 0;
       // Arriba, a media página (la barra se va achicando), al final, y de vuelta hacia arriba (la barra va creciendo).

@@ -41,7 +41,7 @@ function tarjeta(d: DatosDeSistemas, s: SistemaGuardado): string {
     : ficha
       ? `<span class="chip e-comprobado">Conectado</span>`
       : `<span class="chip g-alta">Esperando su primera ficha</span>`;
-  const llave = s.pista ? `llave que termina en <code>${h(s.pista)}</code>` : d.conSecreto(s.id) ? "llave guardada como secreto" : "sin llave";
+  const llave = s.pista ? `llave que termina en <code>${h(s.pista)}</code>` : d.conSecreto(s.id) ? "su llave ya está puesta" : "sin llave";
   const acciones = d.esDueno
     ? `<div class="botones"><form method="post" action="/sistemas/llave"><input type="hidden" name="id" value="${h(s.id)}"><input type="hidden" name="vista" value="${h(s.pista)}"><button class="suave">${s.pista ? "Llave nueva" : "Crear su llave"}</button></form></div>
 <details class="mas"><summary>Cambiar nombre, repositorio o salud</summary>
@@ -93,7 +93,7 @@ ${pasos(d, d.llave.sistema)}
 ${sueltos.length ? `<label class="ancho">Su agente (opcional) <select name="agente"><option value="">Ninguno por ahora</option>${sueltos.map((a) => `<option value="${a.id}">${h(a.nombre)}</option>`).join("")}</select></label>` : ""}
 <button>Crear y ver su llave</button>
 </form>
-<p class="tenue">El repositorio es obligatorio: de ahí sale la bitácora (cambios, pull requests, issues y despliegues). Debe ser público; si es privado, Chatman no lo puede leer.</p>
+<p class="tenue">El repositorio es obligatorio: de ahí sale la bitácora (cambios, propuestas, pendientes y despliegues). Debe ser público; si es privado, Chatman no lo puede leer.</p>
 <p class="tenue">El identificador es corto, en minúsculas y <strong>no se puede cambiar después</strong>: es como lo nombran los agentes. Hasta ${MAX_SISTEMAS} sistemas activos.</p>
 </details>`
     : `<p class="tenue">Sumar o archivar un sistema lo hace quien tiene rol de dueño.</p>`;

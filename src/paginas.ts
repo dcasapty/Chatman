@@ -285,8 +285,8 @@ const PALABRAS: readonly (readonly [string, string])[] = [
   ["Commit", "un cambio guardado en el código. Su número raro sirve para encontrarlo."],
   ["Rama", "una copia aparte donde se trabaja sin tocar lo principal, que se llama main."],
   ["Versión estable", "una versión que se vio funcionar bien y se apuntó para poder volver a ella."],
-  ["Pull request", "una propuesta de cambio que espera que alguien la revise y la una."],
-  ["Issue", "un pendiente o una falla anotada en GitHub."],
+  ["Propuesta de cambio (pull request)", "un trabajo terminado que espera que alguien lo revise y lo una."],
+  ["Pendiente (issue)", "algo por hacer o una falla, anotado en GitHub."],
   ["Despliegue", "poner los cambios a funcionar de verdad, en vivo."],
 ];
 
@@ -638,8 +638,15 @@ const cuantosCambian = (n: number, total: number): string => (n ? `cambian ${n} 
 const loMasDistintoPrimero = (filas: readonly Fila[], cambian: Cambian): Fila[] =>
   [...filas].sort((a, b) => Number(b.diferencia) - Number(a.diferencia) || (cambian.get(b.clave)?.distintos ?? 0) - (cambian.get(a.clave)?.distintos ?? 0));
 
+/** Solo en el celular y solo si la tabla no cabe: que se note que hay más columnas a la derecha. */
+const PISTA = `<p class="tenue pista">Desliza la tabla hacia los lados para ver todas las columnas →</p>`;
+
 function tablaDe(sistemas: readonly Sistema[], tipo: Tipo, filas: readonly Fila[], cambian: Cambian): string {
   if (!filas.length) return `<p class="tarjeta">Nada coincide con esos filtros.</p>`;
+  // Lo que está igual en todos no pide nada: se cuenta y se pliega, para llegar antes a lo que sí.
+  const iguales = sistemas.length > 1 ? filas.filter((f) => !f.diferencia) : [];
+  if (iguales.length > 5 && iguales.length < filas.length)
+    return `${tablaDe(sistemas, tipo, filas.filter((f) => f.diferencia), cambian)}<details class="mas"><summary>${iguales.length} que no piden nada: están iguales en todos</summary>${tablaDe(sistemas, tipo, iguales, cambian)}</details>`;
   const cabecera = `<tr><th scope="col">${tipo === "herramienta" ? "Herramienta" : tipo === "modulo" ? "Módulo" : "Componente"}</th>${sistemas.map((s) => `<th scope="col">${h(s.nombre)}</th>`).join("")}</tr>`;
   const cuerpo = filas
     .map((fila) => {
@@ -657,8 +664,15 @@ function tablaDe(sistemas: readonly Sistema[], tipo: Tipo, filas: readonly Fila[
       return `<tr><th scope="row"><a href="/elemento${consulta({ tipo, nombre: fila.clave })}">${texto ? h(texto) : `<code>${h(fila.clave)}</code>`}</a>${texto ? `<code class="codigo">${h(fila.clave)}</code>` : ""}${cambia ? `<span class="cambian">${h(cuantosCambian(cambia.distintos, cambia.total))}</span>` : ""}</th>${celdas}</tr>`;
     })
     .join("\n");
-  return `<div class="desliza"><table class="matriz${sistemas.length < 4 ? " cabe" : ""}"><thead>${cabecera}</thead><tbody>${cuerpo}</tbody></table></div>`;
+  return `${sistemas.length < 4 ? "" : PISTA}<div class="desliza"><table class="matriz${sistemas.length < 4 ? " cabe" : ""}"><thead>${cabecera}</thead><tbody>${cuerpo}</tbody></table></div>`;
 }
+
+/** Qué es cada cosa, dicho donde se usa y no solo en la lista de palabras del final. */
+const QUE_ES: Record<Tipo, string> = {
+  modulo: "Las piezas de que está hecho cada sistema, como la caja o el inventario.",
+  herramienta: "Es lo que cada asistente puede hacer dentro del sistema: las mismas que salen en su conector (MCP).",
+  componente: "Las partes grandes que van fuera del sistema, como el asistente que atiende a los clientes.",
+};
 
 const enPalabras = (clave: string): string => { const t = clave.replace(/_/g, " "); return t.charAt(0).toUpperCase() + t.slice(1); };
 
@@ -672,9 +686,11 @@ function porAreas(sistemas: readonly Sistema[], filas: readonly Fila[]): string 
     const partes = [con("falta") && `Le falta a ${con("falta")}`, con("distinta") && "No es igual en todos"].filter(Boolean);
     return partes.length ? `<small class="alerta">${h(partes.join(" · "))}</small>` : "";
   };
-  return `<div class="areas">${[...areas]
-    .sort((a, b) => a[0].localeCompare(b[0]))
-    .map(([area, suyas]) => `<section><h3>${h(area ? enPalabras(area) : "Otras")} <span>${suyas.length}</span></h3><ul>${suyas.map((f) => `<li><a href="/elemento${consulta({ tipo: "herramienta", nombre: f.clave })}">${h(enPalabras(f.clave))}${que(f)}</a></li>`).join("")}</ul></section>`)
+  const enOrden = [...areas].sort((a, b) => a[0].localeCompare(b[0]));
+  const ancla = (area: string): string => `area-${sistemas[0]?.id}-${encodeURIComponent(area || "otras")}`;
+  const saltos = enOrden.length > 3 ? `<div class="salas" role="navigation" aria-label="Ir a un área">${enOrden.map(([area]) => `<a class="boton suave" href="#${h(ancla(area))}">${h(area ? enPalabras(area) : "Otras")}</a>`).join("")}</div>` : "";
+  return `${saltos}<div class="areas">${enOrden
+    .map(([area, suyas]) => `<section id="${h(ancla(area))}"><h3>${h(area ? enPalabras(area) : "Otras")} <span>${suyas.length}</span></h3><ul>${suyas.map((f) => `<li><a href="/elemento${consulta({ tipo: "herramienta", nombre: f.clave })}">${h(enPalabras(f.clave))}${que(f)}</a></li>`).join("")}</ul></section>`)
     .join("")}</div>`;
 }
 
@@ -710,7 +726,7 @@ export function paginaMatrizEntera(d: { escoger: string; con: string; arriba: st
 <div class="quien-tiene">${sistemas.map(deNegocio).join("")}</div>
 ${TIPOS.filter(([t]) => porTipo[t].filas.length || d.grupos.length === 1).map(([t, nombre]) => {
       const { filas, cambian } = porTipo[t];
-      return `<section class="tarjeta"><h2>${h(nombre)} (${filas.length})</h2>${t === "herramienta" ? `<p class="tenue">Es lo que cada asistente puede hacer dentro del sistema: las mismas que salen en su conector (MCP).</p>${porAreas(sistemas, filas)}` : tablaDe(sistemas, t, loMasDistintoPrimero(filas, cambian), cambian)}</section>`;
+      return `<section class="tarjeta"><h2>${h(nombre)} (${filas.length})</h2><p class="tenue">${QUE_ES[t]}</p>${t === "herramienta" ? `${porAreas(sistemas, filas)}` : tablaDe(sistemas, t, loMasDistintoPrimero(filas, cambian), cambian)}</section>`;
     }).join("\n")}`;
   };
   return marco(
@@ -753,6 +769,7 @@ ${categorias.length ? `<label>Área <select name="categoria">${opciones([["", "T
 ${dosMiradas("comparar")}
 ${escoger}
 ${atajosDeMatriz(f.tipo, {}, con)}
+<p class="tenue">${QUE_ES[f.tipo]}</p>
 ${formulario}
 <p class="entrada" role="status">Se muestran <strong>${cuantas}</strong> de ${todas.length}.</p>
 ${listos.length ? listos.map((g) => tituloDeGrupo(g.sistemas, listos.length > 1) + tablaDe(g.sistemas, f.tipo, g.filas, g.cambian)).join("\n") : `<p class="tarjeta">Los que escogiste todavía no mandan su reporte.</p>`}
@@ -776,10 +793,16 @@ export interface DatosDeDiferencias {
   escribe: boolean;
 }
 
+/** Primero lo que hace, en palabras; su nombre técnico va debajo, chico, para quien lo busque. */
+function nombreDePieza(tipo: Tipo, f: Fila): string {
+  const texto = f.texto.length > 90 ? `${f.texto.slice(0, 90)}…` : f.texto;
+  return `<a href="/elemento${consulta({ tipo, nombre: f.clave })}">${texto ? h(texto) : `<code>${h(f.clave)}</code>`}</a>${texto ? ` <code class="codigo">${h(f.clave)}</code>` : ""}`;
+}
+
 function listaDeNombres(tipo: Tipo, filas: readonly Fila[]): string {
   if (!filas.length) return `<p class="tenue">Nada.</p>`;
   return `<ul class="nombres">${filas
-    .map((f) => `<li><a href="/elemento${consulta({ tipo, nombre: f.clave })}"><code>${h(f.clave)}</code></a>${f.texto ? ` <span class="tenue">${h(f.texto.slice(0, 90))}${f.texto.length > 90 ? "…" : ""}</span>` : ""}</li>`)
+    .map((f) => `<li>${nombreDePieza(tipo, f)}</li>`)
     .join("")}</ul>`;
 }
 
@@ -794,10 +817,17 @@ export function paginaDiferencias(d: DatosDeDiferencias): string {
     const ca = f.celdas[d.a.id];
     const cb = f.celdas[d.b.id];
     const parecido = d.parecido.get(f.clave);
-    return `<tr><th scope="row"><a href="/elemento${consulta({ tipo: d.tipo, nombre: f.clave })}"><code>${h(f.clave)}</code></a></th>
-<td>${chipEn(f, d.a.id)} <span class="tenue">${h(ca.version)}</span></td><td>${chipEn(f, d.b.id)} <span class="tenue">${h(cb.version)}</span></td>
-${d.tipo === "herramienta" ? "" : `<td>${parecido === undefined ? "" : h(cuantosCambian(parecido.cambian, parecido.total))}</td>`}</tr>`;
+    return `<tr><th scope="row">${nombreDePieza(d.tipo, f)}${parecido ? `<span class="cambian">${h(cuantosCambian(parecido.cambian, parecido.total))}</span>` : ""}</th>
+<td>${chipEn(f, d.a.id)} <span class="tenue">${h(ca.version)}</span></td><td>${chipEn(f, d.b.id)} <span class="tenue">${h(cb.version)}</span></td></tr>`;
   };
+  // Primero si importa, en una frase; los nombres técnicos vienen después.
+  const total = d.filas.length;
+  const falta = (s: Sistema, n: number): string => (n ? `A ${h(s.nombre)} le ${n === 1 ? "falta" : "faltan"} <strong>${n}</strong>.` : "");
+  const veredicto = !total
+    ? "Ninguno de los dos tiene de esto todavía."
+    : iguales === total
+      ? `<span class="bien">Son iguales en todo:</span> <strong>${total}</strong> de ${total}.`
+      : [`Son iguales en <strong>${iguales}</strong> de ${total}.`, falta(d.b, soloA.length), falta(d.a, soloB.length), distintas.length ? `<strong>${distintas.length}</strong> ${distintas.length === 1 ? "está en los dos, pero no es igual" : "están en los dos, pero no son iguales"}.` : ""].filter(Boolean).join(" ");
   const alias = d.alias.length
     ? `<section class="tarjeta"><h2>¿La misma cosa con otro nombre?</h2>
 <p class="tenue">Nombres que se parecen en todo salvo una palabra. Es una sugerencia: hay que confirmarla.</p>
@@ -812,13 +842,14 @@ ${d.tipo === "herramienta" ? "" : `<td>${parecido === undefined ? "" : h(cuantos
 <label>Comparar ${elegir("a", d.a.id)}</label><label>con ${elegir("b", d.b.id)}</label>
 <label>en <select name="tipo">${opciones(TIPOS, d.tipo)}</select></label><button>Comparar</button>
 </form>
-<p class="entrada" role="status">Iguales: <strong>${iguales}</strong> · Distintas: <strong>${distintas.length}</strong> · Solo en ${h(d.a.nombre)}: <strong>${soloA.length}</strong> · Solo en ${h(d.b.nombre)}: <strong>${soloB.length}</strong></p>
+<p class="veredicto" role="status">${veredicto}</p>
+<p class="tenue">${QUE_ES[d.tipo]}</p>
 <div class="rejilla dos">
 <section class="tarjeta"><h2>Solo en ${h(d.a.nombre)} (${soloA.length})</h2>${listaDeNombres(d.tipo, soloA)}</section>
 <section class="tarjeta"><h2>Solo en ${h(d.b.nombre)} (${soloB.length})</h2>${listaDeNombres(d.tipo, soloB)}</section>
 </div>
 <section class="tarjeta"><h2>En las dos, pero distintas (${distintas.length})</h2>
-${distintas.length ? `<div class="desliza"><table class="matriz"><thead><tr><th scope="col">Nombre</th><th scope="col">${h(d.a.nombre)}</th><th scope="col">${h(d.b.nombre)}</th>${d.tipo === "herramienta" ? "" : `<th scope="col">Archivos</th>`}</tr></thead><tbody>${distintas.map(filaDistinta).join("")}</tbody></table></div>` : `<p class="tenue">Nada.</p>`}
+${distintas.length ? `<div class="desliza"><table class="matriz cabe"><thead><tr><th scope="col">Nombre</th><th scope="col">${h(d.a.nombre)}</th><th scope="col">${h(d.b.nombre)}</th></tr></thead><tbody>${distintas.map(filaDistinta).join("")}</tbody></table></div>` : `<p class="tenue">Nada.</p>`}
 </section>
 ${alias}`,
   );
@@ -835,7 +866,7 @@ function listaDeArchivos(titulo: string, rutas: readonly string[]): string {
 
 export function paginaPieza(tipo: Tipo, nombre: string, sistemas: readonly Sistema[], fila: Fila | undefined, piezas: readonly PiezaConArchivos[], decidir = ""): string {
   const de = (id: string): PiezaConArchivos | undefined => piezas.find((p) => p.sistema === id);
-  const tabla = `<div class="desliza"><table class="matriz"><thead><tr><th scope="col">Sistema</th><th scope="col">Estado</th><th scope="col">Versión</th><th scope="col">Archivos</th><th scope="col">Pruebas</th><th scope="col">Migraciones</th></tr></thead><tbody>${sistemas
+  const tabla = `${PISTA}<div class="desliza"><table class="matriz"><thead><tr><th scope="col">Sistema</th><th scope="col">Estado</th><th scope="col">Versión</th><th scope="col">Archivos</th><th scope="col">Pruebas</th><th scope="col">Migraciones</th></tr></thead><tbody>${sistemas
     .map((s) => {
       const p = de(s.id);
       const c = fila?.celdas[s.id];
