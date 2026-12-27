@@ -105,10 +105,10 @@ function explicar(r: Rama, ahora: Date): string[] {
   const n = h(r.propuesta);
   const cambia = r.archivos > 0 ? (r.notas ? `Solo cambia documentos (${cuantas(r.archivos, "archivo", "archivos")}): no toca el sistema.` : `Cambia ${r.archivos >= 300 ? "300 archivos o más" : cuantas(r.archivos, "archivo", "archivos")}.`) : "";
   return [
-    r.estado === "espera" ? (r.dentro ? `Va dentro del pull request ${n}, que es de otra rama. Al unir esa, entra también esta.` : `Tiene un pull request abierto, el ${n}${r.borrador ? ", todavía en borrador: quien lo hizo no lo da por terminado" : ""}.`) : "",
-    r.estado === "siguio" ? `Ya se unió una vez, con el pull request ${n}, y después le agregaron algo que no está en la principal.` : "",
-    r.estado === "suelta" ? (r.propuesta ? `Su pull request ${n} se cerró sin unir, y después siguió cambiando.` : "Nadie ha propuesto unirla.") : "",
-    r.estado === "cerrada" ? `Su pull request ${n} se cerró sin unir: alguien decidió que no iba.` : "",
+    r.estado === "espera" ? (r.dentro ? `Va dentro de la propuesta de cambio ${n}, que es de otra rama. Al unir esa, entra también esta.` : `Tiene abierta la propuesta de cambio ${n}${r.borrador ? ", todavía en borrador: quien lo hizo no lo da por terminado" : ""}.`) : "",
+    r.estado === "siguio" ? `Ya se unió una vez, con la propuesta de cambio ${n}, y después le agregaron algo que no está en la principal.` : "",
+    r.estado === "suelta" ? (r.propuesta ? `Su propuesta de cambio ${n} se cerró sin unir, y después siguió cambiando.` : "Nadie ha propuesto unirla.") : "",
+    r.estado === "cerrada" ? `Su propuesta de cambio ${n} se cerró sin unir: alguien decidió que no iba.` : "",
     r.estado === "estable" ? "Por su nombre, es una copia guardada de una versión. No se une: se deja como está." : "",
     r.choca ? "Choca con la principal: las dos cambiaron lo mismo. Hay que ponerla al día antes de unirla." : "",
     r.pruebas === "mal" ? `Sus pruebas fallan${r.falla ? ` (${h(r.falla)})` : ""}: así como está, no se debe unir.` : "",
@@ -189,10 +189,10 @@ export function paginaRamas(d: { sistemas: readonly SistemaGuardado[]; elegido?:
   const sinUnir = g.esperan.length + g.robot.length + g.sinUnir.length + g.quietas.length;
   const llevo = (x: Rama): string => { const q = quienLleva(x, gente.entra); return q.clase === "se_fue" ? ` · la llevaba ${h(q.nombre)}, que ya no entra` : q.nombre ? ` · la llevó ${h(q.nombre)}` : ""; };
   const lista = (ramas: readonly Rama[]): string =>
-    `<ul class="atrasos">${ramas.slice(0, MAX_UNIDAS).map((x) => `<li><strong>${h(x.titulo || x.nombre)}</strong><span class="tenue"><code>${h(x.nombre)}</code>${x.propuesta ? ` · ${fuera(`https://github.com/${s.repo}/pull/${encodeURIComponent(x.propuesta)}`, `pull request ${h(x.propuesta)}`)}` : ""}${llevo(x)}</span></li>`).join("")}</ul>${ramas.length > MAX_UNIDAS ? `<p class="tenue">Son ${ramas.length}; se muestran ${MAX_UNIDAS}. Todas están en GitHub.</p>` : ""}`;
+    `<ul class="atrasos">${ramas.slice(0, MAX_UNIDAS).map((x) => `<li><strong>${h(x.titulo || x.nombre)}</strong><span class="tenue"><code>${h(x.nombre)}</code>${x.propuesta ? ` · ${fuera(`https://github.com/${s.repo}/pull/${encodeURIComponent(x.propuesta)}`, `propuesta de cambio ${h(x.propuesta)}`)}` : ""}${llevo(x)}</span></li>`).join("")}</ul>${ramas.length > MAX_UNIDAS ? `<p class="tenue">Son ${ramas.length}; se muestran ${MAX_UNIDAS}. Todas están en GitHub.</p>` : ""}`;
   const viejas = [
     g.unidas.length ? filaQueSeAbre({ nombre: cuantas(g.unidas.length, "ya unida", "ya unidas"), apoyo: "Su trabajo ya está en la principal: borrarlas no pierde nada", dentro: lista(g.unidas) }) : "",
-    g.cerradas.length ? filaQueSeAbre({ nombre: cuantas(g.cerradas.length, "descartada", "descartadas"), apoyo: "Su pull request se cerró sin unir", dentro: lista(g.cerradas) }) : "",
+    g.cerradas.length ? filaQueSeAbre({ nombre: cuantas(g.cerradas.length, "descartada", "descartadas"), apoyo: "Su propuesta de cambio se cerró sin unir", dentro: lista(g.cerradas) }) : "",
     g.guardadas.length ? filaQueSeAbre({ nombre: cuantas(g.guardadas.length, "copia guardada", "copias guardadas"), apoyo: "Se llaman «estable»: estas no se borran", dentro: lista(g.guardadas) }) : "",
   ].join("");
   return marco(

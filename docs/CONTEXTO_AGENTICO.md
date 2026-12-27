@@ -1069,3 +1069,12 @@ Una tarea para la persona dueña no sonaba en su teléfono (2026-12-27):
 - **El arreglo:** una clase de aviso nueva, `tarea` (`src/avisos.ts`): suena al dejarla y cuando el agente la revisa y todavía falta algo. Sale en la misma pasada que las propuestas, así que no suma viajes a la base.
 - **Trampa 1:** al encender una clase nueva, todo lo viejo es «nuevo» y sonaría de golpe. Por eso una tarea sin nota solo avisa el primer día.
 - **Trampa 2:** al reabrir una tarea ya comprobada se quedaba la nota «lo probé y quedó», y la pantalla la enseñaba como lo que falta. `marcar` la borra en ese caso.
+
+## Versiones, Historial, Comparar y Avisos: la tanda 5 (2026-12-27)
+
+- **La falla:** Versiones medía más de diez pantallas y lo que estaba mal quedaba perdido adentro; Avisos eran diez botones «Apagar» iguales; Comparar enseñaba primero lo que estaba igual en todos.
+- **El arreglo:** una fila por negocio con lo que falta escrito en la propia fila (`comoVa`, `src/paginas_versiones.ts`); un interruptor por aviso (`role="switch"`, con el nombre de lo que enciende); la conclusión en una frase antes de la tabla.
+- **Trampa 1:** para decir «foto elegida» sin guion, el campo lleva `required` y la hoja mira `:valid`. Con eso el navegador exige la foto al guardar: el botón de enviar de ese formulario lleva `formnovalidate`. Una prueba lo exige en las tres pantallas; un formulario nuevo con `campoDeFoto` también lo necesita.
+- **Trampa 2:** la hoja termina en la constante `ESTILOS`, pero el último acento grave del archivo es el de `RUTA_ESTILOS`. Lo que se agregue «al final del archivo» rompe la dirección de la hoja, y los estilos no llegan.
+- **Trampa 3:** lo que falla no se guarda dentro de algo plegado: se dice en la línea que siempre se ve, y un pliegue con cosas nuevas dice cuántas.
+- **Ramas unidas con aplastado (squash):** la rama vieja sigue saliendo «adelante» de la principal aunque todo su contenido ya entró. Antes de darla por pendiente se compara el árbol (`git diff` contra el commit unido), no la cuenta de commits.

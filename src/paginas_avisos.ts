@@ -14,10 +14,12 @@ function estadoDe(a: Aviso, configurado: boolean): string {
 export function paginaAvisos(d: { telegram: boolean; aparatos: readonly Aparato[]; llave: string; apagadas: ReadonlySet<string>; ultimos: readonly Aviso[]; esDueno: boolean; ahora: Date; aviso?: string; error?: string }): string {
   const clases = CLASES_DE_AVISO.map((clase) => {
     const activo = !d.apagadas.has(clase);
-    const boton = d.esDueno
-      ? `<form method="post" action="/avisos/clase"><input type="hidden" name="clase" value="${clase}"><input type="hidden" name="activo" value="${activo ? "0" : "1"}"><button class="suave">${activo ? "Apagar" : "Encender"}</button></form>`
-      : "";
-    return `<li><span><strong class="${activo ? "bien" : "tenue"}">${activo ? "Encendido" : "Apagado"}</strong> · <strong>${h(NOMBRE_DE_CLASE[clase].titulo)}</strong><br><span class="tenue">${h(NOMBRE_DE_CLASE[clase].cuando)}</span></span>${boton}</li>`;
+    const { titulo, cuando } = NOMBRE_DE_CLASE[clase];
+    // Un interruptor: su posición dice cómo está, y tocarlo lo cambia. Quien no manda lo lee en palabras.
+    const paso = d.esDueno
+      ? `<form method="post" action="/avisos/clase"><input type="hidden" name="clase" value="${clase}"><input type="hidden" name="activo" value="${activo ? "0" : "1"}"><button class="paso" role="switch" aria-checked="${activo}" aria-label="${h(titulo)}"><i aria-hidden="true"></i></button></form>`
+      : `<span class="chip ${activo ? "e-comprobado" : ""}">${activo ? "Encendido" : "Apagado"}</span>`;
+    return `<li><span><strong>${h(titulo)}</strong><br><span class="tenue">${h(cuando)}</span></span>${paso}</li>`;
   }).join("");
   const configurado = d.telegram || d.aparatos.length > 0;
   const lista = d.aparatos
