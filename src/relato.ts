@@ -36,9 +36,18 @@ export function relato(texto: string): string {
   const lineas = texto.replace(/\r\n?/g, "\n").split("\n");
   for (let n = 0; n < lineas.length; n++) {
     const linea = lineas[n];
-    if (/^\s*```/.test(linea)) {
-      const dentro: string[] = [];
-      while (++n < lineas.length && !/^\s*```/.test(lineas[n])) dentro.push(lineas[n]);
+    const cerca = /^\s*(`{3,})(.*)$/.exec(linea);
+    if (cerca) {
+      const [comillas, detras] = [cerca[1], cerca[2].trim()];
+      if (detras.length > comillas.length && detras.endsWith(comillas)) {
+        literal([detras.slice(0, -comillas.length).trim()]);
+        continue;
+      }
+      // Cierra un renglón con las mismas comillas o más: con cuatro se abre un bloque que lleva dentro otro de tres.
+      const cierra = (l: string): boolean => /^\s*`{3,}\s*$/.test(l) && l.trim().length >= comillas.length;
+      // Detrás de las comillas suele ir el nombre del lenguaje. Si hay algo más, es parte de lo escrito y se queda.
+      const dentro: string[] = detras && !/^[\w+#.-]+$/.test(detras) ? [detras] : [];
+      while (++n < lineas.length && !cierra(lineas[n])) dentro.push(lineas[n]);
       literal(dentro);
       continue;
     }

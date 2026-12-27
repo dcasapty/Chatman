@@ -52,9 +52,31 @@ export interface Paso {
   decidido: string;
   quien: string;
 }
+/** Una pregunta que Alfred dejó en un tema quieto, y si alguien se la contestó. */
+export interface Pregunta {
+  id: number;
+  hilo: number;
+  titulo: string;
+  mensaje: number;
+  cuando: string;
+  /** Lo que escribió, entero. */
+  texto: string;
+  /** A quién nombró («» = a nadie en particular). */
+  para: string;
+  /** Quién escribió después en el tema («» = nadie todavía). */
+  contesto: string;
+  contestado: string;
+  /** Cómo está hoy el tema: si ya se cerró o alguien lo tomó, la pregunta dejó de esperar. */
+  estado_tema: EstadoDeHilo;
+}
+/** Qué recibe quien redacta un recordatorio leyendo el tema: los hechos que ya sacó el código y el texto de siempre. */
+export interface ParaRedactar { quieto: number; para: string; base: string }
+export type Redactar = (tema: Tema, d: ParaRedactar) => Promise<string>;
+/** Hasta dónde puede llegar un recordatorio redactado leyendo el tema. Más largo, o vacío, y sale el de siempre. */
+export const MAX_RECORDATORIO = 600;
 export interface Nota { id: number; texto: string; de: string; mensaje: number; cuando: string }
 
-interface Tema { id: number; titulo: string; estado: EstadoDeHilo; autor: string; tomado_por: string; resuelto_por: string; creado: string; movido: string | null }
+export interface Tema { id: number; titulo: string; estado: EstadoDeHilo; autor: string; tomado_por: string; resuelto_por: string; creado: string; movido: string | null }
 
 const VIVOS = "('abierto', 'tomado', 'resuelto')";
 const nDias = (n: number): string => (n === 1 ? "1 día" : `${n} días`);
@@ -120,10 +142,28 @@ export class Bibliotecario {
   }
 
   /**
+   * Lo que Alfred preguntó en los temas quietos, lo último primero, con quién le contestó. «Contestar» es escribir después en
+   * el mismo tema: cualquiera menos él.
+   */
+  async preguntas(limite = 12): Promise<Pregunta[]> {
+    const { results } = await this.db
+      .prepare(
+        `SELECT p.id, p.hilo, p.titulo, p.mensaje, p.cuando, h.estado AS estado_tema, COALESCE(m.texto, '') AS texto,
+           COALESCE((SELECT r.autor FROM mensajes r WHERE r.hilo = p.hilo AND r.id > p.mensaje AND r.clase = 'mensaje' AND NOT (r.autor = ?1 AND r.autor_oficio <> 'dueno') ORDER BY r.id LIMIT 1), '') AS contesto,
+           COALESCE((SELECT r.cuando FROM mensajes r WHERE r.hilo = p.hilo AND r.id > p.mensaje AND r.clase = 'mensaje' AND NOT (r.autor = ?1 AND r.autor_oficio <> 'dueno') ORDER BY r.id LIMIT 1), '') AS contestado
+         FROM alfred_pasos p JOIN hilos h ON h.id = p.hilo LEFT JOIN mensajes m ON m.id = p.mensaje
+         WHERE p.clase = 'recordar' AND p.estado = 'hecho' AND p.mensaje > 0 ORDER BY p.id DESC LIMIT ?2`,
+      )
+      .bind(this.nombre, limite)
+      .all<Omit<Pregunta, "para">>();
+    return results.map((r) => ({ ...r, para: /^@([^:\n]{1,60}): /.exec(r.texto)?.[1] ?? "" }));
+  }
+
+  /**
    * La pasada de cada hora sobre los temas. `agentes`: los nombres de los agentes con acceso (solo a ellos se les nombra).
    * Lee una vez; escribe solo si hay algo que hacer.
    */
-  async ronda(chat: Chat, yo: Quien, agentes: ReadonlySet<string>, solo: boolean, ahora: Date): Promise<{ recordados: number; propuestos: number; archivados: number; retirados: number }> {
+  async ronda(chat: Chat, yo: Quien, agentes: ReadonlySet<string>, solo: boolean, ahora: Date, redactar?: Redactar): Promise<{ recordados: number; propuestos: number; archivados: number; retirados: number }> {
     // Las 00:00 de Panamá de hoy: fijo durante el día, así la consulta no cambia de una pasada a otra.
     const hoy = new Date(Date.parse(`${diaDePanama(ahora)}T00:00:00Z`) + 5 * 3600000).toISOString();
     const [temas, pasos, deHoy] = await Promise.all([
@@ -206,17 +246,29 @@ export class Bibliotecario {
       if (desdeQueSeMovio.length >= RECORDATORIOS_POR_TEMA) continue;
       const ultimo = suyos.find((p) => p.clase === "recordar");
       if (ultimo && ahora.getTime() - Date.parse(ultimo.cuando) < HORAS_ENTRE_RECORDATORIOS * 3600000) continue;
-      const texto =
+      // A quién va, y el texto de siempre. Si hay quien redacte (el modelo), lee el tema y escribe la pregunta concreta; si falla, sale este.
+      const para = t.estado === "resuelto" ? (t.autor === t.resuelto_por ? "" : t.autor) : t.estado === "tomado" ? t.tomado_por : t.autor;
+      const cola = t.estado === "abierto" ? ` A los ${DIAS_PARA_ORDENAR} días quieto propongo archivarlo.` : "";
+      const base =
         t.estado === "resuelto"
-          ? `${mencion(t.autor === t.resuelto_por ? "" : t.autor)}Este tema lo marcó resuelto ${t.resuelto_por} hace ${nDias(quieto)} y nadie lo ha comprobado. Hace falta que alguien que no sea ${t.resuelto_por} lo pruebe y lo cierre con comprobar_hilo. Si nadie puede probarlo, díganlo aquí.`
+          ? `Este tema lo marcó resuelto ${t.resuelto_por} hace ${nDias(quieto)} y nadie lo ha comprobado. Hace falta que alguien que no sea ${t.resuelto_por} lo pruebe y lo cierre con comprobar_hilo. Si nadie puede probarlo, díganlo aquí.`
           : t.estado === "tomado"
-            ? `${mencion(t.tomado_por)}Este tema lo lleva ${t.tomado_por} y tiene ${nDias(quieto)} sin moverse. Di en una línea cómo va, o suéltalo con soltar_hilo para que otro lo tome.`
-            : `${mencion(t.autor)}Este tema lleva ${nDias(quieto)} sin moverse y nadie lo lleva. ¿Sigue haciendo falta? Quien lo vaya a trabajar, que lo tome con tomar_hilo; si ya no hace falta, díganlo aquí. A los ${DIAS_PARA_ORDENAR} días quieto propongo archivarlo.`;
+            ? `Este tema lo lleva ${t.tomado_por} y tiene ${nDias(quieto)} sin moverse. Di en una línea cómo va, o suéltalo con soltar_hilo para que otro lo tome.`
+            : `Este tema lleva ${nDias(quieto)} sin moverse y nadie lo lleva. ¿Sigue haciendo falta? Quien lo vaya a trabajar, que lo tome con tomar_hilo; si ya no hace falta, díganlo aquí.`;
       const paso = await this.db
         .prepare("INSERT INTO alfred_pasos (clase, clave, hilo, titulo, estado, motivo, cuando) VALUES ('recordar', ?, ?, ?, 'hecho', ?, ?) ON CONFLICT (clave) DO NOTHING RETURNING id")
         .bind(`recordar:${t.id}:${cuando.slice(0, 10)}`, t.id, t.titulo, `Quieto ${nDias(quieto)}.`, cuando)
         .first<{ id: number }>();
       if (!paso) continue;
+      let leido = "";
+      if (redactar) {
+        try {
+          leido = (await redactar(t, { quieto, para, base })).trim();
+        } catch {
+          leido = "";
+        }
+      }
+      const texto = `${mencion(para)}${leido && leido.length <= MAX_RECORDATORIO ? leido : base}${cola}`;
       try {
         const dicho = await chat.responder(yo, t.id, texto, ahora);
         await this.db.prepare("UPDATE alfred_pasos SET mensaje = ? WHERE id = ?").bind(dicho.mensaje, paso.id).run();
