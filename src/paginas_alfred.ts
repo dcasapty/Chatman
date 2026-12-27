@@ -1,5 +1,6 @@
 /** Ajustes › Alfred: el interruptor, lo gastado hoy contra el tope, si hay llave, sus últimas pasadas (partes y respuestas) y su último parte. */
 import type { EstadoDeAlfred, Pasada } from "./alfred";
+import { MAX_INDICACIONES, MAX_NOTA, MAX_NOTAS, type Paso } from "./alfred_casa";
 import { h, haceCuanto, marco } from "./paginas";
 
 /** Millonésimas de dólar, en dólares con dos decimales (cuatro si es menos de un centavo: si no, se vería 0.00). */
@@ -36,19 +37,41 @@ export function paginaAlfred(d: { estado: EstadoDeAlfred; ahora: Date; probada?:
   const prueba = d.probada ? e.pasadas.find((p) => p.motivo === "prueba") : undefined;
   const fila = (p: Pasada): string =>
     `<li><div class="cosa"><span class="cosa-nombre"><small>${p.motivo === "prueba" ? "Prueba de la llave" : p.motivo === "respuesta" ? "Respuesta" : "Parte"} · ${haceCuanto(p.cuando, d.ahora)}${p.micros ? ` · ${enDolares(p.micros)} USD` : ""}</small><strong><span class="punto ${p.salio === "bien" || p.salio === "ya_publicado" ? "verde" : "ambar"}" aria-hidden="true"></span> ${comoSalio(p)}</strong></span></div></li>`;
+  const oculto = (id: number, que: string): string => `<input type="hidden" name="id" value="${id}"><input type="hidden" name="que" value="${que}">`;
+  const tema = (p: Paso): string => `<a href="/chat/hilo?id=${p.hilo}">#tema${p.hilo} ${h(p.titulo)}</a>`;
+  const propuesta = (p: Paso): string =>
+    `<li><div class="cosa"><span class="cosa-nombre"><small>${p.clase === "cerrar" ? "Dar por cerrado" : "Archivar"} · ${haceCuanto(p.cuando, d.ahora)}</small><strong>${tema(p)}</strong><small>${h(p.motivo)}</small></span></div><div class="botones">${boton("/alfred/orden", "Sí", "", oculto(p.id, "si"))}${boton("/alfred/orden", "No", "suave", oculto(p.id, "no"))}</div></li>`;
+  const QUE_HIZO: Record<string, string> = { recordar: "Lo recordó en el tema", archivar: "Archivó", cerrar: "Se dio por cerrado" };
+  const hecho = (p: Paso): string =>
+    `<li><div class="cosa"><span class="cosa-nombre"><small>${p.estado === "rechazado" ? "Dijiste que no" : p.estado === "deshecho" ? "Lo deshiciste" : QUE_HIZO[p.clase]} · ${haceCuanto(p.decidido || p.cuando, d.ahora)}</small><strong>${tema(p)}</strong></span></div>${p.estado === "hecho" && p.clase !== "recordar" ? `<div class="botones">${boton("/alfred/orden", "Deshacer", "suave", oculto(p.id, "deshacer"))}</div>` : ""}</li>`;
   return marco(
     "Alfred",
     "/ajustes",
     `<p class="volver"><a href="/ajustes">← Ajustes</a></p>
 <h1>Alfred</h1>
 ${d.error ? `<p class="aviso alerta" role="alert">${h(d.error)}</p>` : ""}${prueba ? `<p class="aviso${prueba.salio === "bien" ? " bien" : ""}" role="status">${comoSalio(prueba)}</p>` : ""}
-<p class="entrada">El mayordomo de Chatman. Deja un parte al día, a las 7 de la noche, y contesta en el chat cuando lo nombran o le responden.</p>
-<p class="cifras"><span><strong>${e.encendido ? "Encendido" : "Apagado"}</strong>${e.encendido ? "deja su parte y contesta" : "no hace nada"}</span><span><strong>${enDolares(e.gastado)}</strong>de ${enDolares(e.tope)} USD hoy</span><span><strong>${e.llamadas}</strong>${e.llamadas === 1 ? "llamada hoy" : "llamadas hoy"}</span></p>
+<p class="entrada">El mayordomo y bibliotecario de Chatman. Deja un parte cada noche, contesta cuando lo nombran, recuerda los temas quietos y te propone cuáles cerrar.</p>
+<p class="cifras"><span><strong>${e.encendido ? "Encendido" : "Apagado"}</strong>${e.encendido ? "trabaja cada hora" : "no hace nada"}</span><span><strong>${enDolares(e.gastado)}</strong>de ${enDolares(e.tope)} USD hoy</span><span><strong>${e.llamadas}</strong>${e.llamadas === 1 ? "llamada hoy" : "llamadas hoy"}</span></p>
 <div class="botones">${boton("/alfred/encender", e.encendido ? "Apagar" : "Encender", e.encendido ? "suave" : "", `<input type="hidden" name="que" value="${e.encendido ? "0" : "1"}">`)}${e.hayLlave ? boton("/alfred/probar", "Probar la llave", "suave") : ""}</div>
 <p class="dato"><span class="punto ${e.hayLlave ? "verde" : "ambar"}" aria-hidden="true"></span> ${e.hayLlave ? "Hay llave del modelo." : "No hay llave del modelo: aunque lo enciendas, no piensa. Se guarda como el secreto META_API_KEY."}</p>
+<h2 class="seccion" id="ordenar">Para ordenar${e.propuestas.length ? ` · ${e.propuestas.length}` : ""}</h2>
+${e.propuestas.length ? `<ul class="cosas">${e.propuestas.map(propuesta).join("")}</ul>` : `<p class="vacio">Alfred no propone cerrar nada ahora.</p>`}
+<p class="tenue">Archivar no borra: el tema se guarda y se vuelve a abrir con «Deshacer».</p>
+<details><summary>Que archive sin preguntar · ${e.ordenaSolo ? "sí" : "no"}</summary>
+<p class="tenue">${e.ordenaSolo ? "Alfred archiva solo los temas que nadie mueve hace 10 días, como mucho 3 por hora. Cada uno se deshace abajo." : "Hoy solo propone y tú tocas sí o no. Si lo enciendes, archiva solo los temas que nadie mueve hace 10 días, y cada uno se puede deshacer."} Dar por cerrado un tema resuelto siempre te lo pregunta.</p>
+<div class="botones">${boton("/alfred/solo", e.ordenaSolo ? "Que vuelva a preguntar" : "Que archive solo", "suave", `<input type="hidden" name="que" value="${e.ordenaSolo ? "0" : "1"}">`)}</div></details>
+<h2 class="seccion" id="indicaciones">Tus indicaciones</h2>
+<details${e.indicaciones ? "" : " open"}><summary>${e.indicaciones ? "Ver o cambiar lo que le indicaste" : "Dile cómo quieres que trabaje"}</summary>
+<form class="apilado" method="post" action="/alfred/indicaciones"><label class="ancho">Alfred las lee cada vez que contesta y en cada parte <textarea name="texto" rows="5" maxlength="${MAX_INDICACIONES}" placeholder="Ejemplo: háblame de tú. Lo de alfa va primero.">${h(e.indicaciones)}</textarea></label><button>Guardar</button></form></details>
+<h2 class="seccion" id="libreta">Su libreta · ${e.notas.length} de ${MAX_NOTAS}</h2>
+${e.notas.length ? `<ul class="cosas">${e.notas.map((n) => `<li><div class="cosa"><span class="cosa-nombre"><small>${haceCuanto(n.cuando, d.ahora)}${n.mensaje ? " · dictada en el chat" : ""}</small><strong>${h(n.texto)}</strong></span></div><div class="botones">${boton("/alfred/nota/quitar", "Quitar", "suave", `<input type="hidden" name="id" value="${n.id}">`)}</div></li>`).join("")}</ul>` : `<p class="vacio">Vacía. En el chat dile «@ALFRED recuerda que…» y la anota.</p>`}
+<details><summary>Anotar algo aquí</summary>
+<form class="apilado" method="post" action="/alfred/nota"><label class="ancho">Una frase corta <input name="texto" maxlength="${MAX_NOTA}" required></label><button class="suave">Anotar</button></form></details>
 <h2 class="seccion">Su último parte</h2>
 ${e.parte ? `<p class="cuerpo">${h(e.parte.texto)}</p><p class="tenue">${haceCuanto(e.parte.cuando, d.ahora)} · <a href="/chat/hilo?id=${e.parte.hilo}#m${e.parte.mensaje}">Verlo en el chat</a></p>` : `<p class="vacio">Todavía no ha dejado ninguno.</p>`}
-<h2 class="seccion">Lo último que hizo</h2>
+<h2 class="seccion">Lo último con los temas</h2>
+${e.hechos.length ? `<ul class="cosas">${e.hechos.map(hecho).join("")}</ul>` : `<p class="vacio">Nada todavía.</p>`}
+<h2 class="seccion">Lo último que pensó</h2>
 ${e.pasadas.length ? `<ul class="cosas">${e.pasadas.map(fila).join("")}</ul>` : `<p class="vacio">Nada todavía.</p>`}
 <p class="tenue">El tope lo pone Chatman, no Meta: al llegar ahí Alfred se detiene solo y vuelve a las 7 de la noche, hora de Panamá. No aprueba nada por ti, no toca código y no borra.</p>`,
   );

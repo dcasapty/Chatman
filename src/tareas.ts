@@ -75,6 +75,8 @@ export async function tareasDeCadaHora(base: Deps): Promise<void> {
   await deps.alfred.ronda(deps, deps.ahora());
   // Y contesta lo que le quedó sin contestar: a los agentes que lo nombraron, y a las personas si el fondo no alcanzó.
   await deps.alfred.pendientes(deps, deps.ahora());
+  // Y su ronda de bibliotecario: recuerda lo quieto y propone qué ordenar. Sin modelo: no gasta.
+  await deps.alfred.ordenar(deps, deps.ahora());
   // Lo más largo, de último: si se queda sin tiempo, todo lo demás ya quedó hecho y la próxima hora sigue desde donde iba.
   await revisarRamas(deps);
   await cargarHistorial(deps);

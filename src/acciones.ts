@@ -376,6 +376,31 @@ export async function escribir(ruta: string, url: URL, peticion: Request, deps: 
       }
       return redirigir("/voces?listo=1");
     }
+    if (ruta === "/alfred/orden" || ruta === "/alfred/solo" || ruta === "/alfred/indicaciones" || ruta === "/alfred/nota" || ruta === "/alfred/nota/quitar") {
+      if (yo.rol !== "dueno") throw new Rechazo(SOLO_DUENO);
+      if (ruta === "/alfred/orden") {
+        // Archivar lo firma Alfred con su sí; dar por cerrado lo firma la persona: es ella quien lo da por bueno.
+        await deps.alfred.decidir(deps, { nombre: yo.nombre, sistema: "", oficio: "dueno" }, Number(c.id), c.que ?? "", ahora);
+        return redirigir("/alfred#ordenar");
+      }
+      if (ruta === "/alfred/solo") {
+        if (c.que !== "1" && c.que !== "0") throw new Rechazo("Se enciende o se apaga. No se cambió nada.");
+        await deps.alfred.orden.ponerOrdenaSolo(c.que === "1", yo.nombre, ahora);
+        return redirigir("/alfred#ordenar");
+      }
+      if (ruta === "/alfred/indicaciones") {
+        await deps.alfred.orden.ponerIndicaciones(c.texto ?? "", yo.nombre, ahora);
+        return redirigir("/alfred#indicaciones");
+      }
+      if (ruta === "/alfred/nota") {
+        const quedo = await deps.alfred.orden.anotar(c.texto ?? "", yo.nombre, 0, ahora);
+        if (quedo === "llena") throw new Rechazo("La libreta está llena. Quita una nota antes de anotar otra.");
+        if (quedo === "vacia") throw new Rechazo("Escribe la nota: una frase corta.");
+        return redirigir("/alfred#libreta");
+      }
+      await deps.alfred.orden.quitarNota(Number(c.id));
+      return redirigir("/alfred#libreta");
+    }
     if (ruta === "/alfred/encender" || ruta === "/alfred/probar") {
       if (yo.rol !== "dueno") throw new Rechazo(SOLO_DUENO);
       if (ruta === "/alfred/encender") {

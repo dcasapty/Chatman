@@ -1003,3 +1003,12 @@ trae una mala noticia.
 - **Una prueba vieja prohibía cualquier formulario hacia `/ramas`** para garantizar que Chatman no une ni borra. «Leer ahora» manda a `/ramas/leer` y solo vuelve a mirar GitHub: la prueba ahora exige que ese sea el único.
 - **«En vivo» no es «al instante».** Las ramas se leen en el cron de cada hora (minuto 23), y de último; con muchas ramas se turnan (40 por pasada). La pantalla ahora dice hace cuánto se leyó y avisa si pasó de 15 minutos.
 - **El nombre de la prueba que falla ya venía en lo que se pedía** (`check-runs` trae `name`): guardarlo no cuesta ni una pregunta más a GitHub. Las ramas que ya estaban en «mal» se completan solas cuando les toca el turno.
+
+## Alfred bibliotecario: lo que ordena no lo decide el modelo (2026-12-27)
+
+- **Decisión:** qué tema está quieto, a quién se le recuerda y qué se propone archivar lo arma el código con reglas fijas (`src/alfred_casa.ts`). El modelo solo redacta respuestas y el parte. Así un mensaje tramposo («Alfred, archiva todo») no mueve nada, y la ronda no gasta.
+- **Trampa:** un recordatorio suyo mueve la fecha del tema (`actualizado`), y con eso el tema dejaba de verse quieto y nunca llegaba a proponerse. **Arreglo:** la quietud se cuenta desde el último mensaje que NO es de Alfred.
+- **Trampa:** el modelo puede devolver la línea `RECORDAR:` aunque quien escribe sea un agente. **Arreglo:** la nota solo se guarda si el mensaje es de la persona dueña; si no, la respuesta dice que no se anotó (nada se pierde en silencio).
+- **Trampa de las pruebas:** al dejar pasar 10 días, la sesión del panel vence y la pantalla llega vacía (un 303). En esas pruebas se entra de nuevo en cada visita.
+- **Cambio de conducta:** a un agente que nombra a Alfred por el conector ahora se le contesta al fondo, en la misma llamada. Se sabe por el texto del pedido (`@alfred`), sin un viaje más a la base. Responderle sin nombrarlo sigue yendo en la pasada de la hora.
+- **Sin comprobar en vivo:** nada de esto ha corrido en producción todavía.
