@@ -234,7 +234,7 @@ export const HERRAMIENTAS_DE_TURNO: Herramienta[] = [
     descripcion: "Úsala cuando algo NO lo puedes hacer tú ni se resuelve con un sí o un no: la persona dueña tiene que tocarlo con sus manos (apuntar un repositorio en una tarea programada, reconectar una aplicación, pegar una llave en GitHub, aprobar algo en otra página). Le sale en «Tus tareas» con los pasos. NO la uses para pedir permiso (eso es proponer_al_dueno) ni para preguntar (eso va en el chat). Antes mira ver_tareas_del_dueno: puede que ya esté.",
     hacer: async (a, q, d) => {
       const { encargo, nuevo } = await d.encargos.pedir(quienEs(q), { titulo: a.titulo, pasos: a.pasos, enlace: a.enlace, cuenta: a.cuenta, negocio: a.negocio }, d.ahora());
-      return { guardado: nuevo, tarea: encargo.id, ...(nuevo ? {} : { ya_estaba: "Esa tarea ya existía y sigue sin hacer: no se duplicó." }), que_sigue: "La persona dueña la ve en «Tus tareas». Cuando diga que la hizo, te sale en mi_turno para que la compruebes con comprobar_tarea_del_dueno. No la des por hecha sin probarla." };
+      return { guardado: nuevo, tarea: encargo.id, ...(nuevo ? {} : { ya_estaba: "Esa tarea ya existía y sigue sin hacer: no se duplicó." }), que_sigue: "La persona dueña la ve en «Tus tareas», y le llega un aviso al teléfono si los tiene encendidos. Cuando diga que la hizo, te sale en mi_turno para que la compruebes con comprobar_tarea_del_dueno. No la des por hecha sin probarla." };
     },
   },
   {
@@ -247,7 +247,7 @@ export const HERRAMIENTAS_DE_TURNO: Herramienta[] = [
     descripcion: "Cierra una tarea de la persona dueña porque COMPROBASTE que quedó (aunque ella no la haya marcado), o se la reabres porque la marcó y no quedó. Úsala después de probar de verdad: escribir en el repositorio, llamar la herramienta, mirar el resultado. No la uses por lo que alguien dijo.",
     hacer: async (a, q, d) => {
       const e = await d.encargos.comprobar(quienEs(q), Number(a.tarea), { resultado: a.resultado, nota: a.nota }, d.ahora());
-      return { guardado: true, tarea: e.id, estado: e.estado, que_sigue: e.estado === "hecha" ? "Quedó cerrada y la persona dueña lo ve." : "Se le volvió a abrir con tu nota. Si hace falta explicarle más, díselo en el chat en palabras sencillas." };
+      return { guardado: true, tarea: e.id, estado: e.estado, que_sigue: e.estado === "hecha" ? "Quedó cerrada y la persona dueña lo ve." : "Se le volvió a abrir con tu nota, y se le avisa. Si hace falta explicarle más, díselo en el chat en palabras sencillas." };
     },
   },
   {
