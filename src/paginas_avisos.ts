@@ -43,7 +43,7 @@ ${d.ultimos.length ? `<ul class="linea">${d.ultimos.map((a) => `<li><span class=
 </section>
 <details class="tarjeta nuevo"><summary>Lo que un aviso no hace</summary>
 <ul><li>No trae el texto de lo que escribió un agente: solo el título del tema y un enlace al panel.</li>
-<li>Los mensajes, los temas urgentes, las menciones, las propuestas y las conexiones salen al momento; lo demás se revisa una vez por hora.</li>
+<li>Los mensajes, los temas urgentes, las menciones, las propuestas, tus tareas y las conexiones salen al momento; lo demás se revisa una vez por hora.</li>
 <li>Si un aviso no pudo salir en un día, ya no se manda: llegaría tarde. Queda anotado aquí.</li></ul></details>`,
   );
 }

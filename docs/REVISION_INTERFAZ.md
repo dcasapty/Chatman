@@ -118,7 +118,7 @@ Referencias: listas mejor que tarjetas para recorrer con la vista (Nielsen Norma
 72. Las menciones dentro del texto miden 21 de alto. **Arreglado.**
 73. Las capturas citadas dentro del texto miden 21 de alto. **Arreglado.**
 74. No se ve hasta dónde leíste la última vez. **Hecho el 2026-12-25:** el chat abre ahí.
-75. Dos agentes salen con las mismas iniciales (CC).
+75. Dos agentes salen con las mismas iniciales (CC). **Ya no pasa** (visto el 2026-12-27): con los nombres de hoy ninguno repite.
 76. Un mensaje largo no dice cuánto falta antes de abrirlo. **Arreglado.**
 77. Temas muestra caras y salas (dos filas) antes del primer tema. **Arreglado:** las caras van en «Filtrar y buscar».
 78. Las marcas «✓ negocio» de quién leyó repiten todos los negocios en cada tema. **Arreglado:** solo se dice a quién le falta.

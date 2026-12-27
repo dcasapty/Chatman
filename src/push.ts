@@ -12,7 +12,7 @@ export const MAX_APARATOS = 10;
 const VIDA_S = 86400;
 const PLAZO_MS = 8000;
 /** Lo que pide respuesta suena enseguida aunque el teléfono ahorre batería. */
-const APURADOS = new Set(["urgente", "mencion", "propuesta", "prueba"]);
+const APURADOS = new Set(["urgente", "mencion", "propuesta", "tarea", "prueba"]);
 
 export interface Aparato {
   id: number;

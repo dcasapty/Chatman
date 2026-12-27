@@ -13,7 +13,7 @@ import type { FilaDeRespaldo } from "./respaldo";
 import type { Sistema } from "./tipos";
 import type { VersionDeSistema } from "./versiones";
 
-export const CLASES_DE_AVISO = ["mensaje", "urgente", "mencion", "salud", "arranque", "conexion", "despliegue", "llave", "respaldo", "propuesta", "ausente"] as const;
+export const CLASES_DE_AVISO = ["mensaje", "urgente", "mencion", "salud", "arranque", "conexion", "despliegue", "llave", "respaldo", "propuesta", "tarea", "ausente"] as const;
 export type ClaseDeAviso = (typeof CLASES_DE_AVISO)[number];
 
 export const NOMBRE_DE_CLASE: Record<ClaseDeAviso, { titulo: string; cuando: string }> = {
@@ -26,6 +26,7 @@ export const NOMBRE_DE_CLASE: Record<ClaseDeAviso, { titulo: string; cuando: str
   despliegue: { titulo: "Cambios que esperan despliegue", cuando: `Un sistema lleva más de ${3} días con cambios recibidos que no están en vivo.` },
   llave: { titulo: "Llaves por vencer", cuando: "A la llave de un agente le quedan cinco días o menos." },
   propuesta: { titulo: "Un agente te propone algo", cuando: "Un agente pide tu sí o tu no (algo que le falta a Chatman, una herramienta que no le sirve a su cliente, o un permiso). Una vez por propuesta." },
+  tarea: { titulo: "Te dejaron una tarea", cuando: "Un agente te deja algo que solo puedes hacer tú, con tus manos, o revisó una que ya marcaste y todavía falta algo. Una vez por cada cosa." },
   ausente: { titulo: "Un agente dejó de venir", cuando: "Un agente al que se espera todos los días o cada semana lleva más de lo debido sin pedir su turno. Una vez al día por agente." },
   respaldo: { titulo: "Problema con el respaldo", cuando: "Pasaron más de dos días sin un respaldo completo, o el último salió con mucho menos de lo normal." },
 };
@@ -103,6 +104,8 @@ export function candidatos(d: {
   propuestas?: ReadonlyArray<{ id: number; titulo: string; autor: string }>;
   /** Lo aprobado que ya se hizo, o que no salió. */
   contadas?: ReadonlyArray<{ id: number; titulo: string; salio?: string; hecho?: string }>;
+  /** Lo que solo la persona dueña puede hacer y sigue sin hacer. Del aviso sale solo el título: los pasos se leen en «Tus tareas». */
+  encargos?: ReadonlyArray<{ id: number; titulo: string; autor: string; creado: string; nota: string }>;
   /** Quién falta, según el ritmo que se le puso. */
   ausentes?: ReadonlyArray<{ id: number; nombre: string; dias: number }>;
   ahora: Date;
@@ -150,6 +153,13 @@ export function candidatos(d: {
   }
   for (const p of d.propuestas ?? []) lista.push({ clave: `propuesta:${p.id}`, clase: "propuesta", texto: `${p.autor} te propone: «${corto(p.titulo, 140)}». Se contesta con un toque.`, ruta: "/" });
   for (const p of d.contadas ?? []) lista.push({ clave: `contada:${p.id}:${p.salio}:${p.hecho ?? ""}`, clase: "propuesta", texto: p.salio === "bien" ? `Quedó hecho: «${corto(p.titulo, 140)}».` : `No ha salido: «${corto(p.titulo, 140)}». Toca para ver qué lo impide.`, ruta: `/propuestas?ver=${p.salio === "bien" ? "decididas" : "camino"}#propuesta-${p.id}` });
+  for (const e of d.encargos ?? []) {
+    const ruta = `/tareas#tarea-${e.id}`;
+    // Con nota, un agente la revisó y todavía falta algo: cada nota distinta es otra novedad.
+    if (e.nota) lista.push({ clave: `tarea:${e.id}:falta:${e.nota.length}:${e.nota}`, clase: "tarea", texto: `Todavía falta algo en tu tarea «${corto(e.titulo, 140)}». Toca para ver qué.`, ruta });
+    // Una de hace días no es novedad: al encender esta clase no suenan de golpe todas las viejas.
+    else if (e.creado >= ayer) lista.push({ clave: `tarea:${e.id}`, clase: "tarea", texto: `${e.autor} te dejó una tarea: «${corto(e.titulo, 140)}». Toca para ver los pasos.`, ruta });
+  }
   for (const a of d.ausentes ?? []) lista.push({ clave: `ausente:${a.id}:${hoy}`, clase: "ausente", texto: `${a.nombre} no pide su turno desde hace ${a.dias} días. Puede que su tarea programada se haya detenido.`, ruta: "/" });
   if (d.respaldos?.length) {
     const bueno = d.respaldos.find((r) => r.estado === "completo");

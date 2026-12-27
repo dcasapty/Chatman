@@ -713,7 +713,7 @@ llave de cada Claude y probarlo de verdad. Las de otros proveedores no se han co
   Enter, Tab, Escape y el dedo. Pruebas de servidor (`test/arroba.test.ts`) y de navegador (`test/navegador/arroba.navegador.ts`).
 - Falta: probarlo en un iPhone de verdad y con el motor de Safari (`NAVEGADOR=webkit npx vitest run --config vitest.navegador.config.ts -t "la arroba"`).
 
-«Tus tareas» (2026-12-26): lo que la persona dueña hace con sus manos, aparte de lo que aprueba. `/tareas`, en Inicio dentro de «Para decidir», y tres herramientas para los agentes. Falta: avisarle al teléfono cuando llega una tarea nueva.
+«Tus tareas» (2026-12-26): lo que la persona dueña hace con sus manos, aparte de lo que aprueba. `/tareas`, en Inicio dentro de «Para decidir», y tres herramientas para los agentes. El aviso al teléfono cuando llega una tarea nueva, o cuando el agente la revisa y todavía falta algo, está programado y con pruebas desde el 2026-12-27, **sin desplegar**; falta verlo sonar en un iPhone de verdad.
 
 ## Las 33 notas de la revisión del panel (2026-12-26)
 

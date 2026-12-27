@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { atender } from "../src/handler";
 import { MAX_ENCARGOS_POR_AGENTE } from "../src/encargos";
+import { revisarAvisos } from "../src/tareas";
 import { AHORA, CLAVE, depsDePrueba } from "./datos";
 
 const BASE = "https://chatman.example";
@@ -119,5 +120,65 @@ describe("la persona la marca y el agente la comprueba", () => {
     const correo = ["alguien", "example.com"].join("@");
     await usar(deps, ana.llave, "dejar_tarea_al_dueno", { ...TAREA, pasos: `1. Entra con ${correo} a la tarea.\n2. Toca Guardar y vuelve.` });
     expect((await deps.encargos.pendientes())[0].pasos).not.toContain(correo);
+  });
+});
+
+describe("una tarea nueva le llega al teléfono", () => {
+  async function conBuzon() {
+    const e = await escenario();
+    const buzon: string[] = [];
+    e.deps.avisador = async (texto) => void buzon.push(texto);
+    return { ...e, buzon, deTareas: () => buzon.filter((t) => t.startsWith("Chatman · Te dejaron una tarea")) };
+  }
+
+  it("sale al momento, una sola vez, con quién la dejó, el título y el enlace a esa tarea, sin los pasos", async () => {
+    const { deps, ana, deTareas } = await conBuzon();
+    const r = await usar(deps, ana.llave, "dejar_tarea_al_dueno", TAREA);
+    expect(deTareas()).toHaveLength(1);
+    expect(deTareas()[0]).toContain(`Ana te dejó una tarea: «${TAREA.titulo}»`);
+    expect(deTareas()[0]).toContain(`${BASE}/tareas#tarea-${r.tarea}`);
+    expect(deTareas()[0]).not.toContain("mod_adjuntos");
+    await usar(deps, ana.llave, "dejar_tarea_al_dueno", TAREA);
+    await revisarAvisos(deps, BASE);
+    expect(deTareas()).toHaveLength(1);
+  });
+
+  it("si la marcó y no quedó, avisa que todavía falta; y otra vez solo si el agente encuentra otra cosa", async () => {
+    const { deps, ana, enviar, deTareas } = await conBuzon();
+    const { tarea } = await usar(deps, ana.llave, "dejar_tarea_al_dueno", TAREA);
+    const revisar = async (nota: string) => {
+      await enviar("/tareas/marcar", { id: String(tarea), que: "hecha" });
+      await usar(deps, ana.llave, "comprobar_tarea_del_dueno", { tarea, resultado: "sigue_faltando", nota });
+    };
+    await revisar("Probé a escribir y el repositorio sigue sin salir.");
+    expect(deTareas()).toHaveLength(2);
+    expect(deTareas()[1]).toContain(`Todavía falta algo en tu tarea «${TAREA.titulo}»`);
+    expect(deTareas()[1]).not.toContain("Probé a escribir");
+    await revisarAvisos(deps, BASE);
+    expect(deTareas()).toHaveLength(2);
+    await revisar("El repositorio ya sale, pero falta tocar Guardar.");
+    expect(deTareas()).toHaveLength(3);
+  });
+
+  it("no suena por lo que ella misma reabre, ni la tarea reabierta sigue diciendo que ya quedó", async () => {
+    const { deps, ana, ver, enviar, deTareas } = await conBuzon();
+    const { tarea } = await usar(deps, ana.llave, "dejar_tarea_al_dueno", TAREA);
+    await usar(deps, ana.llave, "comprobar_tarea_del_dueno", { tarea, resultado: "hecha", nota: "Escribí un archivo de prueba y entró bien." });
+    await enviar("/tareas/marcar", { id: String(tarea), que: "falta" });
+    await revisarAvisos(deps, BASE);
+    expect(deTareas()).toHaveLength(1);
+    expect(await ver("/tareas")).not.toContain("entró bien");
+  });
+
+  it("al encenderse, las que ya llevaban días no suenan de golpe; las hechas tampoco; y la clase se puede apagar", async () => {
+    const { deps, beto, enviar, deTareas } = await conBuzon();
+    await deps.encargos.pedir({ nombre: "Ana", sistema: "alfa", oficio: "programa" }, TAREA, new Date(AHORA.getTime() - 3 * 86400000));
+    const hecha = await deps.encargos.pedir({ nombre: "Ana", sistema: "alfa", oficio: "programa" }, { ...TAREA, titulo: "Reconectar la aplicación de Ana" }, AHORA);
+    await enviar("/tareas/marcar", { id: String(hecha.encargo.id), que: "hecha" });
+    await revisarAvisos(deps, BASE);
+    expect(deTareas()).toHaveLength(0);
+    await enviar("/avisos/clase", { clase: "tarea", activo: "0" });
+    await usar(deps, beto.llave, "dejar_tarea_al_dueno", { ...TAREA, titulo: "Pegar la llave nueva en su página" });
+    expect(deTareas()).toHaveLength(0);
   });
 });

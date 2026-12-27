@@ -86,14 +86,14 @@ export class Encargos {
     return this.db.prepare("SELECT * FROM encargos WHERE id = ? LIMIT 1").bind(id).first<Encargo>();
   }
 
-  /** La persona dueña la marca: hecha, que no la va a hacer, o la vuelve a abrir. */
+  /** La persona dueña la marca: hecha, que no la va a hacer, o la vuelve a abrir. Al reabrir una comprobada se va la nota que decía que quedó. */
   async marcar(nombre: string, id: number, que: string, ahora: Date): Promise<Encargo> {
     if (que !== "hecha" && que !== "no" && que !== "falta") throw new Rechazo("Se marca «hecha», «no» o «falta».");
     const antes = await this.una(id);
     if (!antes) throw new Rechazo("Esa tarea no existe.");
     if (antes.estado === que) return antes;
     const r = await this.db
-      .prepare("UPDATE encargos SET estado = ?, hecha = ?, hecha_por = ?, comprobada = 0 WHERE id = ? AND estado = ?")
+      .prepare("UPDATE encargos SET estado = ?, hecha = ?, hecha_por = ?, nota = CASE WHEN comprobada = 1 THEN '' ELSE nota END, comprobada = 0 WHERE id = ? AND estado = ?")
       .bind(que, que === "falta" ? "" : ahora.toISOString(), que === "falta" ? "" : nombre, id, antes.estado)
       .run();
     if (!r.meta.changes) throw new Rechazo("Esa tarea cambió mientras la mirabas. Vuelve a abrir la pantalla.");
