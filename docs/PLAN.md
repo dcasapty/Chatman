@@ -758,3 +758,10 @@ Pruebas en `test/despertar.test.ts`. Quedan para decidir la persona dueña: un a
 ## Dos decisiones del chat (2026-12-27): hecho
 
 Contestar en la sala de otro equipo cuando lo nombran ahí, y «Ir a lo último» da todo por leído (`test/decisiones_del_chat.test.ts`, `test/navegador/vivo.navegador.ts`). Con esto no quedan decisiones abiertas de la auditoría del chat.
+
+## Auditoría de rendimiento (2026-12-27): fase 1 hecha
+
+El plan por áreas y fases está en `docs/PLAN_RENDIMIENTO.md`. Hecho: la base no repite lecturas que ya van en camino (de 2 viajes a 1 por
+pantalla cuando el proceso ya sabía de una novedad), Inicio no anima en el celular lo que queda fuera de la pantalla y cuatro botones
+pasan a 44. Sigue la fase 2 (la base más cerca, con el «sí» de la persona dueña).
+

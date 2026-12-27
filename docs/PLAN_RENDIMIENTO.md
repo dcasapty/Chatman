@@ -1,0 +1,61 @@
+# Plan de rendimiento: auditoría por áreas y fases (2026-12-27)
+
+Lo pidió la persona dueña: velocidad, que aguante crecer, código más cómodo de mantener y navegar sin fricción. Aquí va lo
+medido, la nota de cada área y el orden de trabajo. **Nada de esta lista es opinión: cada renglón tiene su medida.**
+
+## Cómo se midió
+
+- **En vivo** (`ver_velocidad`, del 2026-12-24 al 27, unas 11.000 visitas): lo que tardó el servidor en cada pantalla y, con el faro de cada
+  página, cuánto pasó hasta que el teléfono la tuvo acomodada.
+- **En un navegador de verdad**, celular de 390 con el procesador frenado cuatro veces (un teléfono de gama media), por
+  los dos caminos de la hoja (Chromium y el del iPhone), 25 pantallas con los datos de prueba. La regla quedó guardada:
+  `MEDIR=1 npx vitest run --config vitest.navegador.config.ts test/navegador/medir.navegador.ts`.
+- **Viajes a la base**, contados como en `test/viajes.test.ts`.
+
+## La nota de cada área
+
+| Área | Cómo está | Lo peor que se midió | Fase |
+|---|---|---|---|
+| **Velocidad del servidor** | Buena en las pestañas: Inicio y Chat salen en ~150 ms de memoria y ~225 ms de la base | Un tema por dentro 445 a 466 ms; Versiones 387 a 405 ms; enviar un mensaje 762 ms (pocas muestras) | 2 |
+| **Lo que ve el teléfono** | ~400 ms del toque a la página acomodada (Inicio y Chat) | Un tema por dentro, 452 ms | 2 y 3 |
+| **Escalabilidad** | La capa de la base junta, recuerda y se adelanta | Cada pantalla pedía DOS veces las mismas lecturas cuando el proceso ya sabía de una novedad. **Arreglado** | 1 |
+| **Animaciones** | Solo `transform` y `opacity`; quien pide menos movimiento no recibe ninguna (comprobado) | Inicio corría 46 animaciones al abrir; 42 eran barras que quedan tres pantallas y media abajo. **Arreglado** | 1 |
+| **Deslizar** | 60 cuadros por segundo en todas las pantallas | La barra que se achica cuesta 4 a 7 ms de cada cuadro de 16 (con el procesador frenado) en Inicio y Comparar | 4 |
+| **Botones** | 21 de 25 pantallas sin nada por debajo de 44 | El título del tema en el chat (37), «Citar» (38), las cifras de Inicio (39), «Pedírselo a alguien» (36). **Arreglado**. Quedan las filas del mapa (32) | 1 y 5 |
+| **Peso** | La hoja pesa 116 KB (30 comprimida) y se guarda para siempre en el teléfono | Inicio: 1.221 piezas y 5,3 pantallas; en el iPhone 2.282, por la copia que dibuja el agua de la barra | 4 |
+| **Navegar entre páginas** | La cápsula viaja de una pestaña a otra; las cinco pestañas quedan listas en memoria | Cada toque sigue siendo una página entera; volver atrás la pide de nuevo | 3 |
+| **Accesibilidad** | 0 campos sin rótulo, 0 imágenes sin texto, 0 pantallas más anchas que el teléfono (a 390 y a 320), contraste sin fallas | Inicio no tiene título principal; Propuestas salta un nivel de título | 5 |
+| **Mantenimiento** | La lógica se prueba sin Cloudflare; 913 pruebas y 101 de navegador | `src/estilos.ts` es un solo texto de 1.158 renglones donde una regla pisa a otra (`.de-tema` está escrita tres veces) | 6 |
+
+**La causa de fondo de la velocidad** no está en el código: la base vive en el oeste de Norteamérica, el programa corre casi
+siempre en el este y quien mira está en Panamá. Cada viaje a la base son unas 80 milésimas, y eso ya está exprimido (una
+pantalla hace uno). Lo que queda es acercar la base (fase 2).
+
+## Fase 1 · hecha en esta tanda
+
+1. **La base ya no repite lecturas** (`src/base_rapida.ts`). Cuando el proceso ya sabía que algo cambió (pasa con el chat
+   abierto, que pregunta cada 4 segundos), lo que la pantalla se adelantaba a pedir y lo que su código pedía un instante
+   después salían en dos viajes con las mismas consultas. Ahora quien pide una lectura que ya va en camino espera a esa.
+   **De 2 viajes a 1 en las 23 pantallas** (Temas, de 3 a 2), y la mitad de consultas a la base en esas visitas.
+2. **Inicio no anima lo que no se ve.** En el celular las barras quedan fuera de la pantalla al abrir. El trabajo del
+   teléfono en el primer segundo bajó **de 230 a 61 ms** (Chromium) y **de 456 a 148 ms** (camino del iPhone), con el
+   procesador frenado. En pantalla ancha, donde sí se ven, siguen creciendo.
+3. **Cuatro botones a 44**, sin mover nada de lugar (relleno con margen negativo).
+4. **La regla de medir**, para que la próxima mejora empiece con números.
+
+## Fases que siguen, por lo que rinden
+
+| Fase | Qué | Qué se gana | Qué pide |
+|---|---|---|---|
+| **2. La base, cerca** | Réplicas de lectura de D1 (Cloudflare pone una copia en el este; se lee con «sesiones») | Cada viaje de lectura bajaría de ~80 ms a una fracción; es lo único que mueve todas las pantallas a la vez | **El «sí» de la persona dueña**: se enciende en Cloudflare y cambia cómo lee la capa de la base. Con ensayo antes |
+| 2b | Un tema por dentro y Versiones, a un viaje; enviar un mensaje sin esperas en fila | Las tres pantallas más lentas de hoy | Solo código y pruebas |
+| **3. Navegar sin espera** | Pedir la página al apoyar el dedo, sin JavaScript (reglas de especulación; hoy solo Chrome y Android). Volver atrás al instante | El toque se siente inmediato | Volver atrás al instante pide dejar de mandar `no-store`: es una decisión de seguridad, se pregunta antes |
+| **4. Inicio liviano** | Menos piezas en Inicio; que la copia del iPhone no doble la página entera; abaratar la barra que se achica | La pantalla más pesada y la más vista | Toca la barra: lleva `npm run test:navegador` y capturas en iPhone |
+| **5. Dedo y lector de pantalla** | Las filas del mapa a 44, título principal en Inicio, el salto de título de Propuestas | Lo que queda de botones y accesibilidad | Solo código y pruebas |
+| **6. Código cómodo** | Partir `src/estilos.ts` por pantalla (se sigue sirviendo una sola hoja) y quitar las reglas que se pisan | Cambiar una pantalla sin miedo a romper otra | Ni un píxel distinto: se comprueba con capturas antes y después |
+
+## Reglas de este plan
+
+- Antes de acelerar algo se mide; después se vuelve a medir con la misma regla y se anota aquí.
+- Lo que toca la barra, el marco o la hoja corre `npm run test:navegador`.
+- Lo que cambia producción (la base, las cabeceras de seguridad) no se hace sin el «sí» de la persona dueña.

@@ -1094,3 +1094,16 @@ Una tarea para la persona dueña no sonaba en su teléfono (2026-12-27):
 
 - **A quien nombran en la sala de otro equipo, puede contestar ahí** (`Chat.loNombraronEn`): vale para el agente nombrado con @ (no para su sistema entero), en esa sala, durante `DIAS_PARA_CONTESTAR_FUERA`. Que lo nombren en el chat general no le abre ninguna sala. La hora se compara en el código, no en la consulta.
 - **«Ir a lo último» da todo por leído.** El enlace lleva `ultimo=1&visto=1`; la página pone `data-todo-leido` y el guion manda la marca con el último mensaje (también al tocar el botón de bajar). No se marca en el `GET`: mirar una pantalla no escribe. `ultimo=1` solo (como lo usan otras pantallas y pruebas) no marca nada.
+
+## Auditoría de rendimiento, fase 1 (2026-12-27)
+
+El plan entero, con la nota de cada área, está en `docs/PLAN_RENDIMIENTO.md`.
+
+- **La falla 1:** con el chat abierto (que pregunta cada 4 segundos y así se entera de los sellos nuevos), tocar otra pestaña mandaba a la base DOS viajes con las mismas consultas. `ver_velocidad` no lo delataba: los dos viajes van casi a la vez y el tiempo apenas cambia; lo que se dobla es el trabajo de la base.
+- **La causa:** `repetir` adelanta las lecturas de la pantalla y ese viaje sale a las tres vueltas del procesador. El código de la pantalla llega a sus lecturas un instante después; como la visita ya tenía sellos (los de memoria) y lo recordado estaba viejo, cada lectura se encolaba otra vez. Sin sellos no pasaba, porque ahí se espera a `validando`.
+- **El arreglo:** `enVuelo` en `src/base_rapida.ts`: lo que ya salió y no ha vuelto. Quien pide lo mismo espera a ese viaje y después lee de lo recordado. Una escritura lo vacía: lo que salió antes de escribir no la vio.
+- **Lección:** `test/viajes.test.ts` medía el proceso recién despierto y el que no sabe nada nuevo, pero no «el mismo proceso atendió a un agente y ahora a la persona». Ese caso ya tiene su tope.
+- **La falla 2:** Inicio en el celular gastaba 230 ms del primer segundo (procesador frenado cuatro veces) y casi todo era animar 42 barras que quedan tres pantallas y media más abajo. Una animación que nadie ve cuesta lo mismo que una que se ve.
+- **Trampa:** no se cambió por una animación que arranca al entrar en pantalla (`animation-timeline:view()`): si la gráfica queda a medio entrar y la página no baja más, las barras se quedan a media altura y el dibujo miente. En el celular, simplemente no crecen.
+- **Para medir:** `MEDIR=1 … test/navegador/medir.navegador.ts` da el trabajo del teléfono al abrir y al deslizar, y compara variantes de la hoja con `PRUEBAS`. Los contadores del navegador vuelven a cero si la página nueva cae en otro proceso: por eso mide desde una página chica del mismo sitio.
+

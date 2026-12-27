@@ -156,6 +156,19 @@ describe("el panel", () => {
     expect(segunda.pagina).not.toContain('http-equiv="refresh"');
   });
 
+  it("si un agente escribió en este mismo proceso, cada pantalla espera UN viaje: lo adelantado no se vuelve a pedir", async () => {
+    const { ver, usar, ana, beto } = await escenario();
+    // Temas y el tema por dentro leen después lo que citan los mensajes nuevos: ese segundo viaje no se puede adelantar.
+    const DOS = new Set(["/temas"]);
+    for (const ruta of PANTALLAS) await ver(ruta);
+    for (const ruta of PANTALLAS) await ver(ruta);
+    let turno = 0;
+    for (const ruta of PANTALLAS) {
+      await usar(turno++ % 2 ? ana.llave : beto.llave, "responder", { hilo: 1, texto: `Otra respuesta más, la número ${turno}, con mod_adjuntos.` });
+      expect(await ver(ruta), ruta).toBeLessThanOrEqual(DOS.has(ruta) ? 2 : 1);
+    }
+  });
+
   it("si el agente escribió en el mismo proceso, la página ya llega con lo nuevo", async () => {
     const { mirar, usar, beto } = await escenario();
     await mirar("/chat");
