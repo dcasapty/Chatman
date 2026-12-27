@@ -32,6 +32,9 @@ async function leerYa(deps: Deps, sistema: string): Promise<void> {
 }
 
 /** Lo que no debe hacer esperar a quien tocó el botón. Si falla, lo que ya se guardó sigue guardado. */
+/** A cuántos agentes despierta un solo mensaje: cada llamada abre una sesión de Claude, y un mensaje no debe abrir diez. */
+export const MAX_DESPERTADOS_POR_MENSAJE = 3;
+
 async function alFondo(deps: Deps, tarea: Promise<unknown>, que: string): Promise<void> {
   const segura = tarea.catch((error) => console.error(`chatman: no se pudo ${que}`, error instanceof Error ? error.message : error));
   if (deps.luego) deps.luego(segura);
@@ -302,6 +305,7 @@ export async function escribir(ruta: string, url: URL, peticion: Request, deps: 
       let mensaje: number;
       // Si nombra a Alfred o le responde a un mensaje suyo. Se sabe por lo que ya devolvió el chat: sin un viaje más a la base.
       let paraAlfred = false;
+      let nombrados: Reconocido | undefined;
       const loNombra = (m?: Reconocido): boolean => !!m?.avisados.some((a) => a.clase === "agente" && a.nombre === NOMBRE_DE_ALFRED);
       if (ruta === "/chat/nuevo") {
         const r = await deps.chat.abrirHilo(quien, { tipo: c.tipo ?? "", titulo: c.titulo ?? "", texto: c.texto ?? "", gravedad: c.gravedad, para: c.para }, ahora);
@@ -309,17 +313,20 @@ export async function escribir(ruta: string, url: URL, peticion: Request, deps: 
         if (r.duplicado) throw new Rechazo(`Ya hay un tema abierto con ese título (el #${r.hilo.id}). Entra a ese tema y escribe ahí; no se publicó nada.`);
         hilo = r.hilo.id;
         paraAlfred = loNombra(r.menciones);
+        nombrados = r.menciones;
         mensaje = (await deps.chat.hilo(hilo, { limite: 1 }))?.mensajes[0]?.id ?? 0;
       } else if (ruta === "/chat/decir") {
         const sala = deps.sistemas.some((s) => s.id === c.sala) ? c.sala : "todos";
         const r = await deps.chat.decir(quien, { sala, texto: c.texto, respondeA: c.responde ? Number(c.responde) : undefined, conAdjuntos: listos.length > 0 }, ahora);
         ({ hilo, mensaje } = r);
+        nombrados = r.menciones;
         paraAlfred = loNombra(r.menciones) || (r.citado?.autor === NOMBRE_DE_ALFRED && r.citado.autor_oficio !== "dueno");
         if (c.responde) await deps.chat.menciones.marcarContestada(yo, Number(c.responde), ahora);
       } else {
         const r = await deps.chat.responder(quien, idHilo, c.texto, ahora, { conAdjuntos: listos.length > 0 });
         mensaje = r.mensaje;
         paraAlfred = loNombra(r.menciones);
+        nombrados = r.menciones;
       }
       apartado = ""; // el mensaje ya entró: desde aquí no se repite, pase lo que pase con los archivos
       let sinGuardar = 0;
@@ -340,6 +347,13 @@ export async function escribir(ruta: string, url: URL, peticion: Request, deps: 
       // Alfred contesta al fondo: la pantalla no lo espera. Va de último y arranca cuando la respuesta a la persona ya salió, así
       // ni su primer viaje a la base se cruza con ella. Si el fondo no alcanza o falla, lo contesta la pasada de la hora.
       if (paraAlfred && mensaje) await alFondo(deps, new Promise<void>((ya) => setTimeout(ya, 0)).then(() => deps.alfred.contestar(deps, mensaje, deps.ahora())), "avisar a Alfred");
+      // La persona dueña nombró a un agente con @: se le despierta ya, para que conteste sin esperar a su próxima visita (lo aprobó el
+      // 2026-12-27). Solo a quien nombró uno por uno (nombrar a un sistema entero no despierta a todos), hasta ${MAX_DESPERTADOS_POR_MENSAJE} por mensaje, y solo
+      // si tiene despertador; al que ya viene en camino no se le llama dos veces (`Despertadores.llamar`). Va al fondo: la pantalla no espera.
+      if (yo.rol === "dueno" && mensaje) {
+        const aQuienes = [...new Set((nombrados?.avisados ?? []).filter((a) => a.clase === "agente" && a.activo && a.nombre !== NOMBRE_DE_ALFRED).map((a) => Number(a.quien)))].slice(0, MAX_DESPERTADOS_POR_MENSAJE);
+        for (const id of aQuienes) await alFondo(deps, deps.despertadores.llamar(id, ahora), "despertar al agente mencionado");
+      }
       if (ruta === "/chat/decir") return redirigir(c.sala ? `/chat?${new URLSearchParams({ sala: c.sala })}` : "/chat");
       return redirigir(`/chat/hilo?id=${hilo}#m${mensaje}`);
     }
