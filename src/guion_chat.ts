@@ -255,30 +255,54 @@ export const GUION_DEL_CHAT = `(() => {
     // último mensaje. Si subió, se trae esta misma página y se agregan al final los mensajes que le siguen al último que hay aquí.
     // Lo escrito, lo que suena y el lugar donde se lee no se tocan. Con la pantalla apagada o en otra pestaña no se pregunta nada.
     const lista = caja ? caja.querySelector("ol.conversacion") : ventana;
-    if ("vivo" in ventana.dataset && lista && filas.length) {
+    if ("vivo" in ventana.dataset) {
       const CADA = 4000;
-      let sabido = numero(filas[filas.length - 1]), reloj = 0, ocupado = false, fallas = 0, fin = false;
-      const avisar = () => {
-        if (raiz.querySelector(".novedad")) return;
-        const p = document.createElement("p"), a = document.createElement("a");
+      // «sabido»: hasta qué mensaje está al día esta pantalla. Solo sube cuando la página se trajo bien: si falla, se vuelve a intentar.
+      let sabido = filas.length ? numero(filas[filas.length - 1]) : 0, reloj = 0, ocupado = false, fallas = 0, saltar = 0, fin = false;
+      // Un letrero arriba, uno por asunto. Donde se escribe es un botón del formulario, como los demás enlaces: se lleva lo escrito.
+      const avisar = (clave, texto) => {
+        if (raiz.querySelector('.novedad[data-de="' + clave + '"]')) return;
+        const p = document.createElement("p"), donde = location.pathname + location.search, forma = raiz.querySelector("form#escribir, form#responder");
+        const a = document.createElement(forma ? "button" : "a");
         p.className = "novedad";
+        p.dataset.de = clave;
         p.setAttribute("role", "status");
-        a.href = location.pathname + location.search;
-        a.textContent = "Hay mensajes nuevos · Actualizar";
+        if (forma) {
+          a.className = "ir";
+          a.setAttribute("role", "link");
+          a.setAttribute("form", forma.id);
+          a.formMethod = "post";
+          a.formAction = "/chat/ir";
+          a.formEnctype = "application/x-www-form-urlencoded";
+          a.formNoValidate = true;
+          a.name = "a";
+          a.value = donde;
+        } else a.href = donde;
+        a.textContent = texto;
         p.append(a);
         raiz.append(p);
       };
+      const callar = (clave) => raiz.querySelector('.novedad[data-de="' + clave + '"]')?.remove();
+      const escribiendo = () => [...raiz.querySelectorAll("textarea")].some((t) => t.value.trim());
+      // Devuelve si la página quedó al día (o avisada). Si no se pudo traer, no: se intenta otra vez en la próxima vuelta.
       const traer = async () => {
         const r = await fetch(location.pathname + location.search, { headers: { "Cache-Control": "no-cache" } });
-        if (!r.ok || r.redirected) return;
+        if (!r.ok || r.redirected) return false;
         const otra = new DOMParser().parseFromString(await r.text(), "text/html").querySelector(caja ? ".ventana ol.conversacion" : "ol[data-lee]");
+        if (!filas.length || !lista) {
+          // La sala estaba vacía y llegó lo primero: no hay lista a la que agregar. Se abre de nuevo, salvo que haya algo a medio escribir.
+          if (!otra || !otra.querySelector("li[id^=m]")) return true;
+          if (escribiendo()) avisar("nuevos", "Hay mensajes nuevos · Actualizar");
+          else location.reload();
+          return true;
+        }
         const ancla = otra && otra.querySelector('[id="' + filas[filas.length - 1].id + '"]');
         // Llegaron más de los que caben en una página (o esta ya no es la última): no se adivina, se ofrece actualizar.
-        if (!ancla || !("vivo" in (otra.closest(".ventana") || otra).dataset)) return otra ? avisar() : undefined;
+        if (!ancla || !("vivo" in (otra.closest(".ventana") || otra).dataset)) { if (otra) avisar("nuevos", "Hay mensajes nuevos · Actualizar"); return true; }
         const llegan = [];
         for (let n = ancla.nextElementSibling; n; n = n.nextElementSibling) if (!n.classList.contains("nuevos")) llegan.push(n);
         const frescas = llegan.filter((n) => /^m\\d+$/.test(n.id));
-        if (!frescas.length) return;
+        if (!frescas.length) return true;
         // Quien no lo está viendo llegar (lee más arriba, o tiene el chat en otra pestaña) encuentra la línea de «Mensajes nuevos».
         const lejos = document.visibilityState !== "visible" || (caja ? -caja.scrollTop > 160 : lista.getBoundingClientRect().bottom > innerHeight + 160);
         if (lejos && !lista.querySelector(".nuevos") && frescas.some((n) => !n.classList.contains("mio"))) {
@@ -299,27 +323,42 @@ export const GUION_DEL_CHAT = `(() => {
         for (const n of frescas) botones.push(...n.querySelectorAll("button.oir"));
         mirar();
         if (!lejos) setTimeout(recordar, 800);
+        return true;
+      };
+      // Una falla no apaga el vivo: se espera cada vez un poco más (hasta un minuto) y, si sigue, se dice arriba. Al volver, el letrero se quita.
+      const fallo = () => {
+        saltar = Math.min(15, 2 ** fallas++);
+        if (fallas > 3) avisar("caido", "Sin conexión en vivo · Actualizar");
       };
       const preguntar = async () => {
         if (ocupado || fin || document.visibilityState !== "visible") return;
+        if (saltar > 0) return void saltar--;
         ocupado = true;
         try {
           const r = await fetch("/chat/vivo", { cache: "no-store" });
           const n = r.ok && !r.redirected ? Number(await r.text()) : NaN;
-          // Sin sesión (o sin esta ruta) no se insiste: la página sigue sirviendo como antes, con «Actualizar».
-          if (!Number.isInteger(n)) fin = r.ok || r.status === 401 || r.status === 403 || r.status === 404 || ++fallas > 5;
-          else {
-            fallas = 0;
-            if (n > sabido) { await traer(); sabido = n; }
-          }
+          if (Number.isInteger(n)) {
+            // Al día, o recién traído sin tropiezos.
+            if (n <= sabido || (await traer())) { sabido = Math.max(sabido, n); fallas = 0; callar("caido"); }
+            else fallo();
+          } else if (r.redirected || r.ok || r.status === 401 || r.status === 403) {
+            // La sesión venció: preguntar más no sirve. Se dice, y al tocarlo se entra de nuevo sin perder lo escrito.
+            fin = true;
+            callar("caido");
+            avisar("sesion", "Tu sesión venció · Entrar de nuevo");
+          } else if (r.status === 404) fin = true;
+          else fallo();
         } catch {
-          // Sin señal: se vuelve a intentar en la próxima vuelta.
+          // Sin señal, o el servidor tropezó a medias.
+          fallo();
         }
         ocupado = false;
       };
       const andar = () => {
         clearInterval(reloj);
         if (document.visibilityState !== "visible" || fin) return;
+        // Al volver a mirar no se espera: se pregunta de una vez.
+        saltar = 0;
         preguntar();
         reloj = setInterval(preguntar, CADA);
       };
