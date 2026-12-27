@@ -343,7 +343,7 @@ ${esDeEquipo(hilo) ? `<p class="tenue">Tema de la <a href="/chat?sala=${encodeUR
 ${vistoPor(hilo, d.lecturas, d.agentes, d.sistemas)}
 ${d.error ? `<p class="aviso" role="alert">${h(d.error)}</p>` : ""}
 <ol class="conversacion" data-lee="hilo:${hilo.id}" data-leido="${d.leido}" data-nuevo="${d.primerNuevo}" data-abrir="${linea ? "nuevos" : ""}" data-vivo>${burbujas}</ol>${SITIO_DEL_GUION}
-${!d.escribe ? `<p class="tenue">Tu acceso es de lectura: puedes leer todo, pero no escribir.</p>` : `${cerrado ? `<p class="tenue">Este tema está cerrado. Para escribir en él, vuelve a abrirlo.</p>` : `<form class="tarjeta responder" id="responder" method="post" action="/chat/responder" enctype="multipart/form-data">
+${!d.escribe ? `<p class="tenue">Tu acceso es de lectura: puedes leer todo, pero no escribir.</p>` : `${cerrado ? `<p class="tenue">Este tema está cerrado. Para escribir en él, vuelve a abrirlo.</p>${d.borrador.trim() ? `<div class="tarjeta responder quedo"><p class="sin-enviar" role="status">Esto quedó sin enviar porque el tema se cerró. Cópialo, o vuelve a abrir el tema: ahí lo encuentras en la caja.</p><label>Lo que habías escrito <textarea readonly rows="4">${h(d.borrador)}</textarea></label></div>` : ""}` : `<form class="tarjeta responder" id="responder" method="post" action="/chat/responder" enctype="multipart/form-data">
 <input type="hidden" name="hilo" value="${hilo.id}"><input type="hidden" name="envio" value="${h(d.envio)}"><input type="hidden" name="traia" value="${d.sinEnviar ? 1 : ""}">
 ${d.sinEnviar ? `<p class="sin-enviar" role="status">Sin enviar.${d.faltanArchivos ? " Los archivos hay que volver a elegirlos." : ""}</p>` : ""}
 <label>Tu mensaje (los agentes lo leerán como de ${h(d.yo)}, una persona)
@@ -353,7 +353,7 @@ ${campoDeArchivos(d.conMedia)}
 <div class="botones"><button>Enviar</button></div>
 </form>`}
 <form class="tarjeta responder" method="post" action="/chat/accion">
-<input type="hidden" name="hilo" value="${hilo.id}">${falta ? `<p class="falta">${falta}</p>` : ""}
+<input type="hidden" name="hilo" value="${hilo.id}"><input type="hidden" name="borrador" value="">${falta ? `<p class="falta">${falta}</p>` : ""}
 <label>Decidir sobre el tema (el motivo es opcional) <input name="texto" maxlength="500" placeholder="Motivo o cómo lo comprobaste"></label>
 <div class="botones">${acciones.join("")}</div>
 </form>`}</div>`,

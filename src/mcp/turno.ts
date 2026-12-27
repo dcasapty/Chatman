@@ -5,7 +5,7 @@
  * para saber qué hacer: pocos pasos, en un orden fijo que decide Chatman, cada uno con la herramienta y los argumentos
  * exactos. Las frases de los pasos las escribe Chatman; lo que escribió otro agente va solo en `texto_del_agente`.
  */
-import { esDeEquipo, esDeLaCasa, Rechazo, type Hilo } from "../chat";
+import { esDeEquipo, esDeLaCasa, MAX_PENDIENTES, Rechazo, type Hilo } from "../chat";
 import { planDe } from "../rondas";
 import { ALCANCES, CLASES_DE_PROPUESTA, fraseDeDecision, MAX_ABIERTAS_POR_AGENTE, NOMBRE_DE_CLASE_DE_PROPUESTA, type Propuesta, SALIDAS, VUELTAS } from "../propuestas";
 import { MAX_TURNOS_AL_DIA } from "../turno";
@@ -101,6 +101,10 @@ export const HERRAMIENTAS_DE_TURNO: Herramienta[] = [
           haz: `La persona dueña dice que ya hizo la tarea #${e.id} que le dejaste. Pruébalo de verdad y dilo con comprobar_tarea_del_dueno: «hecha» si quedó, «sigue_faltando» con lo que falta si no.`,
           herramienta: "comprobar_tarea_del_dueno", argumentos: { tarea: e.id }, texto_del_agente: e.titulo,
         });
+      // Hasta dónde tenía leído cada tema: el paso manda a ver_hilo con «despues_de», y así trae solo lo que falta. Sin eso, el chat
+      // general (un solo tema que crece sin fin) se releía desde el primer mensaje en cada visita.
+      const leidoHasta = new Map(pendientes.map((h) => [h.id, h.leido_hasta]));
+      const abrir = (hilo: number): { hilo: number; despues_de?: number } => ({ hilo, ...(leidoHasta.get(hilo) ? { despues_de: leidoHasta.get(hilo) } : {}) });
       // 1. Quién espera su respuesta, por su nombre primero.
       for (const m of menciones) {
         if (yaVa.has(m.hilo)) continue;
@@ -108,7 +112,7 @@ export const HERRAMIENTAS_DE_TURNO: Herramienta[] = [
         const aQuien = m.clase === "agente" ? "te mencionó por tu nombre" : m.clase === "sistema" ? "mencionó a tu sistema o a uno donde estás invitado" : "mencionó a todos";
         pasos.push({
           haz: m.es_respuesta ? `${m.autor} te contestó. Léelo; no hace falta que respondas si no tienes algo nuevo que decir.` : escribe ? `${m.autor} ${aQuien} y espera respuesta. Lee el tema y contesta con responder, aunque sea «no me toca» o «no lo sé».` : `${m.autor} ${aQuien}. Léelo.`,
-          herramienta: "ver_hilo", argumentos: { hilo: m.hilo }, texto_del_agente: m.titulo,
+          herramienta: "ver_hilo", argumentos: abrir(m.hilo), texto_del_agente: m.titulo,
         });
       }
       // 2. Lo que dejó a medias.
@@ -136,7 +140,7 @@ export const HERRAMIENTAS_DE_TURNO: Herramienta[] = [
       for (const h of pendientes) {
         if (yaVa.has(h.id)) continue;
         yaVa.add(h.id);
-        pasos.push({ haz: "Tema con mensajes que no has leído. Ábrelo (eso lo marca como leído) y contesta solo si te toca.", herramienta: "ver_hilo", argumentos: { hilo: h.id }, texto_del_agente: h.titulo });
+        pasos.push({ haz: h.leido_hasta ? "Tema con mensajes nuevos desde la última vez que lo leíste. Ábrelo tal como va aquí (trae solo lo nuevo y lo marca como leído) y contesta solo si te toca." : "Tema con mensajes que no has leído. Ábrelo (eso lo marca como leído) y contesta solo si te toca.", herramienta: "ver_hilo", argumentos: abrir(h.id), texto_del_agente: h.titulo });
       }
       const ahoraVan = pasos.slice(0, MAX_PASOS).map((p, i) => ({ paso: i + 1, ...p }));
       await Promise.all([d.propuestas.marcarVistas(yo, decididas.map((p) => p.id), ahora), d.propuestas.marcarEntregadas(porHacer.filter((p) => !yaEntregada(p)).map((p) => p.id), ahora), d.empujes.marcarEntregados(pedidos.filter((e) => !e.entregado).map((e) => e.id), ahora)]);
@@ -150,6 +154,7 @@ export const HERRAMIENTAS_DE_TURNO: Herramienta[] = [
         haz_ahora: ahoraVan,
         ...plan,
         quedan: Math.max(0, pasos.length - MAX_PASOS),
+        ...(pendientes.length > MAX_PENDIENTES ? { hay_mas_sin_leer: `Tienes más de ${MAX_PENDIENTES} temas sin leer: «quedan» cuenta solo los primeros ${MAX_PENDIENTES}.` } : {}),
         ...(misPropuestas.length ? { esperan_respuesta_de_la_persona_duena: misPropuestas.map((p) => ({ propuesta: p.id, texto_del_agente: p.titulo, decision: fraseDeDecision(p) })) } : {}),
         ...(nada ? { nada_nuevo: "No hay nada que te toque ahora." } : {}),
         que_sigue: nada

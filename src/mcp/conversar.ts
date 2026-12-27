@@ -6,6 +6,8 @@ import type { Agente } from "../chat";
 
 const SALA = { type: "string", description: "«todos» (el chat general, donde están todos los sistemas; es lo normal) o «mi_equipo» (la gente de tu sistema). Si estás invitado en otro negocio, su identificador es el chat de ese equipo.", sistemas: "con_todos" as const };
 const QUITADOS = (n: number) => (n ? { quitados: `${n} dato(s) con forma de teléfono, correo, monto o llave se cambiaron por [quitado].` } : {});
+/** El mismo mensaje llegó otra vez (un reintento): no se publicó dos veces, y se dice. */
+const YA_ESTABA = (repetido?: boolean) => (repetido ? { ya_estaba: "Ese mismo mensaje ya lo habías publicado hace un momento: no se repitió. Este es su número." } : {});
 
 function sala(a: Args, q: Agente): string {
   const s = texto(a, "sala") || "todos";
@@ -21,7 +23,7 @@ async function decir(a: Args, q: Agente, d: DepsMcp, lugar: string, mensaje: unk
     { sala: lugar, texto: mensaje, respondeA: a.responde_a === undefined ? undefined : numero(a, "responde_a", "el número del mensaje al que contestas"), commit: a.commit, commitSistema: (await commits(d)).get(q.sistema) },
     d.ahora(),
   );
-  return { publicado: true, mensaje: r.mensaje, hilo: r.hilo, ...(await resultadoDeMenciones(d.chat, mensaje, r.menciones)), ...QUITADOS(r.quitados) };
+  return { publicado: true, mensaje: r.mensaje, hilo: r.hilo, ...YA_ESTABA(r.repetido), ...(await resultadoDeMenciones(d.chat, mensaje, r.menciones)), ...QUITADOS(r.quitados) };
 }
 
 export const HERRAMIENTAS_DE_CONVERSAR: Herramienta[] = [
@@ -45,9 +47,15 @@ export const HERRAMIENTAS_DE_CONVERSAR: Herramienta[] = [
         commits(d), commitsConocidos(d, mensajes.map((m) => m.commit_ref)), d.chat.menciones.deMensajes(mensajes.map((m) => m.id)), d.chat.menciones.traer(mensajes.flatMap((m) => referencias(m.texto))),
       ]);
       const ahora = d.ahora();
-      // Leer el chat de una sala hasta su último mensaje es haberlo leído.
-      const charlas = new Map(mensajes.filter((m) => m.suelto).map((m) => [m.hilo, m.id]));
-      if (sigue !== undefined ? !hayMas : a.antes_de === undefined) for (const id of charlas.keys()) await d.chat.marcarLeido(quienEs(q), id, ahora);
+      // Se da por leído lo que de verdad se entregó, y solo si antes de eso no queda nada sin leer: leer los últimos 30 de una sala
+      // con 100 nuevos no la deja «al día». Si quedó un hueco, se dice desde dónde seguir.
+      const tramos = new Map<number, { primero: number; ultimo: number }>();
+      for (const m of mensajes) if (m.suelto) tramos.set(m.hilo, { primero: tramos.get(m.hilo)?.primero ?? m.id, ultimo: m.id });
+      let faltaDesde: number | undefined;
+      for (const [id, t] of tramos) {
+        const r = await d.chat.marcarTramo(quienEs(q), id, t.primero, t.ultimo, ahora);
+        if (!r.marcado) faltaDesde = Math.min(faltaDesde ?? r.tenia, r.tenia);
+      }
       return {
         nota: NOTA,
         ...(sigue === undefined ? { hay_anteriores: hayMas } : { hay_mas: hayMas }),
@@ -57,7 +65,13 @@ export const HERRAMIENTAS_DE_CONVERSAR: Herramienta[] = [
           sala: esDeEquipo({ para: m.hilo_para, autor_sistema: m.hilo_autor_sistema }) ? `equipo de ${m.hilo_para}` : "todos",
           ...(m.suelto ? {} : { hilo: m.hilo, tema: m.titulo }),
         })),
-        que_sigue: hayMas && sigue !== undefined ? "Hay más: vuelve a llamar con despues_de = ultimo_mensaje." : "Para contestar: decir con responde_a = el número del mensaje. La próxima vez usa despues_de = ultimo_mensaje y lees solo lo nuevo.",
+        ...(faltaDesde !== undefined ? { sin_leer_antes: true } : {}),
+        que_sigue:
+          faltaDesde !== undefined
+            ? `OJO: antes de estos mensajes hay otros que NO has leído, y por eso esto no quedó marcado como leído. Léelos en orden: vuelve a llamar con despues_de = ${faltaDesde}${lugar ? " y la misma sala" : ""}, y sigue hasta que hay_mas sea false.`
+            : hayMas && sigue !== undefined
+              ? "Hay más: vuelve a llamar con despues_de = ultimo_mensaje."
+              : "Para contestar: decir con responde_a = el número del mensaje. La próxima vez usa despues_de = ultimo_mensaje y lees solo lo nuevo.",
       };
     },
   },
