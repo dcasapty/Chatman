@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import { atender } from "../src/handler";
 import { lector } from "../src/repos";
 import { duracion } from "../src/paginas_ramas";
-import { leerEstables, repartir, resumenDePruebas, type Rama } from "../src/ramas";
+import { fallasDePruebas, leerEstables, repartir, resumenDePruebas, type Rama } from "../src/ramas";
+import { estadoParaSesion, MAX_POR_LISTA, queSigue } from "../src/estado_ramas";
+import { RUTA_DE_COPIAR } from "../src/guion_copiar";
 import { revisarRamas } from "../src/tareas";
 import { AHORA, CLAVE, depsDePrueba } from "./datos";
 
@@ -257,7 +259,8 @@ describe("la pantalla y la herramienta", () => {
     await leer(deps, g);
     const t = await panel(deps, "/ramas?sistema=alfa");
     for (const x of ['<span class="cuenta">6 sin unir</span>', "<b>1</b> quieta", "<b>4</b> ya unidas", "<b>4 de 12</b> ya se unieron (33 %)", "Choca con la principal", "Sus pruebas fallan", "Solo cambia documentos", "De mantenimiento", "no une ni borra"]) expect(t, x).toContain(x);
-    expect(t).not.toMatch(/action="\/ramas|method="post"[^>]*ramas/);
+    // Lo único que se manda desde aquí es «Leer ahora», que vuelve a mirar GitHub: nada une ni borra una rama.
+    expect([...t.matchAll(/action="([^"]*)"/g)].map((x) => x[1]).filter((a) => a.includes("ramas"))).toEqual(["/ramas/leer"]);
     expect(await panel(deps, "/versiones")).toContain('<a href="/ramas?sistema=alfa">6 ramas sin unir</a>');
     expect(await panel(deps, "/ramas?sistema=no-existe")).toContain("sin unir");
   });
@@ -286,5 +289,117 @@ describe("la pantalla y la herramienta", () => {
     expect((await usar({ ver: "todas" })).ya_unidas).toHaveLength(4);
     expect(JSON.stringify(await usar({ ver: "otra" }))).toContain("sin_unir, todas");
     expect(JSON.stringify(await usar({ sistema: "beta" }))).toContain("no tiene repositorio puesto");
+  });
+});
+
+describe("el estado para una sesión nueva", () => {
+  const conFallas = (): Github => {
+    const g = deTodo();
+    // GitHub da el nombre de cada prueba: con eso se dice cuál falló.
+    const base = g.traer;
+    g.traer = (async (u: any) => {
+      const r = await base(u);
+      if (!/check-runs/.test(String(u))) return r;
+      const dato = (await r.json()) as { check_runs: Array<Record<string, unknown>> };
+      return Response.json({ check_runs: dato.check_runs.map((c, i) => ({ ...c, name: c.conclusion === "failure" ? "pruebas del panel" : `otra ${i}` })) });
+    }) as unknown as typeof fetch;
+    return g;
+  };
+
+  it("guarda cuáles pruebas fallan, y dice cuántas más si no caben", async () => {
+    const g = conFallas();
+    const deps = await preparar(g);
+    await leer(deps, g);
+    expect((await ramas(deps))["tarea/borrador"]).toMatchObject({ pruebas: "mal", falla: "pruebas del panel" });
+    expect((await ramas(deps))["tarea/espera"].falla).toBe("");
+    const muchas = { check_runs: Array.from({ length: 8 }, (_, i) => ({ status: "completed", conclusion: "failure", name: `prueba ${i}` })) };
+    expect(fallasDePruebas(muchas)).toBe("prueba 0, prueba 1, prueba 2, prueba 3, prueba 4 y 3 más");
+    expect(fallasDePruebas({ check_runs: [{ status: "completed", conclusion: "success", name: "bien" }] })).toBe("");
+  });
+
+  it("la pantalla trae el texto entero, el botón de copiar y su guion; las demás siguen sin guion", async () => {
+    const g = conFallas();
+    const deps = await preparar(g);
+    await leer(deps, g);
+    const e = await atender(new Request(`${BASE}/entrar`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: `clave=${CLAVE}` }), deps);
+    const galleta = e.headers.get("Set-Cookie")!.split(";")[0];
+    const r = await atender(new Request(`${BASE}/ramas/estado?sistema=alfa`, { headers: { Cookie: galleta } }), deps);
+    expect(r.status).toBe(200);
+    expect(r.headers.get("Content-Security-Policy")).toContain("script-src 'self'");
+    const pagina = await r.text();
+    expect(pagina).toContain(`<script src="${RUTA_DE_COPIAR}" defer></script>`);
+    expect(pagina).toContain('data-copia="estado-texto"');
+    const texto = /<textarea id="estado-texto"[^>]*>([\s\S]*?)<\/textarea>/.exec(pagina)![1];
+    expect(texto).toContain("Vas a continuar el trabajo del repositorio cuenta/alfa");
+    expect(texto).toContain("No unas nada a la principal ni despliegues a producción sin el «sí» de la persona dueña");
+    expect(texto).toContain("ESPERAN UNIRSE: tienen pull request abierto (2)");
+    expect(texto).toContain("pull request #33 · https://github.com/cuenta/alfa/pull/33");
+    expect(texto).toContain("Pruebas: FALLAN (pruebas del panel).");
+    expect(texto).toContain("CHOCA con la principal.");
+    expect(texto).toContain("Qué sigue: ponerla al día con la principal y resolver el choque");
+    expect(texto).toContain("SE QUEDARON QUIETAS");
+    expect(texto).toContain("Rama tarea/olvidada");
+    // Lo ya unido no es trabajo pendiente: no va.
+    expect(texto).not.toContain("vieja/aplastada");
+    const guion = await atender(new Request(BASE + RUTA_DE_COPIAR), deps);
+    expect(guion.headers.get("Content-Type")).toContain("text/javascript");
+    expect(await guion.text()).toContain("navigator.clipboard.writeText");
+    const lista = await atender(new Request(`${BASE}/ramas?sistema=alfa`, { headers: { Cookie: galleta } }), deps);
+    expect(lista.headers.get("Content-Security-Policy")).not.toContain("script-src");
+    const cuerpo = await lista.text();
+    expect(cuerpo).toContain('href="/ramas/estado?sistema=alfa"');
+    expect(cuerpo).toContain("Sus pruebas fallan (pruebas del panel)");
+    expect(cuerpo).not.toContain("<script");
+  });
+
+  it("cuenta lo frenado por una decisión y los temas abiertos, entre comillas, y corta diciendo cuántas faltan", () => {
+    const rama = (n: number, r: Partial<Rama> = {}): Rama => ({ sistema: "alfa", nombre: `tarea/${n}`, sha: sha(n), titulo: `Cosa ${n}`, autor: "", cuando: hace(1), estado: "suelta", propuesta: "", dentro: 0, borrador: 0, pruebas: "", falla: "", choca: 0, archivos: 2, notas: 0, responsable: "", responsable_por: "", responsable_desde: "", responsable_antes: "", ...r });
+    const texto = estadoParaSesion({
+      sistema: { id: "alfa", nombre: "Alfa", repo: "cuenta/alfa" },
+      ramas: { sistema: "alfa", principal: "main", leido: hace(0), ramas: Array.from({ length: MAX_POR_LISTA + 3 }, (_, i) => rama(i + 20)), estables: [] },
+      salidas: [{ commit: sha(1), titulo: "Lo de ahora", desde: hace(2), hasta: "" }],
+      propuestas: [
+        { id: 7, titulo: "Subir el arreglo del arranque", autor: "Ana", autor_sistema: "alfa", estado: "espera", creado: hace(1) } as any,
+        { id: 8, titulo: "Limpiar ramas viejas", autor: "Ana", autor_sistema: "alfa", estado: "si", alcance: "unir", salio: "", creado: hace(3) } as any,
+      ],
+      temas: [{ id: 4, titulo: "El arranque falla en frío", estado: "tomado", tomado_por: "Ana", resuelto_por: "", actualizado: hace(1) } as any],
+      entra: () => true,
+      ahora: AHORA,
+    });
+    expect(texto).toContain(`CON TRABAJO SIN PROPONER: nadie abrió su pull request (${MAX_POR_LISTA + 3})`);
+    expect(texto).toContain("Hay 3 más que no caben aquí: https://github.com/cuenta/alfa/branches");
+    expect(texto).toContain("En producción: commit bbbbbbbbbb «Lo de ahora»");
+    expect(texto).toContain("FRENADO POR UNA DECISIÓN: la persona dueña todavía no contesta (1)");
+    expect(texto).toContain("Propuesta 7 de Ana: «Subir el arreglo del arranque»");
+    expect(texto).toContain("Propuesta 8 de Ana: «Limpiar ramas viejas». El «sí» llega hasta: unir. Nadie ha informado el resultado.");
+    expect(texto).toContain("Tema 4: «El arranque falla en frío». Lo tiene Ana.");
+    expect(queSigue(rama(1, { estado: "espera", propuesta: "5", pruebas: "bien" }), AHORA)).toContain("pedir a la persona dueña el «sí»");
+    expect(queSigue(rama(1, { estado: "espera", propuesta: "5", pruebas: "mal", falla: "x" }), AHORA)).toContain("no saltarse la prueba");
+    const vacio = estadoParaSesion({ sistema: { id: "alfa", nombre: "Alfa", repo: "cuenta/alfa" }, ramas: { sistema: "alfa", principal: "main", leido: hace(0), ramas: [], estables: [] }, salidas: [], propuestas: [], temas: [], entra: () => true, ahora: AHORA });
+    expect(vacio).toContain("No hay trabajo sin unir: todo está en la principal.");
+  });
+
+  it("«Leer ahora» lo hace solo quien manda, vuelve a GitHub al momento y no deja repetirlo enseguida", async () => {
+    const g = deTodo();
+    const reloj = { t: AHORA.getTime() };
+    const deps = depsDePrueba({ traer: g.traer, llaveGithub: "x", ahora: () => new Date(reloj.t) });
+    await deps.registro.cargar(AHORA);
+    const s = deps.registro.activos.find((x) => x.id === "alfa")!;
+    await deps.registro.editar("alfa", { nombre: s.nombre, salud_url: s.salud_url, repo: "cuenta/alfa" }, "Dueño", AHORA);
+    const e = await atender(new Request(`${BASE}/entrar`, { method: "POST", headers: { Origin: BASE, "Content-Type": "application/x-www-form-urlencoded" }, body: `clave=${CLAVE}` }), deps);
+    const galleta = e.headers.getSetCookie().map((x) => x.split(";")[0]).join("; ");
+    const tocar = (cuerpo: string) => atender(new Request(`${BASE}/ramas/leer`, { method: "POST", headers: { Origin: BASE, Cookie: galleta, "Content-Type": "application/x-www-form-urlencoded" }, body: cuerpo }), deps);
+    const uno = await tocar("sistema=alfa&vuelve=estado");
+    expect(uno.status).toBe(303);
+    expect(uno.headers.get("Location")).toBe("/ramas/estado?sistema=alfa");
+    expect((await ramas(deps))["tarea/espera"]).toMatchObject({ estado: "espera", choca: 1 });
+    const pedidos = g.pedidos.length;
+    const dos = await tocar("sistema=alfa");
+    expect(dos.status).toBe(400);
+    expect(await dos.text()).toContain("Se acaban de leer. Espera 2 minutos");
+    expect(g.pedidos.length).toBe(pedidos);
+    reloj.t += 3 * 60000;
+    expect((await tocar("sistema=alfa")).headers.get("Location")).toBe("/ramas?sistema=alfa");
+    expect(g.pedidos.length).toBeGreaterThan(pedidos);
   });
 });

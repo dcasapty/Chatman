@@ -1,6 +1,7 @@
 /** El enrutador de Chatman. No depende de Cloudflare: recibe lo que necesita (`Deps`) y devuelve una respuesta.
  * Aquí solo se decide a quién le toca; cada tema vive en su archivo (http, entrada, ingesta_http, pantallas, acciones, tareas). */
 import { GUION_DE_VISTO, RUTA_DE_VISTO } from "./guion_visto";
+import { GUION_DE_COPIAR, RUTA_DE_COPIAR } from "./guion_copiar";
 import { subir } from "./subida_http";
 import { atenderMcp } from "./mcp";
 import { autorizar, GALLETA_PEDIDO_BORRADA, oauthPublico, pedidoPendiente } from "./puerta_http";
@@ -34,8 +35,8 @@ async function mcp(peticion: Request, url: URL, base: Deps): Promise<Response> {
   return respuesta;
 }
 
-/** Los únicos guiones de Chatman: los dos de las notificaciones (src/push.ts), el del chat y el que marca lo nuevo como visto. */
-const GUIONES: Readonly<Record<string, string>> = { "/avisos.js": GUION_DE_AVISOS, "/aparato.js": GUION_DEL_APARATO, "/chat.js": GUION_DEL_CHAT, "/visto.js": GUION_DE_VISTO };
+/** Los únicos guiones de Chatman: los dos de las notificaciones (src/push.ts), el del chat, el que marca lo nuevo como visto y el que copia el estado de las ramas. */
+const GUIONES: Readonly<Record<string, string>> = { "/avisos.js": GUION_DE_AVISOS, "/aparato.js": GUION_DEL_APARATO, "/chat.js": GUION_DEL_CHAT, "/visto.js": GUION_DE_VISTO, "/copiar.js": GUION_DE_COPIAR };
 
 /** Las pantallas del menú: las que se dejan listas en memoria después de cada respuesta. */
 const PESTANAS = ["/", "/chat", "/memoria", "/mejoras", "/ajustes"];
@@ -168,7 +169,7 @@ async function porDentro(peticion: Request, base: Deps, url: URL, ruta: string, 
 
   if (ruta === "/icono.svg") return new Response(ICONO_SVG, { headers: { "Content-Type": "image/svg+xml", "Cache-Control": "public, max-age=86400", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'" } });
   if (ruta === "/logo.svg") return new Response(LOGO_SVG, { headers: { "Content-Type": "image/svg+xml", "Cache-Control": "public, max-age=86400", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'" } });
-  if (Object.hasOwn(GUIONES, ruta)) return new Response(GUIONES[ruta], { headers: { "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": `${url.pathname}${url.search}` === RUTA_DEL_GUION || `${url.pathname}${url.search}` === RUTA_DE_VISTO ? "public, max-age=31536000, immutable" : "no-cache", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'; img-src 'self'" } });
+  if (Object.hasOwn(GUIONES, ruta)) return new Response(GUIONES[ruta], { headers: { "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": `${url.pathname}${url.search}` === RUTA_DEL_GUION || `${url.pathname}${url.search}` === RUTA_DE_VISTO || `${url.pathname}${url.search}` === RUTA_DE_COPIAR ? "public, max-age=31536000, immutable" : "no-cache", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'; img-src 'self'" } });
   if (Object.hasOwn(ICONOS_PNG, ruta)) return new Response(ICONOS_PNG[ruta](), { headers: { "Content-Type": "image/png", "Cache-Control": "public, max-age=86400", "X-Content-Type-Options": "nosniff" } });
   if (ruta === "/manifiesto.webmanifest") return new Response(MANIFIESTO, { headers: { "Content-Type": "application/manifest+json", "Cache-Control": "public, max-age=3600" } });
 

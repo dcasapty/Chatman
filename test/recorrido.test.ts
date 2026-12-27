@@ -8,7 +8,7 @@ import { AHORA, CLAVE, depsDePrueba, SISTEMAS } from "./datos";
 
 const BASE = "https://chatman.example";
 const hace = (dias: number): string => new Date(AHORA.getTime() - dias * 86400000).toISOString();
-const rama = (r: Partial<Rama>): Rama => ({ sistema: "alfa", nombre: "tarea/x", sha: "a".repeat(40), titulo: "", autor: "", cuando: hace(1), estado: "siguio", propuesta: "", dentro: 0, borrador: 0, pruebas: "", choca: 0, archivos: 1, notas: 0, responsable: "Ana", responsable_por: "dicho", responsable_desde: "", responsable_antes: "", ...r }) as Rama;
+const rama = (r: Partial<Rama>): Rama => ({ sistema: "alfa", nombre: "tarea/x", sha: "a".repeat(40), titulo: "", autor: "", cuando: hace(1), estado: "siguio", propuesta: "", dentro: 0, borrador: 0, pruebas: "", falla: "", choca: 0, archivos: 1, notas: 0, responsable: "Ana", responsable_por: "dicho", responsable_desde: "", responsable_antes: "", ...r }) as Rama;
 const permiso = (p: Partial<Propuesta>): Propuesta => ({ id: 1, clase: "permiso", titulo: "Arreglar el arranque", titulo_llano: "x", pregunta: "¿?", motivo: "", pieza: "", autor: "Ana", autor_sistema: "alfa", negocio: "alfa", estado: "espera", decidio: "", creado: hace(2), decidido: "", vuelve: "", ...p }) as Propuesta;
 const ALFA = SISTEMAS.find((s) => s.id === "alfa")!;
 

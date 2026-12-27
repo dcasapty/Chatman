@@ -187,7 +187,7 @@ export const HERRAMIENTAS_DE_HISTORIAL: Herramienta[] = [
       };
       const una = (x: Rama): Record<string, unknown> => ({
         rama: x.nombre, ...lleva(x), texto_del_repositorio: x.titulo, ultimo_cambio: x.cuando, hace: x.cuando ? hace(x.cuando, ahora) : "sin fecha", commit: x.sha.slice(0, CORTO), ...(x.autor ? { firmo: x.autor } : {}),
-        ...(x.propuesta ? { propuesta: `#${x.propuesta} de GitHub${x.dentro ? " (de otra rama que la lleva dentro)" : ""}` } : {}), ...(x.borrador ? { en_borrador: true } : {}), ...(x.pruebas ? { pruebas: x.pruebas } : {}),
+        ...(x.propuesta ? { propuesta: `#${x.propuesta} de GitHub${x.dentro ? " (de otra rama que la lleva dentro)" : ""}` } : {}), ...(x.borrador ? { en_borrador: true } : {}), ...(x.pruebas ? { pruebas: x.pruebas } : {}), ...(x.falla ? { pruebas_que_fallan: x.falla } : {}),
         ...(x.choca ? { choca_con_la_principal: true } : {}), ...(x.archivos >= 0 ? { archivos_distintos: x.archivos >= 300 ? "300 o más" : x.archivos, solo_documentos: !!x.notas } : {}),
       });
       const listas = {
