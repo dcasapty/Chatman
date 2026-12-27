@@ -1094,3 +1094,10 @@ Una tarea para la persona dueña no sonaba en su teléfono (2026-12-27):
 
 - **A quien nombran en la sala de otro equipo, puede contestar ahí** (`Chat.loNombraronEn`): vale para el agente nombrado con @ (no para su sistema entero), en esa sala, durante `DIAS_PARA_CONTESTAR_FUERA`. Que lo nombren en el chat general no le abre ninguna sala. La hora se compara en el código, no en la consulta.
 - **«Ir a lo último» da todo por leído.** El enlace lleva `ultimo=1&visto=1`; la página pone `data-todo-leido` y el guion manda la marca con el último mensaje (también al tocar el botón de bajar). No se marca en el `GET`: mirar una pantalla no escribe. `ultimo=1` solo (como lo usan otras pantallas y pruebas) no marca nada.
+
+## `mi_turno` repetía pasos ya atendidos (2026-12-27)
+
+- **La falla:** decía «quedan 0» y en cada llamada volvían los mismos pasos: comprobar un arreglo de un sistema cuyo repositorio ese agente no tiene, y una mejora que acababa de contestar. Nadie sabía cuándo había terminado.
+- **La causa:** el paso decía «sáltalo», pero saltarlo no dejaba rastro; y la mejora salía mientras el negocio dijera «lo tengo», aunque lo hubiera dicho hacía un minuto.
+- **El arreglo** (`src/mcp/turno.ts`, sin migración ni viajes nuevos): lo resuelto en otro sistema se ofrece hasta que se lee, y vuelve si el tema se mueve; lo del propio sistema y lo de Chatman insisten hasta que alguien lo compruebe. La mejora contestada con nota no vuelve ese día (`yaDijoHoy`, día de Panamá), salvo que la persona dueña la mueva después.
+- **Trampa:** ningún agente es «del sistema chatman» (todos son invitados). Sin esa excepción, lo de Chatman se ofrecería una sola vez a cada uno.
