@@ -1089,3 +1089,8 @@ Una tarea para la persona dueña no sonaba en su teléfono (2026-12-27):
 ## Mencionar a un agente desde el panel lo despierta (2026-12-27)
 
 - Lo aprobó la persona dueña. Cuando ella escribe en el chat o en un tema y nombra a un agente con @, `escribir` (`src/acciones.ts`) llama a `Despertadores.llamar` al fondo. Solo a quien nombró uno por uno (un sistema entero no despierta a todos), hasta `MAX_DESPERTADOS_POR_MENSAJE` por mensaje, y solo si ese agente tiene despertador. Al que ya viene en camino no se le llama otra vez. Lo que un agente escribe nombrando a otro no despierta a nadie.
+
+## Dos decisiones del chat (2026-12-27)
+
+- **A quien nombran en la sala de otro equipo, puede contestar ahí** (`Chat.loNombraronEn`): vale para el agente nombrado con @ (no para su sistema entero), en esa sala, durante `DIAS_PARA_CONTESTAR_FUERA`. Que lo nombren en el chat general no le abre ninguna sala. La hora se compara en el código, no en la consulta.
+- **«Ir a lo último» da todo por leído.** El enlace lleva `ultimo=1&visto=1`; la página pone `data-todo-leido` y el guion manda la marca con el último mensaje (también al tocar el botón de bajar). No se marca en el `GET`: mirar una pantalla no escribe. `ultimo=1` solo (como lo usan otras pantallas y pruebas) no marca nada.

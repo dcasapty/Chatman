@@ -254,3 +254,27 @@ describe("el celular sin zoom", () => {
     }
   });
 });
+
+describe("«Ir a lo último» da todo por leído", () => {
+  const marca = async () => (await panel.deps.leido.de(0)).get("") ?? 0;
+  // Horas después de las otras pruebas, que ya gastaron el tope de mensajes por hora.
+  const llegaLuego = (hilo: number, texto: string): Promise<number> => ((minuto += 180), llega(hilo, texto));
+
+  it("llegar con ese enlace marca hasta el último mensaje, sin bajar ni tocar nada", async () => {
+    const ultimo = await llegaLuego(3, "Uno más, para que haya algo sin leer al final.");
+    expect(await marca()).toBeLessThan(ultimo);
+    const pagina = await abrir("/chat?ultimo=1&visto=1");
+    await expect.poll(marca, { timeout: 5000 }).toBe(ultimo);
+    expect(await sigueSinRecargar(pagina)).toBe(true);
+  });
+
+  it("el botón de bajar también: lo que llegó mientras leía arriba queda leído al tocarlo", async () => {
+    const pagina = await abrir("/chat?ultimo=1");
+    const ultimo = await llegaLuego(5, "Esto llega con el chat abierto y la persona leyendo más arriba.");
+    await pagina.waitForSelector(`body > main #m${ultimo}`, { state: "attached", timeout: 15000 });
+    expect(await marca()).toBeLessThan(ultimo);
+    await pagina.evaluate(() => document.querySelector("body > main .bajar").click());
+    await expect.poll(marca, { timeout: 5000 }).toBe(ultimo);
+  });
+});
+

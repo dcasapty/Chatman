@@ -27,6 +27,8 @@ export const MAX_TITULO = 140;
 export const MAX_TEXTO = 4000;
 export const MAX_POR_HORA = 20;
 export const MAX_SEGUIDOS = 3;
+/** Cuánto dura el permiso de contestar en la sala de otro equipo después de que lo nombraron ahí. */
+export const DIAS_PARA_CONTESTAR_FUERA = 7;
 export const HORAS_TOMADO = 4;
 export const DIAS_AVISO = 14;
 export const DIAS_LLAVE = 30;
@@ -619,7 +621,10 @@ export class Chat {
   async decir(quien: Quien, d: { sala: string; texto: unknown; respondeA?: number; commit?: unknown; commitSistema?: string; conAdjuntos?: boolean }, ahora: Date): Promise<{ hilo: number; mensaje: number; quitados: number; menciones: Reconocido; citado?: Destino; repetido?: boolean }> {
     let sala = d.sala || "todos";
     if (sala !== "todos" && !this.sistemas().includes(sala)) throw new Rechazo(`La sala es «todos» o el equipo de uno de: ${this.sistemas().join(", ")}.`);
-    if (sala !== "todos" && quien.oficio !== "dueno" && !esDeLaCasa(quien, sala)) throw new Rechazo("En el chat de un equipo escribe su gente y quien esté invitado (quien_soy te dice dónde estás). A otro sistema le hablas en el chat de todos, mencionándolo con @; si trabajas seguido con ellos, pídele a la persona dueña que te invite.");
+    // Quien no es de ese equipo escribe ahí solo si lo nombraron en esa sala hace poco (lo aprobó la persona dueña el 2026-12-27):
+    // antes le preguntaban ahí y no tenía cómo contestar en el mismo lugar.
+    if (sala !== "todos" && quien.oficio !== "dueno" && !esDeLaCasa(quien, sala) && !(await this.loNombraronEn(quien, sala, ahora)))
+      throw new Rechazo("En el chat de un equipo escribe su gente, quien esté invitado (quien_soy te dice dónde estás) y a quien nombraron ahí con @ en los últimos días. A otro sistema le hablas en el chat de todos, mencionándolo con @; si trabajas seguido con ellos, pídele a la persona dueña que te invite.");
     let texto = typeof d.texto === "string" ? d.texto.trim() : "";
     const extra = { commit: d.commit, commitSistema: d.commitSistema, conAdjuntos: d.conAdjuntos };
     let citado: Destino | undefined;
@@ -639,6 +644,17 @@ export class Chat {
     // Otro lo abrió en este mismo momento: lo dicho va dentro.
     if (r.duplicado) return { hilo: r.hilo.id, citado, ...(await this.responder(quien, r.hilo.id, texto, ahora, extra)) };
     return { hilo: r.hilo.id, mensaje: r.hilo.ultimo_mensaje, quitados: r.quitados, menciones: r.menciones!, citado };
+  }
+
+  /** Si a este agente lo nombraron con @ en la sala de ese equipo en los últimos días: entonces puede contestar ahí mismo. */
+  private async loNombraronEn(quien: Quien, sala: string, ahora: Date): Promise<boolean> {
+    const equipo = SQL_DE_EQUIPO.replace(/\b(para|autor_sistema)\b/g, "h.$1");
+    // La hora no va en la consulta: se trae la última y se compara aquí (src/base_rapida.ts).
+    const ultima = await this.db
+      .prepare(`SELECT me.cuando FROM menciones me JOIN hilos h ON h.id = me.hilo JOIN agentes g ON me.quien = CAST(g.id AS TEXT) WHERE me.clase = 'agente' AND g.nombre = ? AND g.activo = 1 AND h.para = ? AND ${equipo} ORDER BY me.id DESC LIMIT 1`)
+      .bind(quien.nombre, sala)
+      .first<{ cuando: string }>();
+    return !!ultima && ahora.getTime() - Date.parse(ultima.cuando) < DIAS_PARA_CONTESTAR_FUERA * 86400000;
   }
 
   /**
