@@ -21,9 +21,13 @@ export function avatar(nombre: string, agente: Pick<Agente, "id" | "foto"> | und
   return `<span class="avatar ${clase}" title="${h(nombre)}" aria-hidden="true">${h(iniciales(nombre))}${agente?.foto ? `<img src="${rutaDeFoto(agente)}" alt="" loading="lazy">` : ""}</span>`;
 }
 
-/** La casilla para subir una foto: la misma para un agente y para una persona. */
+/**
+ * La casilla para subir una foto: la misma para un agente y para una persona. El botón lo dibuja el panel, porque el del
+ * navegador sale en el idioma del aparato. «required» no obliga a nada (el botón de guardar lleva `formnovalidate` y el
+ * servidor revisa lo demás): es como los estilos saben, sin guion, si ya hay una foto escogida.
+ */
 export function campoDeFoto(conMedia: boolean): string {
   return conMedia
-    ? `<label class="ancho adjuntar">${icono("clip")}<span>Foto o logo (PNG, JPG, WebP o GIF, hasta 5 MB). Se ve en un círculo: mejor cuadrada.</span><input type="file" name="archivos" accept="image/png,image/jpeg,image/webp,image/gif"></label>`
+    ? `<label class="ancho adjuntar foto">${icono("clip")}<span>Foto o logo (PNG, JPG, WebP o GIF, hasta 5 MB). Se ve en un círculo: mejor cuadrada.</span><input class="oculto" type="file" name="archivos" accept="image/png,image/jpeg,image/webp,image/gif" required aria-required="false"><span class="boton suave elegir-foto">Elegir foto</span><span class="foto-lista" aria-hidden="true">Foto elegida. Falta guardar.</span></label>`
     : `<p class="tenue ancho">Para subir fotos falta conectar el depósito de archivos.</p>`;
 }

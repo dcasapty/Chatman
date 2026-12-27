@@ -1066,3 +1066,12 @@ Alfred preguntaba lo mismo en todos los temas y nadie le contestaba (2026-12-27)
 - **La causa:** el recordatorio era una plantilla del código que no leía el tema; y de sus preguntas no quedaba más rastro que el mensaje. Además cada respuesta suya empezaba de cero: no veía lo que él mismo había dicho antes.
 - **El arreglo:** el código sigue decidiendo CUÁNDO y A QUIÉN (topes, plazos, la mención), y el modelo solo redacta QUÉ preguntar después de leer los últimos mensajes; si falla, sale la plantilla. Las preguntas se siguen con una consulta sobre `alfred_pasos` y los mensajes que vinieron después. La memoria reciente sale de `alfred_respuestas` (pregunta y respuesta), sin tabla nueva.
 - **Lección:** una pregunta genérica no la contesta nadie. Y lo que un agente pregunta tiene que quedar a la vista de quien manda, con su «contestada» o «sin respuesta».
+
+## Versiones, Historial, Comparar y Avisos: la tanda 5 (2026-12-27)
+
+- **La falla:** Versiones medía más de diez pantallas y lo que estaba mal quedaba perdido adentro; Avisos eran diez botones «Apagar» iguales; Comparar enseñaba primero lo que estaba igual en todos.
+- **El arreglo:** una fila por negocio con lo que falta escrito en la propia fila (`comoVa`, `src/paginas_versiones.ts`); un interruptor por aviso (`role="switch"`, con el nombre de lo que enciende); la conclusión en una frase antes de la tabla.
+- **Trampa 1:** para decir «foto elegida» sin guion, el campo lleva `required` y la hoja mira `:valid`. Con eso el navegador exige la foto al guardar: el botón de enviar de ese formulario lleva `formnovalidate`. Una prueba lo exige en las tres pantallas; un formulario nuevo con `campoDeFoto` también lo necesita.
+- **Trampa 2:** la hoja termina en la constante `ESTILOS`, pero el último acento grave del archivo es el de `RUTA_ESTILOS`. Lo que se agregue «al final del archivo» rompe la dirección de la hoja, y los estilos no llegan.
+- **Trampa 3:** lo que falla no se guarda dentro de algo plegado: se dice en la línea que siempre se ve, y un pliegue con cosas nuevas dice cuántas.
+- **Ramas unidas con aplastado (squash):** la rama vieja sigue saliendo «adelante» de la principal aunque todo su contenido ya entró. Antes de darla por pendiente se compara el árbol (`git diff` contra el commit unido), no la cuenta de commits.

@@ -2,7 +2,8 @@
 import { ES_UNION, enlaceDe, SIN_LEER, type CambioDeRepo } from "./repos";
 import { fechaCorta, hastaDonde, MAX_ARCHIVOS, type Archivo, type Candidato, type Cobertura, type DiaEnVivo } from "./historial";
 import type { Explicacion } from "./mcp/historial";
-import { h, haceCuanto, marco, palabras } from "./paginas";
+import { diaDePanama } from "./chat";
+import { h, marco, palabras } from "./paginas";
 import type { SistemaGuardado } from "./sistemas";
 import type { Sistema } from "./tipos";
 
@@ -28,6 +29,7 @@ export interface DatosDeHistorial {
 
 const nombre = (sistemas: readonly Sistema[], id: string): string => sistemas.find((s) => s.id === id)?.nombre ?? id;
 const alCambio = (sistema: string, ref: string): string => `/cambio?sistema=${encodeURIComponent(sistema)}&amp;commit=${ref.slice(0, 12)}`;
+const horaDe = (iso: string): string => new Date(iso).toLocaleTimeString("es", { hour: "numeric", minute: "2-digit", hour12: true, timeZone: "America/Panama" });
 const cuantos = (n: number, uno: string, varios: string): string => `${n} ${n === 1 ? uno : varios}`;
 /** El título, sin las marcas que solo le sirven a GitHub. */
 const limpio = (titulo: string): string => titulo.replace(/\s*\[skip ci\]\s*/gi, " ").replace(/\s*\(#\d+\)\s*$/, "").trim() || titulo;
@@ -45,11 +47,26 @@ function enVivo(c: CambioDeRepo, completo: boolean, ahora: Date): string {
 function tarjeta(c: CambioDeRepo, d: DatosDeHistorial): string {
   const cobertura = d.cobertura.find((x) => x.sistema === c.sistema);
   const comun = (d.comunes.get(c.ref) ?? []).length > 1;
-  const datos = [c.archivos >= 0 ? cuantos(c.archivos, "archivo", "archivos") : c.archivos === ES_UNION ? "unión de ramas" : "", c.autor ? `firmó ${c.autor}` : ""].filter(Boolean);
-  return `<article class="tarjeta cambio"><p class="tenue">${h(fechaCorta(c.cuando, d.ahora))} · ${h(haceCuanto(c.cuando, d.ahora))}</p>
-<h3><a href="${alCambio(c.sistema, c.ref)}">${h(limpio(c.titulo))}</a></h3>
-<p><strong class="bien">${h(quienes(c, d))}</strong>${datos.length ? ` <span class="tenue">· ${h(datos.join(" · "))}</span>` : ""}</p>
+  const datos = [c.archivos >= 0 ? cuantos(c.archivos, "archivo", "archivos") : c.archivos === ES_UNION ? "unión de ramas" : "", c.autor ? `lo subió ${c.autor}` : ""].filter(Boolean);
+  return `<article class="tarjeta cambio"><h3><a href="${alCambio(c.sistema, c.ref)}">${h(limpio(c.titulo))}</a></h3>
+<p><strong class="bien">${h(quienes(c, d))}</strong> <span class="tenue">· ${h(horaDe(c.cuando))}</span>${datos.length ? ` <span class="tenue">· ${h(datos.join(" · "))}</span>` : ""}</p>
 ${comun ? `<p class="tenue">Es el mismo cambio en los dos: venía en la copia.</p>` : ""}${enVivo(c, !!cobertura?.completo && !cobertura.desplieguesSinDato, d.ahora)}</article>`;
+}
+
+/** Por día, en la hora de Panamá: el día se lee una vez y no en cada cambio. */
+function porDias(cambios: readonly CambioDeRepo[], d: DatosDeHistorial): string {
+  const dias = new Map<string, CambioDeRepo[]>();
+  for (const c of cambios) {
+    const dia = diaDePanama(new Date(c.cuando));
+    dias.set(dia, [...(dias.get(dia) ?? []), c]);
+  }
+  const hoy = diaDePanama(d.ahora);
+  const ayer = diaDePanama(new Date(d.ahora.getTime() - 86400000));
+  const titulo = (dia: string): string => {
+    const fecha = fechaCorta(`${dia}T17:00:00Z`, d.ahora);
+    return dia === hoy ? `Hoy, ${fecha}` : dia === ayer ? `Ayer, ${fecha}` : fecha;
+  };
+  return [...dias].map(([dia, suyos]) => `<section class="dia-de-cambios"><h2>${h(titulo(dia))} <span class="tenue">· ${cuantos(suyos.length, "cambio", "cambios")}</span></h2>${suyos.map((c) => tarjeta(c, d)).join("\n")}</section>`).join("\n");
 }
 
 /** Los cambios que dos sistemas comparten salen una sola vez. */
@@ -76,11 +93,10 @@ function seccionDia(d: DatosDeHistorial): string {
   const opcion = (s: Sistema): string => `<option value="${h(s.id)}"${s.id === d.pregunta.de ? " selected" : ""}>${h(s.nombre)}</option>`;
   const r = d.dia;
   const salida = (x: CambioDeRepo): string => `<a href="${alCambio(x.sistema, x.commit_ref)}">${h(limpio(r!.titulos.get(x.commit_ref) ?? `versión ${x.commit_ref.slice(0, 8)}, que no está en la rama principal`))}</a>`;
-  const hora = (iso: string): string => new Date(iso).toLocaleTimeString("es", { hour: "numeric", minute: "2-digit", hour12: true, timeZone: "America/Panama" });
   const respuesta = r
     ? `<div class="respuesta-del-dia"><h3>${h(nombre(d.sistemas, d.pregunta.de))}, ${h(fechaCorta(`${r.dia}T12:00:00Z`, d.ahora))}</h3>
 <p>${r.alEmpezar ? `Al empezar el día estaba en vivo: ${salida(r.alEmpezar)} <span class="tenue">(desde el ${h(fechaCorta(r.alEmpezar.cuando, d.ahora))})</span>` : "GitHub no tiene un despliegue anterior a ese día."}</p>
-${r.salieron.length ? `<p>Ese día ${r.salieron.length === 1 ? "salió" : `salieron ${r.salieron.length}`}:</p><ul class="linea">${r.salieron.map((x) => `<li><span class="tenue">${h(hora(x.cuando))}</span><span>${salida(x)}</span></li>`).join("")}</ul>` : `<p>Ese día no salió nada nuevo.</p>`}
+${r.salieron.length ? `<p>Ese día ${r.salieron.length === 1 ? "salió" : `salieron ${r.salieron.length}`}:</p><ul class="linea">${r.salieron.map((x) => `<li><span class="tenue">${h(horaDe(x.cuando))}</span><span>${salida(x)}</span></li>`).join("")}</ul>` : `<p>Ese día no salió nada nuevo.</p>`}
 ${r.sinDato ? `<p class="alerta">Hay ${cuantos(r.sinDato, "despliegue", "despliegues")} de los que no se sabe cómo acabaron: pudo haber algo más nuevo.</p>` : ""}
 ${r.visto ? `<p class="tenue">El propio sistema decía tener la versión <code>${h(r.visto.version.slice(0, 8))}</code>.</p>` : ""}</div>`
     : "";
@@ -107,7 +123,7 @@ ${d.error ? `<p class="aviso" role="alert">${h(d.error)}</p>` : ""}
 <label>Desde <input type="date" name="desde" value="${h(f.desde)}"></label><label>Hasta <input type="date" name="hasta" value="${h(f.hasta)}"></label></div></details>${buscando ? `<a href="/historial">Quitar filtros</a>` : ""}</form>
 ${incompletos.length ? `<p class="aviso">Falta historial por leer de ${h(incompletos.map((c) => nombre(d.sistemas, c.sistema)).join(", "))}: puede haber más de lo que sale aquí. <a href="#cobertura">Ver cuánto</a></p>` : ""}
 ${f.pagina === 1 ? seccionPrimero(d) : ""}
-${cambios.length ? cambios.map((c) => tarjeta(c, d)).join("\n") : `<section class="tarjeta"><p>${buscando ? "No se vio ningún cambio con eso." : "Todavía no se ha leído ningún repositorio."}</p></section>`}
+${cambios.length ? porDias(cambios, d) : `<section class="tarjeta"><p>${buscando ? "No se vio ningún cambio con eso." : "Todavía no se ha leído ningún repositorio."}</p></section>`}
 ${f.pagina > 1 || d.hayMas ? `<p class="botones">${f.pagina > 1 ? `<a class="boton suave" href="${h(otra(f.pagina - 1))}">← Más nuevos</a>` : ""}${d.hayMas ? `<a class="boton suave" href="${h(otra(f.pagina + 1))}">Más viejos →</a>` : ""}</p>` : ""}
 ${seccionDia(d)}
 <section class="tarjeta" id="cobertura"><h2>Hasta dónde llega</h2><ul class="linea">${d.sistemas
@@ -116,7 +132,7 @@ ${seccionDia(d)}
         return `<li><strong>${h(s.nombre)}</strong><span>${!s.repo ? "No tiene repositorio puesto." : h(hastaDonde(c, d.ahora))}${s.repo_fallo ? ` <span class="alerta">La última lectura falló: ${h(s.repo_fallo)}.</span>` : ""}</span></li>`;
       })
       .join("")}</ul>
-<p class="tenue">«Firmó» es la cuenta de GitHub, y varios asistentes usan la misma. «En vivo» sale de los despliegues que GitHub anotó: no dice si salió el sistema entero o solo su asistente.</p></section>
+<p class="tenue">«Lo subió» dice la cuenta de GitHub, y varios asistentes usan la misma. «En vivo» sale de los despliegues que GitHub anotó: no dice si salió el sistema entero o solo su asistente.</p></section>
 ${palabras()}`,
   );
 }
@@ -138,7 +154,7 @@ export function paginaCambio(d: {
     "/versiones",
     `<p class="volver"><a href="/historial">← Historial</a></p>
 <h1>${h(limpio(c.titulo))}</h1>
-<p class="entrada"><strong>${h(sistema.nombre)}</strong> · ${h(fechaCorta(c.cuando, d.ahora))}${c.autor ? ` · firmó ${h(c.autor)}` : ""}</p>
+<p class="entrada"><strong>${h(sistema.nombre)}</strong> · ${h(fechaCorta(c.cuando, d.ahora))}${c.autor ? ` · lo subió ${h(c.autor)}` : ""}</p>
 <section class="tarjeta">${enVivo(c, false, d.ahora)}${tambien.length ? `<p class="tenue">Es el mismo cambio en ${h(tambien.map((x) => nombre(d.sistemas, x)).join(", "))}: venía en la copia.</p>` : ""}
 <p><a href="${h(enlaceDe(sistema.repo, c))}" target="_blank" rel="noopener">Verlo en GitHub</a>${c.propuesta ? ` · <a href="https://github.com/${h(sistema.repo)}/pull/${h(c.propuesta)}" target="_blank" rel="noopener">Su propuesta (#${h(c.propuesta)})</a>` : ""}</p></section>
 <section class="tarjeta"><h2>Por qué se hizo</h2>${porque.no_se_pudo ? `<p class="alerta">${h(porque.no_se_pudo)}</p>` : texto ? `<div class="explicacion">${h(texto)}</div>` : `<p class="tenue">Quien lo hizo solo escribió el título.</p>`}

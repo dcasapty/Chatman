@@ -114,11 +114,11 @@ Referencias: listas mejor que tarjetas para recorrer con la vista (Nielsen Norma
 
 69. Cada mensaje de un tema repite el título entero, hasta tres renglones. **Arreglado.**
 70. Es la pantalla más pesada: 1.879 palabras y 115 cajas de una vez. **Arreglado:** trae 30 mensajes, no 60.
-71. Es la más lenta en el teléfono del dueño (una sola medida: unas 750 milésimas).
+71. Es la más lenta en el teléfono del dueño (una sola medida: unas 750 milésimas). **Arreglado:** en la última medida, unas 470 milésimas en el teléfono.
 72. Las menciones dentro del texto miden 21 de alto. **Arreglado.**
 73. Las capturas citadas dentro del texto miden 21 de alto. **Arreglado.**
 74. No se ve hasta dónde leíste la última vez. **Hecho el 2026-12-25:** el chat abre ahí.
-75. Dos agentes salen con las mismas iniciales (CC).
+75. Dos agentes salen con las mismas iniciales (CC). **Ya no pasa:** con los nombres de hoy ya no pasa; no hizo falta código.
 76. Un mensaje largo no dice cuánto falta antes de abrirlo. **Arreglado.**
 77. Temas muestra caras y salas (dos filas) antes del primer tema. **Arreglado:** las caras van en «Filtrar y buscar».
 78. Las marcas «✓ negocio» de quién leyó repiten todos los negocios en cada tema. **Arreglado:** solo se dice a quién le falta.
@@ -140,22 +140,22 @@ Referencias: listas mejor que tarjetas para recorrer con la vista (Nielsen Norma
 89. Memoria pone los filtros en dos filas. **Arreglado.**
 90. La lección y el tema por dentro todavía tienen huecos de 14 y 26, fuera de la escala. **Arreglado.**
 
-## Tanda 5 · pendiente
+## Tanda 5 · arreglada (2026-12-27)
 
 ### Versiones, comparar y ajustes
 
-91. Versiones mide 10,5 pantallas.
-92. Versiones dice «pull request» e «issues».
-93. Los enlaces del Historial miden 20 de alto.
-94. El Historial no agrupa por día.
-95. En «Quién tiene qué» hay que deslizar de lado para ver el tercer negocio, y nada lo avisa.
-96. La primera columna no se queda fija al deslizar.
-97. Mide 6 pantallas sin saltos por grupo.
-98. «Módulo» y «componente» no se explican donde se usan.
-99. Comparar dos negocios muestra lo técnico antes de decir si importa.
-100. Avisos dice «Encendido · … [Apagar]» en vez de un interruptor.
-101. Avisos muestra diez botones «Apagar» iguales.
-102. La foto del agente se elige con el botón del navegador, en su idioma.
-103. «Llave guardada como secreto» no dice nada a quien no programa.
-104. Uso y respaldo muestra negocios sin datos con el mismo peso.
-105. No hay una pantalla que diga, con gráficas sencillas, cómo va el equipo.
+91. Versiones mide 10,5 pantallas. **Arreglado:** cada negocio es una fila que se abre con su estado a la vista; la bitácora sale con 12 y un botón para el resto.
+92. Versiones dice «pull request» e «issues». **Arreglado:** «propuesta de cambio» y «pendiente», también en Ramas.
+93. Los enlaces del Historial miden 20 de alto. **Arreglado:** 44 de alto, en Historial, en la bitácora y dentro de cada fila.
+94. El Historial no agrupa por día. **Arreglado:** por día de Panamá, con «Hoy» y «Ayer».
+95. En «Quién tiene qué» hay que deslizar de lado para ver el tercer negocio, y nada lo avisa. **Arreglado:** tres negocios caben sin deslizar; una tabla que no cabe lo avisa.
+96. La primera columna no se queda fija al deslizar. **Arreglado.**
+97. Mide 6 pantallas sin saltos por grupo. **Arreglado:** lo que está igual en todos va plegado y las herramientas llevan saltos por área.
+98. «Módulo» y «componente» no se explican donde se usan. **Arreglado:** una frase donde empieza cada grupo.
+99. Comparar dos negocios muestra lo técnico antes de decir si importa. **Arreglado:** la conclusión en una frase va primero.
+100. Avisos dice «Encendido · … [Apagar]» en vez de un interruptor. **Arreglado:** interruptor de verdad.
+101. Avisos muestra diez botones «Apagar» iguales. **Arreglado.**
+102. La foto del agente se elige con el botón del navegador, en su idioma. **Arreglado:** el botón lo dibuja el panel y dice cuando ya hay foto elegida.
+103. «Llave guardada como secreto» no dice nada a quien no programa. **Arreglado:** dice «su llave ya está puesta».
+104. Uso y respaldo muestra negocios sin datos con el mismo peso. **Arreglado:** van juntos en una línea.
+105. No hay una pantalla que diga, con gráficas sencillas, cómo va el equipo. **Cubierto:** lo cubren el tablero de Inicio y «Lado a lado» en Comparar; no se hizo otra pantalla.

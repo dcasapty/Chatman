@@ -27,9 +27,15 @@ function tamano(bytes: number): string {
 
 export function paginaControl(d: DatosDeControl): string {
   const nombre = (id: string): string => d.sistemas.find((s) => s.id === id)?.nombre ?? id;
+  const usoDe = (id: string): Pick<UsoDeSistema, "cambios" | "preguntados" | "consultas"> => d.uso.find((x) => x.sistema === id) ?? { cambios: 0, preguntados: 0, consultas: 0 };
+  // Los que no tienen nada que contar no pesan lo mismo que los demás: van juntos, en un renglón.
+  const sinReporte = d.sistemas.filter((s) => !d.conFicha.has(s.id) && !usoDe(s.id).consultas);
+  const callados = d.sistemas.filter((s) => d.conFicha.has(s.id) && !usoDe(s.id).cambios && !usoDe(s.id).consultas);
+  const juntos = (ss: readonly Sistema[], que: string): string => (ss.length ? `<p class="tenue">${que}: ${h(ss.map((s) => s.nombre).join(", "))}.</p>` : "");
   const tarjetas = d.sistemas
+    .filter((s) => !sinReporte.includes(s) && !callados.includes(s))
     .map((s) => {
-      const u = d.uso.find((x) => x.sistema === s.id) ?? { cambios: 0, preguntados: 0, consultas: 0 };
+      const u = usoDe(s.id);
       const sin = u.cambios - u.preguntados;
       const frase = !d.conFicha.has(s.id)
         ? `<p class="tenue">Todavía no ha mandado su ficha: no se puede saber.</p>`
@@ -61,7 +67,8 @@ ${bueno?.detalle ? `<p class="aviso">${h(bueno.detalle)}</p>` : ""}${ultimo?.est
     "/ajustes",
     `<h1>Uso y respaldo</h1>
 <p class="entrada">Quién preguntó antes de tocar algo, en los últimos ${d.dias} días, y cómo va la copia diaria.</p>
-<div class="rejilla">${tarjetas}</div>
+${tarjetas ? `<div class="rejilla">${tarjetas}</div>` : ""}
+${juntos(callados, `Sin cambios ni consultas en estos ${d.dias} días`)}${juntos(sinReporte, "Todavía no han mandado su ficha: no se puede saber")}
 <section class="tarjeta"><h2>Cambiaron sin preguntar</h2>
 ${cambios ? `<ul class="linea">${cambios}</ul>${d.sinPreguntar.length > MAX_SIN_PREGUNTAR ? `<p class="tenue">Hay más: se muestran los ${MAX_SIN_PREGUNTAR} últimos.</p>` : ""}` : `<p class="tenue">Ninguno.</p>`}</section>
 <section class="tarjeta"><h2>Quién pregunta</h2>${gente ? `<ul class="clases">${gente}</ul>` : `<p class="tenue">Todavía no hay agentes que programen.</p>`}</section>

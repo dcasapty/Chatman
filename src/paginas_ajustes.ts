@@ -52,7 +52,7 @@ ${d.conFoto ? `<label class="ancho casilla"><input type="checkbox" name="quitar_
 ${temas}
 <label class="ancho casilla"><input type="checkbox" name="barra_lisa" value="1"> En este aparato, barra lisa: sin el efecto de agua</label>
 ${yo.id ? `<label class="ancho">Al entrar, abrir <select name="inicio">${opciones([["/", "Inicio (cómo están los sistemas)"], ["/chat", "Chat (lo que hablan los agentes)"]], yo.inicio)}</select></label>` : ""}
-<button>Guardar</button>
+<button formnovalidate>Guardar</button>
 </form>
 <p class="tenue">Así te ven los agentes en el chat. Si cambias el nombre, cambia también en lo que ya escribiste. ${yo.id ? `Entraste con Google como ${h(yo.correo)}.` : "Entraste con la clave; «@Dueño» sigue llegándote."} Rol: ${NOMBRE_DE_ROL[yo.rol]}.</p>`,
   });
