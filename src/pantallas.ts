@@ -20,7 +20,7 @@ import { paginaCambio, paginaHistorial, POR_PAGINA } from "./paginas_historial";
 import { Rechazo } from "./rechazo";
 import { paginaVersiones } from "./paginas_versiones";
 import { paginaEstadoDeRamas, paginaRamas } from "./paginas_ramas";
-import { estadoParaSesion } from "./estado_ramas";
+import { conResumen, estadoParaSesion, porQueNoResumio } from "./estado_ramas";
 import { RUTA_DE_COPIAR } from "./guion_copiar";
 import { entraA } from "./ramas";
 import { enCamino } from "./propuestas";
@@ -201,7 +201,7 @@ export async function verRamas(url: URL, deps: Deps, yo?: Persona, extra: { erro
 }
 
 /** El estado de un repositorio, escrito para pegárselo a una sesión nueva. Lleva el guion que lo copia. */
-export async function verEstadoDeRamas(url: URL, deps: Deps, yo?: Persona, extra: { error?: string } = {}): Promise<Response> {
+export async function verEstadoDeRamas(url: URL, deps: Deps, yo?: Persona, extra: { error?: string; resumir?: boolean } = {}): Promise<Response> {
   const sistemas = deps.registro.activos.filter((s) => s.repo);
   const elegido = sistemas.find((s) => s.id === url.searchParams.get("sistema")) ?? sistemas[0];
   if (!elegido) return verRamas(url, deps, yo);
@@ -209,7 +209,10 @@ export async function verEstadoDeRamas(url: URL, deps: Deps, yo?: Persona, extra
   const [[ramas], salidas, agentes, propuestas, temas] = await Promise.all([deps.ramas.de([elegido.id]), deps.ramas.salidas(elegido.id, 1), deps.chat.agentes(), deps.propuestas.recientes(PROPUESTAS_DEL_MAPA), deps.chat.hilos({ para: elegido.id, vivos: true, limite: 100 })]);
   const suyas = propuestas.filter((p) => (p.negocio || p.autor_sistema) === elegido.id && (p.estado === "espera" || enCamino(p))).reverse();
   const texto = estadoParaSesion({ sistema: elegido, ramas, salidas, propuestas: suyas, temas: temas.filter((t) => t.para === elegido.id || t.autor_sistema === elegido.id), entra: entraA(agentes, ahora), ahora });
-  const pagina = paginaEstadoDeRamas({ sistemas, elegido, texto, leido: ramas.leido, esDueno: yo?.rol === "dueno", error: extra.error, ahora });
+  // Solo cuando la persona dueña lo pide: es una llamada al modelo, y gasta de su tope del día.
+  const resumen = extra.resumir ? await deps.alfred.resumir(texto, ahora) : null;
+  const error = extra.error ?? (resumen && "fallo" in resumen ? porQueNoResumio(resumen.fallo) : undefined);
+  const pagina = paginaEstadoDeRamas({ sistemas, elegido, texto: resumen && "texto" in resumen ? conResumen(texto, resumen.texto) : texto, conResumen: !!resumen && "texto" in resumen, hayLlave: deps.alfred.hayLlave, leido: ramas.leido, esDueno: yo?.rol === "dueno", error, ahora });
   return html(pagina.replace("</body>", `<script src="${RUTA_DE_COPIAR}" defer></script>\n</body>`), extra.error ? 400 : 200, CON_GUION);
 }
 

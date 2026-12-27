@@ -4,7 +4,8 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { chromium, webkit, type Browser, type Page } from "playwright";
-import { AHORA, depsDePrueba } from "../datos";
+import { Alfred } from "../../src/alfred";
+import { AHORA, depsDePrueba, pensadorDePrueba } from "../datos";
 import { sembrar, servirPanel, type Panel } from "./servidor";
 
 const MOTOR = process.env.NAVEGADOR === "webkit" ? "webkit" : "chromium";
@@ -17,6 +18,7 @@ let pagina: Page;
 
 beforeAll(async () => {
   const deps = depsDePrueba();
+  deps.alfred = new Alfred((deps.alfred as any).db, pensadorDePrueba("Empieza por tarea/arranque-en-frio: su pull request 41 no pasa «pruebas del panel» ni «revisar datos». Después tarea/adjuntos-grandes, que choca con la principal. El pull request 43 está listo y solo espera el «sí». De tarea/idea-vieja no se sabe por qué se frenó: pregunta antes de seguirla."));
   await sembrar(deps);
   // Un repositorio con de todo: una propuesta que falla, otra que choca, una lista y una rama olvidada.
   const sha = (n: number): string => n.toString(16).padStart(40, "d");
@@ -80,5 +82,15 @@ describe("copiar el estado de las ramas, en un teléfono", () => {
     await expect.poll(() => boton.textContent()).toBe("Copiado");
     expect(await pagina.evaluate("navigator.clipboard.readText()")).toBe(texto);
     if (CAPTURAS) await pagina.screenshot({ path: `${CAPTURAS}/estado-copiado.png` });
+  });
+
+  it("al pedirle el resumen a Alfred, sale arriba del texto y el botón de copiar sigue ahí", async () => {
+    await Promise.all([pagina.waitForNavigation(), pagina.locator('body > main form[action="/ramas/resumen"] button').click()]);
+    const texto = await pagina.locator("body > main #estado-texto").inputValue();
+    expect(texto.startsWith("RESUMEN DE ALFRED")).toBe(true);
+    expect(texto).toContain("Vas a continuar el trabajo del repositorio cuenta/alfa");
+    await expect.poll(() => pagina.locator("body > main button[data-copia]").isVisible()).toBe(true);
+    expect(await pagina.evaluate("document.documentElement.scrollWidth <= window.innerWidth")).toBe(true);
+    if (CAPTURAS) await pagina.screenshot({ path: `${CAPTURAS}/estado-con-resumen.png` });
   });
 });

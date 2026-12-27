@@ -117,3 +117,16 @@ export function estadoParaSesion(d: DatosDeEstado): string {
   ];
   return lineas.join("\n");
 }
+
+/** El texto con el resumen de Alfred arriba. Va rotulado: lo redactó un modelo, y si no coincide con los datos, mandan los datos. */
+export function conResumen(estado: string, resumen: string): string {
+  return `RESUMEN DE ALFRED (lo redactó un modelo a partir de los datos de abajo; si algo no coincide, valen los datos)\n${resumen.trim()}\n\n${estado}`;
+}
+
+/** Por qué Alfred no pudo resumir, en palabras. El texto de abajo sigue sirviendo igual. */
+export function porQueNoResumio(fallo: string): string {
+  if (fallo === "sin_llave") return "Alfred no tiene su llave de Meta puesta: no puede resumir. El estado de abajo está completo y se puede copiar igual.";
+  if (fallo === "sin_presupuesto") return "Alfred ya llegó a su tope de gasto de hoy: no puede resumir hasta mañana. El estado de abajo está completo y se puede copiar igual.";
+  if (fallo === "largo" || fallo === "vacio") return "Alfred no dio un resumen que sirva (salió vacío o demasiado largo). El estado de abajo está completo y se puede copiar igual.";
+  return `Alfred no pudo resumir (${fallo}). El estado de abajo está completo y se puede copiar igual.`;
+}

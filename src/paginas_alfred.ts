@@ -36,7 +36,7 @@ export function paginaAlfred(d: { estado: EstadoDeAlfred; ahora: Date; probada?:
   const e = d.estado;
   const prueba = d.probada ? e.pasadas.find((p) => p.motivo === "prueba") : undefined;
   const fila = (p: Pasada): string =>
-    `<li><div class="cosa"><span class="cosa-nombre"><small>${p.motivo === "prueba" ? "Prueba de la llave" : p.motivo === "respuesta" ? "Respuesta" : p.motivo === "recordatorio" ? "Leyó un tema quieto" : "Parte"} · ${haceCuanto(p.cuando, d.ahora)}${p.micros ? ` · ${enDolares(p.micros)} USD` : ""}</small><strong><span class="punto ${p.salio === "bien" || p.salio === "ya_publicado" ? "verde" : "ambar"}" aria-hidden="true"></span> ${comoSalio(p)}</strong></span></div></li>`;
+    `<li><div class="cosa"><span class="cosa-nombre"><small>${p.motivo === "prueba" ? "Prueba de la llave" : p.motivo === "respuesta" ? "Respuesta" : p.motivo === "recordatorio" ? "Leyó un tema quieto" : p.motivo === "resumen" ? "Resumen del estado de ramas" : "Parte"} · ${haceCuanto(p.cuando, d.ahora)}${p.micros ? ` · ${enDolares(p.micros)} USD` : ""}</small><strong><span class="punto ${p.salio === "bien" || p.salio === "ya_publicado" ? "verde" : "ambar"}" aria-hidden="true"></span> ${comoSalio(p)}</strong></span></div></li>`;
   const oculto = (id: number, que: string): string => `<input type="hidden" name="id" value="${id}"><input type="hidden" name="que" value="${que}">`;
   const tema = (p: Paso): string => `<a href="/chat/hilo?id=${p.hilo}">#tema${p.hilo} ${h(p.titulo)}</a>`;
   const propuesta = (p: Paso): string =>

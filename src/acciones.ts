@@ -201,6 +201,10 @@ export async function escribir(ruta: string, url: URL, peticion: Request, deps: 
       }
       return redirigir(`${c.vuelve === "estado" ? "/ramas/estado" : "/ramas"}?sistema=${encodeURIComponent(s.id)}`);
     }
+    if (ruta === "/ramas/resumen") {
+      if (yo.rol !== "dueno") throw new Rechazo("Pedirle el resumen a Alfred lo hace quien tiene rol de dueño: cada resumen gasta de su tope del día.");
+      return verEstadoDeRamas(new URL(`/ramas/estado?sistema=${encodeURIComponent(c.sistema ?? "")}`, url), deps, yo, { resumir: true });
+    }
     if (ruta === "/propuestas/decidir") {
       if (yo.rol !== "dueno") throw new Rechazo("Contestar una propuesta lo hace solo quien tiene rol de dueño.");
       const p = await deps.propuestas.decidir(yo.nombre, Number(c.id), c.que ?? "", ahora, c.vista || "espera");
@@ -517,6 +521,7 @@ export async function escribir(ruta: string, url: URL, peticion: Request, deps: 
     if (ruta === "/continuar") return verRecorrido(new URL(/^\/recorrido\?/.test(c.volver ?? "") ? c.volver : "/recorrido", url), deps, yo, error.message);
     if (ruta.startsWith("/mejoras/")) return verMejoras(url, deps, yo, { error: error.message, ...(ruta === "/mejoras/nueva" ? { borrador: c } : {}) });
     if (ruta === "/versiones/leer") return verVersiones(url, deps, yo, { error: error.message });
+    if (ruta === "/ramas/resumen") return verEstadoDeRamas(new URL(`/ramas/estado?sistema=${encodeURIComponent(c.sistema ?? "")}`, url), deps, yo, { error: error.message });
     if (ruta === "/ramas/leer") return (c.vuelve === "estado" ? verEstadoDeRamas : verRamas)(new URL(`/ramas?sistema=${encodeURIComponent(c.sistema ?? "")}`, url), deps, yo, { error: error.message });
     // Lo escrito no se pierde con un rechazo: queda guardado (si el tema se cerró mientras se escribía, la página lo muestra para copiarlo).
     if (ruta === "/chat/responder") await guardarBorrador(deps, yo.id, c, archivos.length > 0).catch(() => false);
