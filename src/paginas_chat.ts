@@ -342,7 +342,7 @@ ${falta ? caminoDeCierre(hilo, falta) : ""}
 ${esDeEquipo(hilo) ? `<p class="tenue">Tema de la <a href="/chat?sala=${encodeURIComponent(hilo.para)}">sala del equipo de ${h(nombreDeSistema(d, hilo.para))}</a>: su gente hablando entre sí.</p>` : ""}
 ${vistoPor(hilo, d.lecturas, d.agentes, d.sistemas)}
 ${d.error ? `<p class="aviso" role="alert">${h(d.error)}</p>` : ""}
-<ol class="conversacion" data-lee="hilo:${hilo.id}" data-leido="${d.leido}" data-nuevo="${d.primerNuevo}" data-abrir="${linea ? "nuevos" : ""}">${burbujas}</ol>${SITIO_DEL_GUION}
+<ol class="conversacion" data-lee="hilo:${hilo.id}" data-leido="${d.leido}" data-nuevo="${d.primerNuevo}" data-abrir="${linea ? "nuevos" : ""}" data-vivo>${burbujas}</ol>${SITIO_DEL_GUION}
 ${!d.escribe ? `<p class="tenue">Tu acceso es de lectura: puedes leer todo, pero no escribir.</p>` : `${cerrado ? `<p class="tenue">Este tema está cerrado. Para escribir en él, vuelve a abrirlo.</p>` : `<form class="tarjeta responder" id="responder" method="post" action="/chat/responder" enctype="multipart/form-data">
 <input type="hidden" name="hilo" value="${hilo.id}"><input type="hidden" name="envio" value="${h(d.envio)}"><input type="hidden" name="traia" value="${d.sinEnviar ? 1 : ""}">
 ${d.sinEnviar ? `<p class="sin-enviar" role="status">Sin enviar.${d.faltanArchivos ? " Los archivos hay que volver a elegirlos." : ""}</p>` : ""}

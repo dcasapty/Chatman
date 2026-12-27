@@ -104,6 +104,9 @@ export const ESTILOS = `
 @media (prefers-color-scheme:light){:root[data-tema=auto]{${CLARO}}}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%;background:var(--fondo)}
+/* En un teléfono es una aplicación: no se acerca ni se aleja con dos dedos ni con dos toques (lo pidió la persona dueña el 2026-12-26).
+   Va junto con el tope de la etiqueta «viewport» (src/paginas.ts): Safari no siempre le hace caso a esa, a esto sí. Subir, bajar y deslizar siguen igual. */
+@media (pointer:coarse){html{touch-action:pan-x pan-y}}
 body{margin:0;min-height:100vh;font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--tinta);background:var(--fondo);-webkit-font-smoothing:antialiased}
 .lentes{position:absolute;width:0;height:0;overflow:hidden}
 a{color:var(--agua);text-decoration:none}
@@ -435,7 +438,7 @@ main:has(.charla){padding-top:8px;padding-bottom:14px}
 .a-donde{display:flex;align-items:center;justify-content:space-between;gap:12px}.a-donde .en-tema{flex:1;margin:0!important;font-size:.85rem}.a-donde .en-tema span:only-child{flex:0 1 auto}.a-donde>:is(a,button){flex:none;display:inline-flex;align-items:center;min-height:44px;padding:0 8px;font-size:.85rem;font-weight:600}.a-donde+.traidos{margin-top:0}
 .llamados summary{font-weight:600;color:var(--naranja)}.llamados[open]{max-height:40dvh;overflow-y:auto}.llamados .tarjeta{margin:6px 0 0;padding:14px}.llamados h2{display:none}
 .escribir{display:flex;flex-direction:column;gap:6px}.linea-de-escribir{display:flex;align-items:flex-end;gap:8px}
-.linea-de-escribir textarea{flex:1;min-width:0;min-height:48px;max-height:32dvh;resize:none;field-sizing:content;border-radius:24px;padding:12px 18px;font-size:1rem}
+.linea-de-escribir textarea{flex:1;min-width:0;min-height:48px;max-height:32dvh;resize:none;field-sizing:content;border-radius:24px;padding:12px 18px;font-size:16px}
 .linea-de-escribir button{flex:none;width:48px;height:48px;padding:0;display:grid;place-items:center}
 .mas-cosas{flex:none;width:44px;height:48px;display:grid;place-items:center;margin:0;font-size:1.7rem;line-height:1;color:var(--agua);cursor:pointer;transition:transform .25s}#mas:checked+.mas-cosas{transform:rotate(45deg)}#mas:focus-visible+.mas-cosas{outline:2px solid var(--agua);border-radius:14px}
 .extras-dentro{display:none}.escribir:has(#mas:checked) .extras-dentro{display:flex;flex-direction:column;gap:12px;max-height:44dvh;overflow-y:auto;padding:10px 4px}

@@ -7,6 +7,11 @@
  * (`quienesEnArroba`, src/paginas_menciones.ts): no se pide nada a la red. Lo elegido se escribe como texto, igual que a mano, y
  * lo lee `reconocer` (src/menciones.ts) como siempre: sin guion, escribir «@Nombre» sigue valiendo.
  *
+ * En vivo (lo pidió la persona dueña el 2026-12-26): con el chat o un tema a la vista, cada 4 segundos pregunta a `/chat/vivo` por el
+ * número del último mensaje. Si subió, trae esta misma página y agrega al final los mensajes que le siguen al último que hay aquí: los
+ * arma el servidor, igual que siempre. No recarga: lo escrito, lo que suena y el lugar donde se lee quedan como estaban. Con la
+ * pantalla apagada o en otra pestaña no pregunta; al volver, pregunta de una vez. Mirando mensajes anteriores no corre.
+ *
  * Como en WhatsApp: al terminar un mensaje empieza el de abajo, hasta que se pausa. Un solo `Audio` para todos: en un iPhone, solo el
  * que se encendió con el dedo puede seguir con el siguiente sin otro toque.
  *
@@ -190,7 +195,7 @@ export const GUION_DEL_CHAT = `(() => {
     const numero = (li) => Number(li.id.slice(1));
     // Un enlace a un mensaje de un tema (#m12) manda sobre lo sin leer.
     const lugar = (caja || !location.hash) && ventana.dataset.abrir && document.getElementById(ventana.dataset.abrir);
-    const nuevo = Number(ventana.dataset.nuevo);
+    let nuevo = Number(ventana.dataset.nuevo);
     const vista = () => { if (caja) return caja.getBoundingClientRect(); const alto = innerHeight - 90; return { top: 0, bottom: alto, height: alto }; };
     const primero = nuevo && document.getElementById("m" + nuevo);
     // Quien llega directo a un mensaje de más abajo no ha leído lo que se saltó: cuenta desde que pasa por lo primero sin leer.
@@ -246,6 +251,84 @@ export const GUION_DEL_CHAT = `(() => {
     // Al irse (a otra pestaña de Chatman, a otra aplicación o al bloquear el teléfono) no se pierde lo último que bajó.
     raiz.addEventListener("submit", recordar, true);
     window.addEventListener("pagehide", recordar);
+    // ---- En vivo (lo pidió la persona dueña el 2026-12-26): con el chat a la vista se pregunta cada pocos segundos por el número del
+    // último mensaje. Si subió, se trae esta misma página y se agregan al final los mensajes que le siguen al último que hay aquí.
+    // Lo escrito, lo que suena y el lugar donde se lee no se tocan. Con la pantalla apagada o en otra pestaña no se pregunta nada.
+    const lista = caja ? caja.querySelector("ol.conversacion") : ventana;
+    if ("vivo" in ventana.dataset && lista && filas.length) {
+      const CADA = 4000;
+      let sabido = numero(filas[filas.length - 1]), reloj = 0, ocupado = false, fallas = 0, fin = false;
+      const avisar = () => {
+        if (raiz.querySelector(".novedad")) return;
+        const p = document.createElement("p"), a = document.createElement("a");
+        p.className = "novedad";
+        p.setAttribute("role", "status");
+        a.href = location.pathname + location.search;
+        a.textContent = "Hay mensajes nuevos · Actualizar";
+        p.append(a);
+        raiz.append(p);
+      };
+      const traer = async () => {
+        const r = await fetch(location.pathname + location.search, { headers: { "Cache-Control": "no-cache" } });
+        if (!r.ok || r.redirected) return;
+        const otra = new DOMParser().parseFromString(await r.text(), "text/html").querySelector(caja ? ".ventana ol.conversacion" : "ol[data-lee]");
+        const ancla = otra && otra.querySelector('[id="' + filas[filas.length - 1].id + '"]');
+        // Llegaron más de los que caben en una página (o esta ya no es la última): no se adivina, se ofrece actualizar.
+        if (!ancla || !("vivo" in (otra.closest(".ventana") || otra).dataset)) return otra ? avisar() : undefined;
+        const llegan = [];
+        for (let n = ancla.nextElementSibling; n; n = n.nextElementSibling) if (!n.classList.contains("nuevos")) llegan.push(n);
+        const frescas = llegan.filter((n) => /^m\\d+$/.test(n.id));
+        if (!frescas.length) return;
+        // Quien no lo está viendo llegar (lee más arriba, o tiene el chat en otra pestaña) encuentra la línea de «Mensajes nuevos».
+        const lejos = document.visibilityState !== "visible" || (caja ? -caja.scrollTop > 160 : lista.getBoundingClientRect().bottom > innerHeight + 160);
+        if (lejos && !lista.querySelector(".nuevos") && frescas.some((n) => !n.classList.contains("mio"))) {
+          const linea = document.createElement("li"), dentro = document.createElement("span");
+          linea.className = "nuevos";
+          linea.id = "nuevos";
+          dentro.textContent = "Mensajes nuevos";
+          linea.append(dentro);
+          llegan.unshift(linea);
+          // Desde aquí cuenta el botón de bajar: lo que vio llegar estando al final no se le cuenta como pendiente.
+          nuevo = Number(frescas.find((n) => !n.classList.contains("mio")).id.slice(1));
+        }
+        // La ventana del chat crece desde abajo: a quien lee más arriba no se le mueve el renglón.
+        const guia = lejos && caja ? filas[Math.max(0, hasta())] : null, estaba = guia ? guia.getBoundingClientRect().top : 0;
+        lista.append(...llegan);
+        if (guia) caja.scrollTop += guia.getBoundingClientRect().top - estaba;
+        filas.push(...frescas);
+        for (const n of frescas) botones.push(...n.querySelectorAll("button.oir"));
+        mirar();
+        if (!lejos) setTimeout(recordar, 800);
+      };
+      const preguntar = async () => {
+        if (ocupado || fin || document.visibilityState !== "visible") return;
+        ocupado = true;
+        try {
+          const r = await fetch("/chat/vivo", { cache: "no-store" });
+          const n = r.ok && !r.redirected ? Number(await r.text()) : NaN;
+          // Sin sesión (o sin esta ruta) no se insiste: la página sigue sirviendo como antes, con «Actualizar».
+          if (!Number.isInteger(n)) fin = r.ok || r.status === 401 || r.status === 403 || r.status === 404 || ++fallas > 5;
+          else {
+            fallas = 0;
+            if (n > sabido) { await traer(); sabido = n; }
+          }
+        } catch {
+          // Sin señal: se vuelve a intentar en la próxima vuelta.
+        }
+        ocupado = false;
+      };
+      const andar = () => {
+        clearInterval(reloj);
+        if (document.visibilityState !== "visible" || fin) return;
+        preguntar();
+        reloj = setInterval(preguntar, CADA);
+      };
+      document.addEventListener("visibilitychange", andar);
+      // Al volver con «atrás» la página sale tal como quedó: se pone al día de una vez.
+      window.addEventListener("pageshow", (e) => e.persisted && andar());
+      if (document.prerendering) document.addEventListener("prerenderingchange", andar, { once: true });
+      else reloj = setInterval(preguntar, CADA);
+    }
   }
   // ---- Escuchar y copiar.
   const botones = [...raiz.querySelectorAll("button.oir")];
