@@ -678,6 +678,12 @@ a.hilo{padding:12px 0}a.hilo:has(>.hilo-texto){display:flex;gap:12px}a.hilo>.ava
 .por-ti.solo-preguntas{background:var(--agua)}
 @media (min-width:1101px){.por-ti{position:static}}
 [aria-current=true]>span.cuenta{color:inherit;background:rgba(127,127,127,.28)}
+/* MEMORIA, MEJORAS E INCIDENTES (tanda 4). El relato de un incidente se lee como texto; «sí» y «no» van lado a lado. */
+.relato{margin:16px 0;line-height:1.55;overflow-wrap:anywhere}.relato>*{margin:0 0 12px}.relato :is(ul,ol){padding-left:20px}.relato .seccion{margin:16px 0 8px}.relato li{margin:0 0 8px}.relato .registro{max-height:none}
+.tarjeta>form.decidir{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:16px 0;max-width:420px}.tarjeta>form.decidir button{justify-self:stretch;min-width:0;padding:8px 12px}
+.mejora details.mas>summary{padding:8px 0}.mejora details.mas>summary .bien{color:var(--agua)}.mejora details.mas+.tenue{margin:8px 0 0}
+li.fila.sin-mandar{padding:10px 0}.fila-estado.alerta{color:var(--naranja);font-weight:600}
+.conversacion{margin:16px 0}.entrada{margin-bottom:16px}
 /* INICIO Y APROBACIONES (tanda 2): la pregunta manda; qué pasa y si tiene vuelta, a la vista */
 .propuesta h3.pregunta{font-size:1.16rem;font-weight:650;line-height:1.35;margin:2px 0 12px}.consecuencias{margin:12px 0 4px;display:grid;grid-template-columns:6.2em minmax(0,1fr);gap:8px 12px;align-items:baseline}.consecuencias dt{font-size:.84rem;line-height:1.35;color:var(--tenue)}.consecuencias dd{margin:0;line-height:1.45;overflow-wrap:anywhere}
 .fila-dentro main form.tres,.fila-dentro form.tres{grid-template-columns:repeat(2,minmax(0,1fr))}.cambiar{margin:16px 0 0}

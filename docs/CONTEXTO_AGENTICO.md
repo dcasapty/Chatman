@@ -928,3 +928,13 @@ trae una mala noticia.
   tres pasos con el que toca marcado. La frase sale arriba y otra vez junto a los botones de decidir. No cuesta ningún viaje.
 - **Regla:** la frase repite lo que exige `chat.ts` (commit en problema y propuesta, comprueba otro). Si cambia allá, cambia aquí.
   Una novedad, un aviso y el chat suelto de una sala (que es una novedad) no esperan cierre: ahí no sale.
+## Memoria, Mejoras e Incidentes en el celular: la tanda 4 (2026-12-26)
+
+- **La falla:** Incidentes salía entero en una lista de 15 pantallas y su detalle, con las marcas del documento (`**`, comillas de
+  código) en letra de máquina. Mejoras dibujaba columnas vacías. Memoria enseñaba primero el nombre técnico y dos ceros.
+- **El arreglo:** `src/relato.ts` dibuja solo lo que reconoce (negrita, código, listas, títulos) y escapa cada trozo antes de poner
+  una etiqueta; tablas y código quedan tal cual, y los enlaces como texto, porque apuntan a archivos de otro repositorio.
+- **Trampa 1:** partir una lista donde se marca lo «Nuevo» puede dar por visto lo que quedó plegado. Lo nuevo sale siempre completo.
+- **Trampa 2:** la gravedad no viene en los documentos. Solo se señala lo que su equipo puso en «Incidentes de producción»; no se adivina.
+- **Trampa 3:** al acortar una pantalla, las pruebas de la barra dejan de poder bajar: se siembran más datos (`sembrar`), no se
+  cambia la medida.

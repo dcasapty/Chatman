@@ -110,6 +110,24 @@ describe("cruzar los sistemas", () => {
     expect(lista.every((i) => i.sistema === "alfa" && i.tambien.length === 0)).toBe(true);
   });
 
+  it("la lista sale por partes, lo de producción se señala y se puede ver solo; el relato va sin marcas", async () => {
+    const deps = depsDePrueba();
+    const muchos = Array.from({ length: 30 }, (_, i) => ({ seccion: i === 29 ? "Incidentes de producción" : "Historial de despliegues a producción", titulo: `${i + 1}. 2026-01-${String(30 - i).padStart(2, "0")} · Caso inventado número ${i + 1}`, texto: "**Causa:** ninguna." }));
+    expect((await mandar(deps, "alfa", muchos)).status).toBe(200);
+    const filas = (t: string) => t.match(/href="\/incidentes\/ver\?id=/g)?.length ?? 0;
+    const { texto } = await panel(deps, "/incidentes");
+    expect(filas(texto)).toBe(20);
+    expect(texto).toContain('href="/incidentes?todos=1">Ver 10 más</a>');
+    expect(texto).not.toContain('fila-estado alerta');
+    expect(filas((await panel(deps, "/incidentes?todos=1")).texto)).toBe(30);
+    const graves = (await panel(deps, "/incidentes?produccion=1")).texto;
+    expect(filas(graves)).toBe(1);
+    expect(graves).toContain("Caso inventado número 30");
+    expect(graves).toContain('fila-estado alerta">En producción');
+    const [uno] = await deps.incidentes.buscar({ produccion: true });
+    expect((await panel(deps, `/incidentes/ver?id=${uno.id}`)).texto).toContain("<p><strong>Causa:</strong> ninguna.</p>");
+  });
+
   it("el panel lo muestra: quién lo tiene, a quién le falta y el aviso de texto cortado", async () => {
     const deps = await conDos();
     const heredado = { ...ARRANQUE, titulo: "4. 2026-01-02 · (en Alfa) El arranque falló tras actualizar mod_base" };

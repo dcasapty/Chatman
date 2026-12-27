@@ -388,18 +388,35 @@ describe("la memoria en el panel", () => {
     return (r.headers.get("Set-Cookie") ?? "").split(";")[0];
   }
 
+  it("si nadie ha probado una lección, no salen dos ceros", async () => {
+    const deps = depsDePrueba();
+    await deps.memoria.registrar(ANA, FALLA, AHORA);
+    const pagina = await (await atender(new Request(`${BASE}/memoria`, { headers: { Cookie: await galleta(deps) } }), deps)).text();
+    expect(pagina).toContain("El arranque revienta");
+    expect(pagina).not.toContain("A otros sistemas");
+  });
+
   it("la persona dueña lee las lecciones, las busca y puede retirar una", async () => {
     const deps = depsDePrueba();
-    const { leccion } = await deps.memoria.registrar(ANA, FALLA, AHORA);
+    const { leccion } = await deps.memoria.registrar(ANA, { ...FALLA, commit: "abc1234", modelo: "modelo-grande" }, AHORA);
     await deps.memoria.confirmar(BETO, leccion.id, { veredicto: "me_fallo", donde_fallo: "github", nota: "A mí me pasó en la corrida de pruebas." }, AHORA);
     const cookie = await galleta(deps);
     const ver = async (ruta: string) => atender(new Request(`${BASE}${ruta}`, { headers: { Cookie: cookie } }), deps);
     const lista = await (await ver("/memoria")).text();
-    expect(lista).toContain("mod_adjuntos: el arranque revienta");
+    // Primero para qué sirve; el nombre técnico, después.
+    expect(lista).toContain("El arranque revienta");
+    expect(lista).not.toContain("mod_adjuntos: el arranque revienta");
+    expect(lista).toContain("<code>mod_adjuntos</code>");
+    expect(lista).toContain("A otros sistemas: 1 le falló");
+    expect(lista).not.toContain("0 le");
     expect(lista).toContain("En duda");
     expect(await (await ver("/memoria?q=zzzz")).text()).toContain("No hay lecciones así");
     const una = await (await ver(`/memoria/leccion?id=${leccion.id}`)).text();
     expect(una).toContain("UndefinedColumn");
+    // El commit y el modelo no ayudan a decidir: van plegados, para quien programa.
+    const plegado = una.indexOf("<summary>Para quien programa</summary>");
+    expect(plegado).toBeGreaterThan(una.indexOf("Cómo les fue a los demás"));
+    expect(una.slice(0, plegado)).not.toMatch(/commit <code>|, modelo /i);
     expect(una).toContain("Le falló en GitHub");
     expect(una).toContain("Falta que opine: Zeta");
     expect((await ver("/memoria/leccion?id=99")).status).toBe(404);

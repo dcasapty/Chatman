@@ -96,6 +96,22 @@ function aIncidente(f: Record<string, unknown>): Incidente {
 
 const SIN_TEXTO = "id, sistema, clave, seccion, titulo, fecha, '' AS texto, cortado, commit_sha, recibido, llego";
 
+/**
+ * ¿Llegó a los clientes? Lo dice el apartado donde lo escribió su sistema («Incidentes de producción»). Es la única señal de gravedad que
+ * mandan los documentos: aquí no se adivina otra. Tiene que decir lo mismo que el filtro `produccion` de `buscar`.
+ */
+export const enProduccion = (i: Pick<Incidente, "seccion">): boolean => /incidente.*producci/i.test(i.seccion);
+
+/** El título sin su número ni su fecha: la fecha va aparte y el número es del documento de donde salió. */
+export function tituloCorto(i: Pick<Incidente, "titulo" | "fecha">): string {
+  let t = i.titulo.replace(/^\d{1,3}\.\s+/, "");
+  if (i.fecha) {
+    if (t.startsWith(i.fecha)) t = t.slice(i.fecha.length).replace(/^\s*[·:—-]\s*/, "");
+    t = t.replace(` (${i.fecha})`, "").replace(`(${i.fecha}, `, "(");
+  }
+  return t.trim() || i.titulo;
+}
+
 export class Incidentes {
   constructor(private readonly db: D1Database, private readonly vigentes: () => readonly string[]) {}
 
@@ -144,7 +160,7 @@ export class Incidentes {
    * Busca por palabras (todas deben estar) y por sistema. `soloDeUno` = los que tiene escritos un solo sistema: lo que
    * sus hermanas todavía no saben.
    */
-  async buscar(f: { q?: string; sistema?: string; soloDeUno?: boolean; limite?: number; /** Lo que llegó después de esa fecha va primero. */ nuevosDesde?: string }): Promise<IncidenteCruzado[]> {
+  async buscar(f: { q?: string; sistema?: string; soloDeUno?: boolean; /** Solo los que un sistema puso entre sus incidentes de producción. */ produccion?: boolean; limite?: number; /** Lo que llegó después de esa fecha va primero. */ nuevosDesde?: string }): Promise<IncidenteCruzado[]> {
     const vigentes = this.vigentes().filter((s) => !f.sistema || s === f.sistema);
     const limite = Math.min(200, Math.max(1, Math.floor(f.limite ?? 60)));
     const palabras = [...new Set(tituloLlano(f.q ?? "").split(" ").filter((p) => p.length >= 3))].slice(0, 6);
@@ -153,7 +169,7 @@ export class Incidentes {
     const hallados: Incidente[] = [];
     for (const tanda of enTandas(vigentes, 40)) {
       const { results } = await this.db
-        .prepare(`SELECT ${SIN_TEXTO} FROM incidentes WHERE sistema IN (${tanda.map(() => "?").join(",")})${palabras.map(() => " AND instr(llano, ?) > 0").join("")} ORDER BY llego > ? DESC, fecha DESC, id LIMIT ?`)
+        .prepare(`SELECT ${SIN_TEXTO} FROM incidentes WHERE sistema IN (${tanda.map(() => "?").join(",")})${palabras.map(() => " AND instr(llano, ?) > 0").join("")}${f.produccion ? " AND seccion LIKE '%incidente%producci%'" : ""} ORDER BY llego > ? DESC, fecha DESC, id LIMIT ?`)
         .bind(...tanda, ...palabras, f.nuevosDesde ?? "9", porTanda)
         .all<Record<string, unknown>>();
       hallados.push(...results.map(aIncidente));

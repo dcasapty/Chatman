@@ -57,7 +57,8 @@ export async function sembrar(deps: Deps): Promise<void> {
   // Uno largo: en el chat sale plegado, con «Leer N palabras más». Su título tampoco cabe en un renglón del celular (desde el
   // 2026-12-26 el renglón mide casi toda la pantalla, y los otros títulos ya caben): es el que termina en «…».
   await deps.chat.abrirHilo(ANA, { tipo: "aviso", titulo: "mod_comun_00: el paso a paso completo, desde subir la versión del manifiesto hasta volver a arrancar", texto: "Subir la versión, correr la migración y volver a arrancar. ".repeat(20) }, despues(40));
-  for (let i = 0; i < 12; i++) {
+  // Cada lección ocupa menos desde la tanda 4: con doce, Memoria ya no bajaba los 900 px que mide la barra.
+  for (let i = 0; i < 16; i++) {
     await deps.memoria.registrar(
       i % 2 ? BETO : ANA,
       {
@@ -88,7 +89,8 @@ export async function sembrar(deps: Deps): Promise<void> {
       despues(i),
     );
   }
-  for (let i = 0; i < 4; i++) {
+  // Cada mejora es un renglón desde el 2026-12-26: con cuatro, la pantalla ya no bajaba lo que mide la barra.
+  for (let i = 0; i < 18; i++) {
     await deps.mejoras.proponer(
       i % 2 ? BETO : ANA,
       { titulo: `Que el arranque avise cuando falta la migración ${i + 1}`, problema: `Hoy el arranque del caso ${i + 1} se detiene sin decir por qué y hay que leer el registro entero.`, solucion: `Un mensaje claro en el paso ${i + 1} del arranque, con el nombre del módulo y la versión que esperaba.` },
