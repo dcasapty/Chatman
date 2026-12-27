@@ -296,6 +296,21 @@ progress::-webkit-progress-value{box-shadow:inset 0 2px 2px rgba(255,255,255,.5)
 .adjuntar input{flex:1 1 220px;width:auto;font-weight:400;font-size:.85rem;color:var(--tenue);padding:8px 10px}
 input[type=file]::file-selector-button{font:inherit;font-weight:600;color:var(--tinta);background:var(--toque);border:0;border-radius:999px;padding:6px 14px;margin-right:10px;cursor:pointer}
 .adjunto{margin:10px 0 4px;padding:0}
+.adjunto .foto{display:block;width:fit-content;max-width:100%;border-radius:18px}
+/* El visor de una imagen: ocupa toda la pantalla, sin la barra. «Cerrar» siempre arriba; cada mitad pasa a la anterior o a la siguiente. */
+body:has(.visor) .cabecera{display:none}
+.visor{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;background:var(--fondo);padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.visor-arriba{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0;padding:10px 14px}
+.visor-arriba a{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:999px;background:var(--toque);color:var(--tinta);font-weight:600;text-decoration:none}
+.visor-arriba .cuenta{color:var(--tenue);font-size:.9rem;font-variant-numeric:tabular-nums}
+.visor .lienzo{position:relative;flex:1 1 0;min-height:0}
+.visor .lienzo img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.visor .lado{position:absolute;top:0;bottom:0;width:50%;display:flex;align-items:center;color:var(--tinta);text-decoration:none;-webkit-tap-highlight-color:transparent}
+.visor .lado.antes{left:0;justify-content:flex-start}
+.visor .lado.despues{right:0;justify-content:flex-end}
+.visor .lado span{display:grid;place-items:center;width:44px;height:44px;margin:0 10px;border-radius:50%;background:var(--toque);font-size:1.7rem;line-height:1;opacity:.85}
+.visor .lado:hover span{opacity:1}
+.visor-abajo{margin:0;padding:8px 16px 14px;text-align:center;color:var(--tenue);font-size:.85rem;overflow-wrap:anywhere}
 /* Alto fijo: al cargar la foto nada salta (y la copia de la barra sigue calzando). Tocarla la abre entera. */
 .adjunto img,.adjunto video{display:block;max-width:100%;height:min(260px,50vh);object-fit:contain;border-radius:18px;background:var(--hueco)}
 .adjunto pre{margin:0;padding:14px 16px;max-height:260px;overflow:auto;border-radius:16px;background:var(--hueco);box-shadow:var(--hundido);font:.8rem/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--tinta)}
