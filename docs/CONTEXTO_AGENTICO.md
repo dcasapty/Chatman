@@ -1060,3 +1060,10 @@ Alfred dijo que había ramas frenadas que ya estaban unidas, y que no podía ver
 - **Con la pausa puesta, `mi_turno` daba pasos que iban a rechazarse.** Ahora trae `escritura_en_pausa` antes de `haz_ahora`.
 - **Avisos al teléfono.** Todo lo que sale del panel lleva oficio «dueno», también lo de una supervisora: por eso lo suyo nunca avisaba (`SQL_LO_ESCRIBIO_EL_DUENO` en `src/menciones.ts` mira además el rol). Y lo que la persona dueña ya había leído en el panel sonaba igual en el aviso siguiente: `mensajesNuevos` ahora lo descarta con `Leido.deLosDuenos` (la persona 0 es quien entra con la clave).
 - **Un tema de más de 400 mensajes enseñaba los primeros 400 y callaba el resto**, justo lo último. Ahora abre con el primero y los últimos 399, dice cuántos son y ofrece «Leer desde el principio» (`?inicio=1`, sin chat en vivo). `Chat.hilo` con `ultimos` hace todo en un solo viaje.
+
+## El visor de imágenes (2026-12-27)
+
+- **Falla:** tocar una imagen del chat en el celular «rompía la pantalla» y había que cerrar la aplicación. **Causa:** el enlace abría el archivo pelado (`/media/7`, con `target="_blank"`); en la aplicación instalada eso deja la foto sola, sin barra ni botón para volver. **Arreglo:** una imagen se abre siempre en el visor del panel (`/chat/imagen`, `paginaImagen`): pantalla completa, «Cerrar» arriba que regresa al mensaje, y media pantalla a cada lado para pasar a la anterior o la siguiente del mismo tema (flechas en los bordes para la computadora). Sin JavaScript: cada lado es un enlace.
+- La ruta es `/chat/imagen` y no `/media/…` a propósito: `llevandoLoEscrito` deja quietos los enlaces a `/media/`, y así el visor sí pasa por `/chat/ir` y lo que se estaba escribiendo no se pierde.
+- «Cerrar» recibe a dónde volver en `v`, y solo vale el chat o un tema del propio panel (`VUELTA_DEL_VISOR`).
+- **Queda igual, a sabiendas:** un PDF o un registro todavía se abren sueltos; y no hay flechas del teclado ni deslizar con el dedo (pedirían un guion nuevo: regla 10).

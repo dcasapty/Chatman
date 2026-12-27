@@ -3,7 +3,7 @@ import { claveDe, referencias, type ClaseDeReferencia } from "./menciones";
 import { claseDe } from "./media";
 import { paginaAjustes, type Persona } from "./paginas_ajustes";
 import { paginaLeccion, paginaMemoria } from "./paginas_memoria";
-import { paginaAgentes, paginaEditarAgente, paginaParticipan, paginaChat, paginaHilo } from "./paginas_chat";
+import { paginaAgentes, paginaEditarAgente, paginaParticipan, paginaChat, paginaHilo, paginaImagen } from "./paginas_chat";
 import { paginaSistemas } from "./paginas_sistemas";
 import { paginaIncidente, paginaIncidentes } from "./paginas_incidentes";
 import { paginaAvisos } from "./paginas_avisos";
@@ -474,6 +474,27 @@ export async function verAjustes(deps: Deps, yo: Persona, extra: { error?: strin
   );
 }
 
+/** A dónde puede regresar «Cerrar»: solo al chat o a un tema del propio panel. Cualquier otra cosa se ignora. */
+const VUELTA_DEL_VISOR = /^\/chat(?:\/hilo)?(?:\?[A-Za-z0-9_=&%.~-]{0,200})?$/;
+
+/** El visor de una imagen del chat, con la anterior y la siguiente del mismo tema. */
+export async function verImagen(url: URL, deps: Deps): Promise<Response> {
+  const id = Number(url.searchParams.get("id"));
+  const adjunto = await deps.media.porId(id);
+  if (!adjunto || adjunto.retirado || claseDe(adjunto.tipo) !== "imagen") return html(paginaNoEncontrada(), 404);
+  const imagenes = await deps.media.imagenesDe(adjunto.hilo);
+  const puesto = imagenes.findIndex((i) => i.id === adjunto.id);
+  const pedida = url.searchParams.get("v") ?? "";
+  const vuelve = VUELTA_DEL_VISOR.test(pedida) ? pedida : "";
+  return html(
+    paginaImagen({
+      id: adjunto.id, nombre: adjunto.nombre, puesto: puesto + 1, total: puesto < 0 ? 1 : imagenes.length,
+      antes: puesto > 0 ? imagenes[puesto - 1]!.id : 0, despues: puesto >= 0 && puesto < imagenes.length - 1 ? imagenes[puesto + 1]!.id : 0,
+      cerrar: `${vuelve || `/chat/hilo?id=${adjunto.hilo}`}#m${adjunto.mensaje}`, vuelve,
+    }),
+  );
+}
+
 /** Sirve un archivo del chat. Siempre con su tipo exacto y dentro de una caja cerrada: nunca como página. */
 export async function verMedia(id: number, peticion: Request, deps: Deps): Promise<Response> {
   const adjunto = await deps.media.porId(id);
@@ -663,6 +684,7 @@ export async function pantalla(ruta: string, url: URL, deps: Deps, yo: Persona):
   if (ruta === "/mejoras") return verMejoras(url, deps, yo);
   if (ruta === "/propuestas") return verPropuestas(deps, yo, "", url);
   if (ruta === "/tareas") return verEncargos(deps, yo);
+  if (ruta === "/chat/imagen") return verImagen(url, deps);
   if (ruta === "/chat/hilo") return verHilo(Number(url.searchParams.get("id")), deps, yo, { traer: url.searchParams.get("traer") ?? "", inicio: url.searchParams.get("inicio") === "1" });
   if (ruta === "/agentes") return verAgentes(url, deps, {}, yo);
   if (ruta === "/participan") return yo.rol === "dueno" ? verParticipan(deps, { listo: url.searchParams.has("listo") }) : redirigir("/agentes");

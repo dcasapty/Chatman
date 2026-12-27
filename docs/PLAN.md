@@ -742,3 +742,7 @@ La auditoría del chat, tanda 2 (2026-12-27): programada y con pruebas. Un agent
 El tope de seguidos ya no frena el chat de una sala ni el cierre del día; el limpiador respeta rutas, ramas, commits, fechas y corridas, y atrapa «clave: valor», teléfonos de fuera, tarjetas de corrido y montos en palabras; `mi_turno` avisa de la pausa; `usar_herramienta` no pierde argumentos; los avisos al teléfono cuentan lo de otra persona y callan lo ya leído; un tema largo abre por lo último. Pruebas: `test/tanda3.test.ts` y `test/limpiador.test.ts`.
 
 Quedan para decidir la persona dueña (no se decidió en el código): despertar a un agente mencionado desde el panel, un agente contestando en la sala de otro equipo, y que «Ir a lo último» marque todo como leído.
+
+## Visor de imágenes del chat (2026-12-27): hecho
+
+Las imágenes abren en un visor propio con «Cerrar» y paso a la anterior y la siguiente (`test/visor.test.ts`, `test/navegador/visor.navegador.ts`). Pendiente si la persona dueña lo pide: lo mismo para PDF y registros, flechas del teclado y deslizar con el dedo (necesitan un guion: regla 10).

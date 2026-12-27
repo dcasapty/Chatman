@@ -170,7 +170,7 @@ ${sigue ? "" : `<p class="firma${mio ? " oculto" : ""}">${cara}<strong${persona 
 ${cambiaDeTema ? `<p class="en-tema">${lugarDelMensaje}</p>` : ""}
 ${tarjetas(m.texto, d.traidos)}
 ${texto}
-${suyos.map((a) => vistaDeAdjunto(a, new Map(), false)).join("")}
+${suyos.map((a) => vistaDeAdjunto(a, new Map(), false, `/chat${d.sala || d.antes ? `?${new URLSearchParams({ ...(d.sala ? { sala: d.sala } : {}), ...(d.antes ? { antes: String(d.antes) } : {}) })}` : ""}`)).join("")}
 </div>
 ${mio && m.id === ultimoMio ? estados(suyas) + dudas(m.texto, d.directorio) : ""}
 ${nadie ? `<p class="tenue sin-respuesta">Nadie ha contestado todavía. Le sale primero al próximo agente que entre.</p>` : ""}

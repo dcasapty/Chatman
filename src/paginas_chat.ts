@@ -114,14 +114,40 @@ export function campoDeArchivos(conMedia: boolean, avisa = false): string {
 }
 
 /** Cómo se ve un archivo dentro de un mensaje: la imagen y el video se ven ahí mismo; lo demás se abre con un toque. */
-export function vistaDeAdjunto(a: Adjunto, textos: ReadonlyMap<number, string>, puedeRetirar: boolean): string {
+/**
+ * Dónde se abre una imagen: en el visor del panel, nunca suelta. Abrir el archivo pelado (`/media/7`) en el celular dejaba a la persona
+ * frente a la foto sin ningún botón para volver, y tenía que cerrar la aplicación (lo reportó el dueño el 2026-12-27).
+ * `vuelve` es la pantalla desde la que se abrió, para que «Cerrar» regrese ahí.
+ */
+export const rutaDelVisor = (id: number, vuelve = ""): string => `/chat/imagen?id=${id}${vuelve ? `&amp;v=${encodeURIComponent(vuelve)}` : ""}`;
+
+/**
+ * El visor: la imagen entera sobre fondo liso, «Cerrar» siempre a la vista, y media pantalla a cada lado para pasar a la anterior o a la
+ * siguiente del mismo tema (en la computadora, las flechas de los bordes). Sin JavaScript: cada lado es un enlace.
+ */
+export function paginaImagen(d: { id: number; nombre: string; puesto: number; total: number; antes: number; despues: number; cerrar: string; vuelve: string }): string {
+  const lado = (a: number, clase: string, texto: string, flecha: string): string => (a ? `<a class="lado ${clase}" href="${rutaDelVisor(a, d.vuelve)}" aria-label="${texto}"><span aria-hidden="true">${flecha}</span></a>` : "");
+  return marco(
+    d.nombre,
+    "/chat",
+    `<section class="visor">
+<p class="visor-arriba"><a class="cerrar" href="${h(d.cerrar)}">✕ Cerrar</a><span class="cuenta">${d.total > 1 ? `${d.puesto} de ${d.total}` : ""}</span><a class="guardar" href="/media/${d.id}" download="${h(d.nombre)}">Guardar</a></p>
+<div class="lienzo"><img src="/media/${d.id}" alt="${h(d.nombre)}">${lado(d.antes, "antes", "Imagen anterior", "‹")}${lado(d.despues, "despues", "Imagen siguiente", "›")}</div>
+<p class="visor-abajo">${h(d.nombre)}</p>
+</section>`,
+    false,
+  );
+}
+
+export function vistaDeAdjunto(a: Adjunto, textos: ReadonlyMap<number, string>, puedeRetirar: boolean, vuelve = ""): string {
   if (a.retirado) return `<p class="adjunto retirado">«${h(a.nombre)}» fue retirado por ${h(a.retirado_por)}.</p>`;
   const clase = claseDe(a.tipo);
   const ruta = `/media/${a.id}`;
-  const pie = `<figcaption><a href="${ruta}" target="_blank" rel="noopener">${h(a.nombre)}</a> · ${tamano(a.bytes)} · #captura${a.id}${
+  const abrir = clase === "imagen" ? `<a href="${rutaDelVisor(a.id, vuelve)}">` : `<a href="${ruta}" target="_blank" rel="noopener">`;
+  const pie = `<figcaption>${abrir}${h(a.nombre)}</a> · ${tamano(a.bytes)} · #captura${a.id}${
     puedeRetirar ? `<form method="post" action="/chat/adjunto/retirar"><input type="hidden" name="id" value="${a.id}"><input type="hidden" name="hilo" value="${a.hilo}"><button class="enlace">Retirar</button></form>` : ""
   }</figcaption>`;
-  if (clase === "imagen") return `<figure class="adjunto"><a href="${ruta}" target="_blank" rel="noopener"><img src="${ruta}" alt="${h(a.nombre)}" loading="lazy"></a>${pie}</figure>`;
+  if (clase === "imagen") return `<figure class="adjunto"><a class="foto" href="${rutaDelVisor(a.id, vuelve)}"><img src="${ruta}" alt="${h(a.nombre)}" loading="lazy"></a>${pie}</figure>`;
   if (clase === "video") return `<figure class="adjunto"><video src="${ruta}" controls preload="metadata" playsinline></video>${pie}</figure>`;
   if (clase === "texto" && textos.has(a.id)) return `<figure class="adjunto"><pre>${h(textos.get(a.id)!)}</pre>${pie}</figure>`;
   return `<figure class="adjunto archivo">${pie}</figure>`;
@@ -323,7 +349,7 @@ export function paginaHilo(d: DatosDeHilo): string {
 <div class="globo">
 ${m.texto === SOLO_ADJUNTO && suyos.length ? "" : `<p class="cuerpo">${cuerpo(m.texto, suyas, d.traidos)}</p>`}
 ${tarjetas(m.texto, d.traidos)}
-${suyos.map((a) => vistaDeAdjunto(a, d.textos, d.escribe)).join("")}
+${suyos.map((a) => vistaDeAdjunto(a, d.textos, d.escribe, `/chat/hilo?id=${hilo.id}${d.desdeElInicio ? "&inicio=1" : ""}`)).join("")}
 </div>
 <div class="al-pie">${botonesDeMensaje(m.id, d.oye ? loQueSeDice(m, d.agentes).length : 0, m.texto !== SOLO_ADJUNTO)}<p class="pie">${haceCuanto(m.cuando, d.ahora)}${m.commit_ref ? ` · commit <code>${h(m.commit_ref)}</code>${marca(d, m.commit_ref, m.autor_sistema)}` : ""}${m.quitados ? ` · ${m.quitados} dato(s) quitados` : ""} · #mensaje${m.id}${d.escribe && !cerrado ? ` · <a href="/chat/hilo?id=${hilo.id}&amp;traer=mensaje:${m.id}#responder">Citar</a>` : ""}</p></div>
 ${estados(suyas)}

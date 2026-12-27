@@ -50,7 +50,7 @@ const NOMBRE = { tema: "Tema", mensaje: "Mensaje de", captura: "Archivo", leccio
 
 function tarjeta(t: Traido): string {
   const imagen = t.clase === "captura" && t.tipo && claseDe(t.tipo) === "imagen";
-  return `<a class="traido" href="${h(t.clase === "captura" && t.tipo ? `/media/${t.id}` : t.ruta)}">${imagen ? `<img src="/media/${t.id}" alt="" loading="lazy">` : ""}<span><strong>${NOMBRE[t.clase]} ${h(t.titulo)}</strong><span>${h(t.detalle)}</span></span></a>`;
+  return `<a class="traido" href="${imagen ? `/chat/imagen?id=${t.id}` : h(t.clase === "captura" && t.tipo ? `/media/${t.id}` : t.ruta)}">${imagen ? `<img src="/media/${t.id}" alt="" loading="lazy">` : ""}<span><strong>${NOMBRE[t.clase]} ${h(t.titulo)}</strong><span>${h(t.detalle)}</span></span></a>`;
 }
 
 /** Lo que el mensaje trae a colisión, a la vista. */

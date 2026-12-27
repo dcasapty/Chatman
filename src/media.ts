@@ -173,6 +173,15 @@ export class Media {
     return results;
   }
 
+  /**
+   * Las imágenes a la vista de un tema, en orden, para pasar de una a otra en el visor. Las últimas 500: si son más, quedan fuera las
+   * más viejas (el visor de una de esas se abre sola, sin vecinas).
+   */
+  async imagenesDe(hilo: number): Promise<Array<Pick<Adjunto, "id" | "mensaje" | "nombre">>> {
+    const { results } = await this.db.prepare("SELECT id, mensaje, nombre FROM adjuntos WHERE hilo = ? AND retirado = '' AND tipo LIKE 'image/%' ORDER BY id DESC LIMIT 500").bind(hilo).all<Pick<Adjunto, "id" | "mensaje" | "nombre">>();
+    return results.reverse();
+  }
+
   /** Los archivos de estos mensajes, sean del tema que sean. */
   /** Los de un mensaje en adelante (ver `Menciones.desdeMensaje`). null si no cupieron todos. */
   async desdeMensaje(mensaje: number): Promise<Adjunto[] | null> {
