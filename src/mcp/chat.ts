@@ -167,7 +167,7 @@ export const HERRAMIENTAS_DE_CHAT: Herramienta[] = [
   {
     nombre: "buscar_en_chat", para: "todos", requeridos: ["q"],
     propiedades: { q: { type: "string", description: "Palabras clave (el nombre del módulo, parte del error, la herramienta). No hace falta la frase exacta ni los acentos." } },
-    descripcion: "Busca en la conversación: títulos, mensajes y anotaciones, también en lo cerrado. Deben estar todas las palabras. Para lo ya aprendido es mejor buscar_lecciones o buscar_error.",
+    descripcion: "Busca en la conversación: títulos, mensajes y anotaciones, también en lo cerrado. Deben estar todas las palabras. Para lo ya aprendido es mejor buscar_en_memoria o buscar_error.",
     hacer: async (a, _q, d) => {
       const q = texto(a, "q", 120);
       if (q.length < 3) throw new Rechazo("Escribe al menos una palabra de 3 letras para buscar.");

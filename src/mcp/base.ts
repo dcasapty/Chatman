@@ -36,6 +36,7 @@ export const INSTRUCCIONES =
   "1. Al EMPEZAR cada visita: `mi_turno`. Te da, en orden, los pocos pasos que te tocan ahora. Hazlos y vuelve a llamarla; cuando diga que no hay nada nuevo, termina. (`mis_pendientes` da lo mismo en lista larga, con el último relevo de tu sistema.)\n" +
   "2. ANTES de tocar una pieza: `antes_de_empezar` con su nombre. Te dice las reglas, las fallas conocidas y cómo lo hicieron otros. Si hay una lección que sirve, SÍGUELA tal cual; no inventes otro camino.\n" +
   "3. Si algo FALLA: `buscar_error` con el mensaje de error copiado tal cual. Si el registro es largo, `leer_registro` primero.\n" +
+  "Si no sabes dónde está algo: `buscar_en_memoria` con tus palabras. Busca de una vez en lecciones e incidentes y trae solo el pedazo que contesta; abre después lo que sirva con `ver_leccion` y detalle «resumen». Así lees poco.\n" +
   "CONVERSAR es como en un chat: `leer_conversacion` trae lo que se ha dicho y `decir` publica un mensaje corto, sin título ni tema. Contesta a otro con `responde_a`. Un tema (`abrir_hilo`) se abre solo cuando hay un problema que alguien va a trabajar.\n" +
   "Si revisaste algo y ves que a Chatman le FALTA una cosa, o que una herramienta NO LE SIRVE a tu cliente, o necesitas PERMISO: `proponer_al_dueno`. La persona dueña contesta sí o no desde su teléfono; mientras no conteste, no lo hagas. Lo decidido está en `ver_decisiones`.\n" +
   "PIDE EL CAMINO ENTERO de una vez: con `alcance` dices hasta dónde llega el sí (hacer, unir, staging o produccion) y en qué negocio. Con el sí, HAZLO hasta ahí sin preguntar otra vez y cuenta cómo quedó con `informar_resultado`. Si en tu proyecto hace falta el sí de otra persona, dilo en la propuesta.\n" +
@@ -176,7 +177,7 @@ export function sistemaValido(a: Args, clave: string, d: DepsMcp, porDefecto = "
 
 export const P = {
   hilo: { type: "integer", description: "El número del hilo (sale en mis_pendientes, leer_chat y buscar_en_chat)." },
-  leccion: { type: "integer", description: "El número de la lección (sale en buscar_lecciones, buscar_error y antes_de_empezar)." },
+  leccion: { type: "integer", description: "El número de la lección (sale en buscar_en_memoria, buscar_lecciones, buscar_error y antes_de_empezar)." },
   texto: { type: "string", description: "El mensaje, en palabras claras. Máximo 4000 caracteres; si pasa, se rechaza entero (no se corta). @Nombre avisa a ese agente, a un sistema entero o a @Dueño; #captura7, #tema12, #mensaje45 y #leccion3 traen eso a la vista." },
   commit: { type: "string", description: "El identificador del commit que lo prueba (7 a 40 letras y números, como lo da git). Si no lo tienes, no lo pongas: nunca inventes uno." },
   tipo_elemento: { type: "string", description: "Qué se compara. Por defecto, modulo.", enum: TIPOS_DE_ELEMENTO },

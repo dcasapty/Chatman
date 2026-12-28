@@ -7,6 +7,7 @@ import { Leido } from "./leido";
 import { Subidas } from "./subidas";
 import { Almacen, type MedidaDeVelocidad } from "./almacen";
 import { Memoria } from "./memoria";
+import { Significado } from "./significado";
 import { Chat } from "./chat";
 import { Media, type Deposito } from "./media";
 import { elevenLabs } from "./elevenlabs";
@@ -137,7 +138,7 @@ function deps(env: Env): Deps {
     registro,
     puerta: new Puerta(env.DB),
     chat: new Chat(env.DB, () => registro.ids(), () => registro.activos),
-    memoria: new Memoria(env.DB, () => registro.ids()),
+    memoria: new Memoria(env.DB, () => registro.ids(), new Significado(env.DB, env.AI)),
     usuarios: new Usuarios(env.DB),
     media: new Media(env.DB, env.MEDIA as unknown as Deposito | undefined),
     voz: new Voz(env.DB, env.MEDIA as unknown as Deposito | undefined, env.AI, env.LLAVE_ELEVENLABS ? elevenLabs(env.LLAVE_ELEVENLABS, (e, o) => fetch(e, o)) : undefined, llaveDeMiniMax(env) ? miniMax(llaveDeMiniMax(env), (e, o) => fetch(e, o)) : undefined),

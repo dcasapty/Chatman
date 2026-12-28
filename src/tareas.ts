@@ -87,6 +87,12 @@ export async function tareasDeCadaHora(base: Deps): Promise<void> {
     // Y su ronda de bibliotecario: recuerda lo quieto y propone qué ordenar. Sin modelo: no gasta.
     await deps.alfred.ordenar(deps, deps.ahora());
   }
+  // Las lecciones que todavía no tienen su vector para buscar por significado: de a pocas, y solo si falta alguna.
+  try {
+    await deps.memoria.significado?.preparar(deps.ahora());
+  } catch (error) {
+    console.error("chatman: preparar la búsqueda por significado falló", error instanceof Error ? error.message : error);
+  }
   // Lo más largo, de último: si se queda sin tiempo, todo lo demás ya quedó hecho y la próxima hora sigue desde donde iba.
   await revisarRamas(deps);
   await cargarHistorial(deps);
