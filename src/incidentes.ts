@@ -6,11 +6,14 @@
  */
 import { enTandas } from "./almacen";
 import { limpiar } from "./limpiador";
+import { mejorFrase } from "./memoria_red";
 import { tituloLlano } from "./texto";
 
 export const CONTEXTO_VERSION = 1;
 export const MAX_INCIDENTES = 500;
 export const MAX_TEXTO = 8000;
+/** Cuántos se traen con su texto para escoger por el pedazo. Alcanza para 12 resultados aunque dos sistemas repitan los mismos. */
+const CANDIDATOS = 24;
 
 export class ContextoInvalido extends Error {}
 
@@ -32,6 +35,12 @@ export interface Incidente {
 /** Un incidente junto con los sistemas que tienen escrito «el mismo». */
 export interface IncidenteCruzado extends Incidente {
   tambien: string[];
+}
+
+/** Un incidente que contesta una pregunta: el pedazo que habla de eso y cuáles de las palabras buscadas trae juntas. */
+export interface IncidenteParecido extends Incidente {
+  pedazo: string;
+  coinciden: string[];
 }
 
 export interface NuevoIncidente {
@@ -181,31 +190,42 @@ export class Incidentes {
   }
 
   /**
-   * Los incidentes que más palabras de la pregunta traen (basta una; gana el que trae más). `buscar` pide que estén
-   * todas: sirve para filtrar una lista; esto sirve para contestar una pregunta hecha con otras palabras.
-   * Trae el texto: es para sacar el pedazo que contesta. Por eso el tope es corto.
+   * Los incidentes que mejor contestan una pregunta (basta una palabra; `buscar` pide que estén todas: sirve para filtrar una lista).
+   * No todas las palabras valen igual: la que sale en casi todos pesa casi nada y la del título cuenta doble. Y como un relato largo
+   * trae de todo, entre los mejores manda el pedazo: gana el que tiene las palabras juntas, no regadas.
+   * Trae el pedazo que contesta y qué palabras coincidieron, para que quien lee juzgue sin abrirlo.
    */
-  async parecidos(raices: readonly string[], limite = 5, sistema = ""): Promise<Incidente[]> {
-    const palabras = raices.filter((p) => p.length >= 3).slice(0, 8);
+  async parecidos(raices: readonly string[], limite = 5, sistema = "", largoDelPedazo = 260): Promise<IncidenteParecido[]> {
+    const palabras = raices.filter((p) => p.length >= 3).slice(0, 12);
     // El sistema se filtra aquí y no después: con el tope ya puesto, los de otro ocuparían los puestos y no saldría ninguno.
     const vigentes = this.vigentes().filter((s) => !sistema || s === sistema);
     if (!palabras.length || !vigentes.length) return [];
-    const puntos = palabras.map(() => "(instr(llano, ?) > 0)").join(" + ");
-    const filas: Array<Record<string, unknown>> = [];
+    const cada = (f: (n: number) => string, entre = ", "): string => palabras.map((_, n) => f(n)).join(entre);
+    // «pN» = dónde empieza una palabra que comienza así (0 = no está). El texto llano empieza por el título.
+    const consulta = (sistemas: number): string => `
+      WITH h AS MATERIALIZED (SELECT id, fecha, length(titulo) AS largo, ${cada((n) => `instr(' ' || llano, ' ' || ?) AS p${n}`)} FROM incidentes WHERE sistema IN (${Array(sistemas).fill("?").join(",")})),
+      c AS (SELECT COUNT(*) AS cuantos, ${cada((n) => `SUM(p${n} > 0) AS d${n}`)} FROM h),
+      w AS (SELECT ${cada((n) => `(cuantos - d${n} + 0.5) / (d${n} + 0.1 * cuantos) AS w${n}`)} FROM c)
+      SELECT i.*, ${cada((n) => `w.w${n}`)} FROM h CROSS JOIN w JOIN incidentes i ON i.id = h.id WHERE ${cada((n) => `h.p${n}`, " + ")} > 0
+      ORDER BY ${cada((n) => `(h.p${n} > 0) * (1 + (h.p${n} > 0 AND h.p${n} <= h.largo)) * w.w${n}`, " + ")} DESC, h.fecha DESC, h.id LIMIT ?`;
+    const hallados: Array<{ i: IncidenteParecido; puntos: number }> = [];
     for (const tanda of enTandas(vigentes)) {
-      const { results } = await this.db
-        .prepare(`SELECT *, ${puntos} AS puntos FROM incidentes WHERE sistema IN (${tanda.map(() => "?").join(",")}) AND ${puntos} > 0 ORDER BY puntos DESC, fecha DESC, id LIMIT ?`)
-        .bind(...palabras, ...tanda, ...palabras, Math.min(Math.max(limite, 1), 12))
-        .all<Record<string, unknown>>();
-      filas.push(...results);
+      const { results } = await this.db.prepare(consulta(tanda.length)).bind(...palabras, ...tanda, CANDIDATOS).all<Record<string, unknown>>();
+      for (const f of results) {
+        const pesos = new Map(palabras.map((p, n) => [p, Number(f[`w${n}`])]));
+        const i = aIncidente(f);
+        const enTexto = mejorFrase(i.texto, palabras, largoDelPedazo, pesos);
+        const enTitulo = mejorFrase(i.titulo, palabras, 240, pesos);
+        hallados.push({ i: { ...i, pedazo: enTexto.texto || `${i.texto.slice(0, largoDelPedazo - 1).trim()}…`, coinciden: palabras.filter((p) => enTexto.halladas.includes(p) || enTitulo.halladas.includes(p)) }, puntos: enTexto.puntos + enTitulo.puntos });
+      }
     }
     // El mismo incidente escrito por dos sistemas sale una vez.
     const vistos = new Set<string>();
-    return filas
-      .sort((x, y) => Number(y.puntos) - Number(x.puntos))
-      .filter((f) => !vistos.has(String(f.clave)) && !!vistos.add(String(f.clave)))
-      .slice(0, limite)
-      .map(aIncidente);
+    return hallados
+      .sort((x, y) => y.puntos - x.puntos || (x.i.fecha === y.i.fecha ? x.i.id - y.i.id : x.i.fecha < y.i.fecha ? 1 : -1))
+      .map((h) => h.i)
+      .filter((i) => !vistos.has(i.clave) && !!vistos.add(i.clave))
+      .slice(0, limite);
   }
 
   /** Los que nombran esta pieza con su nombre entero (no palabras sueltas): lo que se enseña antes de tocarla. */
