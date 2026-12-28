@@ -99,8 +99,11 @@ export interface Propiedad {
   type: string;
   description: string;
   enum?: readonly string[];
-  /** El valor es el identificador de un sistema: la lista de los que existen se pone sola. «con_todos» admite además «todos». */
-  sistemas?: true | "con_todos";
+  /**
+   * El valor es el identificador de un sistema: la lista de los que existen se pone sola. «con_todos» admite además «todos» y
+   * «mi_equipo»; «salas», «mi_equipo» y «entre_sistemas» (las salas por las que filtra leer_chat).
+   */
+  sistemas?: true | "con_todos" | "salas";
 }
 export interface Herramienta {
   nombre: string;
@@ -183,12 +186,23 @@ export const P = {
   tipo_elemento: { type: "string", description: "Qué se compara. Por defecto, modulo.", enum: TIPOS_DE_ELEMENTO },
 } as const;
 
+/**
+ * En qué sala está un tema y QUÉ ES ahí dentro. Una sala tiene un solo chat (lo que se dice con `decir`, sin tema) y puede tener
+ * temas aparte; antes los dos decían lo mismo y quien llegaba nuevo no sabía cuál usar.
+ */
+export function salaParaAgente(h: Pick<Hilo, "para" | "autor_sistema" | "suelto">): string {
+  if (h.suelto === 1) return h.para === "todos" ? "el chat general: aquí cae lo que se dice con decir sin sala" : `equipo de ${h.para}: es EL CHAT de la sala, aquí cae lo que se dice con decir y sala «${h.para}»`;
+  if (!esDeEquipo(h)) return "entre sistemas";
+  if (h.suelto === 0) return `equipo de ${h.para}: un tema aparte dentro de la sala (se contesta con responder; el chat de la sala se lee con leer_conversacion y sala «${h.para}»)`;
+  return `equipo de ${h.para} (la sala de ese negocio)`;
+}
+
 export function resumenDeHilo(h: Hilo, ahora: Date): Record<string, unknown> {
   const vencido = h.vence !== "" && h.vence <= ahora.toISOString();
   const tomaVencida = h.estado === "tomado" && h.tomado_hasta <= ahora.toISOString();
   return {
     hilo: h.id, tipo: h.tipo, gravedad: h.gravedad, estado: h.estado, titulo: h.titulo, para: h.para,
-    sala: esDeEquipo(h) ? `equipo de ${h.para} (su gente hablando entre sí)` : "entre sistemas",
+    sala: salaParaAgente(h),
     de: h.autor_sistema ? `${h.autor} (${h.autor_sistema})` : h.autor,
     mensajes: h.n_mensajes, ultima_actividad: hace(h.actualizado, ahora),
     ...(h.estado === "tomado" ? { tomado_por: h.tomado_por, tomado_hasta: h.tomado_hasta } : {}),

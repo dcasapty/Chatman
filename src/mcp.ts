@@ -85,7 +85,7 @@ function esquema(p: Propiedad, d: DepsMcp): Record<string, unknown> {
   const { sistemas, ...resto } = p;
   if (!sistemas) return resto;
   const ids = d.sistemas.map((s) => s.id);
-  return { ...resto, enum: sistemas === "con_todos" ? ["todos", "mi_equipo", ...ids] : ids };
+  return { ...resto, enum: sistemas === "con_todos" ? ["todos", "mi_equipo", ...ids] : sistemas === "salas" ? ["mi_equipo", "entre_sistemas", ...ids] : ids };
 }
 
 /** Atiende POST /mcp. */
