@@ -167,3 +167,19 @@ describe("por el conector", () => {
     expect((await usar(deps, "buscar_incidentes", { sistema: "inventado" })).esError).toBe(true);
   });
 });
+
+describe("buscar_en_memoria con el filtro de sistema", () => {
+  it("encuentra los incidentes de un sistema aunque otro tenga muchos que coinciden más", async () => {
+    const deps = depsDePrueba();
+    const muchos = Array.from({ length: 9 }, (_, i) => ({ seccion: "Incidentes", titulo: `${i + 1}. 2026-02-0${i + 1} · Migración pendiente número ${i + 1}`, texto: "El arranque falló porque la migración seguía pendiente. Arreglo: esperar a que termine." }));
+    await mandar(deps, "alfa", muchos);
+    await mandar(deps, "beta", [{ seccion: "Incidentes", titulo: "1. 2026-01-05 · Un aviso que no llegó", texto: "La migración del aviso no había corrido. Arreglo: correrla antes." }]);
+    const pedido = { q: "migración pendiente arranque", solo: "incidentes", limite: 3 };
+    const deBeta = await usar(deps, "buscar_en_memoria", { ...pedido, sistema: "beta" });
+    expect(deBeta.resultados.map((r: any) => r.sistema)).toEqual(["beta"]);
+    expect(deBeta.hay_mas).toBe(false);
+    const deAlfa = await usar(deps, "buscar_en_memoria", { ...pedido, sistema: "alfa" });
+    expect(deAlfa.resultados.every((r: any) => r.sistema === "alfa")).toBe(true);
+    expect(deAlfa.hay_mas).toBe(true);
+  });
+});

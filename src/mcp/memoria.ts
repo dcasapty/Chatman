@@ -159,18 +159,17 @@ export const HERRAMIENTAS_DE_MEMORIA: Herramienta[] = [
       const sistema = texto(a, "sistema") ? sistemaValido(a, "sistema", d) : "";
       const [lecciones, incidentes] = await Promise.all([
         solo === "incidentes" ? Promise.resolve([]) : d.memoria.buscar({ q, elemento: texto(a, "pieza", 80), sistema, limite: limite + 1, conSignificado: true }),
-        solo === "lecciones" || texto(a, "pieza", 80) ? Promise.resolve([]) : d.incidentes.parecidos(raices, limite + 1),
+        solo === "lecciones" || texto(a, "pieza", 80) ? Promise.resolve([]) : d.incidentes.parecidos(raices, limite + 1, sistema),
       ]);
       const primera = lecciones[0];
       const vecinas = primera ? await d.memoria.relacionadas(primera, 4) : [];
       const largoDeFragmento = Math.max(120, Math.min(260, Math.floor(presupuesto / Math.max(2, Math.min(limite, lecciones.length + incidentes.length)))));
       // Se alternan: la mejor lección, el mejor incidente, y así. Una lección comprobada vale más que un relato.
       const mezcla: Array<Record<string, unknown>> = [];
-      const deIncidentes = incidentes.filter((i) => !sistema || i.sistema === sistema);
-      for (let i = 0; i < Math.max(lecciones.length, deIncidentes.length); i++) {
+      for (let i = 0; i < Math.max(lecciones.length, incidentes.length); i++) {
         const l = lecciones[i];
         if (l) mezcla.push({ leccion: l.id, confianza: confianzaDe(l), clase: l.clase, ...(l.elemento ? { pieza: l.elemento } : {}), sistema: l.autor_sistema, titulo: l.titulo, ...(l.por_significado ? { encontrada_por: "significado: habla de lo mismo con otras palabras" } : {}), texto_del_agente: { [`fragmento_de_${fragmentoDe(l, q).de.replace(/ /g, "_")}`]: fragmentoDe(l, q, largoDeFragmento).texto } });
-        const inc = deIncidentes[i];
+        const inc = incidentes[i];
         if (inc) mezcla.push({ incidente: inc.id, sistema: inc.sistema, ...(inc.fecha ? { fecha: inc.fecha } : {}), titulo: inc.titulo, texto_del_agente: { fragmento: mejorFrase(inc.texto, raices, largoDeFragmento).texto } });
       }
       const { caben, fuera } = conPresupuesto(mezcla.slice(0, limite), (r) => JSON.stringify(r).length, presupuesto);
@@ -181,7 +180,7 @@ export const HERRAMIENTAS_DE_MEMORIA: Herramienta[] = [
           ? "No hay nada con esas palabras. Prueba con otras (el nombre de la pieza, una palabra del error) o busca en el chat con buscar_en_chat. Si lo resuelves tú, déjalo con registrar_leccion."
           : primera
             ? `Lo más parecido es la lección ${primera.id} (${confianzaDe(primera)}). Ábrela con ver_leccion y detalle «resumen»; pide el texto entero solo si lo vas a seguir paso a paso.`
-            : `No hay una lección, pero sí incidentes que hablan de eso. Abre el ${deIncidentes[0].id} con ver_incidente y comprueba si aplica a tu sistema.`,
+            : `No hay una lección, pero sí incidentes que hablan de eso. Abre el ${incidentes[0].id} con ver_incidente y comprueba si aplica a tu sistema.`,
         cuantos: caben.length, hay_mas: hayMas,
         ...(hayMas ? { para_ver_mas: fuera > 0 ? "Los demás no cabían en el presupuesto de letras: pide más «presupuesto» o afina «q»." : "Hay más resultados: sube «limite» o afina «q»." } : {}),
         resultados: caben,

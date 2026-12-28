@@ -1223,3 +1223,6 @@ El plan entero, con la nota de cada área, está en `docs/PLAN_RENDIMIENTO.md`.
   `antes_de_empezar` y `buscar_error` siguen como estaban: no llaman a la IA.
 - **Por afinar con datos de verdad:** `MINIMO_DE_SIGNIFICADO` (0,55) se probó con una IA de mentira. Si en vivo trae cosas que
   no tienen que ver, se sube; si no trae nada, se baja. Es un número en un solo lugar.
+- **La falla:** `buscar_en_memoria` con `sistema` decía «No hay nada» teniendo incidentes de ese sistema. **La causa:** se pedían
+  los mejores de todos, con tope, y el sistema se filtraba después: los de otro ya habían ocupado los puestos. **El arreglo:** el
+  sistema entra en la consulta (`Incidentes.parecidos`). **La regla:** un filtro va antes del tope, nunca después.
