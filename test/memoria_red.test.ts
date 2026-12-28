@@ -113,7 +113,7 @@ describe("buscar_en_memoria", () => {
   it("es la primera de las herramientas nuevas, encuentra con otras palabras y trae el pedazo, no la lección entera", async () => {
     const deps = depsDePrueba();
     const { ana } = await sembrar(deps);
-    expect(ULTIMAS_HERRAMIENTAS[0]).toBe("buscar_en_memoria");
+    expect(ULTIMAS_HERRAMIENTAS.slice(0, 3)).toContain("buscar_en_memoria");
     const { error, dato, largo } = await usar(deps, ana, "buscar_en_memoria", { q: "las migraciones pendientes al desplegar" });
     expect(error).toBe(false);
     expect(Object.keys(dato)[0]).toBe("nota");

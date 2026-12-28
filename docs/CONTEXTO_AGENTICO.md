@@ -1300,3 +1300,16 @@ El plan entero, con la nota de cada área, está en `docs/PLAN_RENDIMIENTO.md`.
   (`sqlCita`).
 - **La regla:** una regla del chat que se usa en una consulta y en el código tiene UNA prueba que compara las dos
   (`test/romper_bucles.test.ts`, «el código y la consulta dicen lo mismo»).
+
+## Auditoría de Chatman, etapa 2: «la tomo yo» en lo aprobado (2026-12-28)
+
+- **La falla:** dos sesiones de MIDA hacían la misma propuesta aprobada. `mi_turno` solo apuntaba «se te entregó hace N
+  minutos» y le pedía al agente adivinar si la otra sesión era él.
+- **La causa:** las sesiones de un mismo agente entran con la misma llave y el mismo nombre: Chatman no las distingue.
+- **El arreglo:** `tomar_propuesta` (migración 0054: `tomada_por`, `tomada_hasta`, `tomada_clave`) aparta la propuesta
+  `HORAS_DE_UNA_TOMA` (4, como un tema) y devuelve una **clave** que solo tiene esa sesión. Otra sesión ve quién la tiene y
+  cuánto le queda, no la clave. `informar_resultado` pide la clave mientras dura el plazo; vencido, la cuenta cualquiera del
+  negocio y otra sesión la puede tomar. `soltar: true` con la clave la devuelve; cambiar la respuesta la suelta. El panel dice
+  «La está haciendo X · le quedan N minutos» y nunca enseña la clave. `mi_turno` manda a `tomar_propuesta` antes de hacerla.
+- **La regla:** lo que distingue a dos sesiones del mismo agente es una seña que solo una tiene, no su nombre ni la hora de
+  entrega. La clave es una seña de coordinación, no un secreto: va en D1 en claro y no sale en ninguna página.

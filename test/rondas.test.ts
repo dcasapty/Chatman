@@ -115,7 +115,7 @@ describe("un «sí» que se entiende y se cumple", () => {
     expect(t1.decidio_la_persona_duena[0].decision).toContain("PUBLICARLO EN PRODUCCIÓN");
     expect(t1.decidio_la_persona_duena[0].decision).toContain("no se lo vuelvas a preguntar");
     // La sesión se cayó sin hacer nada: en la siguiente visita vuelve a salir.
-    for (let i = 0; i < 2; i++) expect((await usar(deps, ana.llave, "mi_turno")).haz_ahora[0]).toMatchObject({ herramienta: "ver_decisiones", argumentos: { propuesta: 1 } });
+    for (let i = 0; i < 2; i++) expect((await usar(deps, ana.llave, "mi_turno")).haz_ahora[0]).toMatchObject({ herramienta: "tomar_propuesta", argumentos: { propuesta: 1 } });
     expect(await ver("/propuestas?ver=camino")).toContain("Falta hacerlo");
     // Lo cuenta quien lo pidió o quien está en ese negocio; Beto no está en Alfa.
     expect((await usar(deps, beto.llave, "informar_resultado", { propuesta: 1, salio: "bien", resultado: "Quedó publicado en vivo." })).esError).toBe(true);
