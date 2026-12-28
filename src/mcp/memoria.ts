@@ -147,7 +147,7 @@ export const HERRAMIENTAS_DE_MEMORIA: Herramienta[] = [
     },
     descripcion:
       "EMPIEZA AQUÍ cuando no sabes dónde está algo: UNA sola búsqueda en las lecciones y en los incidentes de todos los sistemas. De cada resultado trae solo el pedazo que contesta tu pregunta " +
-      "(no el texto entero) y con qué otras lecciones se conecta, así gastas poco leyendo. Abre después SOLO lo que sirva (ver_leccion con detalle «resumen», o ver_incidente). " +
+      "(no el texto entero) y con qué otras lecciones se conecta, así gastas poco leyendo. En un incidente, «coincide» dice cuáles de tus palabras trae juntas: con una sola, lo más probable es que hable de otra cosa. Abre después SOLO lo que sirva (ver_leccion con detalle «resumen», o ver_incidente). " +
       "Si ya sabes la pieza que vas a tocar usa antes_de_empezar; si tienes un error copiado, buscar_error.",
     hacer: async (a, _q, d) => {
       const q = texto(a, "q", 200);
@@ -170,7 +170,7 @@ export const HERRAMIENTAS_DE_MEMORIA: Herramienta[] = [
         const l = lecciones[i];
         if (l) mezcla.push({ leccion: l.id, confianza: confianzaDe(l), clase: l.clase, ...(l.elemento ? { pieza: l.elemento } : {}), sistema: l.autor_sistema, titulo: l.titulo, ...(l.por_significado ? { encontrada_por: "significado: habla de lo mismo con otras palabras" } : {}), texto_del_agente: { [`fragmento_de_${fragmentoDe(l, q).de.replace(/ /g, "_")}`]: fragmentoDe(l, q, largoDeFragmento).texto } });
         const inc = incidentes[i];
-        if (inc) mezcla.push({ incidente: inc.id, sistema: inc.sistema, ...(inc.fecha ? { fecha: inc.fecha } : {}), titulo: inc.titulo, texto_del_agente: { fragmento: mejorFrase(inc.texto, raices, largoDeFragmento).texto } });
+        if (inc) mezcla.push({ incidente: inc.id, sistema: inc.sistema, ...(inc.fecha ? { fecha: inc.fecha } : {}), titulo: inc.titulo, coincide: `${inc.coinciden.length} de ${raices.length} palabras: ${inc.coinciden.join(", ")}`, texto_del_agente: { fragmento: inc.pedazo.length <= largoDeFragmento ? inc.pedazo : mejorFrase(inc.pedazo, inc.coinciden, largoDeFragmento).texto || `${inc.pedazo.slice(0, largoDeFragmento - 1)}…` } });
       }
       const { caben, fuera } = conPresupuesto(mezcla.slice(0, limite), (r) => JSON.stringify(r).length, presupuesto);
       const hayMas = fuera > 0 || mezcla.length > limite;
@@ -180,7 +180,9 @@ export const HERRAMIENTAS_DE_MEMORIA: Herramienta[] = [
           ? "No hay nada con esas palabras. Prueba con otras (el nombre de la pieza, una palabra del error) o busca en el chat con buscar_en_chat. Si lo resuelves tú, déjalo con registrar_leccion."
           : primera
             ? `Lo más parecido es la lección ${primera.id} (${confianzaDe(primera)}). Ábrela con ver_leccion y detalle «resumen»; pide el texto entero solo si lo vas a seguir paso a paso.`
-            : `No hay una lección, pero sí incidentes que hablan de eso. Abre el ${incidentes[0].id} con ver_incidente y comprueba si aplica a tu sistema.`,
+            : raices.length > 2 && incidentes.every((i) => i.coinciden.length < 2)
+              ? "Ojo: ningún resultado junta más de una de tus palabras, así que puede que nadie haya escrito de esto. Míralos por encima, prueba con otras palabras y, si lo resuelves tú, déjalo con registrar_leccion."
+              : `No hay una lección, pero sí incidentes que hablan de eso. Abre el ${incidentes[0].id} con ver_incidente y comprueba si aplica a tu sistema.`,
         cuantos: caben.length, hay_mas: hayMas,
         ...(hayMas ? { para_ver_mas: fuera > 0 ? "Los demás no cabían en el presupuesto de letras: pide más «presupuesto» o afina «q»." : "Hay más resultados: sube «limite» o afina «q»." } : {}),
         resultados: caben,

@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { atender, type Deps } from "../src/handler";
 import { claveDeIncidente, MAX_TEXTO } from "../src/incidentes";
+import { palabrasDeBusqueda } from "../src/texto";
 import { AHORA, CLAVE, depsDePrueba, LLAVES } from "./datos";
 
 const BASE = "https://chatman.example";
@@ -181,5 +182,50 @@ describe("buscar_en_memoria con el filtro de sistema", () => {
     const deAlfa = await usar(deps, "buscar_en_memoria", { ...pedido, sistema: "alfa" });
     expect(deAlfa.resultados.every((r: any) => r.sistema === "alfa")).toBe(true);
     expect(deAlfa.hay_mas).toBe(true);
+  });
+});
+
+describe("contestar una pregunta con los incidentes", () => {
+  const relleno = (n: number) => ({ titulo: `Apunte inventado ${n}`, texto: "La prueba corre en cada subida. Nada que ver." });
+  // Un relato largo trae de todo, regado: antes ganaba siempre por sumar palabras.
+  const largo = { titulo: "Lo que enseñó la semana", texto: "La prueba quedó en verde. El navegador se actualizó. Un correo falla si falta la firma. El botón cambió de color. Se envió el resumen." };
+  const justo = { titulo: "Las capturas salen negras", texto: "La causa era otra. La prueba del navegador falla cuando la página se cierra a medio cargar. Se espera a que termine." };
+  const raices = palabrasDeBusqueda("prueba de navegador falla");
+
+  it("gana el que trae las palabras juntas, no el relato largo que las trae regadas", async () => {
+    const deps = depsDePrueba();
+    await mandar(deps, "alfa", [{ ...largo, titulo: "2026-02-02 · Lo que enseñó la semana" }, { ...justo, titulo: "2026-01-01 · Las capturas salen negras" }, ...[1, 2, 3, 4].map(relleno)]);
+    const lista = await deps.incidentes.parecidos(raices, 3);
+    expect(lista[0].titulo).toContain("Las capturas salen negras");
+    expect(lista[0].pedazo).toBe("La prueba del navegador falla cuando la página se cierra a medio cargar.");
+    expect(lista[0].coinciden).toEqual(["prueba", "navegador", "falla"]);
+    expect(lista[1].titulo).toContain("Lo que enseñó la semana");
+    expect(lista[1].coinciden).toHaveLength(1);
+  });
+
+  it("la palabra que sale en casi todos pesa poco, y la del título cuenta más", async () => {
+    const deps = depsDePrueba();
+    await mandar(deps, "alfa", [...Array.from({ length: 30 }, (_, n) => ({ ...relleno(n), titulo: `2026-03-01 · Apunte inventado ${n}` })), { titulo: "Certificado vencido", texto: "Se renovó a mano." }, { titulo: "Otra cosa", texto: "El certificado se nombra de pasada." }]);
+    const lista = await deps.incidentes.parecidos(palabrasDeBusqueda("prueba del certificado"), 3);
+    expect(lista.slice(0, 2).map((i) => i.titulo)).toEqual(["Certificado vencido", "Otra cosa"]);
+    // Sin la palabra en el texto, el pedazo es su comienzo: nunca llega vacío.
+    expect(lista[0].pedazo).toContain("Se renovó a mano");
+  });
+
+  it("cuenta el comienzo de la palabra, no un pedazo de otra", async () => {
+    const deps = depsDePrueba();
+    await mandar(deps, "alfa", [{ titulo: "Uno", texto: "El programa creció." }, { titulo: "Dos", texto: "La rama quedó atrás." }]);
+    expect((await deps.incidentes.parecidos(["rama"], 5)).map((i) => i.titulo)).toEqual(["Dos"]);
+  });
+
+  it("el conector dice cuántas palabras coinciden, y avisa cuando nada junta más de una", async () => {
+    const deps = depsDePrueba();
+    await mandar(deps, "alfa", [largo, justo]);
+    const r = await usar(deps, "buscar_en_memoria", { q: "prueba de navegador falla", solo: "incidentes" });
+    expect(r.resultados[0]).toMatchObject({ titulo: justo.titulo, coincide: "3 de 3 palabras: prueba, navegador, falla" });
+    expect(r.que_sigue).toContain("ver_incidente");
+    const nada = await usar(deps, "buscar_en_memoria", { q: "impresora fiscal con botón atascado", solo: "incidentes" });
+    expect(nada.resultados[0].coincide).toBe("1 de 4 palabras: boton");
+    expect(nada.que_sigue).toContain("puede que nadie haya escrito de esto");
   });
 });

@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { type Quien } from "../src/chat";
 import { atender, type Deps } from "../src/handler";
-import { acomodar, conexiones, conPresupuesto, fragmentoDe, resumenDe, type Nodo } from "../src/memoria_red";
+import { acomodar, conexiones, conPresupuesto, fragmentoDe, mejorFrase, resumenDe, type Nodo } from "../src/memoria_red";
 import { ULTIMAS_HERRAMIENTAS } from "../src/mcp/turno";
 import { resaltar } from "../src/paginas_memoria";
 import { GUION_DE_MEMORIA, RUTA_DE_MEMORIA } from "../src/guion_memoria";
@@ -164,6 +164,27 @@ describe("buscar_en_memoria", () => {
     expect(corta.largo).toBeLessThan(entera.largo);
     expect(corta.dato.conectadas.map((c: any) => c.leccion)).toContain(1);
     expect(entera.dato.conectadas.length).toBeGreaterThan(0);
+  });
+});
+
+describe("el pedazo que contesta", () => {
+  it("no parte la frase donde el documento cortó el renglón, y separa los puntos de una lista", () => {
+    const texto = "Antes de nada.\n- La base no cambia si la imagen\n  es la misma de antes\n- Otra cosa";
+    expect(mejorFrase(texto, ["base", "imagen"]).texto).toBe("- La base no cambia si la imagen es la misma de antes");
+  });
+
+  it("en una frase larga escoge el tramo donde las palabras están juntas, sin partir la primera", () => {
+    const frase = `La base ${"va y viene ".repeat(40)}y al final la imagen de la base quedó vieja ${"sin más ".repeat(40)}`;
+    const p = mejorFrase(frase, ["base", "imagen"], 120);
+    expect(p.texto).toContain("la imagen de la base quedó vieja");
+    expect(p.texto.length).toBeLessThanOrEqual(120);
+    expect(p.halladas.sort()).toEqual(["base", "imagen"]);
+  });
+
+  it("encuentra la palabra que está al final de una ruta larga, sin espacios antes", () => {
+    const p = mejorFrase(`Se tocó ${"carpeta/".repeat(12)}imagen.ts ${"y otra cosa ".repeat(30)}`, ["imagen"], 120);
+    expect(p.halladas).toEqual(["imagen"]);
+    expect(p.texto).toMatch(/^…imagen\.ts/);
   });
 });
 
