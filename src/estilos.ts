@@ -18,6 +18,7 @@ import { ESCRITORIO } from "./estilos/escritorio";
 import { MAPA } from "./estilos/mapa";
 import { CHAT } from "./estilos/chat";
 import { ULTIMAS } from "./estilos/ultimas";
+import { INICIO } from "./estilos/inicio";
 import { MEMORIA } from "./estilos/memoria";
 
 export { A_LOS_LADOS, ALTO_BARRA, ARRIBA_Y_ABAJO, CROMA, FUERZA, LENTES, SABE_DOBLAR } from "./estilos/lente";
@@ -26,7 +27,7 @@ export { A_LOS_LADOS, ALTO_BARRA, ARRIBA_Y_ABAJO, CROMA, FUERZA, LENTES, SABE_DO
  * Las partes de la hoja, EN ORDEN: en CSS, a igual peso gana lo que va después, así que una parte nueva va al final
  * y el orden no se cambia. Cada parte vive en src/estilos/ (docs/PLAN_RENDIMIENTO.md, fase 6).
  */
-export const PARTES: readonly string[] = [BASE, MOVIL, BARRA, COMPACTO, PANTALLAS, ESCRITORIO, MAPA, CHAT, ULTIMAS, MEMORIA];
+export const PARTES: readonly string[] = [BASE, MOVIL, BARRA, COMPACTO, PANTALLAS, ESCRITORIO, MAPA, CHAT, ULTIMAS, INICIO, MEMORIA];
 
 export const ESTILOS = `\n${PARTES.join("\n")}\n`;
 

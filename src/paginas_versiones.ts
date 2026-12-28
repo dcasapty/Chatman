@@ -170,8 +170,8 @@ ${d.esDueno && d.repos.some((r) => r.sistema.repo) ? `<form class="botones" meth
   return marco(
     "Versiones",
     "/versiones",
-    `<h1>Versiones</h1>
-${dosMiradas("versiones")}
+    `${dosMiradas("versiones")}
+<h1>Versiones</h1>
 <p class="botones"><a class="boton suave" href="/ramas">Ramas</a><a class="boton suave" href="/historial">Historial</a></p>
 ${d.error ? `<p class="aviso" role="alert">${h(d.error)}</p>` : ""}
 <p class="entrada">Toca un negocio para ver qué tiene en vivo. Se lee solo, una vez por hora.</p>

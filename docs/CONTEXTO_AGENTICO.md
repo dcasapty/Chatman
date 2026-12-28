@@ -1174,6 +1174,21 @@ El plan entero, con la nota de cada área, está en `docs/PLAN_RENDIMIENTO.md`.
 - **Las medidas de velocidad ya no cuentan como «sin sesión»:** salen cada pocas visitas y no dejan en memoria nada que una
   pantalla enseñe. Si contaran, casi nadie leería de memoria ni de una copia.
 
+## Inicio en filas y Comparar dentro de Versiones (2026-12-28)
+
+- **La falla (la vio el dueño):** en pantalla ancha Inicio eran dos columnas de largo distinto. La derecha («Tu gente») se
+  acababa pronto y dejaba media pantalla vacía; a la izquierda, piezas angostas pegadas a un lado.
+- **El arreglo:** cada zona es una fila (`fila(panel(...), panel(...))` en `src/paginas.ts`) que llena el ancho; los paneles se
+  reparten la fila por peso y empiezan a la misma altura (`src/estilos/inicio.ts`). Un panel vacío no se dibuja y los demás
+  toman su lugar. La hoja sigue lisa: un panel es una columna, no una caja. En el celular va todo uno debajo del otro.
+- **Un contenedor nuevo rompe los «+» de la hoja:** `.zona+.tarjeta` dejaba de calzar al envolver la tarjeta en un panel. La
+  regla se repite para `.fila-de-paneles>.panel:first-child>.tarjeta`.
+- **Comparar ya no es una entrada del menú:** vive dentro de Versiones. Las dos pantallas abren con las mismas dos pestañas
+  (`dosMiradas`) y pasan `/versiones` a `marco` para que el menú marque «Versiones». Una pantalla que cuelga de otra pasa la
+  ruta de su pestaña, no la suya (igual que Historial).
+- **Una prueba que corta la hoja «desde aquí hasta el final» se rompe con cada parte nueva:** la del chat ahora corta hasta
+  donde empieza la parte siguiente.
+
 ## Memoria como red: lista, mapa y biblioteca (2026-12-28)
 
 - **Qué se pidió:** que Memoria se vea mejor y que los agentes encuentren sin gastar tanto leyendo. La idea salió de otro

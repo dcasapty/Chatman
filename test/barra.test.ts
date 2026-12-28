@@ -117,7 +117,7 @@ it("una pantalla que no es pestaña del celular marca a su pestaña madre, y la 
     expect(pagina.match(/<i class="pastilla"><\/i>/g), ruta).toHaveLength(1);
     expect(pagina, ruta).toContain(`<a href="${madre}" class="rama"><i class="pastilla"></i><svg`);
     // En pantalla ancha sigue marcada la suya: ahí sí está a la vista.
-    const enLaBarraAncha = ["/agentes", "/matriz", "/versiones"].includes(ruta);
+    const enLaBarraAncha = ["/agentes", "/versiones"].includes(ruta);
     expect(pagina.match(/aria-current="page"/g) ?? [], ruta).toHaveLength(enLaBarraAncha ? 1 : 0);
     if (enLaBarraAncha) expect(pagina, ruta).toContain(`<a href="${ruta}" aria-current="page"><i class="pastilla ancha"></i><svg`);
     expect(["/", "/chat", "/memoria", "/mejoras", "/ajustes"]).toContain(madre);

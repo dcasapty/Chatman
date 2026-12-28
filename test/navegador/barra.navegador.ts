@@ -605,9 +605,9 @@ describe("el lente, mirado en los puntos de la pantalla", () => {
 });
 
 describe("en pantalla ancha", () => {
-  const TODAS = ["Inicio", "Chat", "Memoria", "Agentes", "Mejoras", "Comparar", "Versiones"];
+  const TODAS = ["Inicio", "Chat", "Memoria", "Agentes", "Mejoras", "Versiones"];
 
-  it("es la misma barra del celular: alto, vidrio, naranja y una sola cápsula; va arriba y con las siete pestañas", async () => {
+  it("es la misma barra del celular: alto, vidrio, naranja y una sola cápsula; va arriba y con las seis pestañas", async () => {
     const chica = await abrir();
     await ir(chica, "/memoria");
     const elCelular = await chica.evaluate(acabado);

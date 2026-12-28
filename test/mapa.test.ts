@@ -291,15 +291,20 @@ describe("el camino de lo que se aprueba", () => {
   });
 });
 
-describe("Comparar frente a Versiones", () => {
-  it("dos fichas con su dibujo y una pregunta corta; la de esta pantalla marcada y la otra para ir", () => {
+describe("Versiones y Comparar, una sola entrada", () => {
+  it("dos pestañas iguales en las dos pantallas, con su dibujo; la de esta pantalla marcada y debajo qué responde", () => {
     const enComparar = dosMiradas("comparar");
-    expect(enComparar).toMatch(/<span class="mirada" aria-current="page"><strong><svg class="icono"[\s\S]*?<\/svg>Comparar<\/strong>¿Qué tiene un negocio que al otro le falta\?<\/span>/);
-    expect(enComparar).toMatch(/<a class="mirada" href="\/versiones"><strong><svg class="icono"[\s\S]*?<\/svg>Versiones →<\/strong>¿Qué se cambió y qué está funcionando hoy\?<\/a>/);
+    expect(enComparar).toMatch(/<a class="mirada" href="\/matriz" aria-current="page"><svg class="icono"[\s\S]*?<\/svg><span>Comparar negocios<\/span><\/a>/);
+    expect(enComparar).toMatch(/<a class="mirada" href="\/versiones"><svg class="icono"[\s\S]*?<\/svg><span>En vivo<\/span><\/a>/);
     const enVersiones = dosMiradas("versiones");
+    expect(enVersiones).toContain('<a class="mirada" href="/versiones" aria-current="page">');
     expect(enVersiones).toContain('<a class="mirada" href="/matriz">');
-    expect(enVersiones).toMatch(/<span class="mirada" aria-current="page"><strong>[\s\S]*?Versiones<\/strong>/);
-    for (const pregunta of [...enComparar.matchAll(/<\/strong>([^<]+)</g)].map((m) => m[1])) expect(pregunta.split(/\s+/).length).toBeLessThanOrEqual(12);
+    // Las pestañas van en el mismo orden en las dos pantallas, y solo una va marcada.
+    for (const p of [enComparar, enVersiones]) {
+      expect([...p.matchAll(/href="([^"]+)"/g)].map((m) => m[1])).toEqual(["/versiones", "/matriz"]);
+      expect(p.match(/aria-current="page"/g)).toHaveLength(1);
+      expect(/<p class="mirada-responde">([^<]+)<\/p>/.exec(p)![1].split(/\s+/).length).toBeLessThanOrEqual(12);
+    }
   });
 });
 
@@ -354,15 +359,19 @@ describe("en el panel", () => {
     expect(hechas).not.toContain("camino-ojo");
   });
 
-  it("Comparar y Versiones se explican arriba con sus dos fichas, cada una con el enlace a la otra", async () => {
+  it("Comparar vive dentro de Versiones: las dos pantallas abren con las mismas pestañas y marcan «Versiones» en el menú", async () => {
     const { ver } = await escenario();
-    const versiones = await ver("/versiones");
-    expect(versiones).toMatch(/<h1>Versiones<\/h1>\n<div class="dos-miradas"/);
-    expect(versiones).toContain('<a class="mirada" href="/matriz">');
-    expect(sinReflejo(marco("Comparar", "/matriz", `<h1>x</h1>${dosMiradas("comparar")}`))).toContain('<a class="mirada" href="/versiones">');
+    for (const [ruta, otra] of [["/versiones", "/matriz"], ["/matriz", "/versiones"]]) {
+      const pagina = sinReflejo(await ver(ruta));
+      expect(pagina, ruta).toMatch(/<div class="dos-miradas"[\s\S]*?<\/div>\n<p class="mirada-responde">[^<]+<\/p>\n<(h1|section)/);
+      expect(pagina, ruta).toContain(`<a class="mirada" href="${otra}">`);
+      const barra = /<nav aria-label="Principal">[\s\S]*?<\/nav>/.exec(pagina)![0];
+      expect(barra, ruta).toContain('<a href="/versiones" aria-current="page">');
+      expect(barra, ruta).not.toContain("/matriz");
+    }
   });
 
-  it("Inicio lleva al mapa, lo primero de «Ver más»; y la barra sigue con sus ocho entradas, sin el mapa", async () => {
+  it("Inicio lleva al mapa, lo primero de «Ver más»; y la barra lleva siete entradas, sin el mapa y sin Comparar (va dentro de Versiones)", async () => {
     const { ver } = await escenario();
     const inicio = await ver("/");
     // El mapa ya no se busca: está dibujado en Inicio, antes de lo que hay que leer.
@@ -370,8 +379,9 @@ describe("en el panel", () => {
     expect(inicio.indexOf('<div class="mapa" id="mapa">')).toBeLessThan(inicio.indexOf('aria-label="Tus negocios"'));
     expect(inicio).toContain('href="/?mira=alfa#mapa"');
     const barra = /<nav aria-label="Principal">[\s\S]*?<\/nav>/.exec(inicio)![0];
-    expect([...barra.matchAll(/<li[^>]*><a href="([^"]+)"/g)].map((m) => m[1])).toEqual(["/", "/chat", "/memoria", "/agentes", "/mejoras", "/matriz", "/versiones", "/ajustes"]);
+    expect([...barra.matchAll(/<li[^>]*><a href="([^"]+)"/g)].map((m) => m[1])).toEqual(["/", "/chat", "/memoria", "/agentes", "/mejoras", "/versiones", "/ajustes"]);
     expect(barra).not.toContain("/mapa");
+    expect(barra).not.toContain("Comparar");
   });
 
   it("la memoria se dibuja como un cerebro: mismo trazo que los demás, ya no un libro", () => {
@@ -445,6 +455,20 @@ describe("Inicio va en orden: de lo que pide algo de ti a lo que solo se mira", 
     expect(en('aria-label="Tus negocios"')).toBeGreaterThan(en('<div class="mapa" id="mapa">'));
     // El camino de las aprobaciones sale una sola vez: arriba, con lo que hay que decidir.
     expect(inicio.match(/<div class="camino/g)).toHaveLength(1);
+  });
+
+  it("cada zona es una fila de paneles que llena el ancho; un panel vacío no se dibuja y lo frenado va junto al mapa", async () => {
+    const { ver } = await escenario();
+    const inicio = sinReflejo(await ver("/"));
+    // Ya no hay una columna principal y otra «al lado» de largo distinto.
+    expect(inicio).not.toMatch(/class="(lo-principal|al-lado)"/);
+    const paneles = [...inicio.matchAll(/<div class="panel p-([a-z]+)">/g)].map((m) => m[1]);
+    expect(paneles.filter((p) => !["frenos", "ramas", "ultimo"].includes(p))).toEqual(["decidir", "nuevo", "mapa", "negocios", "movimiento", "equipo"]);
+    expect(inicio).not.toMatch(/<div class="panel p-[a-z]+">\s*<\/div>/);
+    expect(inicio).not.toContain('<div class="fila-de-paneles"></div>');
+    // Todo panel va dentro de una fila, y toda fila viene después de su zona.
+    expect(inicio.match(/<div class="fila-de-paneles">/g)!.length).toBeGreaterThanOrEqual(4);
+    expect(inicio).toMatch(/<h2 class="zona"><b>2<\/b>[\s\S]*?<\/h2>\n<div class="fila-de-paneles">/);
   });
 
   it("arriba solo llama lo que pide algo; si nada espera, lo dice en una línea", async () => {

@@ -782,3 +782,10 @@ pasan a 44. Sigue la fase 2 (la base más cerca, con el «sí» de la persona du
 Hecha: tres cosas que se tocan pasan a 44, Inicio tiene título principal (oculto, para lector de pantalla) y Propuestas ya no
 salta un nivel de título. Nada cambia a la vista. Queda lo que sí mueve cosas (los botones chicos de cada negocio en Inicio):
 el detalle, en `docs/PLAN_RENDIMIENTO.md`.
+
+## Inicio en filas y un solo «Versiones» en el menú (2026-12-28): hecho
+
+- Inicio: cuatro zonas en filas que llenan el ancho, sin la columna «al lado». «Nuevo para ti» sube junto a «Para decidir»,
+  lo frenado va junto al mapa y el equipo se reparte en columnas.
+- Menú: seis entradas en pantalla ancha. «Comparar» se quitó: es la segunda pestaña dentro de Versiones.
+- Falta: llevar las mismas pestañas a Ramas e Historial si el dueño lo pide.

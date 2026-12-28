@@ -89,7 +89,7 @@ describe("temas, salas y agentes: un interruptor de tres opciones, sin guion", (
 });
 
 describe("la conversación va sobre el fondo, sin tarjeta que la envuelva", () => {
-  const forma = ESTILOS.slice(ESTILOS.indexOf("/* EL CHAT CON FORMA DE DOCUMENTO"));
+  const forma = ESTILOS.slice(ESTILOS.indexOf("/* EL CHAT CON FORMA DE DOCUMENTO"), ESTILOS.indexOf("/* INICIO EN FILAS"));
 
   it("la ventana no tiene caja y la columna es una sola, centrada, con 16 a cada lado en el celular", () => {
     expect(forma.length).toBeGreaterThan(1000);
