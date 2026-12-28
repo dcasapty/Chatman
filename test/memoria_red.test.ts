@@ -180,6 +180,12 @@ describe("el pedazo que contesta", () => {
     expect(p.texto.length).toBeLessThanOrEqual(120);
     expect(p.halladas.sort()).toEqual(["base", "imagen"]);
   });
+
+  it("encuentra la palabra que está al final de una ruta larga, sin espacios antes", () => {
+    const p = mejorFrase(`Se tocó ${"carpeta/".repeat(12)}imagen.ts ${"y otra cosa ".repeat(30)}`, ["imagen"], 120);
+    expect(p.halladas).toEqual(["imagen"]);
+    expect(p.texto).toMatch(/^…imagen\.ts/);
+  });
 });
 
 describe("los incidentes parecidos", () => {

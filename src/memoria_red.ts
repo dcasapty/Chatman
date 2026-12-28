@@ -160,7 +160,9 @@ export function mejorFrase(texto: string, raices: readonly string[], maximo = 22
     const entera = trozo.length <= maximo;
     for (const primero of entera ? sitios.slice(0, 1) : sitios) {
       // Un poco de lo de antes, para que se entienda, sin partir la palabra.
-      const desde = entera || primero.en <= 60 ? 0 : trozo.indexOf(" ", primero.en - 60) + 1 || primero.en;
+      // Dentro de una ruta larga no hay espacio antes: el primero viene después de la palabra, y cortar ahí la dejaría fuera.
+      const espacio = trozo.indexOf(" ", primero.en - 60) + 1;
+      const desde = entera || primero.en <= 60 ? 0 : espacio && espacio <= primero.en ? espacio : primero.en;
       const hasta = entera ? trozo.length : desde + maximo - 2;
       const halladas = [...new Set(sitios.filter((x) => x.en >= desde && x.fin <= hasta).flatMap((x) => x.raices))];
       const puntos = vale(halladas);
