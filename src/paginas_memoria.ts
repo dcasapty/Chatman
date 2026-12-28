@@ -18,11 +18,11 @@ const NOMBRE_DE_LUGAR: Record<string, string> = { github: "GitHub", cloudflare: 
 
 const sistema = (sistemas: readonly Sistema[], id: string): string => sistemas.find((s) => s.id === id)?.nombre ?? id;
 
-function etiquetas(l: Leccion): string {
+function etiquetas(l: Leccion & { por_significado?: boolean }): string {
   const c = confianzaDe(l);
   return `<p class="etiquetas"><span class="chip ${CLASE_DE_CONFIANZA[c]}">${NOMBRE_DE_CONFIANZA[c]}</span><span class="chip">${h(NOMBRE_DE_CLASE[l.clase] ?? l.clase)}</span>${
     l.resultado !== "funciono" ? `<span class="chip g-alta">${h(NOMBRE_DE_RESULTADO[l.resultado] ?? l.resultado)}${l.donde_fallo ? ` en ${h(NOMBRE_DE_LUGAR[l.donde_fallo] ?? l.donde_fallo)}` : ""}</span>` : ""
-  }${l.estado !== "vigente" ? `<span class="chip">${l.estado === "superada" ? "Superada" : "Retirada"}</span>` : ""}</p>`;
+  }${l.estado !== "vigente" ? `<span class="chip">${l.estado === "superada" ? "Superada" : "Retirada"}</span>` : ""}${l.por_significado ? `<span class="chip e-comprobado">Habla de lo mismo</span>` : ""}</p>`;
 }
 
 /** Para qué sirve, sin el nombre técnico delante: «mod_x: guardar los archivos» se lee «Guardar los archivos». El nombre va al final. */
@@ -45,7 +45,7 @@ export interface DatosDeMemoria {
   visto?: string;
   ahora: Date;
   sistemas: readonly Sistema[];
-  lecciones: Leccion[];
+  lecciones: Array<Leccion & { por_significado?: boolean }>;
   cuentas: { vigentes: number; comprobadas: number; en_duda: number; sin_comprobar: number };
   q: string;
   filtro: string;
@@ -235,7 +235,7 @@ ${aLosDemas(l)}
       : vista === "piezas"
         ? vistaDeBiblioteca(d)
         : `${loQueHayDeNuevo(nuevo.cuantos, "lección que no habías visto", "lecciones que no habías visto", nuevo.cuantos >= 50)}
-${d.q && d.lecciones.length ? `<p class="tenue">${d.lecciones.length}${d.lecciones.length >= 50 ? "+" : ""} ${d.lecciones.length === 1 ? "lección" : "lecciones"} para «${h(d.q)}», la más parecida primero. Lo comprobado sube.</p>` : ""}
+${d.q && d.lecciones.length ? `<p class="tenue">${d.lecciones.length}${d.lecciones.length >= 50 ? "+" : ""} ${d.lecciones.length === 1 ? "lección" : "lecciones"} para «${h(d.q)}», la más parecida primero. Lo comprobado sube.${d.lecciones.some((l) => l.por_significado) ? " Las que dicen «Habla de lo mismo» no usan tus palabras, pero tratan de eso." : ""}</p>` : ""}
 ${lista ? `<div class="hilos mem-lista">${lista}</div>` : `<p class="tenue">${d.q || d.filtro || d.sistema || d.pieza ? "No hay lecciones así. Prueba con otras palabras o quita un filtro." : "Todavía no hay lecciones. Aparecen cuando los agentes empiecen a trabajar conectados."}</p>`}`;
   return marco(
     "Memoria",

@@ -152,13 +152,13 @@ export const HERRAMIENTAS_DE_MEMORIA: Herramienta[] = [
     hacer: async (a, _q, d) => {
       const q = texto(a, "q", 200);
       const raices = palabrasDeBusqueda(q);
-      if (!raices.length) throw new Rechazo("«q» necesita al menos una palabra de tres letras o más que diga qué buscas (una pieza, una acción o parte de un error).");
+      if (!raices.length && !d.memoria.significado?.encendida) throw new Rechazo("«q» necesita al menos una palabra de tres letras o más que diga qué buscas (una pieza, una acción o parte de un error).");
       const solo = texto(a, "solo") || "todo";
       const limite = entero(a, "limite", 6, 1, 12);
       const presupuesto = entero(a, "presupuesto", PRESUPUESTO.normal, PRESUPUESTO.minimo, PRESUPUESTO.maximo);
       const sistema = texto(a, "sistema") ? sistemaValido(a, "sistema", d) : "";
       const [lecciones, incidentes] = await Promise.all([
-        solo === "incidentes" ? Promise.resolve([]) : d.memoria.buscar({ q, elemento: texto(a, "pieza", 80), sistema, limite: limite + 1 }),
+        solo === "incidentes" ? Promise.resolve([]) : d.memoria.buscar({ q, elemento: texto(a, "pieza", 80), sistema, limite: limite + 1, conSignificado: true }),
         solo === "lecciones" || texto(a, "pieza", 80) ? Promise.resolve([]) : d.incidentes.parecidos(raices, limite + 1),
       ]);
       const primera = lecciones[0];
@@ -169,7 +169,7 @@ export const HERRAMIENTAS_DE_MEMORIA: Herramienta[] = [
       const deIncidentes = incidentes.filter((i) => !sistema || i.sistema === sistema);
       for (let i = 0; i < Math.max(lecciones.length, deIncidentes.length); i++) {
         const l = lecciones[i];
-        if (l) mezcla.push({ leccion: l.id, confianza: confianzaDe(l), clase: l.clase, ...(l.elemento ? { pieza: l.elemento } : {}), sistema: l.autor_sistema, titulo: l.titulo, texto_del_agente: { [`fragmento_de_${fragmentoDe(l, q).de.replace(/ /g, "_")}`]: fragmentoDe(l, q, largoDeFragmento).texto } });
+        if (l) mezcla.push({ leccion: l.id, confianza: confianzaDe(l), clase: l.clase, ...(l.elemento ? { pieza: l.elemento } : {}), sistema: l.autor_sistema, titulo: l.titulo, ...(l.por_significado ? { encontrada_por: "significado: habla de lo mismo con otras palabras" } : {}), texto_del_agente: { [`fragmento_de_${fragmentoDe(l, q).de.replace(/ /g, "_")}`]: fragmentoDe(l, q, largoDeFragmento).texto } });
         const inc = deIncidentes[i];
         if (inc) mezcla.push({ incidente: inc.id, sistema: inc.sistema, ...(inc.fecha ? { fecha: inc.fecha } : {}), titulo: inc.titulo, texto_del_agente: { fragmento: mejorFrase(inc.texto, raices, largoDeFragmento).texto } });
       }
@@ -272,6 +272,8 @@ export const HERRAMIENTAS_DE_MEMORIA: Herramienta[] = [
     hacer: async (a, q, d) => {
       const r = await d.memoria.registrar(quienEs(q), { ...a, elemento: a.pieza, elemento_tipo: a.tipo_de_pieza }, d.ahora(), { commitSistema: (await commits(d)).get(q.sistema), enPausa: await d.chat.enPausa() });
       if (r.repetida) return { guardada: false, ya_existia: leccionCorta(r.leccion, d.ahora()), que_sigue: `Tu sistema ya tiene esa lección (la ${r.leccion.id}). Si esta la corrige, mándala otra vez con «reemplaza»: ${r.leccion.id}.` };
+      // Su vector para la búsqueda por significado se hace al fondo: no frena la respuesta, y si falla lo recoge la pasada de la hora.
+      if (d.luego && d.memoria.significado?.encendida) d.luego(d.memoria.significado.preparar(d.ahora()).catch(() => undefined));
       const faltan = d.memoria.faltanPorOpinar(r.leccion, []);
       const pregunto = !r.leccion.elemento || !q.sistema || !!(await d.uso.quienPregunto(q.sistema, r.leccion.elemento, d.ahora()));
       return {

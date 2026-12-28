@@ -25,6 +25,7 @@ export const TABLAS_SIN_COPIA: Record<string, string> = {
   alfred_gasto: "es la cuenta del día, y quien cobra lleva la suya",
   borradores: "es lo que alguien está escribiendo", leido_por_persona: "se vuelve a marcar sola al leer el chat", visto_por_persona: "se vuelve a marcar sola al mirar cada lista", envios: "caduca en un día",
   avisos: "ya salieron", aparatos: "cada aparato se vuelve a encender desde Avisos", respaldos: "es la lista de esto mismo",
+  lecciones_vector: "se vuelven a hacer solos, de a pocos por hora, con la IA de Cloudflare",
   marcas: "son sellos de un rato: se rehacen solos con la primera escritura",
   guiones: "son apuntes de la base rápida: cada pantalla los vuelve a escribir sola",
   medidas_de_velocidad: "son medidas de unos días: no hacen falta para volver a arrancar",

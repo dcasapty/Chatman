@@ -9,6 +9,8 @@
  *  - Lo que se guarda pasa por el limpiador, y nada se corta a escondidas.
  */
 import type { Quien } from "./chat";
+import { mezclarPorPuesto, type Significado } from "./significado";
+import { enTandas } from "./almacen";
 import { limpiar } from "./limpiador";
 import { Rechazo } from "./rechazo";
 import { firmaDeError } from "./registro";
@@ -139,10 +141,19 @@ export interface FiltrosDeMemoria {
   /** Solo las de esta confianza. */
   confianza?: Confianza | "";
   limite?: number;
+  /** También las que hablan de lo mismo con otras palabras (si la búsqueda por significado está encendida). */
+  conSignificado?: boolean;
 }
 
 export class Memoria {
-  constructor(private readonly db: D1Database, private readonly sistemas: () => string[]) {}
+  constructor(private readonly db: D1Database, private readonly sistemas: () => string[], readonly significado?: Significado) {}
+
+  /** Varias lecciones vigentes por su número, en tandas. */
+  private async vigentes(ids: readonly number[]): Promise<Leccion[]> {
+    const todas: Leccion[] = [];
+    for (const tanda of enTandas(ids)) todas.push(...(await this.db.prepare(`SELECT * FROM lecciones WHERE estado = 'vigente' AND id IN (${tanda.map(() => "?").join(",")}) LIMIT ?`).bind(...tanda, tanda.length).all<Leccion>()).results);
+    return todas;
+  }
 
   async leccion(id: number): Promise<Leccion | null> {
     return Number.isInteger(id) && id > 0 ? await this.db.prepare("SELECT * FROM lecciones WHERE id = ?").bind(id).first<Leccion>() : null;
@@ -302,7 +313,7 @@ export class Memoria {
    * Busca lecciones. Con palabras, por relevancia; sin ellas, las más recientes. Siempre con tope.
    * El título y la pieza pesan más que el cuerpo, y lo que otros sistemas ya comprobaron sube: una lección en duda baja.
    */
-  async buscar(f: FiltrosDeMemoria): Promise<Leccion[]> {
+  async buscar(f: FiltrosDeMemoria): Promise<Array<Leccion & { por_significado?: boolean }>> {
     const donde: string[] = [];
     const valores: unknown[] = [];
     const estado = f.estado === "todas" ? "" : f.estado || "vigente";
@@ -318,29 +329,39 @@ export class Memoria {
     if (f.confianza === "sin_comprobar") donde.push("l.n_fallo = 0 AND l.n_funciono = 0");
     const limite = Math.min(Math.max(f.limite ?? 10, 1), 50);
     const consulta = f.q ? consultaDeBusqueda(f.q) : "";
-    if (f.q && !consulta) return [];
-    if (!consulta) return (await this.db.prepare(`SELECT l.* FROM lecciones l${donde.length ? ` WHERE ${donde.join(" AND ")}` : ""} ORDER BY l.id DESC LIMIT ?`).bind(...valores, limite).all<Leccion>()).results;
+    const cercanas = f.q && f.conSignificado && this.significado?.encendida ? this.significado.cercanas(f.q, 10) : Promise.resolve([]);
+    if (f.q && !consulta && !(f.conSignificado && this.significado?.encendida)) return [];
+    if (!f.q) return (await this.db.prepare(`SELECT l.* FROM lecciones l${donde.length ? ` WHERE ${donde.join(" AND ")}` : ""} ORDER BY l.id DESC LIMIT ?`).bind(...valores, limite).all<Leccion>()).results;
     // Se traen de más y se vuelven a ordenar con la confianza: el tope se aplica al final.
-    const filas = (
-      await this.db
-        .prepare(`SELECT l.*, bm25(lecciones_buscar, ${PESOS_DE_BUSQUEDA}) AS puntos FROM lecciones_buscar b JOIN lecciones l ON l.id = b.rowid WHERE lecciones_buscar MATCH ?${donde.length ? ` AND ${donde.join(" AND ")}` : ""} ORDER BY puntos LIMIT ?`)
-        .bind(consulta, ...valores, Math.min(limite * 2, 60))
-        .all<Leccion & { puntos?: number }>()
-    ).results;
+    const [halladas, porSignificado] = await Promise.all([
+      consulta
+        ? this.db
+            .prepare(`SELECT l.*, bm25(lecciones_buscar, ${PESOS_DE_BUSQUEDA}) AS puntos FROM lecciones_buscar b JOIN lecciones l ON l.id = b.rowid WHERE lecciones_buscar MATCH ?${donde.length ? ` AND ${donde.join(" AND ")}` : ""} ORDER BY puntos LIMIT ?`)
+            .bind(consulta, ...valores, Math.min(limite * 2, 60))
+            .all<Leccion & { puntos?: number }>()
+        : Promise.resolve({ results: [] as Array<Leccion & { puntos?: number }> }),
+      cercanas,
+    ]);
     const valor = (l: Leccion & { puntos?: number }): number => (l.puntos ?? 0) * EMPUJE_DE_CONFIANZA[confianzaDe(l)];
-    return filas
-      .sort((x, y) => valor(x) - valor(y) || y.id - x.id)
-      .slice(0, limite)
-      .map(({ puntos: _, ...l }) => l as Leccion);
+    const porPalabras = halladas.results.sort((x, y) => valor(x) - valor(y) || y.id - x.id).map(({ puntos: _, ...l }) => l as Leccion);
+    if (!porSignificado.length) return porPalabras.slice(0, limite);
+    // Las que solo salieron por significado se traen ahora, con los mismos filtros; y las dos listas se mezclan por puesto.
+    const yaEstan = new Set(porPalabras.map((l) => l.id));
+    const faltan = porSignificado.map((c) => c.id).filter((id) => !yaEstan.has(id));
+    const otras: Leccion[] = [];
+    for (const tanda of enTandas(faltan)) otras.push(...(await this.db.prepare(`SELECT l.* FROM lecciones l WHERE l.id IN (${tanda.map(() => "?").join(",")})${donde.length ? ` AND ${donde.join(" AND ")}` : ""} LIMIT ?`).bind(...tanda, ...valores, tanda.length).all<Leccion>()).results);
+    const todas = new Map<number, Leccion>([...porPalabras, ...otras].map((l) => [l.id, l]));
+    const soloSignificado = new Set(otras.map((l) => l.id));
+    return mezclarPorPuesto(porPalabras.map((l) => l.id), porSignificado.map((c) => c.id).filter((id) => todas.has(id)), limite).map((id) => (soloSignificado.has(id) ? { ...todas.get(id)!, por_significado: true } : todas.get(id)!));
   }
 
   /**
    * Las lecciones que tienen que ver con esta, y por qué: la misma pieza, el mismo error, la que siguió o la siguió, el
-   * mismo tema del chat, las que nombran su pieza y las que dicen algo parecido. Dos consultas, ninguna a un modelo.
+   * mismo tema del chat, las que nombran su pieza y las que dicen algo parecido. Dos consultas; con la búsqueda por significado encendida, una más para comparar vectores ya guardados (sin llamar a la IA).
    */
   async relacionadas(l: Leccion, limite = 8): Promise<Array<{ leccion: Leccion; por: Motivo[] }>> {
     const palabras = palabrasDeBusqueda(`${l.elemento.replace(/[_.:/-]+/g, " ")} ${l.titulo}`);
-    const [directas, parecidas] = await Promise.all([
+    const [directas, parecidas, cercanas] = await Promise.all([
       this.db
         .prepare(
           `SELECT * FROM lecciones WHERE id != ?1 AND estado = 'vigente' AND ((?2 != '' AND elemento = ?2) OR (?3 != '' AND firma_error = ?3) OR sigue_a = ?1 OR id = ?4 OR (?5 > 0 AND hilo = ?5))
@@ -354,9 +375,19 @@ export class Memoria {
             .bind(palabras.map((p) => `"${p}"*`).join(" OR "), l.id)
             .all<Leccion>()
         : Promise.resolve({ results: [] as Leccion[] }),
+      this.significado?.encendida ? this.significado.vecinas(l.id).catch(() => []) : Promise.resolve([]),
     ]);
     const todas = new Map<number, Leccion>([...directas.results, ...parecidas.results].map((x) => [x.id, x]));
     const lazos = conexiones([l, ...todas.values()]).filter((c) => c.a === l.id || c.b === l.id);
+    // Las que hablan de lo mismo con otras palabras: se suman a las que ya salieron, o entran solas por ese motivo.
+    const faltan = cercanas.map((c) => c.id).filter((id) => !todas.has(id));
+    if (faltan.length) for (const x of await this.vigentes(faltan)) todas.set(x.id, x);
+    for (const c of cercanas) {
+      if (!todas.has(c.id)) continue;
+      const lazo = lazos.find((z) => z.a === c.id || z.b === c.id);
+      if (lazo) lazo.por.push("significado");
+      else lazos.push({ a: l.id, b: c.id, por: ["significado"] });
+    }
     const orden: Motivo[] = ["sigue", "error", "pieza", "tema", "nombra", "parecida", "significado"];
     const peso = (por: Motivo[]): number => Math.min(...por.map((m) => orden.indexOf(m)));
     return lazos

@@ -667,7 +667,7 @@ export async function verMemoria(url: URL, deps: Deps, yo: Persona): Promise<Res
   const confianza = filtro === "comprobadas" ? "comprobada" : filtro === "en_duda" ? "en_duda" : "";
   const [vistos, lecciones, cuentas, nodos, estantes] = await Promise.all([
     deps.leido.vistos(yo.id),
-    vista === "lista" ? deps.memoria.buscar({ q, clase: filtro === "fallas" ? "falla" : filtro === "reglas" ? "regla" : "", confianza, sistema, elemento: pieza === "-" ? "" : pieza, sinPieza: pieza === "-", limite: 50 }) : Promise.resolve([]),
+    vista === "lista" ? deps.memoria.buscar({ q, clase: filtro === "fallas" ? "falla" : filtro === "reglas" ? "regla" : "", confianza, sistema, elemento: pieza === "-" ? "" : pieza, sinPieza: pieza === "-", limite: 50, conSignificado: true }) : Promise.resolve([]),
     deps.memoria.cuentas(),
     vista === "mapa" ? deps.memoria.paraElMapa({ sistema }) : Promise.resolve([]),
     vista === "piezas" ? deps.memoria.estantes() : Promise.resolve([]),
