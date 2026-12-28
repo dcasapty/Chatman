@@ -53,7 +53,8 @@ describe("el Cerebro, en computadora", () => {
   it("Memoria abre en el Cerebro: la red se dibuja y «Explorar» trae las regiones con sus cuentas", async () => {
     expect((await compu.goto(`${panel.url}/memoria`, { waitUntil: "load" }))?.status()).toBe(200);
     await listo(compu);
-    expect(await tinta(compu)).toBeGreaterThan(2000);
+    // El primer cuadro llega cuando el navegador quiere: se espera a que haya dibujo, no un tiempo fijo.
+    await expect.poll(() => tinta(compu), { timeout: 10000 }).toBeGreaterThan(2000);
     expect(await compu.locator("body > main .mem-region").count()).toBe(4);
     expect(await compu.locator("body > main [data-cuenta]").innerText()).toMatch(/^(\d+) DE \1 LECCIONES · \d+ CONEXIONES/i);
     expect(await compu.evaluate("document.documentElement.scrollWidth <= window.innerWidth")).toBe(true);
@@ -109,7 +110,7 @@ describe("el Cerebro, en un teléfono", () => {
     await celular.goto(`${panel.url}/memoria`, { waitUntil: "load" });
     await celular.waitForSelector("body > main .mem-cerebro.con-guion");
     expect(await celular.evaluate("document.documentElement.scrollWidth <= window.innerWidth")).toBe(true);
-    expect(await tinta(celular)).toBeGreaterThan(1000);
+    await expect.poll(() => tinta(celular), { timeout: 10000 }).toBeGreaterThan(1000);
     await foto(celular, "cerebro-celular-1");
     await celular.locator("body > main .mem-abrir").tap();
     await celular.waitForSelector("body > main .mem-explorar.abierto .mem-region");
