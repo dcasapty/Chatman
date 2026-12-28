@@ -27,7 +27,7 @@ export const NOMBRE_DE_MOTIVO: Record<Motivo, string> = {
 /** Lo que hace falta de una lección para conectarla y dibujarla. */
 export type Nodo = Pick<
   Leccion,
-  "id" | "clase" | "titulo" | "elemento" | "resultado" | "firma_error" | "sigue_a" | "hilo" | "autor_sistema" | "n_funciono" | "n_fallo" | "n_sin_prueba" | "que_se_hizo" | "causa" | "arreglo" | "sintoma"
+  "id" | "clase" | "titulo" | "elemento" | "resultado" | "firma_error" | "sigue_a" | "hilo" | "autor_sistema" | "n_funciono" | "n_fallo" | "n_sin_prueba" | "creado" | "que_se_hizo" | "causa" | "arreglo" | "sintoma"
 >;
 
 export interface Conexion {

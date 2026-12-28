@@ -208,19 +208,19 @@ describe("lo nuevo en las listas", () => {
     const db = (deps.leido as unknown as { db: D1Database }).db;
     await db.prepare("DELETE FROM visto_por_persona").run();
     await deps.memoria.registrar(ANA, { ...LECCION, titulo: "mod_uno: la primera" }, new Date(AHORA.getTime() - 7200000));
-    const uno = await ver("/memoria");
+    const uno = await ver("/memoria?vista=lista");
     expect(uno).not.toContain('class="es-nuevo"');
     expect(uno).toContain("/visto.js");
     expect((await enviar("/visto", marca(uno) as Record<string, string>)).status).toBe(204);
     await deps.memoria.registrar(ANA, { ...LECCION, titulo: "mod_uno: la segunda", commit: "abc1234de1" }, new Date(AHORA.getTime() - 3600000));
     expect(await ver("/")).toContain("1 lección nueva");
-    const dos = await ver("/memoria");
+    const dos = await ver("/memoria?vista=lista");
     expect(dos.match(/class="es-nuevo"/g)).toHaveLength(1);
     expect(dos).toContain("1 lección que no habías visto");
     // Con un filtro se señala, pero no se da por visto lo que el filtro esconde.
     expect(marca(await ver("/memoria?ver=reglas")).que).toBeUndefined();
     await enviar("/visto", marca(dos) as Record<string, string>);
-    const tres = await ver("/memoria");
+    const tres = await ver("/memoria?vista=lista");
     expect(tres).not.toContain('class="es-nuevo"');
     // Sin nada nuevo, la página va sin guion.
     expect(tres).not.toContain("<script");

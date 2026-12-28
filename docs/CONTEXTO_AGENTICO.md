@@ -1223,3 +1223,21 @@ El plan entero, con la nota de cada área, está en `docs/PLAN_RENDIMIENTO.md`.
   `antes_de_empezar` y `buscar_error` siguen como estaban: no llaman a la IA.
 - **Por afinar con datos de verdad:** `MINIMO_DE_SIGNIFICADO` (0,55) se probó con una IA de mentira. Si en vivo trae cosas que
   no tienen que ver, se sube; si no trae nada, se baja. Es un número en un solo lugar.
+
+## El Cerebro de Memoria y su editor (2026-12-28)
+
+- **Lo pidió la persona dueña** al ver la Memoria en vivo: que se pareciera al Cerebro de Agents Office (red que gira, panel
+  «Explorar» con filtros, buscador al instante, ficha al lado y editor). Es una excepción más a «sin JavaScript» (regla 10).
+- **El guion (`src/guion_memoria.ts`) dibuja en un lienzo, sin librerías.** Pide `/memoria/red.json` (las 120 lecciones más
+  nuevas con 300 letras de resumen y sus conexiones ya hechas) y, al buscar, `/memoria/buscar.json`. Lo que escribió un agente
+  entra siempre como texto (`textContent`): una prueba exige que el guion no use `innerHTML`.
+- **Sin el guion queda el mapa quieto de antes** (`.mem-sin-guion`); el guion lo esconde y enseña `.mem-vivo`.
+- **La trampa de la copia del iPhone:** una página con guion que cambia sola no puede llevar la copia para la barra (dejan de
+  tener las mismas piezas). El Cerebro se sirve con `sinReflejo`, como el chat. En las pruebas de la barra, `/memoria` va en
+  `SIN_COPIA` y la «página larga» de muestra es `/memoria?vista=lista`.
+- **La trampa del ancho:** `width:100vw` más un corrimiento desborda la hoja en el celular (32 px). El escenario mide `100%`.
+- **Lo nuevo se da por visto solo en la lista:** por eso «lecciones nuevas» de Inicio enlaza a `/memoria?vista=lista`.
+- **El editor es solo de la persona dueña** (`/memoria/nueva`, `/memoria/editar`, `/memoria/guardar`, `/memoria/restaurar`).
+  Corregir pasa por el limpiador y los topes, no cambia autor, clase, resultado ni ecos, y se guarda con condición (la marca
+  `corregida` que tenía al abrir el formulario). La tabla de búsqueda es «sin contenido»: para sacar una fila hay que mandarle
+  `'delete'` con el texto viejo, no un `DELETE`. El vector de la lección se bota y se rehace solo.

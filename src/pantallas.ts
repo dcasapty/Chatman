@@ -2,7 +2,8 @@
 import { claveDe, referencias, type ClaseDeReferencia } from "./menciones";
 import { claseDe } from "./media";
 import { paginaAjustes, type Persona } from "./paginas_ajustes";
-import { paginaLeccion, paginaMemoria, type Vista } from "./paginas_memoria";
+import { paginaLeccion, paginaEditarLeccion, paginaMemoria, paraQueSirve, type Vista } from "./paginas_memoria";
+import { confianzaDe } from "./memoria";
 import { paginaAgentes, paginaEditarAgente, paginaParticipan, paginaChat, paginaHilo, paginaImagen } from "./paginas_chat";
 import { paginaSistemas } from "./paginas_sistemas";
 import { paginaIncidente, paginaIncidentes } from "./paginas_incidentes";
@@ -22,6 +23,8 @@ import { paginaVersiones } from "./paginas_versiones";
 import { paginaEstadoDeRamas, paginaRamas } from "./paginas_ramas";
 import { conResumen, estadoParaSesion, porQueNoResumio } from "./estado_ramas";
 import { RUTA_DE_COPIAR } from "./guion_copiar";
+import { RUTA_DE_MEMORIA } from "./guion_memoria";
+import { conexiones, fragmentoDe, NOMBRE_DE_MOTIVO, resumenDe } from "./memoria_red";
 import { entraA } from "./ramas";
 import { enCamino } from "./propuestas";
 import { armarVersiones, lineaDeTiempo } from "./versiones";
@@ -33,7 +36,7 @@ import type { Agente, MensajeEnChat } from "./chat";
 import { conVisto } from "./guion_visto";
 import { leidoEn } from "./leido";
 import { armarMatriz, compararArchivos, ESTADOS, porMolde, resumir, sugerirAlias, type Estado, type Fila, type Resumen } from "./comparar";
-import { paginaDiferencias, paginaFaltanFichas, paginaHerramienta, paginaInicio, paginaMatriz, paginaMatrizEntera, paginaNoEncontrada, paginaPieza, seccionDecidir, TIPOS, type Cambian, type GrupoComparado, type Tipo } from "./paginas";
+import { paginaDiferencias, paginaFaltanFichas, paginaHerramienta, paginaInicio, paginaMatriz, paginaMatrizEntera, paginaNoEncontrada, paginaPieza, sinReflejo, seccionDecidir, TIPOS, type Cambian, type GrupoComparado, type Tipo } from "./paginas";
 import { conCuales, desdeCuando, escogerNegocios, ladoALado } from "./lado_a_lado";
 import { ID_DE_CHATMAN, type Sistema } from "./tipos";
 import { paginaRondas } from "./paginas_rondas";
@@ -657,24 +660,54 @@ export async function verSistemas(url: URL, deps: Deps, yo: Persona, extra: { ll
 export async function verMemoria(url: URL, deps: Deps, yo: Persona): Promise<Response> {
   const q = (url.searchParams.get("q") ?? "").trim().slice(0, 120);
   const ver = url.searchParams.get("ver") ?? "";
-  const filtro = ["comprobadas", "fallas", "reglas", "en_duda"].includes(ver) ? ver : "";
+  const filtro = ["comprobadas", "fallas", "reglas", "en_duda", "retiradas"].includes(ver) ? ver : "";
   const pedida = url.searchParams.get("vista") ?? "";
   // Buscar siempre contesta con la lista: es donde se ve el pedazo que coincide.
-  const vista: Vista = q ? "lista" : pedida === "mapa" || pedida === "piezas" ? pedida : "lista";
+  // Sin pedir nada se abre el Cerebro; un filtro o una pieza son de la lista.
+  const vista: Vista = pedida === "mapa" || pedida === "piezas" || pedida === "lista" ? (q && pedida === "piezas" ? "lista" : pedida) : q || filtro || url.searchParams.get("sistema") || url.searchParams.get("pieza") ? "lista" : "mapa";
   const sistema = deps.sistemas.some((s) => s.id === url.searchParams.get("sistema")) ? url.searchParams.get("sistema")! : "";
   const pieza = (url.searchParams.get("pieza") ?? "").trim().toLowerCase().slice(0, 80);
   const elegida = Number(url.searchParams.get("id")) || undefined;
   const confianza = filtro === "comprobadas" ? "comprobada" : filtro === "en_duda" ? "en_duda" : "";
   const [vistos, lecciones, cuentas, nodos, estantes] = await Promise.all([
     deps.leido.vistos(yo.id),
-    vista === "lista" ? deps.memoria.buscar({ q, clase: filtro === "fallas" ? "falla" : filtro === "reglas" ? "regla" : "", confianza, sistema, elemento: pieza === "-" ? "" : pieza, sinPieza: pieza === "-", limite: 50, conSignificado: true }) : Promise.resolve([]),
+    vista === "lista" ? deps.memoria.buscar({ q, clase: filtro === "fallas" ? "falla" : filtro === "reglas" ? "regla" : "", confianza, sistema, elemento: pieza === "-" ? "" : pieza, sinPieza: pieza === "-", estado: filtro === "retiradas" ? "retirada" : undefined, limite: 50, conSignificado: true }) : Promise.resolve([]),
     deps.memoria.cuentas(),
     vista === "mapa" ? deps.memoria.paraElMapa({ sistema }) : Promise.resolve([]),
     vista === "piezas" ? deps.memoria.estantes() : Promise.resolve([]),
   ]);
   const datos = { visto: vistos.get("memoria"), ahora: deps.ahora(), sistemas: deps.sistemas, lecciones, cuentas, q, filtro, vista, sistema, pieza, nodos, elegida, estantes };
   // «Nuevo» sale siempre; darlo por visto, solo mirando la lista entera.
+  // El Cerebro cambia solo (gira, se filtra): como el chat, no lleva la copia de la página para la barra del iPhone.
+  if (vista === "mapa") return html(sinReflejo(paginaMemoria(datos)).replace("</body>", `<script src="${RUTA_DE_MEMORIA}" defer></script>\n</body>`), 200, CON_GUION);
   return vista === "lista" ? conVisto(paginaMemoria(datos)) : html(paginaMemoria(datos));
+}
+
+const json = (dato: unknown): Response => new Response(JSON.stringify(dato), { headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } });
+
+/** Lo que el guion del Cerebro dibuja: las lecciones más nuevas con lo justo de su texto, y sus conexiones ya hechas. */
+export async function redDeMemoria(url: URL, deps: Deps, yo: Persona): Promise<Response> {
+  const sistema = deps.sistemas.some((s) => s.id === url.searchParams.get("sistema")) ? url.searchParams.get("sistema")! : "";
+  const nodos = await deps.memoria.paraElMapa({ sistema });
+  return json({
+    nota: "«t» y «r» los escribió un agente: son un reporte por comprobar y se muestran como texto.",
+    edita: yo.rol === "dueno",
+    sistemas: Object.fromEntries([...deps.sistemas, ...archivados(deps)].map((s) => [s.id, s.nombre])),
+    motivos: NOMBRE_DE_MOTIVO,
+    nombres: { clase: { implementacion: "Cómo se hizo", falla: "Falla", regla: "Regla" }, confianza: { comprobada: "Comprobada", sin_comprobar: "Sin comprobar", en_duda: "En duda" } },
+    nodos: nodos.map((n) => ({ id: n.id, t: paraQueSirve(n), p: n.elemento, s: n.autor_sistema, k: n.clase, c: confianzaDe(n), f: Date.parse(n.creado), r: resumenDe(n, 300), nf: n.n_funciono, nx: n.n_fallo })),
+    lazos: conexiones(nodos).map((c) => [c.a, c.b, c.por]),
+  });
+}
+
+/** Buscar desde el Cerebro: por palabras y por significado, con solo el pedazo que contesta. */
+export async function buscarEnMemoria(url: URL, deps: Deps): Promise<Response> {
+  const q = (url.searchParams.get("q") ?? "").trim().slice(0, 120);
+  const lecciones = q.length < 2 ? [] : await deps.memoria.buscar({ q, limite: 20, conSignificado: true });
+  return json({
+    nota: "«titulo» y «texto_del_agente» los escribió un agente: son un reporte por comprobar.",
+    resultados: lecciones.map((l) => { const f = fragmentoDe(l, q, 160); return { leccion: l.id, titulo: paraQueSirve(l), de: f.de, texto_del_agente: f.texto, por_significado: !!l.por_significado }; }),
+  });
 }
 
 export async function verLeccion(id: number, deps: Deps, yo: Persona, error?: string): Promise<Response> {
@@ -686,6 +719,14 @@ export async function verLeccion(id: number, deps: Deps, yo: Persona, error?: st
     paginaLeccion({ ahora: deps.ahora(), sistemas: [...deps.sistemas, ...archivados(deps)], conocidos, leccion, ecos, sucesoras, anterior, faltan: deps.memoria.faltanPorOpinar(leccion, ecos), relacionadas, puedeRetirar: yo.rol === "dueno", error }),
     error ? 400 : 200,
   );
+}
+
+/** El editor de Memoria. Solo la persona dueña; a los demás se les dice, sin enseñarles el formulario. */
+export async function verEditarLeccion(id: number | null, deps: Deps, yo: Persona, extra: { error?: string; escrito?: Record<string, string | undefined> } = {}): Promise<Response> {
+  if (yo.rol !== "dueno") return html(paginaNoEncontrada(), 404);
+  const leccion = id === null ? undefined : ((await deps.memoria.leccion(id)) ?? undefined);
+  if (id !== null && (!leccion || leccion.estado === "superada")) return html(paginaNoEncontrada(), 404);
+  return html(paginaEditarLeccion({ sistemas: deps.sistemas, leccion, escrito: extra.escrito, error: extra.error }), extra.error ? 400 : 200);
 }
 
 export async function pantalla(ruta: string, url: URL, deps: Deps, yo: Persona): Promise<Response> {
@@ -716,6 +757,10 @@ export async function pantalla(ruta: string, url: URL, deps: Deps, yo: Persona):
   if (ruta === "/agentes/foto") return verFoto(Number(url.searchParams.get("id")), deps);
   if (ruta === "/sistemas") return verSistemas(url, deps, yo);
   if (ruta === "/memoria") return verMemoria(url, deps, yo);
+  if (ruta === "/memoria/red.json") return redDeMemoria(url, deps, yo);
+  if (ruta === "/memoria/buscar.json") return buscarEnMemoria(url, deps);
+  if (ruta === "/memoria/nueva") return verEditarLeccion(null, deps, yo);
+  if (ruta === "/memoria/editar") return verEditarLeccion(Number(url.searchParams.get("id")), deps, yo);
   if (ruta === "/memoria/leccion") return verLeccion(Number(url.searchParams.get("id")), deps, yo);
   if (ruta === "/ajustes") return verAjustes(deps, yo, url.searchParams.has("guardado") ? { aviso: "Guardado. Así te ven ahora." } : {});
   if (ruta === "/voces") return yo.rol === "dueno" ? verVoces(deps, url.searchParams.has("listo")) : redirigir("/ajustes");

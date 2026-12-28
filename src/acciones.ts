@@ -14,7 +14,7 @@ import { lugarDe, rutaPropia } from "./borradores";
 import { MAX_BYTES_ENVIO, type Deps, esTipo, html, redirigir } from "./http";
 import { nombreDeAparato, porTodos } from "./push";
 import { galletaDeBarra } from "./sesion";
-import { elemento, verAvisos, verEditarAgente, verParticipan, verRondas, verDespertar, puedeEscribir, verChat, verMejoras, verTemas, verVersiones, verHilo, verAjustes, verAgentes, verSistemas, verLeccion, verPropuestas, verEncargos, verRecorrido, verAlfred, verRamas, verEstadoDeRamas } from "./pantallas";
+import { elemento, verAvisos, verEditarAgente, verParticipan, verRondas, verDespertar, puedeEscribir, verChat, verMejoras, verTemas, verVersiones, verHilo, verAjustes, verAgentes, verSistemas, verLeccion, verEditarLeccion, verPropuestas, verEncargos, verRecorrido, verAlfred, verRamas, verEstadoDeRamas } from "./pantallas";
 
 export interface Subido {
   nombre: string;
@@ -125,6 +125,21 @@ export async function escribir(ruta: string, url: URL, peticion: Request, deps: 
       if (yo.rol !== "dueno") throw new Rechazo("Retirar una lección lo hace solo quien tiene rol de dueño.");
       await deps.memoria.retirar(Number(c.id), yo.nombre);
       return redirigir(`/memoria/leccion?id=${Number(c.id)}`);
+    }
+    if (ruta === "/memoria/restaurar") {
+      if (yo.rol !== "dueno") throw new Rechazo("Recuperar una lección lo hace solo quien tiene rol de dueño.");
+      await deps.memoria.restaurar(Number(c.id));
+      return redirigir(`/memoria/leccion?id=${Number(c.id)}`);
+    }
+    if (ruta === "/memoria/guardar") {
+      if (yo.rol !== "dueno") throw new Rechazo("Escribir o corregir una lección desde el panel lo hace solo quien tiene rol de dueño.");
+      if (c.id) {
+        const l = await deps.memoria.corregir(Number(c.id), c, yo.nombre, c.vista ?? "", deps.ahora());
+        return redirigir(`/memoria/leccion?id=${l.id}`);
+      }
+      if (!deps.sistemas.some((s) => s.id === c.sistema)) throw new Rechazo("Elige de qué sistema es la lección.");
+      const { leccion } = await deps.memoria.registrar({ nombre: yo.nombre, sistema: c.sistema ?? "", oficio: "dueno" }, c, deps.ahora());
+      return redirigir(`/memoria/leccion?id=${leccion.id}`);
     }
     if (ruta.startsWith("/ajustes/") || ruta.startsWith("/agentes/") || ruta.startsWith("/sistemas/") || ruta.startsWith("/avisos/")) {
       if (yo.rol !== "dueno") throw new Rechazo(SOLO_DUENO);
@@ -522,6 +537,8 @@ export async function escribir(ruta: string, url: URL, peticion: Request, deps: 
     if (ruta.startsWith("/decidir/")) return elemento(new URL(`/elemento?${new URLSearchParams({ tipo: c.tipo ?? "", nombre: c.nombre ?? "" })}`, url), deps, yo, error.message);
     if (ruta.startsWith("/avisos")) return verAvisos(deps, yo, { error: error.message });
     if (ruta === "/memoria/retirar") return verLeccion(Number(c.id), deps, yo, error.message);
+    if (ruta === "/memoria/restaurar") return verLeccion(Number(c.id), deps, yo, error.message);
+    if (ruta === "/memoria/guardar") return verEditarLeccion(c.id ? Number(c.id) : null, deps, yo, { error: error.message, escrito: c });
     if (ruta.startsWith("/alfred/")) return yo.rol === "dueno" ? verAlfred(deps, { error: error.message }) : verAjustes(deps, yo, { error: error.message });
     if (ruta.startsWith("/despertar/")) return verDespertar(deps, { error: error.message, abierto: Number(c.agente) });
     if (ruta.startsWith("/rondas")) return verRondas(deps, yo, { error: error.message });

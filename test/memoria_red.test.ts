@@ -8,6 +8,7 @@ import { atender, type Deps } from "../src/handler";
 import { acomodar, conexiones, conPresupuesto, fragmentoDe, resumenDe, type Nodo } from "../src/memoria_red";
 import { ULTIMAS_HERRAMIENTAS } from "../src/mcp/turno";
 import { resaltar } from "../src/paginas_memoria";
+import { GUION_DE_MEMORIA, RUTA_DE_MEMORIA } from "../src/guion_memoria";
 import { consultaDeBusqueda, palabrasDeBusqueda, raiz } from "../src/texto";
 import { confianzaDe } from "../src/memoria";
 import { leerFicha } from "../src/tipos";
@@ -178,13 +179,16 @@ describe("la pantalla de Memoria", () => {
   it("tiene lista, mapa y biblioteca, y ningún guion", async () => {
     const deps = depsDePrueba();
     await sembrar(deps);
-    const lista = await ver(deps, "/memoria");
+    const lista = await ver(deps, "/memoria?vista=lista");
     for (const vista of ["vista=mapa", "vista=piezas"]) expect(lista).toContain(vista);
     expect(lista).toContain('class="mem-buscar"');
+    expect(lista).not.toContain(RUTA_DE_MEMORIA);
     const mapa = await ver(deps, "/memoria?vista=mapa");
     expect(mapa.match(/class="mem-nodo[ "]/g)!.length).toBeGreaterThanOrEqual(8); // cuatro lecciones, en los dos dibujos
     expect(mapa).toContain("<line");
-    expect(mapa).not.toMatch(/<script(?![^>]*src="\/guion)/);
+    // El Cerebro lleva un solo guion, el suyo; sin él queda el dibujo quieto de siempre.
+    expect(mapa.match(/<script[^>]*>/g)).toEqual([`<script src="${RUTA_DE_MEMORIA}" defer>`]);
+    expect(mapa).toContain('class="mem-sin-guion"');
     const elegida = await ver(deps, "/memoria?vista=mapa&id=2");
     expect(elegida).toContain('id="elegida"');
     expect(elegida).toContain("/memoria?vista=mapa&amp;id=1#elegida");
@@ -204,5 +208,179 @@ describe("la pantalla de Memoria", () => {
     const leccion = await ver(deps, "/memoria/leccion?id=2");
     expect(leccion).toContain("Conectadas con esta");
     expect(leccion).toContain("vista=mapa&amp;id=2");
+  });
+});
+
+
+/** Entra con la clave del panel (rol de dueño) y devuelve cómo pedir y cómo enviar. */
+async function sesion(deps: Deps): Promise<{ pedir: (ruta: string) => Promise<Response>; enviar: (ruta: string, campos: Record<string, string>) => Promise<Response> }> {
+  const entrada = await atender(new Request(`${BASE}/entrar`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded", Origin: BASE }, body: `clave=${CLAVE}` }), deps);
+  const galleta = (entrada.headers.get("Set-Cookie") ?? "").split(";")[0];
+  return {
+    pedir: (ruta) => atender(new Request(`${BASE}${ruta}`, { headers: { Cookie: galleta } }), deps),
+    enviar: (ruta, campos) => atender(new Request(`${BASE}${ruta}`, { method: "POST", headers: { Cookie: galleta, "Content-Type": "application/x-www-form-urlencoded", Origin: BASE }, body: new URLSearchParams(campos).toString() }), deps),
+  };
+}
+
+describe("el Cerebro de Memoria", () => {
+  it("sin pedir nada se abre el Cerebro, con su guion permitido y nada más", async () => {
+    const deps = depsDePrueba();
+    await sembrar(deps);
+    const { pedir } = await sesion(deps);
+    const r = await pedir("/memoria");
+    const csp = r.headers.get("Content-Security-Policy") ?? "";
+    expect(csp).toContain("script-src 'self'");
+    expect(csp).not.toContain("unsafe");
+    const pagina = await r.text();
+    expect(pagina).toContain('data-red="/memoria/red.json"');
+    expect(pagina).toContain(RUTA_DE_MEMORIA);
+    expect(pagina).not.toMatch(/ style="/);
+    // Buscar, filtrar o pedir una pieza siguen contestando con la lista, sin guion.
+    for (const ruta of ["/memoria?q=migracion", "/memoria?ver=fallas", "/memoria?pieza=mod_avisos", "/memoria?sistema=alfa"]) expect(await (await pedir(ruta)).text(), ruta).toContain('class="mem-buscar"');
+  });
+
+  it("el guion se sirve con su versión, se guarda en el teléfono y no trae nada de fuera", async () => {
+    const deps = depsDePrueba();
+    const { pedir } = await sesion(deps);
+    const r = await pedir(RUTA_DE_MEMORIA);
+    expect(r.status).toBe(200);
+    expect(r.headers.get("Content-Type")).toContain("javascript");
+    expect(r.headers.get("Cache-Control")).toContain("immutable");
+    expect(await r.text()).toBe(GUION_DE_MEMORIA);
+    expect(GUION_DE_MEMORIA).not.toMatch(/https?:\/\//);
+    // Lo que escribió un agente entra como texto, nunca como HTML.
+    expect(GUION_DE_MEMORIA).not.toMatch(/innerHTML|insertAdjacentHTML|document\.write|eval\(/);
+  });
+
+  it("la red llega con lo justo de cada lección, rotulada, y con sus conexiones", async () => {
+    const deps = depsDePrueba();
+    await sembrar(deps);
+    const { pedir } = await sesion(deps);
+    const r = await pedir("/memoria/red.json");
+    expect(r.headers.get("Content-Type")).toContain("application/json");
+    const red = (await r.json()) as { nota: string; edita: boolean; sistemas: Record<string, string>; nodos: Array<{ id: number; t: string; p: string; s: string; k: string; c: string; r: string; f: number }>; lazos: Array<[number, number, string[]]> };
+    expect(Object.keys(red)[0]).toBe("nota");
+    expect(red.nota).toContain("reporte por comprobar");
+    expect(red.edita).toBe(true);
+    expect(red.nodos).toHaveLength(4);
+    const uno = red.nodos.find((n) => n.id === 1)!;
+    expect(uno).toMatchObject({ p: "mod_adjuntos", s: "alfa", k: "implementacion" });
+    expect(uno.t).not.toContain("mod_adjuntos:");
+    expect(uno.r.length).toBeLessThanOrEqual(300);
+    expect(Number.isFinite(uno.f)).toBe(true);
+    expect(red.lazos.some(([a, b, por]) => a === 1 && b === 2 && por.includes("pieza"))).toBe(true);
+    expect(red.sistemas.alfa).toBeTruthy();
+    const solo = (await (await pedir("/memoria/red.json?sistema=alfa")).json()) as { nodos: Array<{ s: string }> };
+    expect(solo.nodos.every((n) => n.s === "alfa")).toBe(true);
+  });
+
+  it("buscar desde el Cerebro trae solo el pedazo que contesta, rotulado", async () => {
+    const deps = depsDePrueba();
+    await sembrar(deps);
+    const { pedir } = await sesion(deps);
+    const b = (await (await pedir("/memoria/buscar.json?q=migraciones")).json()) as { nota: string; resultados: Array<{ leccion: number; titulo: string; texto_del_agente: string }> };
+    expect(Object.keys(b)[0]).toBe("nota");
+    expect(b.resultados.length).toBeGreaterThan(0);
+    expect(b.resultados.every((x) => x.texto_del_agente.length <= 170)).toBe(true);
+    expect(((await (await pedir("/memoria/buscar.json?q=a")).json()) as { resultados: unknown[] }).resultados).toEqual([]);
+    // Sin sesión no se entrega nada.
+    expect((await atender(new Request(`${BASE}/memoria/red.json`), deps)).status).not.toBe(200);
+  });
+});
+
+describe("el editor de Memoria", () => {
+  const NUEVA = { sistema: "alfa", clase: "regla", resultado: "funciono", donde_fallo: "", titulo: "Antes de borrar una tabla se saca su copia", elemento: "", commit: "", que_se_hizo: "Se saca la copia de la tabla y se guarda antes de correr el borrado.", sintoma: "", registro: "", causa: "", arreglo: "" };
+
+  it("la persona dueña escribe una lección nueva, a nombre de un sistema", async () => {
+    const deps = depsDePrueba();
+    await sembrar(deps);
+    const { pedir, enviar } = await sesion(deps);
+    const forma = await (await pedir("/memoria/nueva")).text();
+    expect(forma).toContain('action="/memoria/guardar"');
+    expect(forma).toContain('name="sistema"');
+    expect(forma).not.toContain("<script");
+    const r = await enviar("/memoria/guardar", NUEVA);
+    expect(r.status).toBe(303);
+    const id = Number(new URL(r.headers.get("Location")!, BASE).searchParams.get("id"));
+    const l = (await deps.memoria.leccion(id))!;
+    expect(l).toMatchObject({ clase: "regla", autor_sistema: "alfa", autor_oficio: "dueno", estado: "vigente" });
+    // Se encuentra buscando, como cualquier otra.
+    expect((await deps.memoria.buscar({ q: "copia tabla borrar", limite: 5 })).map((x) => x.id)).toContain(id);
+  });
+
+  it("si falta algo, lo dice y no se pierde lo escrito", async () => {
+    const deps = depsDePrueba();
+    await sembrar(deps);
+    const { enviar } = await sesion(deps);
+    const sinSistema = await enviar("/memoria/guardar", { ...NUEVA, sistema: "" });
+    expect(sinSistema.status).toBe(400);
+    const pagina = await sinSistema.text();
+    expect(pagina).toContain("Elige de qué sistema");
+    expect(pagina).toContain("Antes de borrar una tabla se saca su copia");
+    const corto = await enviar("/memoria/guardar", { ...NUEVA, titulo: "corto" });
+    expect(await corto.text()).toContain("El título es muy corto");
+    expect((await deps.memoria.buscar({ limite: 50 })).length).toBe(4);
+  });
+
+  it("corrige el texto de una lección: pasa por el limpiador, se encuentra con las palabras nuevas y queda anotado quién", async () => {
+    const deps = depsDePrueba();
+    await sembrar(deps);
+    const { pedir, enviar } = await sesion(deps);
+    const forma = await (await pedir("/memoria/editar?id=1")).text();
+    expect(forma).toContain('name="vista" value=""');
+    expect(forma).toContain("guardar los archivos en el depósito");
+    const antes = (await deps.memoria.leccion(1))!;
+    const r = await enviar("/memoria/guardar", { id: "1", vista: "", titulo: "mod_adjuntos: guardar los archivos en la bodega nueva", elemento: "mod_adjuntos", que_se_hizo: "Heredé el modelo y lo apunté a la bodega nueva. Dudas a prueba@ejemplo.test.", sintoma: "", registro: "", causa: "", arreglo: "" });
+    expect(r.status).toBe(303);
+    const l = (await deps.memoria.leccion(1))!;
+    expect(l.titulo).toContain("bodega nueva");
+    expect(l.que_se_hizo).not.toContain("prueba@ejemplo.test");
+    expect(l.quitados).toBe(antes.quitados + 1);
+    expect(l.corregida).toBeTruthy();
+    expect(l.corregida_por).toBeTruthy();
+    expect(l).toMatchObject({ autor: antes.autor, autor_sistema: antes.autor_sistema, clase: antes.clase, resultado: antes.resultado, n_funciono: antes.n_funciono, commit_ref: antes.commit_ref });
+    expect((await deps.memoria.buscar({ q: "bodega", limite: 5 })).map((x) => x.id)).toEqual([1]);
+    expect((await deps.memoria.buscar({ q: "depósito", limite: 5 })).map((x) => x.id)).not.toContain(1);
+    expect(await (await pedir("/memoria/leccion?id=1")).text()).toContain("Corregida por");
+    // Con el formulario viejo (otro la corrigió entre tanto) no se pisa nada.
+    const tarde = await enviar("/memoria/guardar", { id: "1", vista: "", titulo: "mod_adjuntos: un título que llega tarde", elemento: "mod_adjuntos", que_se_hizo: "Esto no debe guardarse porque el formulario es viejo.", sintoma: "", registro: "", causa: "", arreglo: "" });
+    expect(tarde.status).toBe(400);
+    expect(await tarde.text()).toContain("mientras la corregías");
+    expect((await deps.memoria.leccion(1))!.titulo).toContain("bodega nueva");
+  });
+
+  it("a una falla no se le quita su mensaje de error, y un texto largo se rechaza entero", async () => {
+    const deps = depsDePrueba();
+    await sembrar(deps);
+    const { enviar } = await sesion(deps);
+    const falla = (await deps.memoria.leccion(2))!;
+    const base = { id: "2", vista: "", titulo: falla.titulo, elemento: falla.elemento, que_se_hizo: falla.que_se_hizo, sintoma: falla.sintoma, registro: "", causa: "", arreglo: "" };
+    expect(await (await enviar("/memoria/guardar", { ...base, sintoma: "" })).text()).toContain("no le quites el mensaje de error");
+    expect(await (await enviar("/memoria/guardar", { ...base, causa: "x".repeat(1501) })).text()).toContain("pasa de 1500");
+    expect((await deps.memoria.leccion(2))!.corregida).toBe("");
+  });
+
+  it("una retirada se puede recuperar, y solo una vez", async () => {
+    const deps = depsDePrueba();
+    await sembrar(deps);
+    const { pedir, enviar } = await sesion(deps);
+    await enviar("/memoria/retirar", { id: "3" });
+    expect((await deps.memoria.leccion(3))!.estado).toBe("retirada");
+    expect(await (await pedir("/memoria?vista=lista&ver=retiradas")).text()).toContain("cuando falta una migración");
+    expect(await (await pedir("/memoria/leccion?id=3")).text()).toContain('action="/memoria/restaurar"');
+    expect((await enviar("/memoria/restaurar", { id: "3" })).status).toBe(303);
+    expect((await deps.memoria.leccion(3))!).toMatchObject({ estado: "vigente", retirada_por: "" });
+    const otra = await enviar("/memoria/restaurar", { id: "3" });
+    expect(otra.status).toBe(400);
+    expect(await otra.text()).toContain("no está retirada");
+  });
+
+  it("quien no es dueño no ve el editor ni guarda", async () => {
+    const deps = depsDePrueba();
+    await sembrar(deps);
+    await expect(deps.memoria.corregir(99, {}, "Nadie", "", AHORA)).rejects.toThrow("No existe");
+    expect((await atender(new Request(`${BASE}/memoria/nueva`), deps)).status).not.toBe(200);
+    expect((await atender(new Request(`${BASE}/memoria/guardar`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded", Origin: BASE }, body: "id=1&titulo=x" }), deps)).status).not.toBe(303);
+    expect((await deps.memoria.leccion(1))!.corregida).toBe("");
   });
 });

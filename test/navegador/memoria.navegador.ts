@@ -60,7 +60,7 @@ afterAll(async () => {
 
 describe("Memoria, en un teléfono", () => {
   it("la lista cabe, la caja de buscar no baja de 16 px y las tres vistas se tocan con el dedo", async () => {
-    expect((await pagina.goto(`${panel.url}/memoria`, { waitUntil: "load" }))?.status()).toBe(200);
+    expect((await pagina.goto(`${panel.url}/memoria?vista=lista`, { waitUntil: "load" }))?.status()).toBe(200);
     expect(await cabe(pagina)).toBe(true);
     expect(await pagina.evaluate("parseFloat(getComputedStyle(document.querySelector('body > main .mem-buscar input')).fontSize)")).toBeGreaterThanOrEqual(16);
     for (const caja of await pagina.locator("body > main .mem-vistas a").all()) expect((await caja.boundingBox())!.height).toBeGreaterThanOrEqual(44);
@@ -75,7 +75,10 @@ describe("Memoria, en un teléfono", () => {
     await foto(pagina, "memoria-2-buscar");
   });
 
-  it("el mapa cabe, y tocar un punto abre su lección debajo con las que se conectan", async () => {
+  it("sin el guion queda el mapa quieto: cabe, y tocar un punto abre su lección debajo con las que se conectan", async () => {
+    // El Cerebro se mueve con su guion (test/navegador/cerebro.navegador.ts). A quien no lo corre le queda este dibujo.
+    const quieto = await navegador.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: CAPTURAS ? 2 : 1, colorScheme: "dark", reducedMotion: "reduce", userAgent: IPHONE, hasTouch: true, javaScriptEnabled: false });
+    const pagina = await quieto.newPage();
     expect((await pagina.goto(`${panel.url}/memoria?vista=mapa`, { waitUntil: "load" }))?.status()).toBe(200);
     expect(await cabe(pagina)).toBe(true);
     const visibles = pagina.locator("body > main .mem-mapa svg:visible");
@@ -93,6 +96,7 @@ describe("Memoria, en un teléfono", () => {
     await pagina.locator("body > main .mem-mapa").scrollIntoViewIfNeeded();
     await pagina.evaluate("document.querySelector('body > main .mem-mapa').scrollIntoView({ block: 'start' })");
     await foto(pagina, "memoria-4b-mapa-con-elegida");
+    await quieto.close();
   });
 
   it("la biblioteca tiene un estante por pieza y abre sus lecciones", async () => {
@@ -111,8 +115,8 @@ describe("Memoria, en un teléfono", () => {
     await foto(pagina, "memoria-6-leccion", true);
   });
 
-  it("en una pantalla ancha el mapa usa el dibujo ancho", async () => {
-    const ancha = await contexto.browser()!.newPage({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: CAPTURAS ? 2 : 1, colorScheme: "dark", reducedMotion: "reduce" });
+  it("en una pantalla ancha el mapa quieto usa el dibujo ancho", async () => {
+    const ancha = await contexto.browser()!.newPage({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: CAPTURAS ? 2 : 1, colorScheme: "dark", reducedMotion: "reduce", javaScriptEnabled: false });
     await ancha.goto(`${panel.url}/memoria?vista=mapa&id=${falla}`, { waitUntil: "load" });
     expect(await ancha.locator("body > main .mem-mapa svg:visible").count()).toBe(1);
     expect((await ancha.locator("body > main .mem-mapa svg:visible").boundingBox())!.width).toBeGreaterThan(700);
