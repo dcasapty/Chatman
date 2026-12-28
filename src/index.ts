@@ -33,7 +33,7 @@ import { Encargos } from "./encargos";
 import { Empujes } from "./empujes";
 import { Respaldo } from "./respaldo";
 import { leerSistemas } from "./tipos";
-import { alVolver, comoEmpezar, fueSinSesion, galletaDeMarca, nuevoProceso } from "./replicas";
+import { alVolver, comoEmpezar, fueSinSesion, galletaDeMarca, hayPendiente, nuevoProceso } from "./replicas";
 
 export interface Env {
   DB: D1Database;
@@ -105,8 +105,8 @@ let avisoMarcaRara = false;
  * dicho (`fueSinSesion`). Con el valor SIN_COPIAS puesto, o si el entorno no sabe de sesiones, nadie usa sesión.
  * `volvio` se llama cuando la visita (o algo que dejó al fondo) terminó: devuelve la marca que se guarda en el navegador.
  */
-function paraMirar(peticion: Request, env: Env): { db: D1Database; volvio: () => string } {
-  const sinSesion = { db: env.DB, volvio: () => (fueSinSesion(VISTO), "") };
+function paraMirar(peticion: Request, env: Env): { db: D1Database; volvio: () => string; deMemoria: boolean } {
+  const sinSesion = { db: env.DB, volvio: () => (fueSinSesion(VISTO), ""), deMemoria: true };
   const empezo = env.SIN_COPIAS || typeof env.DB.withSession !== "function" ? "" : comoEmpezar(peticion, VISTO);
   if (!empezo) return fueSinSesion(VISTO), sinSesion;
   try {
@@ -120,7 +120,8 @@ function paraMirar(peticion: Request, env: Env): { db: D1Database; volvio: () =>
       if (rara && !avisoMarcaRara) (avisoMarcaRara = true), console.warn("chatman: la marca de la base llegó con una forma que no se conoce; no se guarda (src/replicas.ts, FORMA)");
       return marca;
     };
-    return { db: db as unknown as D1Database, volvio };
+    // Con algo pendiente sin sesión no se contesta de memoria: la marca que se llevaría la persona no cubriría lo que vio.
+    return { db: db as unknown as D1Database, volvio, deMemoria: !hayPendiente(VISTO) };
   } catch {
     return fueSinSesion(VISTO), sinSesion;
   }
@@ -258,9 +259,9 @@ function medir(peticion: Request, env: Env, ctx: ExecutionContext, m: Pick<Medid
   if (MEDIDAS.length < 8 && Date.now() - ultimaGuardada < 20000) return;
   ultimaGuardada = Date.now();
   const tanda = MEDIDAS.splice(0);
-  // Va sin sesión y pasa por la memoria del proceso: se dice antes y después (src/replicas.ts).
-  fueSinSesion(VISTO);
-  ctx.waitUntil(new Almacen(baseRapida(env.DB, DESPENSA)).anotarVelocidad(tanda).catch(() => undefined).finally(() => fueSinSesion(VISTO)));
+  // Va sin sesión, pero no cuenta como pendiente (src/replicas.ts): solo escribe medidas, no deja en la memoria nada que
+  // una pantalla enseñe, y sale tan seguido que, si contara, casi nadie leería de una copia ni de memoria.
+  ctx.waitUntil(new Almacen(baseRapida(env.DB, DESPENSA)).anotarVelocidad(tanda).catch(() => undefined));
 }
 
 /** La llave de MiniMax, venga de GitHub (LLAVE_MINIMAX) o puesta a mano en Cloudflare (MINIMAX_API_KEY). */
@@ -279,9 +280,10 @@ export default {
       const rapida = baseRapida(contando(mirando.db, cuenta), DESPENSA);
       const respuesta = await atender(peticion, {
         ...deps({ ...env, DB: rapida }),
-        visita: (fiarse) => rapida.visita(fiarse),
+        visita: (fiarse) => rapida.visita(fiarse && mirando.deMemoria),
         repetir: (clave) => rapida.repetir(clave),
-        comprobar: () => rapida.comprobar(),
+        // Al volver el viaje que comprueba lo servido de memoria, la marca del proceso avanza hasta ahí.
+        comprobar: () => rapida.comprobar().finally(() => void mirando.volvio()),
         despues: (grupo, claves) => rapida.despues(grupo, claves),
         escribio: () => rapida.escribio(),
         deMemoria: () => rapida.deMemoria(),

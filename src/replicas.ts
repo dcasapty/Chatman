@@ -56,6 +56,12 @@ export interface Proceso {
 }
 export const nuevoProceso = (): Proceso => ({ marca: "", sinSesion: 0, alDia: 0 });
 
+/**
+ * ¿La memoria del proceso puede saber más que su marca? Entonces a quien mira no se le contesta de memoria: la marca que se
+ * llevaría no cubriría lo que vio, y en otro proceso podría leer de una copia algo más viejo. Espera su viaje a la principal.
+ */
+export const hayPendiente = (proceso: Proceso): boolean => proceso.sinSesion !== proceso.alDia;
+
 /** Alguien fue a la base principal sin sesión. Se dice al empezar y al terminar: lo que escribió pudo entrar en cualquier momento. */
 export const fueSinSesion = (proceso: Proceso): void => void proceso.sinSesion++;
 
@@ -67,7 +73,7 @@ export const fueSinSesion = (proceso: Proceso): void => void proceso.sinSesion++
  */
 export function comoEmpezar(peticion: Request, proceso: Proceso): string {
   if (!esMirar(peticion)) return "";
-  if (acabaDeEscribir(peticion) || proceso.sinSesion !== proceso.alDia) return PRINCIPAL;
+  if (acabaDeEscribir(peticion) || hayPendiente(proceso)) return PRINCIPAL;
   return masNueva(marcaDe(peticion), proceso.marca) || CUALQUIERA;
 }
 
@@ -78,7 +84,8 @@ export function comoEmpezar(peticion: Request, proceso: Proceso): string {
  * viaje. "" si no hay nada que guardar; `rara` avisa de una marca con una forma que no se conoce (Cloudflare la cambió).
  */
 export function alVolver(proceso: Proceso, empezo: string, pendientes: number, marca: string | null | undefined): { marca: string; rara: boolean } {
-  if (!marca) return { marca: "", rara: false };
+  // Sin viaje propio (la página salió de memoria): se lleva igual la marca del proceso, que es de donde salió esa memoria.
+  if (!marca) return { marca: proceso.marca, rara: false };
   if (!FORMA.test(marca)) return { marca: "", rara: true };
   proceso.marca = masNueva(proceso.marca, marca);
   if (empezo === PRINCIPAL && pendientes > proceso.alDia) proceso.alDia = pendientes;
