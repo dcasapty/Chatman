@@ -185,9 +185,10 @@ export class Incidentes {
    * todas: sirve para filtrar una lista; esto sirve para contestar una pregunta hecha con otras palabras.
    * Trae el texto: es para sacar el pedazo que contesta. Por eso el tope es corto.
    */
-  async parecidos(raices: readonly string[], limite = 5): Promise<Incidente[]> {
+  async parecidos(raices: readonly string[], limite = 5, sistema = ""): Promise<Incidente[]> {
     const palabras = raices.filter((p) => p.length >= 3).slice(0, 8);
-    const vigentes = this.vigentes();
+    // El sistema se filtra aquí y no después: con el tope ya puesto, los de otro ocuparían los puestos y no saldría ninguno.
+    const vigentes = this.vigentes().filter((s) => !sistema || s === sistema);
     if (!palabras.length || !vigentes.length) return [];
     const puntos = palabras.map(() => "(instr(llano, ?) > 0)").join(" + ");
     const filas: Array<Record<string, unknown>> = [];

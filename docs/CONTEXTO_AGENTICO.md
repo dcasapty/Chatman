@@ -1241,3 +1241,6 @@ El plan entero, con la nota de cada área, está en `docs/PLAN_RENDIMIENTO.md`.
   Corregir pasa por el limpiador y los topes, no cambia autor, clase, resultado ni ecos, y se guarda con condición (la marca
   `corregida` que tenía al abrir el formulario). La tabla de búsqueda es «sin contenido»: para sacar una fila hay que mandarle
   `'delete'` con el texto viejo, no un `DELETE`. El vector de la lección se bota y se rehace solo.
+- **La falla:** `buscar_en_memoria` con `sistema` decía «No hay nada» teniendo incidentes de ese sistema. **La causa:** se pedían
+  los mejores de todos, con tope, y el sistema se filtraba después: los de otro ya habían ocupado los puestos. **El arreglo:** el
+  sistema entra en la consulta (`Incidentes.parecidos`). **La regla:** un filtro va antes del tope, nunca después.
