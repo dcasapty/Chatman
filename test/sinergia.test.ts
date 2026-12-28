@@ -240,6 +240,10 @@ describe("proponer_al_dueno: el agente pide, la persona contesta con un toque", 
     const pagina = paginaPropuestas({ propuestas: [vieja], sistemas: SISTEMAS, agentes: [], esDueno: true, ahora: AHORA });
     expect(pagina).toContain("No dijo si se puede deshacer");
     expect(pagina).not.toContain("undefined");
+    // En su pantalla la pregunta cuelga del título de la página: nivel 2, no 3 (un lector de pantalla no salta un nivel).
+    expect(pagina).toContain('<h2 class="pregunta">');
+    expect(pagina).not.toContain("<h3");
+    expect(inicio.match(/<h1[ >]/g)).toHaveLength(1);
   });
 
   it("se puede cambiar de opinión: el agente lo vuelve a ver y sabe que debe detenerse; una pantalla vieja no pisa nada", async () => {

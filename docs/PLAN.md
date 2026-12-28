@@ -775,3 +775,9 @@ pasan a 44. Sigue la fase 2 (la base más cerca, con el «sí» de la persona du
   y medir con `ver_velocidad` antes y después.
 - Fase 6: `src/estilos.ts` partido en `src/estilos/`, sin cambiar una letra.
 - Fases 2b, 3 y 4: medidas y dejadas a propósito; el porqué, en `docs/PLAN_RENDIMIENTO.md`.
+
+## Rendimiento, fase 5 (2026-12-28)
+
+Hecha: tres cosas que se tocan pasan a 44, Inicio tiene título principal (oculto, para lector de pantalla) y Propuestas ya no
+salta un nivel de título. Nada cambia a la vista. Queda lo que sí mueve cosas (los botones chicos de cada negocio en Inicio):
+el detalle, en `docs/PLAN_RENDIMIENTO.md`.

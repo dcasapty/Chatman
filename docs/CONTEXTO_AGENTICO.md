@@ -1151,6 +1151,19 @@ El plan entero, con la nota de cada área, está en `docs/PLAN_RENDIMIENTO.md`.
 - **Lo que cuesta:** con agentes escribiendo seguido, muchas visitas empiezan en la principal y las copias rinden menos. Por
   eso se mide con `ver_velocidad` antes y después de encenderlas, y si no rinde se apagan.
 
+## Rendimiento, fase 5: un título oculto descuadra la copia del iPhone (2026-12-28)
+
+- **La falla:** al ponerle a Inicio un título principal oculto (`<h1 class="oculto">`), la prueba del agua de la barra falló:
+  «la copia no calza en `.tablero-de-inicio`».
+- **La causa:** la copia de la página que dibuja el agua lleva `.reflejo-hoja *{position:static!important;overflow:visible!important}`.
+  Ahí lo oculto deja de ir suelto y ocupa su renglón: la copia queda más alta que la página.
+- **El arreglo:** en la copia no se dibuja (`.reflejo-hoja h1.oculto{display:none!important}`). Todo lo que se esconda con
+  `position:absolute` dentro de una pantalla con barra necesita lo mismo.
+- **Cambiar el nivel de un título sin cambiar cómo se ve:** se guardan todas las propiedades de estilo calculadas del elemento
+  (a 390 y a 1280) antes y después, y se comparan. Si alguna cambia, falta una regla. Así no hace falta mirar capturas.
+- **Un enlace dentro de una fila alta no mide lo que la fila:** en «Tu equipo» la fila medía 48 y el enlace 32. Lo que cuenta
+  para el dedo es la caja que recibe el toque.
+
 ## Rendimiento, fase 2: el segundo hueco, la página servida de memoria (2026-12-28)
 
 - **La falla (la vio JUANCITO ADS):** una página contestada de memoria no hace viaje propio antes de responder, así que la sesión
