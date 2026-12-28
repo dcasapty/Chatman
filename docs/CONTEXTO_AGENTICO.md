@@ -1163,3 +1163,13 @@ El plan entero, con la nota de cada área, está en `docs/PLAN_RENDIMIENTO.md`.
   (a 390 y a 1280) antes y después, y se comparan. Si alguna cambia, falta una regla. Así no hace falta mirar capturas.
 - **Un enlace dentro de una fila alta no mide lo que la fila:** en «Tu equipo» la fila medía 48 y el enlace 32. Lo que cuenta
   para el dedo es la caja que recibe el toque.
+
+## Rendimiento, fase 2: el segundo hueco, la página servida de memoria (2026-12-28)
+
+- **La falla (la vio JUANCITO ADS):** una página contestada de memoria no hace viaje propio antes de responder, así que la sesión
+  no tenía marca y la persona se iba sin ninguna. En otro proceso podía leer de una copia algo más viejo que lo que ya vio.
+- **El arreglo:** sin marca propia se guarda la del proceso (de ahí salió esa memoria); al volver el viaje que comprueba, la
+  marca del proceso avanza; y con algo pendiente sin sesión NO se contesta de memoria (`hayPendiente`): esa visita espera su
+  viaje a la principal.
+- **Las medidas de velocidad ya no cuentan como «sin sesión»:** salen cada pocas visitas y no dejan en memoria nada que una
+  pantalla enseñe. Si contaran, casi nadie leería de memoria ni de una copia.

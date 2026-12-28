@@ -1,6 +1,6 @@
 /** La base más cerca (src/replicas.ts): quién puede leer de una copia, y que nadie lea algo más viejo que lo que ya vio. */
 import { describe, expect, it } from "vitest";
-import { alVolver, comoEmpezar, CUALQUIERA, esMirar, fueSinSesion, galletaDeMarca, marcaDe, masNueva, nuevoProceso, PRINCIPAL } from "../src/replicas";
+import { alVolver, comoEmpezar, CUALQUIERA, esMirar, fueSinSesion, galletaDeMarca, hayPendiente, marcaDe, masNueva, nuevoProceso, PRINCIPAL } from "../src/replicas";
 
 const BASE = "https://chatman.example";
 const VIEJA = "00000085-0000024c-00004c6d-8e61117bf38d7adb71b934ebbf891683";
@@ -95,7 +95,7 @@ describe("lo que entró sin sesión (un agente, un formulario, la tarea de cada 
     fueSinSesion(proceso);
     alVolver(proceso, VIEJA, proceso.sinSesion, NUEVA);
     expect(comoEmpezar(pedir("/"), proceso)).toBe(PRINCIPAL);
-    expect(alVolver(proceso, PRINCIPAL, proceso.sinSesion, null)).toEqual({ marca: "", rara: false });
+    expect(alVolver(proceso, PRINCIPAL, proceso.sinSesion, null)).toEqual({ marca: NUEVA, rara: false });
     expect(comoEmpezar(pedir("/"), proceso)).toBe(PRINCIPAL);
   });
 
@@ -109,5 +109,22 @@ describe("lo que entró sin sesión (un agente, un formulario, la tarea de cada 
     const proceso = nuevoProceso();
     expect(alVolver(proceso, CUALQUIERA, 0, "marca-con-otra-forma")).toEqual({ marca: "", rara: true });
     expect(proceso.marca).toBe("");
+  });
+
+  it("una página servida de memoria, sin viaje propio, se lleva igual la marca del proceso", () => {
+    const proceso = con(NUEVA);
+    expect(alVolver(proceso, NUEVA, 0, null)).toEqual({ marca: NUEVA, rara: false });
+    expect(galletaDeMarca(pedir("/", { cookie: `marca=${VIEJA}` }), alVolver(proceso, NUEVA, 0, "").marca)).toContain(NUEVA);
+    // Y un proceso que todavía no vio nada no inventa una.
+    expect(alVolver(nuevoProceso(), CUALQUIERA, 0, null).marca).toBe("");
+  });
+
+  it("con algo pendiente sin sesión se sabe, para no contestar de memoria; al quedar al día, deja de estarlo", () => {
+    const proceso = nuevoProceso();
+    expect(hayPendiente(proceso)).toBe(false);
+    fueSinSesion(proceso);
+    expect(hayPendiente(proceso)).toBe(true);
+    alVolver(proceso, PRINCIPAL, proceso.sinSesion, NUEVA);
+    expect(hayPendiente(proceso)).toBe(false);
   });
 });
