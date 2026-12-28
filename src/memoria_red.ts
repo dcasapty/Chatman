@@ -9,7 +9,7 @@
  *  - PRESUPUESTO: se entrega lo mejor primero y se para al llegar a un tamaño; nunca se corta a escondidas (se dice).
  */
 import type { Leccion } from "./memoria";
-import { esBuscada, palabrasDeBusqueda, tituloLlano } from "./texto";
+import { palabrasDeBusqueda, tituloLlano } from "./texto";
 
 export const MOTIVOS = ["sigue", "error", "pieza", "nombra", "tema", "parecida", "significado"] as const;
 export type Motivo = (typeof MOTIVOS)[number];
@@ -132,20 +132,40 @@ export function resumenDe(l: Pick<Leccion, "que_se_hizo" | "causa" | "arreglo">,
 const CAMPOS_DE_FRAGMENTO = ["sintoma", "arreglo", "causa", "que_se_hizo", "registro"] as const;
 const NOMBRE_DE_CAMPO: Record<(typeof CAMPOS_DE_FRAGMENTO)[number], string> = { sintoma: "el error", arreglo: "el arreglo", causa: "la causa", que_se_hizo: "lo que se hizo", registro: "el registro" };
 
-/** El pedazo de un texto que mejor contesta la pregunta: la frase con más palabras buscadas, y dónde estaba. */
-export function mejorFrase(texto: string, raices: readonly string[], maximo = 220): { texto: string; aciertos: number } {
-  let mejor = { texto: "", aciertos: 0 };
-  for (const trozo of texto.split(/(?<=[.!?:;])\s+|\n+/)) {
-    const palabras = new Set(tituloLlano(trozo).split(" "));
-    let aciertos = 0;
-    for (const r of raices) if ([...palabras].some((p) => p.startsWith(r))) aciertos++;
-    if (aciertos > mejor.aciertos) mejor = { texto: trozo.trim(), aciertos };
-  }
-  if (mejor.texto.length > maximo) {
-    // La frase es larga: se queda la ventana alrededor de la primera palabra buscada.
-    const m = [...mejor.texto.matchAll(/[\p{L}\p{N}_]+/gu)].find((x) => esBuscada(x[0], raices));
-    const desde = Math.max(0, (m?.index ?? 0) - 60);
-    mejor.texto = `${desde ? "…" : ""}${mejor.texto.slice(desde, desde + maximo - 2).trim()}…`;
+export interface Pedazo {
+  texto: string;
+  /** Cuántas palabras buscadas (distintas) trae, cuáles, y lo que suman sus pesos. */
+  aciertos: number;
+  halladas: string[];
+  puntos: number;
+}
+
+/**
+ * El pedazo de un texto que mejor contesta la pregunta: la frase con más palabras buscadas. Si la frase es larga (una tabla, un
+ * párrafo sin puntos), el tramo donde están más juntas. `pesos`: cuánto vale cada palabra; sin él, todas igual.
+ */
+export function mejorFrase(texto: string, raices: readonly string[], maximo = 220, pesos?: ReadonlyMap<string, number>): Pedazo {
+  let mejor: Pedazo = { texto: "", aciertos: 0, halladas: [], puntos: 0 };
+  const vale = (halladas: readonly string[]): number => halladas.reduce((n, r) => n + (pesos?.get(r) ?? 1), 0);
+  // Un documento parte sus renglones a mitad de la frase: un renglón nuevo solo separa si empieza un punto de lista, una fila o un título.
+  for (const frase of texto.split(/(?<=[.!?])\s+|\n\s*\n|\n(?=\s*(?:[-*|#>]|\d+[.)]\s))/)) {
+    const trozo = frase.replace(/\s+/g, " ").trim();
+    const sitios: Array<{ en: number; fin: number; raices: string[] }> = [];
+    for (const m of trozo.matchAll(/[\p{L}\p{N}_]+/gu)) {
+      const partes = tituloLlano(m[0]).split(" ");
+      const suyas = raices.filter((r) => partes.some((p) => p.startsWith(r)));
+      if (suyas.length) sitios.push({ en: m.index, fin: m.index + m[0].length, raices: suyas });
+    }
+    if (!sitios.length || vale([...new Set(sitios.flatMap((x) => x.raices))]) <= mejor.puntos) continue;
+    const entera = trozo.length <= maximo;
+    for (const primero of entera ? sitios.slice(0, 1) : sitios) {
+      // Un poco de lo de antes, para que se entienda, sin partir la palabra.
+      const desde = entera || primero.en <= 60 ? 0 : trozo.indexOf(" ", primero.en - 60) + 1 || primero.en;
+      const hasta = entera ? trozo.length : desde + maximo - 2;
+      const halladas = [...new Set(sitios.filter((x) => x.en >= desde && x.fin <= hasta).flatMap((x) => x.raices))];
+      const puntos = vale(halladas);
+      if (puntos > mejor.puntos) mejor = { texto: entera ? trozo : `${desde ? "…" : ""}${trozo.slice(desde, hasta).trim()}${hasta < trozo.length ? "…" : ""}`, aciertos: halladas.length, halladas, puntos };
+    }
   }
   return mejor;
 }

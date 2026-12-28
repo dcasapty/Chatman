@@ -1244,3 +1244,12 @@ El plan entero, con la nota de cada área, está en `docs/PLAN_RENDIMIENTO.md`.
 - **La falla:** `buscar_en_memoria` con `sistema` decía «No hay nada» teniendo incidentes de ese sistema. **La causa:** se pedían
   los mejores de todos, con tope, y el sistema se filtraba después: los de otro ya habían ocupado los puestos. **El arreglo:** el
   sistema entra en la consulta (`Incidentes.parecidos`). **La regla:** un filtro va antes del tope, nunca después.
+- **La falla:** en `buscar_en_memoria`, una pregunta de varias palabras traía incidentes que no tenían que ver, y siempre los
+  mismos. **La causa:** cada palabra valía igual y se contaba en el documento entero: el relato más largo las tiene todas, regadas;
+  además «rama» se encontraba dentro de «programa». **El arreglo** (`Incidentes.parecidos` y `mejorFrase`): la palabra que sale en
+  casi todos pesa casi nada, la del título cuenta doble, vale el comienzo de la palabra y, entre los 24 mejores, manda el pedazo que
+  las trae juntas. Los pesos se sacan en la misma consulta: no hay un viaje más. El conector dice «coincide: 2 de 5 palabras» y
+  avisa cuando ningún resultado junta más de una. **La regla:** para contestar una pregunta se mide el pedazo, no el documento.
+- **El renglón no es la frase:** los documentos parten sus renglones a los 120 caracteres. Cortar por renglón daba pedazos como
+  «fallo existe»)». Un renglón nuevo solo separa si empieza un punto de lista, una fila de tabla o un título.
+- **Queda igual:** «falla» no encuentra «falló» (la raíz solo quita plurales), y los incidentes no se buscan por significado.
