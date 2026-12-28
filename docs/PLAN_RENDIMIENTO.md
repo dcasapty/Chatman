@@ -51,7 +51,7 @@ pantalla hace uno). Lo que queda es acercar la base (fase 2).
 | 2b | Un tema por dentro y Versiones, a un viaje; enviar un mensaje sin esperas en fila | Las tres pantallas más lentas de hoy | Solo código y pruebas |
 | **3. Navegar sin espera** | Pedir la página al apoyar el dedo, sin JavaScript (reglas de especulación; hoy solo Chrome y Android). Volver atrás al instante | El toque se siente inmediato | Volver atrás al instante pide dejar de mandar `no-store`: es una decisión de seguridad, se pregunta antes |
 | **4. Inicio liviano** | Menos piezas en Inicio; que la copia del iPhone no doble la página entera; abaratar la barra que se achica | La pantalla más pesada y la más vista | Toca la barra: lleva `npm run test:navegador` y capturas en iPhone |
-| **5. Dedo y lector de pantalla** | Las filas del mapa a 44, título principal en Inicio, el salto de título de Propuestas | Lo que queda de botones y accesibilidad | Solo código y pruebas |
+| **5. Dedo y lector de pantalla** (hecha, ver abajo) | Las filas del mapa a 44, título principal en Inicio, el salto de título de Propuestas | Lo que queda de botones y accesibilidad | Solo código y pruebas |
 | **6. Código cómodo** (hecha, ver abajo) | Partir `src/estilos.ts` por pantalla (se sigue sirviendo una sola hoja) y quitar las reglas que se pisan | Cambiar una pantalla sin miedo a romper otra | Ni un píxel distinto: se comprueba con capturas antes y después |
 
 ## Reglas de este plan
@@ -102,3 +102,24 @@ Se midieron antes de programarlas, y no rinden lo que arriesgan. Para que nadie 
   copia no), y el reflejo de la barra se correría. Aquí no hay motor de Safari para comprobarlo. No se hizo.
 
 Lo que SÍ mueve la aguja desde aquí es encender las copias de la fase 2 y medir con `ver_velocidad` antes y después.
+
+## Fase 5 · hecha: dedo y lector de pantalla (2026-12-28)
+
+Medido antes y después en un navegador de verdad, a 390 y a 1280 de ancho: el alto de Inicio y de Propuestas no cambió ni
+un píxel, y de las 239 cajas de Inicio solo cambiaron las 16 que tenían que crecer.
+
+- **«Tu equipo» en Inicio**: la fila medía 48, pero el enlace de adentro (lo que recibe el toque) 32. Ahora 44.
+- **«Trabajo terminado y por unir»** (el título que lleva a las ramas): de 19 de alto a 46, con relleno y margen negativo.
+- **La lista escrita del mapa**: un nombre corto dejaba el enlace en 42 de ancho; ahora 44 como mínimo.
+- **Inicio tiene título principal** («Inicio»), que no se ve ni ocupa lugar: es para quien usa lector de pantalla.
+- **Propuestas ya no salta un nivel de título**: la pregunta es de nivel 2 en su pantalla (cuelga del título de la página) y de
+  nivel 3 en Inicio (va dentro de su tarjeta). Se ve igual: todas las propiedades de estilo calculadas de la pregunta salieron idénticas antes y después.
+- **La trampa**: en la copia que dibuja el agua de la barra del iPhone nada va suelto (`position:static`), así que un título
+  oculto ocupaba ahí un renglón y la copia dejaba de calzar con la página. En la copia no se dibuja
+  (`.reflejo-hoja h1.oculto`). Lo atrapó `test/navegador/barra.navegador.ts`.
+- **Pruebas**: `test/navegador/rendimiento.navegador.ts` (los tres tamaños, el orden de los títulos y que el título de Inicio
+  mida 1 por 1) y `test/sinergia.test.ts`.
+
+**Lo que sigue midiendo menos de 44 en Inicio, medido y dejado** porque agrandarlo sí mueve cosas y pide capturas: los botones
+chicos de cada negocio («puertas», 36 de alto, 10 botones), el nombre de cada negocio bajo su dibujo (40) y los enlaces dentro
+del renglón «todo en calma» (16, son texto corrido). No se probó con el motor de Safari ni en un iPhone: aquí no hay.

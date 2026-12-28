@@ -570,6 +570,7 @@ export function paginaInicio(d: DatosDeInicio): string {
     "Inicio",
     "/",
     `<div class="tablero-de-inicio" role="region" aria-label="Inicio">
+<h1 class="oculto">Inicio</h1>
 ${deUnVistazo(d)}
 <div class="lo-principal">
 ${zona(1, "Para decidir", "Lo que espera por ti")}

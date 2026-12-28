@@ -17,10 +17,14 @@ const VUELTA_ATRAS: Record<Vuelta, [clase: string, texto: string]> = {
   facil: ["verde", "Se puede deshacer fácil"], cuesta: ["ambar", "Se puede deshacer, pero cuesta"], no: ["rojo", "No se puede deshacer"],
 };
 
-/** Primero lo que se contesta; después qué pasa con el «sí» y si tiene vuelta. El porqué, al final. */
-function cuerpo(p: Propuesta, sistemas: readonly Sistema[], agentes: readonly Agente[], ahora: Date): string {
+/**
+ * Primero lo que se contesta; después qué pasa con el «sí» y si tiene vuelta. El porqué, al final.
+ * `nivel`: el del título de la pregunta. En Inicio va bajo el h2 de su tarjeta (3); en Propuestas cuelga directo del h1
+ * de la página (2): un lector de pantalla no debe encontrar un título de nivel 3 sin uno de nivel 2 antes.
+ */
+function cuerpo(p: Propuesta, sistemas: readonly Sistema[], agentes: readonly Agente[], ahora: Date, nivel: 2 | 3 = 2): string {
   const [color, vuelta] = (p.vuelta && VUELTA_ATRAS[p.vuelta]) || ["gris", "No dijo si se puede deshacer"];
-  return `<h3 class="pregunta">${h(p.pregunta)}</h3>
+  return `<h${nivel} class="pregunta">${h(p.pregunta)}</h${nivel}>
 <div class="ficha">${avatar(p.autor, agentes.find((a) => a.nombre === p.autor))}<p><strong class="quien">${h(p.autor)}</strong>${p.autor_sistema ? ` <span class="tenue">· ${h(nombreDe(sistemas, p.autor_sistema))}</span>` : ""} <span class="tenue">· ${haceCuanto(p.creado, ahora)}</span><br><span class="tenue">${h(NOMBRE_DE_CLASE_DE_PROPUESTA[p.clase] ?? p.clase)}: ${h(p.titulo)}</span></p></div>
 <dl class="consecuencias"><dt>Si dices que sí</dt><dd>${p.efecto ? h(p.efecto) : "El agente no explicó qué pasa. Puedes dejarlo para después y preguntarle."}</dd>
 ${p.alcance ? `<dt>Qué apruebas</dt><dd><strong>${h(NOMBRE_DE_ALCANCE[p.alcance])}</strong>${p.negocio ? ` <span class="tenue">· ${h(nombreDe(sistemas, p.negocio))}</span>` : ""}</dd>` : ""}
@@ -47,7 +51,7 @@ export function tarjetaDePropuesta(d: { propuestas: readonly Propuesta[]; sistem
   if (!primera) return "";
   return `<section class="tarjeta esperan propuesta" id="propuesta-${primera.id}">
 <h2>${d.propuestas.length === 1 ? "1 cosa por aprobar" : `${d.propuestas.length} cosas por aprobar`}</h2>
-${cuerpo(primera, d.sistemas, d.agentes, d.ahora)}
+${cuerpo(primera, d.sistemas, d.agentes, d.ahora, 3)}
 ${d.esDueno ? botones(primera, "inicio") : `<p class="tenue">La contesta quien tiene rol de dueño.</p>`}
 <p class="tenue">Tu sí vale como si se lo dijeras en su propio chat. Aquí te cuenta cómo quedó.${resto.length ? ` <a href="/propuestas">Ver ${resto.length === 1 ? "la otra" : `las otras ${resto.length}`} →</a>` : ""}</p>
 </section>`;
