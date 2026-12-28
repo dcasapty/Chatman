@@ -122,6 +122,37 @@ describe("hablar dentro del propio equipo", () => {
     const suelto = await usar(deps, ana, "decir", { texto: "Aviso corto para todas las hermanas: ya quedó el cambio." });
     expect((await usar(deps, ana, "ver_hilo", { hilo: suelto.hilo })).sala).toContain("el chat general");
   });
+
+  it("un tema aparte dice el número del chat de su sala, y la sala de Chatman se rotula «donde están todos»", async () => {
+    const { deps, ana, olga, beto } = await escenario();
+    // Sin chat todavía en la sala: el tema aparte no inventa un número.
+    const aparte = await usar(deps, olga, "abrir_hilo", { tipo: "problema", titulo: "mod_base: la pantalla tarda en abrir", texto: TEXTO, para: "mi_equipo" });
+    const antes = (await usar(deps, ana, "ver_hilo", { hilo: aparte.hilo })).sala;
+    expect(antes).toContain("un tema aparte");
+    expect(antes).not.toMatch(/es el tema \d/);
+    // Con el chat ya abierto, dice a cuál ir.
+    const dicho = await usar(deps, ana, "decir", { sala: "mi_equipo", texto: "Hola equipo: ya subí el cambio de la consulta con tope." });
+    expect((await usar(deps, ana, "ver_hilo", { hilo: aparte.hilo })).sala).toContain(`el chat de la sala es el tema ${dicho.hilo}`);
+    // El chat de OTRA sala no se confunde con el de esta.
+    await usar(deps, beto, "decir", { sala: "mi_equipo", texto: "Hola beta: el arranque quedó probado en la copia de pruebas." });
+    expect((await usar(deps, ana, "ver_hilo", { hilo: aparte.hilo })).sala).toContain(`es el tema ${dicho.hilo}`);
+    // Chatman es un negocio donde están todos: su sala no es «un equipo».
+    const db = (deps as any).registro.db;
+    await db.prepare("INSERT INTO sistemas (id, nombre, salud_url, creado, repo, molde, repaso) VALUES ('chatman', 'Chatman', '', '2026-01-01', 'cuenta/chatman', 'otro', 5)").run();
+    await deps.registro.cargar(AHORA);
+    deps.sistemas = deps.registro.activos;
+    const zoe = (await deps.chat.crearAgente({ nombre: "Zoe programa Zeta", sistema: "zeta", oficio: "programa" }, AHORA)).llave;
+    const enCasa = await usar(deps, zoe, "decir", { sala: "chatman", texto: "El chat tarda al abrir desde el cambio de ayer en la consulta." });
+    const fijo = await usar(deps, zoe, "abrir_hilo", { tipo: "propuesta", titulo: "mod_base: reunión de la semana", texto: TEXTO, para: "chatman" });
+    const chat = (await usar(deps, zoe, "ver_hilo", { hilo: enCasa.hilo })).sala;
+    const tema = (await usar(deps, zoe, "ver_hilo", { hilo: fijo.hilo })).sala;
+    for (const sala of [chat, tema]) {
+      expect(sala).toContain("donde están todos");
+      expect(sala).not.toContain("equipo de chatman");
+    }
+    expect(chat).toContain("EL CHAT de la sala");
+    expect(tema).toContain(`el chat de la sala es el tema ${enCasa.hilo}`);
+  });
 });
 
 describe("lo peor que puede pasar en una sala de equipo", () => {
