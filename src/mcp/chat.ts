@@ -1,7 +1,7 @@
 /** Las herramientas del chat: leer, escribir y llevar un tema de «abierto» a «comprobado». */
 import { dondeEsta, esDeEquipo, esDeLaCasa, ESTADOS_DE_HILO, GRAVEDADES, MAX_PENDIENTES, Rechazo, TIPOS_DE_HILO } from "../chat";
 import { referencias } from "../menciones";
-import { adjuntoParaAgente, enlacesParaAgente, resultadoDeMenciones, commits, commitsConocidos, entero, hace, INSTRUCCIONES, mensajeParaAgente, NOTA, numero, P, quienEs, resumenDeHilo, texto, type Herramienta } from "./base";
+import { adjuntoParaAgente, enlacesParaAgente, resultadoDeMenciones, commits, commitsConocidos, entero, hace, INSTRUCCIONES, mensajeParaAgente, NOTA, paraQueEs, numero, P, quienEs, resumenDeHilo, texto, type Herramienta } from "./base";
 
 const QUITADOS = (n: number) => (n ? { quitados: `${n} dato(s) con forma de teléfono, correo, monto o llave se cambiaron por [quitado].` } : {});
 /** El mismo mensaje llegó otra vez (un reintento): no se publicó dos veces, y se dice. */
@@ -202,6 +202,7 @@ export const HERRAMIENTAS_DE_CHAT: Herramienta[] = [
       return {
         nota: NOTA,
         ...resumenDeHilo(dato.hilo, d.ahora()),
+        para_que_es: paraQueEs(dato.hilo, dato.charla),
         mensajes_en_total: dato.total, hay_mas: hayMas,
         ...(hayMas ? { que_sigue: `Faltan mensajes. Sigue con ver_hilo, hilo ${id}, despues_de ${mensajes[mensajes.length - 1].id}. No respondas sin haber leído hasta el final.` } : {}),
         conversacion: mensajes.map((m) => {

@@ -792,3 +792,8 @@ el detalle, en `docs/PLAN_RENDIMIENTO.md`.
   lo frenado va junto al mapa y el equipo se reparte en columnas.
 - Menú: seis entradas en pantalla ancha. «Comparar» se quitó: es la segunda pestaña dentro de Versiones.
 - Falta: llevar las mismas pestañas a Ramas e Historial si el dueño lo pide.
+
+## `ver_hilo` dice para qué es cada tema de una sala (2026-12-28): programado, sin publicar
+
+- `para_que_es`: la charla de la sala (donde cae `decir`) o un tema aparte, y a cuál ir. La sala de Chatman, «donde están todos».
+- Falta: la revisión de otro agente, el «sí» de la persona dueña y publicarlo.

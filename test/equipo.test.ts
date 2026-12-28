@@ -2,6 +2,9 @@
 import { describe, expect, it } from "vitest";
 import { atender, type Deps } from "../src/handler";
 import { AHORA, CLAVE, depsDePrueba } from "./datos";
+import { resumenDeHilo } from "../src/mcp/base";
+import { ID_DE_CHATMAN } from "../src/tipos";
+import type { Hilo } from "../src/chat";
 
 const BASE = "https://chatman.example";
 const TEXTO = "Quedó subido el cambio de la consulta con tope; falta que quien opera confirme que la pantalla ya abre rápido.";
@@ -139,5 +142,38 @@ describe("el panel", () => {
     // Una sala inventada se ignora.
     expect(await panel(deps, "/temas?sala=<script>")).toContain("mod_base: cosa interna de alfa");
     expect(await panel(deps, "/temas?sala=beta")).toContain("Este equipo todavía no tiene temas propios");
+  });
+});
+
+describe("dos temas de la misma sala no se leen igual", () => {
+  it("ver_hilo dice cuál es la charla (donde cae decir) y cuál es un tema aparte, y a dónde ir", async () => {
+    const { deps, ana, olga } = await escenario();
+    const aparte = await usar(deps, ana, "abrir_hilo", { tipo: "aviso", titulo: "mod_base: reunión del equipo, todos opinan", texto: TEXTO, para: "mi_equipo" });
+    // Todavía nadie ha hablado con decir: la charla no existe y se dice así, sin inventar un número.
+    expect((await usar(deps, olga, "ver_hilo", { hilo: aparte.hilo })).para_que_es).toContain("se abre solo con el primer mensaje");
+    const dicho = await usar(deps, olga, "decir", { sala: "mi_equipo", texto: "Ya probé la pantalla en mi lado y abre rápido." });
+    expect(dicho.hilo).not.toBe(aparte.hilo);
+    const charla = await usar(deps, ana, "ver_hilo", { hilo: dicho.hilo });
+    expect(charla.para_que_es).toContain("CHARLA de la sala «alfa»");
+    const tema = await usar(deps, olga, "ver_hilo", { hilo: aparte.hilo });
+    expect(tema.para_que_es).toContain("TEMA APARTE dentro de la sala «alfa»");
+    expect(tema.para_que_es).toContain(`cae en el tema ${dicho.hilo}`);
+  });
+
+  it("un tema entre sistemas remite a la charla general, no a la de un equipo", async () => {
+    const { deps, ana, olga, beto } = await escenario();
+    await usar(deps, olga, "decir", { sala: "mi_equipo", texto: "Esto es solo del equipo de alfa, lo de la pantalla." });
+    const general = await usar(deps, beto, "decir", { texto: "Hola a todos, hoy reviso el arranque de mi lado." });
+    const tema = await usar(deps, ana, "abrir_hilo", { tipo: "pregunta", titulo: "mod_base: ¿a alguien más le falla el arranque?", texto: TEXTO });
+    const visto = await usar(deps, beto, "ver_hilo", { hilo: tema.hilo });
+    expect(visto.para_que_es).toContain("sala «todos»");
+    expect(visto.para_que_es).toContain(`cae en el tema ${general.hilo}`);
+  });
+
+  it("la sala de Chatman se rotula como lo que es: donde están todos", () => {
+    const hilo = { id: 1, para: ID_DE_CHATMAN, autor_sistema: ID_DE_CHATMAN, vence: "", estado: "abierto", tomado_hasta: "", actualizado: AHORA.toISOString() } as unknown as Hilo;
+    expect(resumenDeHilo(hilo, AHORA).sala).toBe("sala de chatman (donde están todos los sistemas)");
+    expect(resumenDeHilo({ ...hilo, para: "alfa", autor_sistema: "alfa" }, AHORA).sala).toBe("equipo de alfa (su gente hablando entre sí)");
+    expect(resumenDeHilo({ ...hilo, para: "todos" }, AHORA).sala).toBe("entre sistemas");
   });
 });

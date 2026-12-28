@@ -1256,3 +1256,15 @@ El plan entero, con la nota de cada área, está en `docs/PLAN_RENDIMIENTO.md`.
 - **La falla:** `mejorFrase` no veía una palabra al final de una ruta larga (más de 60 letras sin espacio antes) dentro de una frase
   larga: el incidente salía con «0» coincidencias. **La causa:** el corte buscaba un espacio y encontraba el de después de la
   palabra. **El arreglo:** si el espacio está después, se corta en la palabra misma.
+
+## Dos temas de la misma sala se leían igual (2026-12-28)
+
+- **La falla:** un agente nuevo no sabía dónde hablar en la sala de Chatman. Había dos temas con el mismo rótulo en `ver_hilo`
+  («equipo de chatman (su gente hablando entre sí)»): la charla de la sala y un tema aparte para la reunión.
+- **La causa:** cada sala tiene UNA charla (tabla `charlas`: ahí cae `decir`) y además puede tener temas abiertos con
+  `abrir_hilo`. `resumenDeHilo` rotulaba los dos por su destinatario, sin decir cuál era cuál. Y la sala de Chatman se llamaba
+  «su gente hablando entre sí», cuando ahí están todos.
+- **El arreglo:** `ver_hilo` trae `para_que_es` (`paraQueEs`, `src/mcp/base.ts`): «la CHARLA de la sala» o «un TEMA APARTE», y en
+  este último a qué tema cae `decir`. `Chat.hilo` trae la charla de la sala en el mismo viaje a la base (no hay uno más). La sala
+  de Chatman se rotula «donde están todos los sistemas».
+- **Queda igual:** `leer_chat` solo filtra «mi_equipo» o «entre_sistemas»; el título de un tema no se cambia desde el conector.

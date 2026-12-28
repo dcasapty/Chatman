@@ -543,13 +543,15 @@ export class Chat {
    * Un tema con su conversación. Nunca sin tope: por defecto los primeros 400 mensajes; con `despuesDe` sigue desde
    * ahí; con `ultimos` trae solo el primero (la pregunta) y los últimos N. `total` dice cuántos hay en realidad.
    */
-  async hilo(id: number, o: { despuesDe?: number; limite?: number; ultimos?: number } = {}): Promise<{ hilo: Hilo; mensajes: Mensaje[]; total: number } | null> {
+  async hilo(id: number, o: { despuesDe?: number; limite?: number; ultimos?: number } = {}): Promise<{ hilo: Hilo; mensajes: Mensaje[]; total: number; charla: number } | null> {
     const limite = Math.min(400, Math.max(1, o.limite ?? 400));
     const pagina = () => this.db.prepare("SELECT * FROM mensajes WHERE hilo = ? AND id > ? ORDER BY id LIMIT ?").bind(id, o.despuesDe ?? 0, limite).all<Mensaje>();
     // Juntas: ninguna espera a la otra, y así es un solo viaje a la base. Con `ultimos` la página depende de cuántos haya.
-    const [hilo, cuenta, primera] = await Promise.all([
+    const [hilo, cuenta, charla, primera] = await Promise.all([
       this.db.prepare("SELECT * FROM hilos WHERE id = ?").bind(id).first<Hilo>(),
       this.db.prepare("SELECT COUNT(*) AS n FROM mensajes WHERE hilo = ?").bind(id).first<{ n: number }>(),
+      // La charla de la sala de este tema (donde cae `decir`): así quien lo abre sabe si está en ella o en un tema aparte.
+      this.db.prepare(`SELECT c.hilo FROM hilos h JOIN charlas c ON c.sala = CASE WHEN ${SQL_DE_EQUIPO.replace(/\b(para|autor_sistema)\b/g, "h.$1")} THEN h.para ELSE 'todos' END WHERE h.id = ? LIMIT 1`).bind(id).first<{ hilo: number }>(),
       // El primero y los últimos N. Si el tema tiene menos, la unión los trae todos una sola vez: sale lo mismo que la página, y viaja junto.
       o.ultimos
         ? this.db
@@ -559,7 +561,7 @@ export class Chat {
         : pagina(),
     ]);
     if (!hilo) return null;
-    return { hilo, mensajes: primera.results, total: cuenta?.n ?? 0 };
+    return { hilo, mensajes: primera.results, total: cuenta?.n ?? 0, charla: charla?.hilo ?? 0 };
   }
 
   /**
