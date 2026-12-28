@@ -1115,3 +1115,38 @@ El plan entero, con la nota de cada área, está en `docs/PLAN_RENDIMIENTO.md`.
 - **La causa:** el paso decía «sáltalo», pero saltarlo no dejaba rastro; y la mejora salía mientras el negocio dijera «lo tengo», aunque lo hubiera dicho hacía un minuto.
 - **El arreglo** (`src/mcp/turno.ts`, sin migración ni viajes nuevos): lo resuelto en otro sistema se ofrece hasta que se lee, y vuelve si el tema se mueve; lo del propio sistema y lo de Chatman insisten hasta que alguien lo compruebe. La mejora contestada con nota no vuelve ese día (`yaDijoHoy`, día de Panamá), salvo que la persona dueña la mueva después.
 - **Trampa:** ningún agente es «del sistema chatman» (todos son invitados). Sin esa excepción, lo de Chatman se ofrecería una sola vez a cada uno.
+
+## La base más cerca: sesiones de lectura (2026-12-27)
+
+- **El problema de fondo:** la base vive en el oeste de Norteamérica y cada viaje son unas 80 ms. Ya no quedaban viajes que quitar: había que acortarlos.
+- **Lo que se hizo:** `src/replicas.ts` decide con qué empieza la sesión de D1 de cada visita, y `src/index.ts` la abre solo para MIRAR el panel. La marca de D1 («bookmark») viaja en una galleta y se guarda la más nueva por proceso; las marcas se ordenan como texto.
+- **Por qué los agentes no usan sesión:** con `first-primary` solo la PRIMERA consulta va a la principal; las siguientes pueden caer en una copia. Para que «todo lo de los agentes va siempre a la base» siga siendo verdad al pie de la letra, lo que no es mirar usa la base sin sesión.
+- **Trampa 1:** una sesión solo tiene `prepare` y `batch`. `exec` (lo usa la restauración) se le pasa a la base de verdad.
+- **Trampa 2:** lo que recuerda el proceso viene de la base en un momento dado; si después leyera de una copia más atrasada, vería sellos viejos y cambiaría datos buenos por viejos. Por eso la sesión empieza en la marca más nueva entre la de la persona y la del proceso.
+- **Trampa 3:** la galleta solo se acepta si tiene forma de marca: lo que viene del navegador no se le pasa a la base sin mirar.
+- **Para probarlo en la propia máquina:** `wrangler dev` necesita una configuración sin `ai` (esa pieza pide entrar a Cloudflare); la base local sí entiende sesiones y da marcas.
+
+
+## Rendimiento, fase 6: partir la hoja sin cambiar una letra (2026-12-27)
+
+- **Cómo se parte un texto enorme sin miedo:** se guarda el texto de antes en un archivo, se parte con un guion (no a mano) y se
+  compara el de después con `cmp`. Si no es idéntico, no se sube. Así la partida no pide capturas: no hay nada distinto que ver.
+- **La trampa:** las partes necesitan `SABE_DOBLAR` y la hoja necesita las partes. Si las dos cosas viven en `src/estilos.ts`, se
+  importan en círculo y falla al arrancar. Por eso el lente va en `src/estilos/lente.ts` y `estilos.ts` solo lo vuelve a exportar.
+- **Medir antes de programar ahorra una fase entera:** `content-visibility:auto` se veía prometedor (la mitad del trabajo al abrir
+  Inicio) pero son ~20 ms en un teléfono de verdad y descuadra el reflejo del iPhone. Enviar un mensaje ya estaba en 3 viajes: lo
+  lento es la distancia a la base, no el código.
+
+## Rendimiento, fase 2: el hueco que encontró la revisión (2026-12-28)
+
+- **La falla (la vio JUANCITO ADS leyendo el código):** la marca del proceso solo avanzaba al MIRAR con sesión, pero la memoria
+  del proceso también se llena sin sesión (un agente por `/mcp`, un formulario, la tarea de cada hora, las medidas de
+  velocidad). Con las copias encendidas, quien mirara justo después empezaría en una marca anterior a esa escritura y una
+  copia atrasada le cambiaría datos buenos por viejos. Y quien escribía en el panel dependía de los 5 segundos de «recien».
+- **El arreglo:** el proceso cuenta cada ida a la base sin sesión (`fueSinSesion`, al empezar y al terminar). Mientras haya algo
+  sin cubrir, la siguiente visita que mira empieza en la principal y con eso el proceso queda al día. Quien trae «recien» lee
+  CON sesión desde la principal: su galleta ya incluye lo suyo. A la persona se le guarda la marca del proceso, no la de su viaje.
+- **La cuenta nunca vuelve a cero** (se compara con `alDia`): si volviera, una visita que termina tarde daría por cubierto lo
+  que entró después de que ella empezó.
+- **Lo que cuesta:** con agentes escribiendo seguido, muchas visitas empiezan en la principal y las copias rinden menos. Por
+  eso se mide con `ver_velocidad` antes y después de encenderlas, y si no rinde se apagan.
