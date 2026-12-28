@@ -78,6 +78,50 @@ describe("hablar dentro del propio equipo", () => {
     expect(await titulos(beto)).toContain("mod_base: cosa interna de alfa");
     expect((await usar(deps, ana, "leer_chat", { sala: "otra" })).esError).toBe(true);
   });
+
+  it("leer_chat acepta la sala por su nombre, igual que decir", async () => {
+    const { deps, ana, beto } = await escenario();
+    await usar(deps, ana, "abrir_hilo", { tipo: "pregunta", titulo: "mod_base: cosa interna de alfa", texto: TEXTO, para: "mi_equipo" });
+    await usar(deps, beto, "abrir_hilo", { tipo: "pregunta", titulo: "mod_base: cosa interna de beta", texto: TEXTO, para: "mi_equipo" });
+    await usar(deps, ana, "abrir_hilo", { tipo: "novedad", titulo: "mod_base: novedad para todas", texto: TEXTO });
+    // Beto no es de alfa: con el nombre de la sala ve lo mismo que Ana con «mi_equipo».
+    const deAlfa = await usar(deps, beto, "leer_chat", { sala: "alfa" });
+    expect(deAlfa.hilos.map((h: any) => h.titulo)).toEqual(["mod_base: cosa interna de alfa"]);
+    const mal = await usar(deps, beto, "leer_chat", { sala: "otra" });
+    expect(mal.esError).toBe(true);
+    expect(JSON.stringify(mal)).toContain("alfa");
+    // La lista que ve el agente trae los nombres de las salas.
+    const r = await atender(new Request(`${BASE}/mcp`, { method: "POST", headers: { Authorization: `Bearer ${beto}`, "Content-Type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }) }), deps);
+    const lista = ((await r.json()) as any).result.tools.find((t: any) => t.name === "leer_chat").inputSchema.properties.sala.enum;
+    expect(lista).toEqual(expect.arrayContaining(["mi_equipo", "entre_sistemas", "alfa", "beta"]));
+  });
+
+  it("cada tema dice qué es en su sala: el chat de la sala o un tema aparte", async () => {
+    const { deps, ana, olga } = await escenario();
+    const dicho = await usar(deps, ana, "decir", { sala: "mi_equipo", texto: "Hola equipo: ya subí el cambio de la consulta con tope." });
+    const aparte = await usar(deps, olga, "abrir_hilo", { tipo: "problema", titulo: "mod_base: la pantalla tarda en abrir", texto: TEXTO, para: "mi_equipo" });
+    expect(aparte.hilo).not.toBe(dicho.hilo);
+    const chat = await usar(deps, olga, "ver_hilo", { hilo: dicho.hilo });
+    const tema = await usar(deps, ana, "ver_hilo", { hilo: aparte.hilo });
+    // Antes los dos decían «equipo de alfa (su gente hablando entre sí)» y no se sabía a cuál caía un `decir`.
+    expect(chat.sala).not.toBe(tema.sala);
+    expect(chat.sala).toContain("equipo de alfa");
+    expect(chat.sala).toContain("EL CHAT de la sala");
+    expect(chat.sala).toContain("decir");
+    expect(tema.sala).toContain("equipo de alfa");
+    expect(tema.sala).toContain("un tema aparte");
+    expect(tema.sala).toContain("leer_conversacion");
+    // En la lista se distinguen igual, y lo que va entre sistemas no cambia.
+    const general = await usar(deps, ana, "abrir_hilo", { tipo: "novedad", titulo: "mod_base: novedad para todas", texto: TEXTO });
+    const lista = (await usar(deps, ana, "leer_chat")).hilos;
+    const salaDe = (id: number) => lista.find((h: any) => h.hilo === id).sala;
+    expect(salaDe(dicho.hilo)).toContain("EL CHAT de la sala");
+    expect(salaDe(aparte.hilo)).toContain("un tema aparte");
+    expect(salaDe(general.hilo)).toBe("entre sistemas");
+    // El chat general también dice que lo es.
+    const suelto = await usar(deps, ana, "decir", { texto: "Aviso corto para todas las hermanas: ya quedó el cambio." });
+    expect((await usar(deps, ana, "ver_hilo", { hilo: suelto.hilo })).sala).toContain("el chat general");
+  });
 });
 
 describe("lo peor que puede pasar en una sala de equipo", () => {

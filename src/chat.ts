@@ -94,6 +94,8 @@ export interface Hilo {
   resuelto_por: string;
   n_mensajes: number;
   ultimo_mensaje: number;
+  /** 1 si es EL CHAT de su sala (ahí cae lo que se dice con `decir`); 0 si es un tema aparte. Solo viene de `hilos` y `hilo`. */
+  suelto?: number;
 }
 
 export interface Mensaje {
@@ -144,6 +146,8 @@ export function esDeEquipo(h: Pick<Hilo, "para" | "autor_sistema">): boolean {
   return h.para !== "todos" && (h.autor_sistema === h.para || h.autor_sistema === "");
 }
 const SQL_DE_EQUIPO = "(para <> 'todos' AND (autor_sistema = para OR autor_sistema = ''))";
+/** Si un tema es EL CHAT de su sala (el que lleva lo que se dice sin tema). Va dentro de la misma consulta: no cuesta otro viaje. */
+const SQL_ES_EL_CHAT = "EXISTS (SELECT 1 FROM charlas c WHERE c.hilo = hilos.id)";
 
 /** A dónde va la respuesta a un mensaje. `suelto`: es del chat de la sala, no de un tema. */
 export interface Destino {
@@ -530,7 +534,7 @@ export class Chat {
     const limite = Math.min(200, Math.max(1, Math.floor(f.limite ?? 60)));
     const { results } = await this.db
       .prepare(
-        `SELECT * FROM hilos ${donde.length ? `WHERE ${donde.join(" AND ")}` : ""}
+        `SELECT *, ${SQL_ES_EL_CHAT} AS suelto FROM hilos ${donde.length ? `WHERE ${donde.join(" AND ")}` : ""}
          ORDER BY CASE WHEN estado IN ('comprobado', 'descartado') THEN 1 ELSE 0 END,
                   CASE gravedad WHEN 'urgente' THEN 0 WHEN 'alta' THEN 1 ELSE 2 END, actualizado DESC LIMIT ?`,
       )
@@ -548,7 +552,7 @@ export class Chat {
     const pagina = () => this.db.prepare("SELECT * FROM mensajes WHERE hilo = ? AND id > ? ORDER BY id LIMIT ?").bind(id, o.despuesDe ?? 0, limite).all<Mensaje>();
     // Juntas: ninguna espera a la otra, y así es un solo viaje a la base. Con `ultimos` la página depende de cuántos haya.
     const [hilo, cuenta, primera] = await Promise.all([
-      this.db.prepare("SELECT * FROM hilos WHERE id = ?").bind(id).first<Hilo>(),
+      this.db.prepare(`SELECT *, ${SQL_ES_EL_CHAT} AS suelto FROM hilos WHERE id = ?`).bind(id).first<Hilo>(),
       this.db.prepare("SELECT COUNT(*) AS n FROM mensajes WHERE hilo = ?").bind(id).first<{ n: number }>(),
       // El primero y los últimos N. Si el tema tiene menos, la unión los trae todos una sola vez: sale lo mismo que la página, y viaja junto.
       o.ultimos

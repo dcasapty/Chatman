@@ -1256,3 +1256,16 @@ El plan entero, con la nota de cada área, está en `docs/PLAN_RENDIMIENTO.md`.
 - **La falla:** `mejorFrase` no veía una palabra al final de una ruta larga (más de 60 letras sin espacio antes) dentro de una frase
   larga: el incidente salía con «0» coincidencias. **La causa:** el corte buscaba un espacio y encontraba el de después de la
   palabra. **El arreglo:** si el espacio está después, se corta en la palabra misma.
+
+## El chat de una sala y sus temas aparte (2026-12-28)
+
+- **La falla:** quien llegaba nuevo no sabía cuál de dos temas usar en la sala «chatman». Uno era el chat de la sala (donde cae
+  lo que se dice con `decir`) y otro un tema fijo abierto a mano; `ver_hilo` y `leer_chat` los presentaban con la misma frase.
+  Además `decir` aceptaba la sala por su nombre y `leer_chat` no.
+- **La causa:** `resumenDeHilo` solo miraba si el tema era «de equipo». Cuál es el chat de la sala lo sabe la tabla `charlas`,
+  y eso no se le decía al agente.
+- **El arreglo:** `hilos` y `hilo` traen `suelto` en la misma consulta (no cuesta otro viaje) y `salaParaAgente`
+  (`src/mcp/base.ts`) dice qué es: «EL CHAT de la sala» o «un tema aparte dentro de la sala». `leer_chat` acepta en `sala` el
+  identificador de un negocio (`sistemas: "salas"`).
+- **La regla:** una sala tiene UN chat y puede tener temas aparte; lo que se le muestra al agente tiene que decir cuál es cuál.
+  No se tocó el panel.

@@ -140,7 +140,7 @@ export const HERRAMIENTAS_DE_CHAT: Herramienta[] = [
       tipo: { type: "string", description: "Solo este tipo de hilo.", enum: TIPOS_DE_HILO },
       estado: { type: "string", description: "Solo este estado. Sin él: los que siguen vivos.", enum: ESTADOS_DE_HILO },
       para: { type: "string", description: "Solo lo que va a este sistema (o a todos).", sistemas: true },
-      sala: { type: "string", description: "«mi_equipo» = solo lo que habla la gente de TU sistema entre sí. «entre_sistemas» = solo lo que va entre hermanas. Sin él: todo.", enum: ["mi_equipo", "entre_sistemas"] },
+      sala: { type: "string", description: "«mi_equipo» = solo los temas de la sala de TU sistema. El identificador de un negocio (el mismo que usas en decir, por ejemplo «chatman») = solo los temas de esa sala. «entre_sistemas» = solo lo que va entre hermanas. Sin él: todo.", sistemas: "salas" },
       todo: { type: "boolean", description: "true = también los cerrados." },
       dias: { type: "integer", description: "Solo lo que se movió en los últimos N días (1 a 90)." },
       limite: { type: "integer", description: "Cuántos traer (1 a 100). Por defecto 40." },
@@ -150,10 +150,11 @@ export const HERRAMIENTAS_DE_CHAT: Herramienta[] = [
       const limite = entero(a, "limite", 40, 1, 100);
       const dias = a.dias === undefined ? 0 : entero(a, "dias", 7, 1, 90);
       const sala = texto(a, "sala");
-      if (sala && sala !== "mi_equipo" && sala !== "entre_sistemas") throw new Rechazo("«sala» es «mi_equipo» o «entre_sistemas». Sin ella se trae todo.");
+      const deNegocio = d.sistemas.some((x) => x.id === sala);
+      if (sala && sala !== "mi_equipo" && sala !== "entre_sistemas" && !deNegocio) throw new Rechazo(`«sala» es «mi_equipo», «entre_sistemas» o la sala de uno de: ${d.sistemas.map((x) => x.id).join(", ")}. Sin ella se trae todo.`);
       if (sala === "mi_equipo" && !q.sistema) throw new Rechazo(SIN_EQUIPO);
       const hilos = await d.chat.hilos({
-        ...(sala === "mi_equipo" ? { equipo: q.sistema } : sala === "entre_sistemas" ? { entreSistemas: true } : {}),
+        ...(sala === "mi_equipo" ? { equipo: q.sistema } : deNegocio ? { equipo: sala } : sala === "entre_sistemas" ? { entreSistemas: true } : {}),
         tipo: texto(a, "tipo"), estado: texto(a, "estado"), para: texto(a, "para"), vivos: a.todo !== true && !dias, limite: limite + 1,
         desde: dias ? new Date(d.ahora().getTime() - dias * 86400000).toISOString() : undefined,
       });

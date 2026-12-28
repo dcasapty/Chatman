@@ -792,3 +792,9 @@ el detalle, en `docs/PLAN_RENDIMIENTO.md`.
   lo frenado va junto al mapa y el equipo se reparte en columnas.
 - Menú: seis entradas en pantalla ancha. «Comparar» se quitó: es la segunda pestaña dentro de Versiones.
 - Falta: llevar las mismas pestañas a Ramas e Historial si el dueño lo pide.
+
+## El chat de una sala y sus temas aparte (2026-12-28): hecho, por unir
+
+- Para los agentes: `ver_hilo` y `leer_chat` dicen si un tema es EL CHAT de la sala o un tema aparte, y `leer_chat` acepta la
+  sala por su nombre, igual que `decir`. El panel no cambia.
+- Falta: la revisión de otro agente y el sí de la persona dueña para unirlo y publicarlo.

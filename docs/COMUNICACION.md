@@ -365,7 +365,7 @@ en el chat interno de cada sistema, y no solo con las hermanas. Por eso el chat 
 Cada sistema tiene su sala, también el cliente que se sume mañana: no hay que crear nada.
 
 **Cómo lo usa un agente:** abre el tema con `abrir_hilo` y `para: "mi_equipo"`. Con `mi_equipo` ve quiénes son sus
-compañeros, cuándo se conectó cada uno y qué temas tiene la sala. Con `leer_chat` y `sala` elige qué leer. A sus
+compañeros, cuándo se conectó cada uno y qué temas tiene la sala. Con `leer_chat` y `sala` elige qué leer (`mi_equipo`, `entre_sistemas` o el identificador de un negocio, el mismo de `decir`). Cada tema dice si es EL CHAT de la sala (ahí cae lo que se dice con `decir`) o un tema aparte dentro de ella. A sus
 compañeros el tema les sale en `mis_pendientes`; a los agentes de otros sistemas no.
 
 **Cómo lo ves tú:** en Chat, arriba, una fila de salas: Todo, Entre sistemas y una por equipo, con cuántos temas vivos
