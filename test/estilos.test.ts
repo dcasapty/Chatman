@@ -152,7 +152,7 @@ it("hoja lisa: una sección no tiene caja, y solo hay tres redondeos", () => {
 });
 
 it("ninguna pantalla se queda sin salida: las que no son una pestaña dicen a dónde se vuelve, y una sola vez", () => {
-  for (const [titulo, ruta, a] of [["Agentes", "/agentes", "/ajustes"], ["Propuestas", "/", "/"], ["Incidentes", "/memoria", "/memoria"], ["Historial", "/versiones", "/versiones"], ["Comparar", "/matriz", "/"]]) {
+  for (const [titulo, ruta, a] of [["Agentes", "/agentes", "/ajustes"], ["Propuestas", "/", "/"], ["Incidentes", "/memoria", "/memoria"], ["Historial", "/versiones", "/versiones"], ["Comparar", "/versiones", "/"]]) {
     const pagina = sinReflejo(marco(titulo, ruta, "<h1>x</h1>"));
     expect(pagina.match(/class="volver"/g), titulo).toHaveLength(1);
     expect(pagina).toContain(`<p class="volver"><a href="${a}">← `);
@@ -174,6 +174,6 @@ it("la hoja se arma con todas las partes de src/estilos/, en orden y sin que sob
   expect(ESTILOS).toBe(`\n${PARTES.join("\n")}\n`);
   // El orden manda (a igual peso gana lo de después): los colores primero y lo último que entró, al final.
   expect(PARTES[0]).toContain(":root{");
-  expect(PARTES.at(-1)).toContain("/* RENDIMIENTO (2026-12-27");
+  expect(PARTES.at(-1)).toContain("/* INICIO EN FILAS (2026-12-28");
   for (const parte of PARTES) expect(parte.length).toBeGreaterThan(500);
 });

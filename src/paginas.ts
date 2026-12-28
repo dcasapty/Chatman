@@ -122,16 +122,20 @@ export function icono(nombre: string): string {
 }
 
 const MIRADAS = {
-  comparar: ["/matriz", "Comparar", "matriz", "¿Qué tiene un negocio que al otro le falta?"],
-  versiones: ["/versiones", "Versiones", "versiones", "¿Qué se cambió y qué está funcionando hoy?"],
+  versiones: ["/versiones", "En vivo", "versiones", "Qué se cambió y qué está funcionando hoy en cada negocio."],
+  comparar: ["/matriz", "Comparar negocios", "matriz", "Qué tiene un negocio que al otro le falta."],
 } as const;
 
-/** Comparar y Versiones se confunden: dos fichas con su dibujo y una pregunta cada una. La de esta pantalla va marcada; la otra lleva allá. */
+/**
+ * Versiones y Comparar son una sola entrada del menú (el dueño, 2026-12-28: «solo Versiones, y dentro ver versiones y comparar»).
+ * Arriba de las dos pantallas van las mismas dos pestañas, en el mismo lugar; la de esta pantalla va marcada y debajo dice qué responde.
+ */
 export function dosMiradas(aqui: keyof typeof MIRADAS): string {
-  return `<div class="dos-miradas" role="navigation" aria-label="Comparar o Versiones">${(Object.keys(MIRADAS) as Array<keyof typeof MIRADAS>).map((k) => {
-    const [ruta, nombre, dibujo, pregunta] = MIRADAS[k];
-    return k === aqui ? `<span class="mirada" aria-current="page"><strong>${icono(dibujo)}${nombre}</strong>${pregunta}</span>` : `<a class="mirada" href="${ruta}"><strong>${icono(dibujo)}${nombre} →</strong>${pregunta}</a>`;
-  }).join("")}</div>`;
+  return `<div class="dos-miradas" role="navigation" aria-label="Dentro de Versiones">${(Object.keys(MIRADAS) as Array<keyof typeof MIRADAS>).map((k) => {
+    const [ruta, nombre, dibujo] = MIRADAS[k];
+    return `<a class="mirada" href="${ruta}"${k === aqui ? ' aria-current="page"' : ""}>${icono(dibujo)}<span>${nombre}</span></a>`;
+  }).join("")}</div>
+<p class="mirada-responde">${MIRADAS[aqui][3]}</p>`;
 }
 
 /** El lugar donde el enrutador pone a la persona que entró (su inicial, con enlace a sus ajustes). */
@@ -160,7 +164,7 @@ function reflejo(cuerpo: string): string {
 }
 
 /** En el celular la barra tiene cinco pestañas. Una pantalla que no es ninguna de ellas marca a la que la contiene. */
-export const MADRE_EN_CELULAR: Record<string, string> = { "/agentes": "/ajustes", "/sistemas": "/ajustes", "/matriz": "/", "/diferencias": "/", "/versiones": "/" };
+export const MADRE_EN_CELULAR: Record<string, string> = { "/agentes": "/ajustes", "/sistemas": "/ajustes", "/versiones": "/" };
 const PASTILLA = '<i class="pastilla"></i>';
 const PASTILLA_ANCHA = '<i class="pastilla ancha"></i>';
 
@@ -198,7 +202,6 @@ export function marco(titulo: string, actual: string, contenido: string, conMenu
     ["/memoria", "Memoria", "memoria", ""],
     ["/agentes", "Agentes", "agentes", "solo-ancho"],
     ["/mejoras", "Mejoras", "mejoras", ""],
-    ["/matriz", "Comparar", "matriz", "solo-ancho"],
     ["/versiones", "Versiones", "versiones", "solo-ancho"],
     // En pantalla ancha a Ajustes se entra por la foto de la persona: dos botones para lo mismo sobran.
     ["/ajustes", "Ajustes", "ajustes", "solo-celular"],
@@ -346,8 +349,8 @@ se cargue, el panel no abre.</p></section>`,
 export function paginaFaltanFichas(actual: string): string {
   return marco(
     "Faltan fichas",
-    actual,
-    `<section class="tarjeta"><h1>Todavía no hay qué comparar</h1>
+    "/versiones",
+    `${actual === "/matriz" ? `${dosMiradas("comparar")}\n` : ""}<section class="tarjeta"><h1>Todavía no hay qué comparar</h1>
 <p>Aquí sale una tabla: cada fila es una función y cada columna, un negocio. Así se ve qué le falta a uno que otro ya tiene.</p>
 <p>Se llena con el reporte de al menos dos negocios, y aún no han llegado. En <a href="/">Inicio</a> se ve cuál falta.</p></section>`,
   );
@@ -546,6 +549,14 @@ function loFrenado(d: DatosDeInicio): string {
 
 const zona = (numero: number, nombre: string, apoyo: string): string => `<h2 class="zona"><b>${numero}</b><span>${nombre}</span><small>${apoyo}</small></h2>`;
 
+/**
+ * Inicio va en filas que llenan todo el ancho (el dueño, 2026-12-28: «elementos a la izquierda o a la derecha… no hay uniformidad»).
+ * Cada fila reparte su ancho entre sus paneles y todos empiezan a la misma altura; un panel vacío no se dibuja y los demás toman
+ * su lugar. No son cajas: la hoja sigue lisa (src/estilos/inicio.ts). En el celular van uno debajo del otro.
+ */
+const panel = (cual: string, dentro: string): string => (dentro.trim() ? `<div class="panel p-${cual}">${dentro}</div>` : "");
+const fila = (...paneles: string[]): string => (paneles.some(Boolean) ? `<div class="fila-de-paneles">${paneles.join("")}</div>` : "");
+
 /** Todo lo que llegó desde la última vez que miró, junto y con un toque para ir a verlo. */
 function loNuevoParaTi(d: DatosDeInicio): string {
   if (!d.sinLeer || !d.novedades) return "";
@@ -572,34 +583,33 @@ export function paginaInicio(d: DatosDeInicio): string {
     `<div class="tablero-de-inicio" role="region" aria-label="Inicio">
 <h1 class="oculto">Inicio</h1>
 ${deUnVistazo(d)}
-<div class="lo-principal">
 ${zona(1, "Para decidir", "Lo que espera por ti")}
-${recienContestada(d.contestada, d.alMomento)}
+${fila(
+      panel("decidir", `${recienContestada(d.contestada, d.alMomento)}
 ${d.mapa && d.esDueno ? caminoDeAprobaciones(cuentasDePropuestas(d.mapa.propuestas), "ninguno", true) : ""}
 ${d.propuestas?.length ? tarjetaDePropuesta({ propuestas: d.propuestas, sistemas: d.sistemas, agentes: d.agentes ?? [], esDueno: !!d.esDueno, ahora: d.ahora }) : ""}
 ${tusTareas(d)}
-${teEsperan(d)}
+${teEsperan(d)}`),
+      panel("nuevo", loNuevoParaTi(d)),
+    )}
 ${zona(2, "Tu equipo, ahora", "Quién trabaja en qué")}
-${loFrenado(d)}
-${d.mapa ? `<section class="tarjeta" aria-label="Tus negocios y sus agentes"><h2>El mapa</h2>${cuerpoDelMapa({ ...d.mapa, sinCamino: true })}</section>` : ""}
-${loNuevoParaTi(d)}
+${fila(panel("frenos", loFrenado(d)), panel("mapa", d.mapa ? `<section class="tarjeta" aria-label="Tus negocios y sus agentes"><h2>El mapa</h2>${cuerpoDelMapa({ ...d.mapa, sinCamino: true })}</section>` : ""))}
 ${zona(3, "Tus negocios", "Cómo va cada uno")}
-<section class="tarjeta negocios" aria-label="Tus negocios">
+${fila(
+      panel("negocios", `<section class="tarjeta negocios" aria-label="Tus negocios">
 ${d.sistemas.map((s) => filaDeNegocio(s, d)).join("\n")}
-</section>
-${d.ramas ? ramasDeUnVistazo({ sistemas: d.ramas.sistemas, todas: d.ramas.todas, ahora: d.ahora, titulo: `<h2><a href="/ramas">Trabajo terminado y por unir</a></h2>` }) : ""}
-${movimiento(d.sistemas, d.movimiento ?? [], d.ahora)}
-</div><div class="al-lado">
+</section>`),
+      panel("ramas", d.ramas ? ramasDeUnVistazo({ sistemas: d.ramas.sistemas, todas: d.ramas.todas, ahora: d.ahora, titulo: `<h2><a href="/ramas">Trabajo terminado y por unir</a></h2>` }) : ""),
+    )}
+${fila(panel("movimiento", movimiento(d.sistemas, d.movimiento ?? [], d.ahora)))}
 ${zona(4, "Tu gente", "Quién vino y qué se hizo")}
-${d.asistencia ? equipoALaVista(d.asistencia, (a) => estaCerca(a, d.ahora), d.ahora, d.semana) : ""}
-${loUltimo(d.ultimos ?? [], d.sistemas, d.ahora)}
+${fila(panel("equipo", d.asistencia ? equipoALaVista(d.asistencia, (a) => estaCerca(a, d.ahora), d.ahora, d.semana) : ""), panel("ultimo", loUltimo(d.ultimos ?? [], d.sistemas, d.ahora)))}
 <section class="tarjeta ver-mas"><h2>Ver más</h2>${menu([
       ["/rondas", "Plan de trabajo", "Quién trabaja en cada negocio y a qué hora"],
       ["/historial", "Historial", "Todo lo que se ha hecho, desde el primer día"],
       ["/versiones", "Versiones", "Qué está funcionando y qué espera"],
       ["/matriz", "Comparar negocios", "Escoge dos o más y míralos lado a lado"],
     ])}</section>
-</div>
 </div>`,
   );
 }
@@ -732,9 +742,9 @@ ${TIPOS.filter(([t]) => porTipo[t].filas.length || d.grupos.length === 1).map(([
   };
   return marco(
     "Comparar",
-    "/matriz",
-    `<h1>Comparar negocios</h1>
-${dosMiradas("comparar")}
+    "/versiones",
+    `${dosMiradas("comparar")}
+<h1>Comparar negocios</h1>
 ${d.escoger}
 ${d.arriba}
 ${d.sinReporte.length ? `<p class="aviso" role="status">${h(enLista(d.sinReporte))} todavía no ${d.sinReporte.length === 1 ? "manda su reporte" : "mandan su reporte"}: sus piezas saldrán aquí solas cuando llegue.</p>` : ""}
@@ -765,9 +775,9 @@ ${categorias.length ? `<label>Área <select name="categoria">${opciones([["", "T
 </form></details>`;
   return marco(
     "Comparar",
-    "/matriz",
-    `<h1>Quién tiene qué</h1>
-${dosMiradas("comparar")}
+    "/versiones",
+    `${dosMiradas("comparar")}
+<h1>Quién tiene qué</h1>
 ${escoger}
 ${atajosDeMatriz(f.tipo, {}, con)}
 <p class="tenue">${QUE_ES[f.tipo]}</p>
@@ -836,7 +846,7 @@ export function paginaDiferencias(d: DatosDeDiferencias): string {
     : "";
   return marco(
     "Diferencias",
-    "/diferencias",
+    "/versiones",
     `<h1>Comparar dos negocios</h1>
 <p class="entrada"><a href="/matriz">Comparar más de dos a la vez →</a></p>
 <form class="filtros" method="get" action="/diferencias">
@@ -892,7 +902,7 @@ ${listaDeArchivos(`Solo en ${sistemas[j].nombre}`, c.soloB)}</section>`);
   const depende = [...new Set(piezas.flatMap((p) => p.depende))].sort();
   return marco(
     nombre,
-    "/matriz",
+    "/versiones",
     `<p class="volver"><a href="/matriz${consulta({ tipo })}">← Comparar</a></p>
 <h1><code>${h(nombre)}</code></h1>
 ${titulo ? `<p class="entrada">${h(titulo)}</p>` : ""}
@@ -944,7 +954,7 @@ export function paginaHerramienta(nombre: string, sistemas: readonly Sistema[], 
     .join("\n");
   return marco(
     nombre,
-    "/matriz",
+    "/versiones",
     `<p class="volver"><a href="/matriz${consulta({ tipo: "herramienta" })}">← Comparar</a></p>
 <h1><code>${h(nombre)}</code></h1>
 <div class="rejilla">${tarjetas}</div>
