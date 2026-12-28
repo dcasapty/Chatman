@@ -180,6 +180,33 @@ export class Incidentes {
     return (await this.cruzar(hallados)).filter((i) => i.tambien.length === 0).slice(0, limite);
   }
 
+  /**
+   * Los incidentes que más palabras de la pregunta traen (basta una; gana el que trae más). `buscar` pide que estén
+   * todas: sirve para filtrar una lista; esto sirve para contestar una pregunta hecha con otras palabras.
+   * Trae el texto: es para sacar el pedazo que contesta. Por eso el tope es corto.
+   */
+  async parecidos(raices: readonly string[], limite = 5): Promise<Incidente[]> {
+    const palabras = raices.filter((p) => p.length >= 3).slice(0, 8);
+    const vigentes = this.vigentes();
+    if (!palabras.length || !vigentes.length) return [];
+    const puntos = palabras.map(() => "(instr(llano, ?) > 0)").join(" + ");
+    const filas: Array<Record<string, unknown>> = [];
+    for (const tanda of enTandas(vigentes)) {
+      const { results } = await this.db
+        .prepare(`SELECT *, ${puntos} AS puntos FROM incidentes WHERE sistema IN (${tanda.map(() => "?").join(",")}) AND ${puntos} > 0 ORDER BY puntos DESC, fecha DESC, id LIMIT ?`)
+        .bind(...palabras, ...tanda, ...palabras, Math.min(Math.max(limite, 1), 12))
+        .all<Record<string, unknown>>();
+      filas.push(...results);
+    }
+    // El mismo incidente escrito por dos sistemas sale una vez.
+    const vistos = new Set<string>();
+    return filas
+      .sort((x, y) => Number(y.puntos) - Number(x.puntos))
+      .filter((f) => !vistos.has(String(f.clave)) && !!vistos.add(String(f.clave)))
+      .slice(0, limite)
+      .map(aIncidente);
+  }
+
   /** Los que nombran esta pieza con su nombre entero (no palabras sueltas): lo que se enseña antes de tocarla. */
   async dePieza(pieza: string, limite = 5): Promise<{ lista: IncidenteCruzado[]; hayMas: boolean }> {
     const frase = tituloLlano(pieza).trim();

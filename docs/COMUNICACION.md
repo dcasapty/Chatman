@@ -130,7 +130,7 @@ de escribir, y quien opera no ve las de tomar o resolver un tema.
 | **Antes de tocar una pieza** | `antes_de_empezar` | En una sola respuesta: reglas, fallas conocidas, cómo lo hicieron otros y quién la tiene tomada. |
 | **Cuando algo falla** | `buscar_error` | Pegas el error tal cual y te dice si ya le pasó a otro, por qué y cómo se arregló. |
 | Con un registro largo | `leer_registro` | Saca el primer fallo (la causa), el último, y de dónde viene (GitHub, Cloudflare, Odoo, pruebas). |
-| Para consultar lo aprendido | `buscar_lecciones` · `ver_leccion` | Buscar por palabras o filtros; ver una lección con lo que dijeron los demás. |
+| Para consultar lo aprendido | `buscar_en_memoria` · `buscar_lecciones` · `ver_leccion` | Preguntar con tus palabras y recibir solo el pedazo que contesta (lecciones e incidentes, con tope de letras); listar por filtros; ver una lección en resumen o entera, con las que se conectan. |
 | **Al terminar** | `registrar_leccion` | Qué hiciste, si funcionó y, si no, el error exacto y dónde falló. |
 | Si seguiste la lección de otro | `confirmar_leccion` | «Me funcionó» o «me falló»: es lo que la vuelve confiable. |
 | **Antes de desplegar o tocar el arranque** | `buscar_incidentes` · `ver_incidente` | Lo que cada sistema ya tiene escrito en su documento de contexto: qué falló, por qué y cómo se arregló. |

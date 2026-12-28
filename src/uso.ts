@@ -8,7 +8,7 @@ import { horaEnPunto } from "./base_rapida";
 import type { Ficha } from "./tipos";
 
 /** Las consultas que cuentan. Solo `antes_de_empezar` lleva el nombre de una pieza. */
-export const HERRAMIENTAS_DE_CONSULTA = ["antes_de_empezar", "buscar_error", "buscar_lecciones", "buscar_incidentes"] as const;
+export const HERRAMIENTAS_DE_CONSULTA = ["antes_de_empezar", "buscar_error", "buscar_en_memoria", "buscar_lecciones", "buscar_incidentes"] as const;
 /** Una pregunta vale para los cambios que lleguen en los días siguientes. */
 export const DIAS_QUE_VALE = 14;
 const DIAS_QUE_SE_GUARDA = 180;

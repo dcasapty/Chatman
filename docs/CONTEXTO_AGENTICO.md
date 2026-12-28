@@ -1188,3 +1188,38 @@ El plan entero, con la nota de cada área, está en `docs/PLAN_RENDIMIENTO.md`.
   ruta de su pestaña, no la suya (igual que Historial).
 - **Una prueba que corta la hoja «desde aquí hasta el final» se rompe con cada parte nueva:** la del chat ahora corta hasta
   donde empieza la parte siguiente.
+
+## Memoria como red: lista, mapa y biblioteca (2026-12-28)
+
+- **Qué se pidió:** que Memoria se vea mejor y que los agentes encuentren sin gastar tanto leyendo. La idea salió de otro
+  proyecto (notas como puntos, enlaces como rayas); aquí se hizo sin guion: el dibujo lo arma el servidor en SVG.
+- **Las conexiones no usan ningún modelo** (`src/memoria_red.ts`): la misma pieza, el mismo error, la que sigue a otra, la que
+  nombra la pieza de otra, el mismo tema y las que dicen algo parecido (palabras en común, con tope). Sale siempre igual.
+- **El acomodo del mapa tampoco tiene azar** (`acomodar`): así la página se puede contestar de memoria y dos personas ven lo
+  mismo. Se dibuja dos veces (alto para el celular, ancho para la computadora) y la hoja esconde uno.
+- **La falla:** la barra de la biblioteca salía vacía. **La causa:** su ancho iba en `style="…"` y la política de seguridad del
+  panel no deja estilos en la etiqueta. **El arreglo:** la barra es un SVG con el ancho como atributo. Ningún `style=` en el panel.
+- **La falla:** el punto del mapa medía 27 px en el celular. **La causa:** el dibujo se achica al ancho del teléfono y el redondel
+  de toque se achica con él. **El arreglo:** el redondel invisible mide 18 de radio en el dibujo (33 px en pantalla).
+- **Las pruebas de la hoja mandan:** una parte nueva no puede traer `border`, ni un redondeo fuera de los permitidos, ni nada
+  que se mueva sin parar. La parte de Memoria (`src/estilos/memoria.ts`) va al final y todo lo suyo empieza por `mem-`.
+- **Buscar:** un plural y su singular son la misma palabra (`palabrasDeBusqueda`), el título y la pieza pesan más que el
+  registro, y lo comprobado sube. `buscar_en_memoria` trae el pedazo que contesta con un tope de letras (`presupuesto`) y dice
+  `hay_mas` si algo no cupo; `ver_leccion` con `detalle: "resumen"` pesa mucho menos que la lección entera.
+- **«Me funcionó» no cuenta hasta que el commit llega en una ficha:** para sembrar una lección comprobada en una prueba hay
+  que guardar la ficha con ese commit y llamar a `revisarPruebas`.
+
+## Buscar por significado (2026-12-28)
+
+- **Qué es:** de cada lección se guarda un vector hecho con la IA de Cloudflare (`@cf/baai/bge-m3`, la misma conexión `AI` de
+  las voces). Al buscar se hace el de la pregunta y se compara aquí, en el código (`src/significado.ts`): no hay otro servicio.
+- **Lo aprobó la persona dueña, encendida.** Cuesta por texto leído (centavos al mes con el uso de hoy). Sin la conexión `AI`,
+  o si la IA falla, la búsqueda sigue por palabras y nadie se entera: una prueba lo exige.
+- **Los vectores van achicados** (un byte por posición, en texto): mil pesan lo que una foto. La tabla `lecciones_vector` no se
+  copia en el respaldo: se rehace sola, de a 60 por hora y al fondo después de cada lección nueva.
+- **Las dos listas se mezclan por puesto** (`mezclarPorPuesto`): no hace falta que el puntaje por palabras y el parecido se
+  puedan comparar. Los filtros (sistema, pieza, clase) valen igual para lo que entra por significado.
+- **Solo donde se pide:** `buscar_en_memoria` y la caja de buscar de Memoria (`conSignificado`). `buscar_lecciones`,
+  `antes_de_empezar` y `buscar_error` siguen como estaban: no llaman a la IA.
+- **Por afinar con datos de verdad:** `MINIMO_DE_SIGNIFICADO` (0,55) se probó con una IA de mentira. Si en vivo trae cosas que
+  no tienen que ver, se sube; si no trae nada, se baja. Es un número en un solo lugar.
