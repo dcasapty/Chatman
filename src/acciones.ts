@@ -384,6 +384,8 @@ export async function escribir(ruta: string, url: URL, peticion: Request, deps: 
       else if (c.accion === "descartar" && yo.rol !== "dueno") throw new Rechazo("Descartar un tema lo hace solo quien tiene rol de dueño.");
       else if (c.accion === "descartar") await deps.chat.descartar(quien, idHilo, motivo, ahora);
       else if (c.accion === "reabrir") await deps.chat.reabrir(quien, idHilo, ahora);
+      else if ((c.accion === "fijar" || c.accion === "quitar_fijo") && yo.rol !== "dueno") throw new Rechazo("Dejar fijo un tema lo hace solo quien tiene rol de dueño.");
+      else if (c.accion === "fijar" || c.accion === "quitar_fijo") await deps.chat.fijar(quien, idHilo, c.accion === "fijar", ahora);
       else if (c.accion === "soltar") await deps.chat.soltar(quien, idHilo, ahora);
       else return html(paginaNoEncontrada(), 400);
       return redirigir(`/chat/hilo?id=${idHilo}`);

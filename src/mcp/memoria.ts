@@ -262,7 +262,7 @@ export const HERRAMIENTAS_DE_MEMORIA: Herramienta[] = [
       causa: { type: "string", description: "Por qué pasó, si lo sabes. Si no lo sabes, déjalo vacío: no adivines." },
       arreglo: { type: "string", description: "Cómo se arregló, si se arregló." },
       commit: P.commit,
-      sigue_a: { type: "integer", description: "Si seguiste la lección de otro, su número. Así se ve si a ti te fue igual o distinto que a tu antecesor." },
+      sigue_a: { type: "integer", description: "Si seguiste la lección de otro, su número. Si es de otro negocio, con tu commit (o con el fallo) queda contestada: no hace falta confirmar_leccion." },
       reemplaza: { type: "integer", description: "Si esta corrige una lección anterior de TU sistema, su número: la anterior queda como superada." },
       hilo: { type: "integer", description: "El hilo del chat donde se habló de esto, si lo hay." },
       modelo: { type: "string", description: "El modelo que eres, si lo sabes (por ejemplo «haiku»). Sirve para saber quién aprendió de quién." },
@@ -275,13 +275,14 @@ export const HERRAMIENTAS_DE_MEMORIA: Herramienta[] = [
       if (r.repetida) return { guardada: false, ya_existia: leccionCorta(r.leccion, d.ahora()), que_sigue: `Tu sistema ya tiene esa lección (la ${r.leccion.id}). Si esta la corrige, mándala otra vez con «reemplaza»: ${r.leccion.id}.` };
       // Su vector para la búsqueda por significado se hace al fondo: no frena la respuesta, y si falla lo recoge la pasada de la hora.
       if (d.luego && d.memoria.significado?.encendida) d.luego(d.memoria.significado.preparar(d.ahora()).catch(() => undefined));
+      const seguida = await d.memoria.confirmarLaSeguida(quienEs(q), r.leccion, d.ahora());
       const faltan = d.memoria.faltanPorOpinar(r.leccion, []);
       const pregunto = !r.leccion.elemento || !q.sistema || !!(await d.uso.quienPregunto(q.sistema, r.leccion.elemento, d.ahora()));
       return {
         guardada: true, ...leccionCorta(r.leccion, d.ahora()),
         ...(r.leccion.quitados ? { quitados: `${r.leccion.quitados} dato(s) se cambiaron por [quitado].` } : {}),
         ...(pregunto ? {} : { ojo: `Nadie de tu sistema llamó antes_de_empezar con «${r.leccion.elemento}» antes de este trabajo. Llámala ahora: si otro sistema ya lo hizo distinto o le falló, todavía estás a tiempo.` }),
-        que_sigue: `Queda «sin_comprobar» hasta que otro sistema la siga y diga cómo le fue${faltan.length ? ` (faltan: ${faltan.join(", ")})` : ""}. Tú no puedes confirmarla.`,
+        que_sigue: `Queda «sin_comprobar» hasta que otro sistema la siga y diga cómo le fue${faltan.length ? ` (faltan: ${faltan.join(", ")})` : ""}. Tú no puedes confirmarla.${seguida.dice ? ` ${seguida.dice}` : ""}`,
       };
     },
   },

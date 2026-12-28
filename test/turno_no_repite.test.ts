@@ -1,7 +1,7 @@
-/** `mi_turno` no repite lo que el agente ya atendió: lo que no puede comprobar y la mejora que ya contestó hoy. Datos inventados. */
+/** `mi_turno` no repite lo que el agente ya atendió: lo que no puede comprobar y la mejora que ya contestó. Datos inventados. */
 import { describe, expect, it } from "vitest";
 import { atender, type Deps } from "../src/handler";
-import { yaDijoHoy } from "../src/mcp/turno";
+import { yaLoDijo } from "../src/mcp/turno";
 import type { LoQueDice } from "../src/mejoras";
 import { AHORA, depsDePrueba } from "./datos";
 
@@ -44,18 +44,20 @@ describe("lo resuelto por otro sistema", () => {
 
 describe("la mejora aprobada que ya contestó", () => {
   const dice = (sistema: string, cuando: string, nota = "Falta el segundo paso."): LoQueDice => ({ mejora: 1, sistema, postura: "lo_tengo", nota, commit_ref: "", autor: "Ana", cuando });
-  // Las 20:00 del 27 en Panamá ya son el 28 en UTC: el día es el de Panamá.
-  const noche = new Date("2026-12-28T01:00:00.000Z");
-  it("no se repite el mismo día de Panamá, y al siguiente sí", () => {
-    const m = { actualizado: "2026-12-27T15:00:00.000Z", dicen: [dice("alfa", "2026-12-27T15:00:00.000Z")] };
-    expect(yaDijoHoy(m, "alfa", noche)).toBe(true);
-    expect(yaDijoHoy(m, "beta", noche)).toBe(false);
-    expect(yaDijoHoy(m, "alfa", new Date("2026-12-28T05:00:00.000Z"))).toBe(false);
+  const ANTES = "2026-12-20T15:00:00.000Z", CUANDO = "2026-12-27T15:00:00.000Z", LUEGO = "2026-12-28T15:00:00.000Z";
+  it("con nota no se repite, ni ese día ni los siguientes; al negocio que no contestó sí le sale", () => {
+    const m = { decidido: ANTES, dicen: [dice("alfa", CUANDO)] };
+    expect(yaLoDijo(m, "alfa")).toBe(true);
+    expect(yaLoDijo(m, "beta")).toBe(false);
   });
-  it("sin nota no cuenta, y si la persona dueña la movió después vuelve a salir", () => {
-    const cuando = "2026-12-27T15:00:00.000Z";
-    expect(yaDijoHoy({ actualizado: cuando, dicen: [dice("alfa", cuando, "")] }, "alfa", noche)).toBe(false);
-    expect(yaDijoHoy({ actualizado: "2026-12-27T16:00:00.000Z", dicen: [dice("alfa", cuando)] }, "alfa", noche)).toBe(false);
+  it("sin nota no cuenta, y si la persona dueña decidió después vuelve a salir", () => {
+    expect(yaLoDijo({ decidido: ANTES, dicen: [dice("alfa", CUANDO, "")] }, "alfa")).toBe(false);
+    expect(yaLoDijo({ decidido: LUEGO, dicen: [dice("alfa", CUANDO)] }, "alfa")).toBe(false);
+  });
+  it("la nota de otro negocio no la despierta (sería un ida y vuelta); que otro ya la resolviera, sí", () => {
+    expect(yaLoDijo({ decidido: ANTES, dicen: [dice("alfa", CUANDO), dice("beta", LUEGO)] }, "alfa")).toBe(true);
+    expect(yaLoDijo({ decidido: ANTES, dicen: [dice("alfa", CUANDO), { ...dice("beta", LUEGO), postura: "resuelto" }] }, "alfa")).toBe(false);
+    expect(yaLoDijo({ decidido: ANTES, dicen: [dice("alfa", CUANDO), { ...dice("beta", ANTES), postura: "resuelto" }] }, "alfa")).toBe(true);
   });
   it("en mi_turno: contesta con nota y deja de salir", async () => {
     const { deps, ana, beto } = await escenario();
@@ -66,5 +68,11 @@ describe("la mejora aprobada que ya contestó", () => {
     expect(await sale()).toBe(true);
     await usar(deps, ana.llave, "opinar_mejora", { mejora: m.mejora, postura: "lo_tengo", nota: "Va a medias: falta la segunda lista." });
     expect(await sale()).toBe(false);
+    // A los tres días sigue callada: nada cambió. Que Beto cuente cómo va lo suyo tampoco la despierta.
+    deps.ahora = () => new Date(AHORA.getTime() + 3 * 86400000);
+    await usar(deps, beto.llave, "opinar_mejora", { mejora: m.mejora, postura: "lo_tengo", nota: "Todavía no empezamos con esto." });
+    expect(await sale()).toBe(false);
+    await usar(deps, beto.llave, "opinar_mejora", { mejora: m.mejora, postura: "resuelto", commit: "abc1234", nota: "Listo en la principal." });
+    expect(await sale()).toBe(true);
   });
 });

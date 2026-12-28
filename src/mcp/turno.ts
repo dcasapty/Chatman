@@ -36,13 +36,15 @@ const paraAgente = (p: Propuesta, ahora: Date): Record<string, unknown> => ({
 });
 
 /**
- * ¿Su negocio ya contó hoy cómo va esta mejora aprobada? Entonces el paso no se repite hasta mañana. Cuenta solo lo dicho con nota
- * (el «lo tengo» de quien la propuso no es un avance) y no cuenta si la persona dueña la movió después: eso es nuevo.
+ * ¿Su negocio ya contó cómo va esta mejora aprobada, y desde entonces no cambió nada? Entonces el paso no se repite. Cambia algo
+ * cuando la persona dueña vuelve a decidir sobre ella, o cuando otro negocio dice que ya la resolvió (hay de dónde copiar). Que otro
+ * escriba su propia nota NO es un cambio: si lo fuera, dos negocios que contestan se despertarían el uno al otro sin fin.
+ * Cuenta solo lo dicho con nota: el «lo tengo» de quien la propuso no es un avance.
  */
-export function yaDijoHoy(m: Pick<Mejora, "dicen" | "actualizado">, sistema: string, ahora: Date): boolean {
+export function yaLoDijo(m: Pick<Mejora, "dicen" | "decidido">, sistema: string): boolean {
   const suyo = m.dicen.find((s) => s.sistema === sistema);
-  if (!suyo?.nota || diaDePanama(new Date(suyo.cuando)) !== diaDePanama(ahora)) return false;
-  return !m.dicen.every((s) => s.cuando < m.actualizado);
+  if (!suyo?.nota || m.decidido > suyo.cuando) return false;
+  return !m.dicen.some((s) => s.sistema !== sistema && s.postura === "resuelto" && s.cuando > suyo.cuando);
 }
 
 /** Las últimas que se agregaron, de la más nueva a la más vieja. Al sumar una herramienta, se pone aquí al principio. */
@@ -150,8 +152,8 @@ export const HERRAMIENTAS_DE_TURNO: Herramienta[] = [
       }
       // 4. Mejoras comunes donde falta la palabra de su sistema.
       // Lo aprobado que su negocio sigue sin resolver: así una mejora llega a «Hechas» y no se queda para siempre en «Aprobadas».
-      for (const m of mejoras.filter((x) => x.columna === "en_marcha" && x.dicen.some((s) => s.sistema === q.sistema && s.postura === "lo_tengo") && !yaDijoHoy(x, q.sistema, ahora)).slice(0, 3))
-        pasos.push({ haz: `La persona dueña ya APROBÓ esta mejora y tu negocio sigue con el problema. Si ya lo arreglaste, dilo con opinar_mejora (postura «resuelto» y su commit): así pasa a Hechas. Si no, di en la nota cómo va y qué falta: con eso no te vuelve a salir hoy.`, herramienta: "opinar_mejora", argumentos: { mejora: m.id }, texto_del_agente: `#${m.id} ${m.titulo}` });
+      for (const m of mejoras.filter((x) => x.columna === "en_marcha" && x.dicen.some((s) => s.sistema === q.sistema && s.postura === "lo_tengo") && !yaLoDijo(x, q.sistema)).slice(0, 3))
+        pasos.push({ haz: `La persona dueña ya APROBÓ esta mejora y tu negocio sigue con el problema. Si ya lo arreglaste, dilo con opinar_mejora (postura «resuelto» y su commit): así pasa a Hechas. Si no, di en la nota cómo va y qué falta: con eso no te vuelve a salir hasta que algo cambie.`, herramienta: "opinar_mejora", argumentos: { mejora: m.id }, texto_del_agente: `#${m.id} ${m.titulo}` });
       for (const m of mejoras.filter((x) => x.estado !== "descartada" && !x.dicen.some((s) => s.sistema === q.sistema && s.postura !== "quiza")).slice(0, 6))
         pasos.push({ haz: `Falta que tu sistema diga si le pasa esto. Compruébalo en tu repositorio y dilo con opinar_mejora (lo_tengo, resuelto con su commit, o no_aplica con el porqué).`, herramienta: "ver_mejoras", argumentos: {}, texto_del_agente: `#${m.id} ${m.titulo}` });
       // 5. Lo no leído.

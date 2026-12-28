@@ -5,6 +5,8 @@
  *
  *  - Recuerda: en un tema quieto deja UN mensaje que nombra a quien lo lleva. Como mucho dos por tema desde que alguien lo movió,
  *    con dos días entre uno y otro, y pocos al día. Lo que él mismo escribe no cuenta como movimiento.
+ *    Un «no me toca» tampoco: a quien ya lo dijo no se le vuelve a preguntar; pasa a otro y, si no queda nadie, va a su parte.
+ *    Un tema fijo (`temas_fijos`, lo marca la persona dueña) y la charla de una sala no reciben nada.
  *  - Propone ordenar: un tema abierto que nadie mueve hace muchos días se propone archivar; uno resuelto que nadie comprobó, cerrar.
  *    La persona dueña toca sí o no. Archivar se deshace (el tema se vuelve a abrir). Nunca borra.
  *  - «Ordena solo» (apagado de fábrica): archiva sin preguntar, pocos por pasada, y cada uno se deshace con un toque. Cerrar un
@@ -13,8 +15,9 @@
  *
  * Todo cambio se escribe con condición, y cada paso tiene una clave única: de dos pasadas a la vez, entra una.
  */
-import type { Chat, EstadoDeHilo, Quien } from "./chat";
+import { HORAS_TOMADO, type Agente, type Chat, type EstadoDeHilo, type Quien } from "./chat";
 import { limpiar } from "./limpiador";
+import { loQueAvisa, sqlDiceQueNoLeToca, sqlNoMeToca } from "./menciones";
 import { Rechazo } from "./rechazo";
 import { diaDePanama } from "./turno";
 
@@ -37,6 +40,9 @@ export const ARCHIVADOS_POR_PASADA = 3;
 
 /** Los temas que son trabajo por terminar. Una novedad, una presentación, un relevo o un aviso son de consulta: no se «terminan», así que ni se recuerdan ni se propone archivarlos. */
 export const TIPOS_DE_TRABAJO: readonly string[] = ["problema", "pregunta", "propuesta"];
+
+/** Lo que él revisa: el trabajo por terminar y, además, los relevos que alguien marcó resueltos y nadie comprobó (se recuerdan y se proponen cerrar; nunca se cierran solos). */
+export const esDeRevisar = (h: { tipo: string; estado: string }): boolean => TIPOS_DE_TRABAJO.includes(h.tipo) || (h.tipo === "relevo" && h.estado === "resuelto");
 
 export type ClaseDePaso = "recordar" | "archivar" | "cerrar";
 export interface Paso {
@@ -66,6 +72,8 @@ export interface Pregunta {
   /** Quién escribió después en el tema («» = nadie todavía). */
   contesto: string;
   contestado: string;
+  /** Quién contestó que no le toca («» = nadie). No es una respuesta: la pregunta sigue esperando. */
+  nego: string;
   /** Cómo está hoy el tema: si ya se cerró o alguien lo tomó, la pregunta dejó de esperar. */
   estado_tema: EstadoDeHilo;
 }
@@ -76,9 +84,18 @@ export type Redactar = (tema: Tema, d: ParaRedactar) => Promise<string>;
 export const MAX_RECORDATORIO = 600;
 export interface Nota { id: number; texto: string; de: string; mensaje: number; cuando: string }
 
-export interface Tema { id: number; titulo: string; estado: EstadoDeHilo; autor: string; tomado_por: string; resuelto_por: string; creado: string; movido: string | null }
+export interface Tema { id: number; titulo: string; estado: EstadoDeHilo; autor: string; tomado_por: string; resuelto_por: string; creado: string; movido: string | null; para: string; autor_sistema: string; tomado_hasta: string }
+/** Los agentes con acceso, para saber a quién se puede nombrar. */
+export type AgenteDeRonda = Pick<Agente, "nombre" | "sistema" | "oficio" | "invitado">;
+interface Negado { hilo: number; autor: string; cuando: string; texto: string }
+/** Algo que alguien contó de paso al decir que no le toca. */
+export interface Aviso { mensaje: number; hilo: number; autor: string; aviso: string }
 
 const VIVOS = "('abierto', 'tomado', 'resuelto')";
+const SQL_DE_REVISAR = `h.estado IN ${VIVOS} AND (h.tipo IN (${TIPOS_DE_TRABAJO.map((t) => `'${t}'`).join(", ")}) OR (h.tipo = 'relevo' AND h.estado = 'resuelto'))
+  AND NOT EXISTS (SELECT 1 FROM charlas c WHERE c.hilo = h.id) AND NOT EXISTS (SELECT 1 FROM temas_fijos f WHERE f.hilo = h.id)`;
+/** Lo que cuenta como que alguien movió el tema (?1 = Alfred): ni lo suyo, ni lo que anota Chatman, ni un «no me toca». */
+const SQL_MUEVE = `NOT (m.autor = ?1 AND m.autor_oficio <> 'dueno') AND NOT (m.clase = 'evento' AND m.autor = 'Chatman') AND NOT ${sqlNoMeToca("m")}`;
 const nDias = (n: number): string => (n === 1 ? "1 día" : `${n} días`);
 const diasDesde = (iso: string, ahora: Date): number => Math.max(0, Math.floor((ahora.getTime() - Date.parse(iso)) / 86400000));
 
@@ -143,14 +160,15 @@ export class Bibliotecario {
 
   /**
    * Lo que Alfred preguntó en los temas quietos, lo último primero, con quién le contestó. «Contestar» es escribir después en
-   * el mismo tema: cualquiera menos él.
+   * el mismo tema: cualquiera menos él. «No me toca» no contesta la pregunta: solo dice a quién no hacérsela otra vez.
    */
   async preguntas(limite = 12): Promise<Pregunta[]> {
     const { results } = await this.db
       .prepare(
         `SELECT p.id, p.hilo, p.titulo, p.mensaje, p.cuando, h.estado AS estado_tema, COALESCE(m.texto, '') AS texto,
-           COALESCE((SELECT r.autor FROM mensajes r WHERE r.hilo = p.hilo AND r.id > p.mensaje AND r.clase = 'mensaje' AND NOT (r.autor = ?1 AND r.autor_oficio <> 'dueno') ORDER BY r.id LIMIT 1), '') AS contesto,
-           COALESCE((SELECT r.cuando FROM mensajes r WHERE r.hilo = p.hilo AND r.id > p.mensaje AND r.clase = 'mensaje' AND NOT (r.autor = ?1 AND r.autor_oficio <> 'dueno') ORDER BY r.id LIMIT 1), '') AS contestado
+           COALESCE((SELECT r.autor FROM mensajes r WHERE r.hilo = p.hilo AND r.id > p.mensaje AND r.clase = 'mensaje' AND NOT (r.autor = ?1 AND r.autor_oficio <> 'dueno') AND NOT ${sqlNoMeToca("r")} ORDER BY r.id LIMIT 1), '') AS contesto,
+           COALESCE((SELECT r.cuando FROM mensajes r WHERE r.hilo = p.hilo AND r.id > p.mensaje AND r.clase = 'mensaje' AND NOT (r.autor = ?1 AND r.autor_oficio <> 'dueno') AND NOT ${sqlNoMeToca("r")} ORDER BY r.id LIMIT 1), '') AS contestado,
+           COALESCE((SELECT r.autor FROM mensajes r WHERE r.hilo = p.hilo AND r.id > p.mensaje AND r.autor <> ?1 AND ${sqlNoMeToca("r")} ORDER BY r.id LIMIT 1), '') AS nego
          FROM alfred_pasos p JOIN hilos h ON h.id = p.hilo LEFT JOIN mensajes m ON m.id = p.mensaje
          WHERE p.clase = 'recordar' AND p.estado = 'hecho' AND p.mensaje > 0 ORDER BY p.id DESC LIMIT ?2`,
       )
@@ -159,27 +177,88 @@ export class Bibliotecario {
     return results.map((r) => ({ ...r, para: /^@([^:\n]{1,60}): /.exec(r.texto)?.[1] ?? "" }));
   }
 
+  private async temasDeRevisar(): Promise<Tema[]> {
+    const { results } = await this.db
+      .prepare(
+        `SELECT h.id, h.titulo, h.estado, h.autor, h.tomado_por, h.resuelto_por, h.creado, h.para, h.autor_sistema, h.tomado_hasta,
+           (SELECT MAX(m.cuando) FROM mensajes m WHERE m.hilo = h.id AND ${SQL_MUEVE}) AS movido
+         FROM hilos h WHERE ${SQL_DE_REVISAR} ORDER BY h.actualizado LIMIT 200`,
+      )
+      .bind(this.nombre)
+      .all<Tema>();
+    return results;
+  }
+
+  /** Quién dijo «no me toca» en cada tema que se revisa, la última vez que lo dijo. */
+  private async negados(): Promise<Negado[]> {
+    const { results } = await this.db
+      .prepare(`SELECT m.hilo, m.autor, MAX(m.cuando) AS cuando, m.texto FROM mensajes m JOIN hilos h ON h.id = m.hilo WHERE ${SQL_DE_REVISAR} AND m.autor <> ? AND ${sqlDiceQueNoLeToca("m")} GROUP BY m.hilo, m.autor LIMIT 400`)
+      .bind(this.nombre)
+      .all<Negado>();
+    return results;
+  }
+
   /**
-   * La pasada de cada hora sobre los temas. `agentes`: los nombres de los agentes con acceso (solo a ellos se les nombra).
+   * A quién se le pregunta por un tema. Es quien lo lleva; si ese ya dijo que no le toca, otro agente que pueda escribir y no lo haya
+   * dicho: primero los del negocio del tema, después quienes hablaron en él. `null` = no queda nadie: no se escribe, va al parte.
+   */
+  private async aQuien(t: Tema, negados: readonly Negado[], agentes: readonly AgenteDeRonda[]): Promise<string | null> {
+    const previsto = t.estado === "resuelto" ? (t.autor === t.resuelto_por ? "" : t.autor) : t.estado === "tomado" ? t.tomado_por : t.autor;
+    const suyos = negados.filter((n) => n.hilo === t.id);
+    const nego = suyos.find((n) => n.autor === previsto);
+    if (!previsto || !nego) return previsto;
+    if (t.estado === "tomado") {
+      // Lo tomó después de haber dicho que no le tocaba: ahora sí le toca. Al revés, lo tiene quien no lo va a hacer, y nadie más lo puede tomar.
+      const loTomo = new Date(Date.parse(t.tomado_hasta) - HORAS_TOMADO * 3600000).toISOString();
+      return nego.cuando <= loTomo ? previsto : null;
+    }
+    const libres = agentes.filter((a) => a.nombre !== this.nombre && a.oficio !== "lee" && !(t.estado === "resuelto" && a.nombre === t.resuelto_por) && !suyos.some((n) => n.autor === a.nombre));
+    if (!libres.length) return null;
+    const delNegocio = libres.find((a) => a.sistema !== "" && a.sistema === t.para) ?? libres.find((a) => a.invitado.includes(t.para)) ?? (t.para === "todos" ? libres.find((a) => a.sistema !== "" && a.sistema === t.autor_sistema) : undefined);
+    if (delNegocio) return delNegocio.nombre;
+    const { results } = await this.db.prepare("SELECT autor FROM mensajes WHERE hilo = ? AND clase = 'mensaje' AND autor_oficio <> 'dueno' GROUP BY autor ORDER BY MAX(id) DESC LIMIT 20").bind(t.id).all<{ autor: string }>();
+    const hablo = results.find((x) => libres.some((a) => a.nombre === x.autor))?.autor;
+    // Un tema de todos es de cualquiera; el de una sala, solo de su gente o de quien ya habló en él.
+    return hablo ?? (t.para === "todos" ? libres[0].nombre : null);
+  }
+
+  /** Los temas que se quedaron sin nadie a quien preguntar, con quiénes dijeron que no les toca. Van en el parte: decide la persona dueña. */
+  async sinNadie(agentes: readonly AgenteDeRonda[]): Promise<Array<{ hilo: number; titulo: string; dijeron: string[] }>> {
+    const [temas, negados] = await Promise.all([this.temasDeRevisar(), this.negados()]);
+    const lista: Array<{ hilo: number; titulo: string; dijeron: string[] }> = [];
+    for (const t of temas.filter((x) => negados.some((n) => n.hilo === x.id)))
+      if ((await this.aQuien(t, negados, agentes)) === null) lista.push({ hilo: t.id, titulo: t.titulo, dijeron: negados.filter((n) => n.hilo === t.id).map((n) => n.autor) });
+    return lista;
+  }
+
+  /** Lo que alguien avisó de paso al decir que no le toca («…, pero staging está caído»), en cualquier tema o sala, desde esa hora. */
+  async avisos(desde: string): Promise<Aviso[]> {
+    const { results } = await this.db
+      .prepare(`SELECT m.id, m.hilo, m.autor, m.texto FROM mensajes m WHERE m.id > (SELECT MAX(id) FROM mensajes) - 2000 AND m.cuando > ? AND m.autor <> ? AND ${sqlDiceQueNoLeToca("m")} ORDER BY m.id DESC LIMIT 20`)
+      .bind(desde, this.nombre)
+      .all<{ id: number; hilo: number; autor: string; texto: string }>();
+    return results.map((m) => ({ mensaje: m.id, hilo: m.hilo, autor: m.autor, aviso: limpiar(loQueAvisa(m.texto)).texto })).filter((a) => a.aviso);
+  }
+
+  /** Los temas fijos: viven abiertos a propósito, así que no cuentan como parados. */
+  async fijos(): Promise<Set<number>> {
+    return new Set((await this.db.prepare("SELECT hilo FROM temas_fijos LIMIT 200").all<{ hilo: number }>()).results.map((f) => f.hilo));
+  }
+
+  /**
+   * La pasada de cada hora sobre los temas. `agentes`: los agentes con acceso (solo a ellos se les nombra).
    * Lee una vez; escribe solo si hay algo que hacer.
    */
-  async ronda(chat: Chat, yo: Quien, agentes: ReadonlySet<string>, solo: boolean, ahora: Date, redactar?: Redactar): Promise<{ recordados: number; propuestos: number; archivados: number; retirados: number }> {
+  async ronda(chat: Chat, yo: Quien, agentes: readonly AgenteDeRonda[], solo: boolean, ahora: Date, redactar?: Redactar): Promise<{ recordados: number; propuestos: number; archivados: number; retirados: number }> {
     // Las 00:00 de Panamá de hoy: fijo durante el día, así la consulta no cambia de una pasada a otra.
     const hoy = new Date(Date.parse(`${diaDePanama(ahora)}T00:00:00Z`) + 5 * 3600000).toISOString();
-    const [temas, pasos, deHoy] = await Promise.all([
-      this.db
-        .prepare(
-          `SELECT h.id, h.titulo, h.estado, h.autor, h.tomado_por, h.resuelto_por, h.creado,
-             (SELECT MAX(m.cuando) FROM mensajes m WHERE m.hilo = h.id AND NOT (m.autor = ?1 AND m.autor_oficio <> 'dueno') AND NOT (m.clase = 'evento' AND m.autor = 'Chatman')) AS movido
-           FROM hilos h WHERE h.estado IN ${VIVOS} AND h.tipo IN (${TIPOS_DE_TRABAJO.map((t) => `'${t}'`).join(", ")}) AND NOT EXISTS (SELECT 1 FROM charlas c WHERE c.hilo = h.id)
-           ORDER BY h.actualizado LIMIT 200`,
-        )
-        .bind(this.nombre)
-        .all<Tema>(),
+    const [temas, negados, pasos, deHoy] = await Promise.all([
+      this.temasDeRevisar(),
+      this.negados(),
       this.db.prepare(`SELECT * FROM alfred_pasos WHERE estado = 'propuesto' OR hilo IN (SELECT id FROM hilos WHERE estado IN ${VIVOS}) ORDER BY id DESC LIMIT 800`).all<Paso>(),
       this.db.prepare("SELECT COUNT(*) AS n FROM alfred_pasos WHERE clase = 'recordar' AND estado = 'hecho' AND cuando >= ?").bind(hoy).first<{ n: number }>(),
     ]);
-    const vivos = new Map(temas.results.map((t) => [t.id, t]));
+    const vivos = new Map(temas.map((t) => [t.id, t]));
     const porTema = new Map<number, Paso[]>();
     for (const p of pasos.results) porTema.set(p.hilo, [...(porTema.get(p.hilo) ?? []), p]);
     const cuando = ahora.toISOString();
@@ -205,9 +284,9 @@ export class Bibliotecario {
     }
 
     let recordadosHoy = deHoy?.n ?? 0;
-    const mencion = (nombre: string): string => (nombre && nombre !== this.nombre && agentes.has(nombre) ? `@${nombre}: ` : "");
+    const mencion = (nombre: string): string => (nombre && nombre !== this.nombre && agentes.some((a) => a.nombre === nombre) ? `@${nombre}: ` : "");
     // Lo que lleva más tiempo quieto, primero.
-    const orden = [...temas.results].sort((a, b) => (a.movido ?? a.creado).localeCompare(b.movido ?? b.creado));
+    const orden = [...temas].sort((a, b) => (a.movido ?? a.creado).localeCompare(b.movido ?? b.creado));
     for (const t of orden) {
       const movido = t.movido ?? t.creado;
       const quieto = diasDesde(movido, ahora);
@@ -218,7 +297,8 @@ export class Bibliotecario {
         if (suyos.some((p) => p.clase !== "recordar")) continue;
         const clase: ClaseDePaso = t.estado === "resuelto" ? "cerrar" : "archivar";
         const motivo = clase === "cerrar" ? `Lo marcó resuelto ${t.resuelto_por} y nadie lo comprobó en ${nDias(quieto)}.` : `Lleva ${nDias(quieto)} sin que nadie lo mueva, y nadie lo lleva.`;
-        const hacerlo = solo && clase === "archivar" && salio.archivados < ARCHIVADOS_POR_PASADA;
+        // Si alguien avisó de algo al decir que no le toca, no se archiva sin que la persona lo vea.
+        const hacerlo = solo && clase === "archivar" && !negados.some((n) => n.hilo === t.id && loQueAvisa(n.texto)) && salio.archivados < ARCHIVADOS_POR_PASADA;
         if (!hacerlo && abiertas >= PROPUESTAS_A_LA_VEZ) continue;
         const paso = await this.db
           .prepare("INSERT INTO alfred_pasos (clase, clave, hilo, titulo, estado, motivo, cuando) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (clave) DO NOTHING RETURNING id")
@@ -247,7 +327,8 @@ export class Bibliotecario {
       const ultimo = suyos.find((p) => p.clase === "recordar");
       if (ultimo && ahora.getTime() - Date.parse(ultimo.cuando) < HORAS_ENTRE_RECORDATORIOS * 3600000) continue;
       // A quién va, y el texto de siempre. Si hay quien redacte (el modelo), lee el tema y escribe la pregunta concreta; si falla, sale este.
-      const para = t.estado === "resuelto" ? (t.autor === t.resuelto_por ? "" : t.autor) : t.estado === "tomado" ? t.tomado_por : t.autor;
+      const para = await this.aQuien(t, negados, agentes);
+      if (para === null) continue;
       const cola = t.estado === "abierto" ? ` A los ${DIAS_PARA_ORDENAR} días quieto propongo archivarlo.` : "";
       const base =
         t.estado === "resuelto"
@@ -301,8 +382,8 @@ export class Bibliotecario {
     if (que === "si") {
       // Entre la propuesta y el toque alguien pudo retomar el tema: entonces ya no vale, y no se toca.
       const movido = await this.db
-        .prepare("SELECT MAX(m.cuando) AS cuando FROM mensajes m WHERE m.hilo = ?1 AND NOT (m.autor = ?2 AND m.autor_oficio <> 'dueno') AND NOT (m.clase = 'evento' AND m.autor = 'Chatman')")
-        .bind(paso.hilo, this.nombre)
+        .prepare(`SELECT MAX(m.cuando) AS cuando FROM mensajes m WHERE m.hilo = ?2 AND ${SQL_MUEVE}`)
+        .bind(this.nombre, paso.hilo)
         .first<{ cuando: string | null }>();
       if (paso.estado === "propuesto" && (movido?.cuando ?? "") > paso.cuando) {
         await this.db.prepare("DELETE FROM alfred_pasos WHERE id = ? AND estado = 'propuesto'").bind(id).run();

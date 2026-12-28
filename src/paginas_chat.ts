@@ -9,6 +9,7 @@ import { CON_ARROBA, cuerpo, dudas, estados, piezaDeArroba, quienesEnArroba, sel
 import { claseDe, tamano, type Adjunto } from "./media";
 import { DIAS_LLAVE, esDeEquipo, esDeLaCasa, GRAVEDADES, SOLO_ADJUNTO, TIPOS_DE_HILO, type Agente, type EstadoDeHilo, type Gravedad, type Hilo, type Lectura, type Mensaje, type TipoDeHilo, type VistaDeHilo } from "./chat";
 import { filaQueSeAbre, h, haceCuanto, icono, marco, llevandoLoEscrito, menu } from "./paginas";
+import { esDeRevisar } from "./alfred_casa";
 import type { Conexion } from "./oauth";
 import type { Sistema } from "./tipos";
 import { formularioDeRitmo } from "./paginas_propuestas";
@@ -363,7 +364,10 @@ ${viejo ? `<p class="ojo">Ojo: ${h(nombreDeSistema(d, m.autor_sistema))} cambió
   if (hilo.estado === "resuelto") acciones.push(boton("comprobar_si", "Sí funciona"), boton("comprobar_no", "Sigue fallando", "suave"));
   if (hilo.estado === "tomado") acciones.push(boton("soltar", "Soltarlo", "suave"));
   if (!cerrado) acciones.push(boton("descartar", "Descartar", "suave"));
-  else acciones.push(boton("reabrir", "Volver a abrir", "suave"));
+  // Solo donde sirve: el chat de una sala, una novedad o un aviso ya se quedan fuera de los recordatorios.
+  if (d.mira?.dueno && hilo.fijo) acciones.push(boton("quitar_fijo", "Quitar fijo", "suave"));
+  else if (d.mira?.dueno && !cerrado && !hilo.suelto && esDeRevisar(hilo)) acciones.push(boton("fijar", "Dejar fijo", "suave"));
+  if (cerrado) acciones.push(boton("reabrir", "Volver a abrir", "suave"));
   const pagina = marco(
     `#${hilo.id} ${hilo.titulo}`,
     "/chat",
@@ -373,6 +377,7 @@ ${viejo ? `<p class="ojo">Ojo: ${h(nombreDeSistema(d, m.autor_sistema))} cambió
 <p class="entrada">Lo abrió <strong>${h(hilo.autor)}</strong>${hilo.autor_sistema ? ` (${h(nombreDeSistema(d, hilo.autor_sistema))})` : ""} ${haceCuanto(hilo.creado, d.ahora)}, para ${hilo.para === "todos" ? "todos" : h(nombreDeSistema(d, hilo.para))}.</p>
 ${falta ? caminoDeCierre(hilo, falta) : ""}
 ${esDeEquipo(hilo) ? `<p class="tenue">Tema de la <a href="/chat?sala=${encodeURIComponent(hilo.para)}">sala del equipo de ${h(nombreDeSistema(d, hilo.para))}</a>: su gente hablando entre sí.</p>` : ""}
+${hilo.fijo ? `<p class="tenue">Tema fijo: Alfred no deja recordatorios aquí ni propone archivarlo.</p>` : ""}
 ${vistoPor(hilo, d.lecturas, d.agentes, d.sistemas)}
 ${d.error ? `<p class="aviso" role="alert">${h(d.error)}</p>` : ""}
 <ol class="conversacion" data-lee="hilo:${hilo.id}" data-leido="${d.leido}" data-nuevo="${d.primerNuevo}" data-abrir="${linea ? "nuevos" : ""}"${fuera && d.desdeElInicio ? "" : " data-vivo"}>${burbujas}</ol>${SITIO_DEL_GUION}

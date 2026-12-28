@@ -21,14 +21,14 @@ import { MAX_SEGUIDOS, type Chat, type Hilo, type Quien } from "./chat";
 import type { Encargos } from "./encargos";
 import { limpiar } from "./limpiador";
 import type { Mejoras } from "./mejoras";
-import { referencias, soloDaLasGracias } from "./menciones";
+import { diceQueNoLeToca, referencias, soloDaLasGracias } from "./menciones";
 import { horaEnPunto } from "./base_rapida";
 import type { Propuestas } from "./propuestas";
 import { DIAS_QUIETA, repartir, type Rama, type Ramas, type RamasDe, type Salida } from "./ramas";
 import { Rechazo } from "./rechazo";
 import { diaDePanama, type Turnos } from "./turno";
 import { FalloDelPensador, type Pensador } from "./alfred_meta";
-import { Bibliotecario, MAX_RECORDATORIO, TIPOS_DE_TRABAJO, type Nota, type ParaRedactar, type Paso, type Pregunta, type Tema } from "./alfred_casa";
+import { Bibliotecario, esDeRevisar, MAX_RECORDATORIO, type Nota, type ParaRedactar, type Paso, type Pregunta, type Tema } from "./alfred_casa";
 import type { Memoria } from "./memoria";
 import { tituloLlano } from "./texto";
 
@@ -168,13 +168,14 @@ Reglas:
 - Nada de datos de negocio: ni clientes, ni teléfonos, ni correos, ni montos, ni llaves.
 - No uses el signo @. Para señalar un tema usa su número tal como viene (#tema12).
 - Como mucho 7 líneas y 900 letras. Una línea por asunto, en este orden y solo si hay algo que decir:
-  Hoy se cerró · Sigue abierto · No vino · Te toca a ti · Aprobado sin cumplir · Sin respuesta · Ramas · Para ordenar.
+  Hoy se cerró · Sigue abierto · No vino · Te toca a ti · Aprobado sin cumplir · Avisaron · Sin respuesta · Ramas · Para ordenar.
 - NOMBRA las cosas, no des solo la cuenta. Un número sin decir de qué no le sirve a quien lee:
   · «Te toca a ti»: di cada tarea o permiso con las palabras de su título, hasta tres; si hay más, «y N más».
   · «Sigue abierto»: el número, y cuál lleva más días quieto y quién lo lleva.
   · «No vino»: los nombres.
   · «Ramas»: SOLO las que los datos dan como «con trabajo DETENIDO de verdad», con su negocio y por qué. Las «viejas», las «sueltas» y las que «ya están en la principal» no son trabajo frenado: si acaso, una cuenta aparte como limpieza.
-  · «Sin respuesta»: las preguntas que tú dejaste en temas quietos y nadie contestó: a qué agente y en qué tema. Solo si los datos lo dicen.
+  · «Sin respuesta»: las preguntas que tú dejaste en temas quietos y nadie contestó: a qué agente y en qué tema. Aquí van también los temas que nadie toma porque dijeron que no les toca. Solo si los datos lo dicen.
+  · «Avisaron»: lo que alguien contó de paso al decir «no me toca» (algo caído, algo roto): quién y qué, como reporte por comprobar. Solo si los datos lo dicen.
   · «Aprobado sin cumplir»: lo que ya tiene el sí y nadie ha contado cómo quedó, con quién lo pidió.
 - Un tema de consulta (novedad, conocimiento, sala de un negocio) nunca cuenta como parado.
   · «Hoy se cerró»: qué se cerró, por su título.
@@ -246,6 +247,8 @@ const MENSAJES_PARA_RECORDAR = 12;
 /** Cuántas de sus conversaciones anteriores le viajan al contestar: es su memoria reciente. */
 const INTERCAMBIOS_DE_MEMORIA = 6;
 const LETRAS_DE_MEMORIA = 350;
+/** Hasta dónde se enseña un aviso en los datos del parte. */
+const LETRAS_DE_AVISO = 200;
 
 const MAS_CORTA = `Te pasaste de largo. Escribe la misma respuesta en 5 líneas y menos de 700 letras, sin perder la conclusión.`;
 
@@ -259,6 +262,8 @@ const corto = (t: string): string => (t.length > 80 ? `${t.slice(0, 79).trimEnd(
 /** Lo que afina el resumen: qué hilos son la conversación suelta de una sala, por qué negocio se pregunta y qué hay en producción ahí. */
 export interface Enfoque {
   sueltas?: ReadonlySet<number>;
+  /** Los temas fijos: viven abiertos a propósito y no cuentan como parados. */
+  fijos?: ReadonlySet<number>;
   /** El identificador del negocio por el que se pregunta («» = por ninguno). */
   foco?: string;
   /** Las últimas versiones en producción del negocio enfocado, la de ahora primero. */
@@ -329,9 +334,10 @@ export async function resumenDeLaCasa(casa: Casa, ahora: Date, enfoque: Enfoque 
   const sala = (h: Hilo): string => (h.para === "todos" ? "de todos" : `sala ${nombreDe(casa, h.para)}`);
   const tema = (h: Hilo): string => `#tema${h.id} «${corto(h.titulo)}» (${sala(h)})`;
   // La conversación suelta de cada sala no es un tema. Y solo un problema, una pregunta o una propuesta son trabajo por terminar:
-  // una novedad, una presentación o un relevo son de consulta y nunca cuentan como parados.
+  // una novedad, una presentación o un relevo son de consulta y nunca cuentan como parados (salvo el relevo que alguien dio por
+  // resuelto y falta comprobar). Un tema fijo vive abierto a propósito: tampoco.
   const vivos = todos.filter((h) => !enfoque.sueltas?.has(h.id));
-  const trabajo = vivos.filter((h) => TIPOS_DE_TRABAJO.includes(h.tipo));
+  const trabajo = vivos.filter((h) => esDeRevisar(h) && !enfoque.fijos?.has(h.id));
   const delFoco = (h: Hilo): number => Number(!!enfoque.foco && (h.para === enfoque.foco || h.autor_sistema === enfoque.foco));
   const cerrados = movidos.filter((h) => h.estado === "comprobado");
   const quietos = trabajo.filter((h) => dias(h.actualizado, ahora) >= DIAS_TEMA_QUIETO).sort((a, b) => delFoco(b) - delFoco(a) || a.actualizado.localeCompare(b.actualizado));
@@ -345,7 +351,7 @@ export async function resumenDeLaCasa(casa: Casa, ahora: Date, enfoque: Enfoque 
     `Temas cerrados hoy: ${cerrados.length}${cerrados.length ? ` (${lista(cerrados, tema)})` : ""}.`,
     `Temas de trabajo abiertos (problemas, preguntas y propuestas): ${trabajo.length}. Resueltos que nadie ha comprobado: ${porComprobar.length}${porComprobar.length ? ` (${lista(porComprobar, tema)})` : ""}.`,
     `Temas de trabajo sin moverse hace ${DIAS_TEMA_QUIETO} días o más: ${quietos.length}${quietos.length ? ` (${lista(quietos, (h) => `${tema(h)}, ${dias(h.actualizado, ahora)} días${h.tomado_por ? `, lo lleva ${h.tomado_por}` : ", nadie lo lleva"}`)})` : ""}.`,
-    `Temas de consulta abiertos (novedades, presentaciones, conocimiento, relevos): ${vivos.length - trabajo.length}. No son trabajo: no se terminan y NO cuentan como parados.`,
+    `Temas de consulta abiertos (novedades, presentaciones, conocimiento, relevos, temas fijos): ${vivos.length - trabajo.length}. No son trabajo: no se terminan y NO cuentan como parados.`,
     `Propuestas que esperan el sí o el no de la persona dueña: ${propuestas.length}${propuestas.length ? ` (${lista(propuestas, (p) => `«${corto(p.titulo)}» de ${p.autor}`)})` : ""}.`,
     `Aprobadas por la persona dueña que nadie ha contado cómo quedaron (lo aprobado sin cumplir): ${sinCumplir.length}${sinCumplir.length ? ` (${lista(sinCumplir, (p) => `«${corto(p.titulo)}» de ${p.autor}, aprobada hace ${dias(p.decidido || p.creado, ahora)} días`)})` : ""}.`,
     `Tareas que la persona dueña tiene pendientes: ${encargos.length}${encargos.length ? ` (${lista(encargos, (e) => `«${corto(e.titulo)}»`)})` : ""}.`,
@@ -434,7 +440,7 @@ export class Alfred {
       if (!a) return "sin_agente";
       if (pausa) return "chat_en_pausa";
       const yo: Quien = { nombre: a.nombre, sistema: a.sistema, oficio: a.oficio, invitado: a.invitado };
-      return await this.orden.ronda(casa.chat, yo, new Set(agentes.filter((x) => x.activo).map((x) => x.nombre)), ajustes.ordenaSolo, ahora, this.pensador ? (t, d) => this.leerYPreguntar(casa, t, d, ahora) : undefined);
+      return await this.orden.ronda(casa.chat, yo, agentes.filter((x) => x.activo), ajustes.ordenaSolo, ahora, this.pensador ? (t, d) => this.leerYPreguntar(casa, t, d, ahora) : undefined);
     } catch (error) {
       console.error("chatman: Alfred falló al ordenar", codigoDe(error));
       return "fallo";
@@ -486,8 +492,11 @@ export class Alfred {
   }
 
   /** Lo suyo con los temas, en líneas de datos: lo que propone y lo último que hizo. Va en el parte y al contestar. */
-  private async lineasDeOrden(ahora: Date): Promise<string> {
-    const [propuestas, hechos, preguntas] = await Promise.all([this.orden.propuestas(), this.orden.hechos(), this.orden.preguntas()]);
+  private async lineasDeOrden(casa: Casa, ahora: Date): Promise<string> {
+    const [propuestas, hechos, preguntas, agentes, ultimo] = await Promise.all([this.orden.propuestas(), this.orden.hechos(), this.orden.preguntas(), casa.chat.agentes(), this.ultimoParte()]);
+    // Lo avisado desde el parte anterior; si hace mucho que no hay parte, lo de la última semana.
+    const semana = new Date(horaEnPunto(ahora) - 7 * 86400000).toISOString();
+    const [sinNadie, avisos] = await Promise.all([this.orden.sinNadie(agentes.filter((a) => a.activo)), this.orden.avisos(ultimo && ultimo.cuando > semana ? ultimo.cuando : semana)]);
     const archivados = hechos.filter((p) => p.clase !== "recordar" && p.estado === "hecho");
     const tema = (p: { hilo: number; titulo: string }): string => `#tema${p.hilo} «${corto(p.titulo)}»`;
     // Una pregunta deja de esperar cuando alguien escribe después en el tema, o cuando el tema se cerró o alguien lo tomó.
@@ -496,8 +505,10 @@ export class Alfred {
     const contestadas = preguntas.filter((q) => q.contesto);
     return [
       `Temas que Alfred propone archivar o cerrar y esperan el sí o el no de la persona dueña en Ajustes › Alfred: ${propuestas.length}${propuestas.length ? ` (${lista(propuestas, (p) => `${p.clase} ${tema(p)}: ${p.motivo}`)})` : ""}.`,
-      `Preguntas que Alfred dejó en temas quietos y siguen SIN RESPUESTA: ${sinRespuesta.length}${sinRespuesta.length ? ` (${lista(sinRespuesta, (q) => `${tema(q)}${q.para ? `, al agente ${q.para}` : ""}, hace ${haceRato(q.cuando, ahora).replace(/^hace /, "")}`)})` : ""}.`,
+      `Preguntas que Alfred dejó en temas quietos y siguen SIN RESPUESTA: ${sinRespuesta.length}${sinRespuesta.length ? ` (${lista(sinRespuesta, (q) => `${tema(q)}${q.para ? `, al agente ${q.para}` : ""}${q.nego ? `, ${q.nego} contestó que no le toca` : ""}, hace ${haceRato(q.cuando, ahora).replace(/^hace /, "")}`)})` : ""}.`,
       `Preguntas de Alfred que ya le contestaron: ${contestadas.length}${contestadas.length ? ` (${lista(contestadas, (q) => `${tema(q)}, contestó ${q.contesto}`)})` : ""}.`,
+      `Temas que NADIE TOMA porque a quien se le preguntó dijo que no le toca, y no queda otro agente: ${sinNadie.length}${sinNadie.length ? ` (${lista(sinNadie, (t) => `${tema(t)}, dijeron que no les toca: ${t.dijeron.join(", ")}`)})` : ""}.`,
+      `Avisos que alguien dejó de paso al decir «no me toca» (reportes por comprobar): ${avisos.length}${avisos.length ? ` (${lista(avisos, (a) => `${a.autor} en #tema${a.hilo}: «${a.aviso.length > LETRAS_DE_AVISO ? `${a.aviso.slice(0, LETRAS_DE_AVISO).trimEnd()}…` : a.aviso}»`)})` : ""}.`,
       `Últimos temas archivados o cerrados a propuesta de Alfred: ${archivados.length}${archivados.length ? ` (${lista(archivados, tema)})` : ""}.`,
     ].join("\n");
   }
@@ -685,7 +696,8 @@ export class Alfred {
         .first<{ id: number; hilo: number; cuando: string; texto: string }>();
       if (ultimo && ultimo.cuando >= desde) return await cerrar("ya_publicado", { mensaje: ultimo.id, hilo: ultimo.hilo, texto: ultimo.texto });
 
-      const [resumen, orden, ajustes] = await Promise.all([resumenDeLaCasa(casa, ahora, { sueltas: await this.sueltas() }), this.lineasDeOrden(ahora), this.orden.ajustes()]);
+      const [sueltas, fijos] = await Promise.all([this.sueltas(), this.orden.fijos()]);
+      const [resumen, orden, ajustes] = await Promise.all([resumenDeLaCasa(casa, ahora, { sueltas, fijos }), this.lineasDeOrden(casa, ahora), this.orden.ajustes()]);
       const datos = limpiar(`${resumen}\n${orden}`).texto;
       const instrucciones = this.conIndicaciones(INSTRUCCIONES_DEL_PARTE, ajustes.indicaciones);
       const mensajes: Array<{ rol: "user" | "assistant"; texto: string }> = [{ rol: "user", texto: datos }];
@@ -813,7 +825,8 @@ export class Alfred {
     ]);
     // Nunca contesta un mensaje propio (una persona que se llame igual no es él).
     if (!m || m.clase !== "mensaje" || (m.autor === NOMBRE_DE_ALFRED && m.autor_oficio !== "dueno")) return "no_le_toca";
-    if (!m.nombrado && !(await this.citaUnoSuyo(m.texto, m.id))) return "no_le_toca";
+    const cita = await this.queCita(m.texto, m.id);
+    if (!m.nombrado && !cita.suyo) return "no_le_toca";
     const yo = agentes.find((a) => a.nombre === NOMBRE_DE_ALFRED && a.activo);
     const freno = !encendido ? "apagado" : !this.pensador ? "sin_llave" : !yo ? "sin_agente" : pausa ? "chat_en_pausa" : "";
     if (freno || !yo) return await this.anotarUnaVez(dia, freno, ahora, "respuesta");
@@ -822,6 +835,12 @@ export class Alfred {
     if (soloDaLasGracias(m.texto.replace(/@alfred/gi, " "))) {
       await this.db.prepare("INSERT INTO alfred_respuestas (mensaje, estado, cuando, intentos) VALUES (?, 'descartado', ?, 0) ON CONFLICT (mensaje) DO NOTHING").bind(m.id, cuando).run();
       return "solo_gracias";
+    }
+    // Un agente que le contesta un recordatorio, o le dice «no me toca», sin pedirle nada: la respuesta ya está dada. Contestarle abría otra
+    // vuelta y gastaba en el modelo. Lo que avise de paso va en el parte.
+    if (m.autor_oficio !== "dueno" && !pideAlgo(m.texto) && (diceQueNoLeToca(m.texto) || (cita.recordatorio && !cita.suyo))) {
+      await this.db.prepare("INSERT INTO alfred_respuestas (mensaje, estado, cuando, intentos) VALUES (?, 'descartado', ?, 0) ON CONFLICT (mensaje) DO NOTHING").bind(m.id, cuando).run();
+      return "no_pide_nada";
     }
     // El chat no deja que nadie hable solo: si los últimos mensajes del tema ya son todos suyos, espera a que escriba otro.
     // No se toma ni se llama al modelo: queda pendiente, y no se escribe nada más que el apunte, una vez.
@@ -873,11 +892,11 @@ export class Alfred {
       const clave = palabrasClave(m.texto);
       // Si la pregunta nombra un negocio, los datos se enfocan en él: sus ramas con nombre, lo que tiene en producción, sus temas primero.
       const foco = negocioNombrado(m.texto, casa.sistemas);
-      const [noEsTema, salidas, esDuena] = await Promise.all([this.sueltas(), foco ? casa.ramas.salidas(foco, 1) : Promise.resolve([]), m.autor_oficio === "dueno" ? this.esLaDuena(m.autor) : Promise.resolve(false)]);
+      const [noEsTema, fijos, salidas, esDuena] = await Promise.all([this.sueltas(), this.orden.fijos(), foco ? casa.ramas.salidas(foco, 1) : Promise.resolve([]), m.autor_oficio === "dueno" ? this.esLaDuena(m.autor) : Promise.resolve(false)]);
       const [tema, datos, orden, ajustes, notas, abiertos, encontrados, lecciones, memoria] = await Promise.all([
         casa.chat.hilo(m.hilo, { ultimos: MENSAJES_DE_CONTEXTO }),
-        resumenDeLaCasa(casa, ahora, { sueltas: noEsTema, foco, salidas }),
-        this.lineasDeOrden(ahora),
+        resumenDeLaCasa(casa, ahora, { sueltas: noEsTema, fijos, foco, salidas }),
+        this.lineasDeOrden(casa, ahora),
         this.orden.ajustes(),
         this.orden.notas(),
         casa.chat.hilos({ vivos: true, limite: 200 }),
@@ -988,16 +1007,21 @@ export class Alfred {
     return results.every((u) => u.rol === "dueno");
   }
 
-  /** Si el texto cita («#mensaje12») un mensaje que escribió Alfred (un recordatorio suyo no cuenta: contestarlo no pide respuesta). */
-  private async citaUnoSuyo(texto: string, propio: number): Promise<boolean> {
+  /** Qué mensajes de Alfred cita el texto («#mensaje12»): uno cualquiera (`suyo`) o un recordatorio, que contestado no pide respuesta. */
+  private async queCita(texto: string, propio: number): Promise<{ suyo: boolean; recordatorio: boolean }> {
     const ids = [...new Set(referencias(texto).filter((r) => r.clase === "mensaje" && r.id !== propio).map((r) => r.id))].slice(0, 40);
+    const cita = { suyo: false, recordatorio: false };
     for (const tanda of enTandas(ids)) {
-      const suyo = await this.db
-        .prepare(`SELECT id FROM mensajes WHERE id IN (${tanda.map(() => "?").join(",")}) AND autor = ? AND autor_oficio <> 'dueno' AND clase = 'mensaje' AND id NOT IN (SELECT mensaje FROM alfred_pasos WHERE clase = 'recordar') LIMIT 1`)
+      const { results } = await this.db
+        .prepare(`SELECT id IN (SELECT mensaje FROM alfred_pasos WHERE clase = 'recordar') AS recuerda FROM mensajes WHERE id IN (${tanda.map(() => "?").join(",")}) AND autor = ? AND autor_oficio <> 'dueno' AND clase = 'mensaje' LIMIT 100`)
         .bind(...tanda, NOMBRE_DE_ALFRED)
-        .first();
-      if (suyo) return true;
+        .all<{ recuerda: number }>();
+      for (const x of results) cita[x.recuerda ? "recordatorio" : "suyo"] = true;
     }
-    return false;
+    return cita;
   }
 }
+
+const PIDE = /[?¿]|(?<!\p{L})(?:dime|dinos|di|explica\p{L}*|ay[uú]da\p{L}*|busca\p{L}*|resum\p{L}*|recu[eé]rda\p{L}*|av[ií]same|necesito|puedes|podr[ií]as|qu[eé] (?:hago|sigue|falta)|por favor)(?!\p{L})/iu;
+/** Si le está pidiendo algo a Alfred: una pregunta, o un verbo de pedir. Ante la duda, sí: mejor una respuesta de más que callar. */
+export const pideAlgo = (texto: string): boolean => PIDE.test(texto);

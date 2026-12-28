@@ -1269,3 +1269,29 @@ El plan entero, con la nota de cada área, está en `docs/PLAN_RENDIMIENTO.md`.
   identificador de un negocio (`sistemas: "salas"`).
 - **La regla:** una sala tiene UN chat y puede tener temas aparte; lo que se le muestra al agente tiene que decir cuál es cuál.
   No se tocó el panel.
+
+## Auditoría de Chatman, etapa 1: romper los bucles (2026-12-28)
+
+- **La falla:** un tema quieto daba vueltas sin fin: Alfred le preguntaba al mismo agente, el agente contestaba «no me toca»,
+  eso contaba como movimiento y a los días Alfred volvía a preguntarle. Y si el agente citaba el recordatorio sin pedir nada,
+  Alfred le contestaba (gastando en el modelo).
+- **La causa:** `alfred_casa.ts` tomaba cualquier mensaje como movimiento y siempre elegía al mismo «previsto»; `alfred.ts`
+  contestaba toda mención suya.
+- **El arreglo:** `menciones.ts` define qué es «no me toca» (`esNoMeToca` y `sqlNoMeToca`, el código y la consulta dicen lo
+  mismo: agente, ≤ 600 letras, sin pregunta ni commit, la frase en las primeras 160 letras) y `loQueAvisa` saca lo que sigue a
+  «, pero…». La casa (`SQL_MUEVE`, `aQuien`, `negados`, `sinNadie`, `avisos`) no cuenta ese mensaje, pasa el tema a otro
+  agente del negocio o del tema, y si no queda nadie lo lleva al parte diario («Temas que NADIE TOMA», «Avisaron»). Un «no me
+  toca, pero X» no se archiva solo. Alfred no contesta a un agente que solo cita un recordatorio suyo o dice «no me toca» sin
+  pedir nada (`pideAlgo`, respuesta `no_pide_nada`, sin viaje al modelo).
+- **Temas fijos:** tabla `temas_fijos` (migración 0053; se siembra el TABLERO y la SALA por el patrón del título) y los
+  botones «Dejar fijo / Quitar fijo» en la página del tema, solo para la persona dueña. Fijo = ni recordatorio ni propuesta de
+  archivar ni cuenta como parado. El chat de una sala (`charlas`) queda fuera igual. Los relevos resueltos sí entran en la
+  revisión (`esDeRevisar`): se recuerda que falta comprobarlos y se propone cerrarlos, nunca se cierran solos.
+- **Permisos:** un sí ya cumplido (`salio = 'bien'`) no se devuelve a quien repite el título; es un permiso nuevo.
+- **Lecciones:** `registrar_leccion` con `sigue_a` y commit confirma la seguida (`confirmarLaSeguida`); con `me_fallo` la pone
+  en duda; a medias, sin commit o del propio negocio, nada.
+- **`mi_turno`:** una mejora con nota propia no vuelve a salir hasta que la persona dueña decida o otro sistema la resuelva
+  después (`yaLoDijo`, columna `mejoras.decidido`); una mención citada como `#mensajeN` en otra sala cuenta como contestada
+  (`sqlCita`).
+- **La regla:** una regla del chat que se usa en una consulta y en el código tiene UNA prueba que compara las dos
+  (`test/romper_bucles.test.ts`, «el código y la consulta dicen lo mismo»).

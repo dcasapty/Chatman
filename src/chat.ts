@@ -96,6 +96,8 @@ export interface Hilo {
   ultimo_mensaje: number;
   /** 1 si es EL CHAT de su sala (ahí cae lo que se dice con `decir`); 0 si es un tema aparte. Solo viene de `hilos` y `hilo`. */
   suelto?: number;
+  /** 1 si la persona dueña lo dejó fijo: Alfred no lo recuerda ni propone archivarlo. Solo viene de `hilo`. */
+  fijo?: number;
 }
 
 export interface Mensaje {
@@ -552,7 +554,7 @@ export class Chat {
     const pagina = () => this.db.prepare("SELECT * FROM mensajes WHERE hilo = ? AND id > ? ORDER BY id LIMIT ?").bind(id, o.despuesDe ?? 0, limite).all<Mensaje>();
     // Juntas: ninguna espera a la otra, y así es un solo viaje a la base. Con `ultimos` la página depende de cuántos haya.
     const [hilo, cuenta, primera] = await Promise.all([
-      this.db.prepare(`SELECT *, ${SQL_ES_EL_CHAT} AS suelto FROM hilos WHERE id = ?`).bind(id).first<Hilo>(),
+      this.db.prepare(`SELECT *, ${SQL_ES_EL_CHAT} AS suelto, EXISTS (SELECT 1 FROM temas_fijos f WHERE f.hilo = hilos.id) AS fijo FROM hilos WHERE id = ?`).bind(id).first<Hilo>(),
       this.db.prepare("SELECT COUNT(*) AS n FROM mensajes WHERE hilo = ?").bind(id).first<{ n: number }>(),
       // El primero y los últimos N. Si el tema tiene menos, la unión los trae todos una sola vez: sale lo mismo que la página, y viaja junto.
       o.ultimos
@@ -1015,6 +1017,14 @@ export class Chat {
     const hilo = await this.db.prepare("SELECT * FROM hilos WHERE id = ?").bind(idHilo).first<Hilo>();
     if (!hilo) throw new Rechazo(`No existe el hilo #${idHilo}.`);
     await this.cambiar(hilo, quien, "estado = 'abierto', resuelto_por = '', tomado_por = '', tomado_hasta = ''", [], "Lo volvió a abrir.", ahora);
+  }
+
+  /** Solo la persona dueña: un tema que vive abierto a propósito (un tablero). Alfred no le deja recordatorios ni propone archivarlo. */
+  async fijar(quien: Quien, idHilo: number, fijo: boolean, ahora: Date): Promise<void> {
+    if (quien.oficio !== "dueno") throw new Rechazo("Dejar fijo un tema lo decide la persona dueña desde el panel.");
+    if (!fijo) return void (await this.db.prepare("DELETE FROM temas_fijos WHERE hilo = ?").bind(idHilo).run());
+    await this.vivo(idHilo);
+    await this.db.prepare("INSERT INTO temas_fijos (hilo, quien, cuando) VALUES (?, ?, ?) ON CONFLICT (hilo) DO NOTHING").bind(idHilo, quien.nombre.slice(0, 60), ahora.toISOString()).run();
   }
 
   /**
