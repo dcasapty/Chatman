@@ -1253,3 +1253,6 @@ El plan entero, con la nota de cada área, está en `docs/PLAN_RENDIMIENTO.md`.
 - **El renglón no es la frase:** los documentos parten sus renglones a los 120 caracteres. Cortar por renglón daba pedazos como
   «fallo existe»)». Un renglón nuevo solo separa si empieza un punto de lista, una fila de tabla o un título.
 - **Queda igual:** «falla» no encuentra «falló» (la raíz solo quita plurales), y los incidentes no se buscan por significado.
+- **La falla:** `mejorFrase` no veía una palabra al final de una ruta larga (más de 60 letras sin espacio antes) dentro de una frase
+  larga: el incidente salía con «0» coincidencias. **La causa:** el corte buscaba un espacio y encontraba el de después de la
+  palabra. **El arreglo:** si el espacio está después, se corta en la palabra misma.
