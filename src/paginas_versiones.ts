@@ -64,6 +64,8 @@ export interface ResumenDeRepo {
   commit?: CambioDeRepo;
   /** El último despliegue a producción que salió bien. */
   despliegue?: CambioDeRepo;
+  /** El último intento de publicar a producción, solo si falló: lo que está en vivo sigue siendo lo de antes. */
+  fallo?: CambioDeRepo;
   propuestas: number;
   issues: number;
 }
@@ -92,6 +94,7 @@ function comoVa(r: ResumenDeRepo, v: VersionDeSistema | undefined): [ComoVa, str
   if (v?.saludEstado && v.saludEstado !== "ok") return ["falla", "No responde bien"];
   if (v?.baseAlDia && v.baseAlDia !== "true") return ["falla", "Base sin actualizar"];
   if (v?.humo && v.humo !== "ok") return ["falla", "Falló su prueba"];
+  if (r.fallo) return ["falla", "Falló al publicar"];
   if (r.sistema.repo_fallo) return ["falla", "No se pudo leer"];
   if (faltaPublicar(r) || v?.estado === "por_desplegar") return ["por_publicar", "Cambios sin publicar"];
   if ((r.commit && r.despliegue) || v?.estado === "al_dia") return ["al_dia", "Al día"];
@@ -99,13 +102,14 @@ function comoVa(r: ResumenDeRepo, v: VersionDeSistema | undefined): [ComoVa, str
 }
 
 function filaDeNegocio(r: ResumenDeRepo, v: VersionDeSistema | undefined, ramas: RamasDe | undefined, nombreDe: (id: string) => string, ahora: Date): string {
-  const { sistema: s, commit, despliegue } = r;
+  const { sistema: s, commit, despliegue, fallo } = r;
   const [va, dice] = comoVa(r, v);
   const base = `https://github.com/${s.repo}`;
   const deGithub = !s.repo
     ? `<p class="alerta">Falta su repositorio.</p><p class="dato"><a href="/sistemas">Ponerlo en Negocios</a></p>`
     : `${commit ? `<p class="dato"><span class="rotulo">Último cambio</span>${fuera(enlaceDe(s.repo, commit), h(sinMarcas(commit.titulo)))} <span class="tenue">${h(haceCuanto(commit.cuando, ahora))}</span></p>` : ""}
 ${despliegue ? `<p class="dato"><span class="rotulo">En producción</span>${fuera(enlaceDe(s.repo, despliegue), corto(despliegue.commit_ref))} <span class="tenue">${h(haceCuanto(despliegue.cuando, ahora))}</span></p>` : s.repo_leido ? `<p class="dato"><span class="rotulo">En producción</span><span class="tenue">sin despliegues a la vista</span></p>` : ""}
+${fallo ? `<p class="estado-version alerta">El último intento de publicar falló ${h(haceCuanto(fallo.cuando, ahora))}. ${fuera(enlaceDe(s.repo, fallo), "Ver ese cambio")}</p>` : ""}
 ${faltaPublicar(r) ? `<p class="estado-version alerta">Hay cambios sin desplegar. ${fuera(`${base}/compare/${despliegue!.commit_ref}...${commit!.ref}`, "Ver cuáles")}</p>` : commit && despliegue ? `<p class="estado-version bien">Producción tiene lo último.</p>` : ""}
 ${s.repo_leido ? `<p class="dato">${fuera(`${base}/pulls`, `${r.propuestas} ${r.propuestas === 1 ? "propuesta de cambio abierta" : "propuestas de cambio abiertas"}`)} · ${fuera(`${base}/issues`, `${r.issues} ${r.issues === 1 ? "pendiente abierto" : "pendientes abiertos"}`)}</p>` : ""}
 ${lineaDeRamas(ramas, ahora)}

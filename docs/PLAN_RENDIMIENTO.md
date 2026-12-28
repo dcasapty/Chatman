@@ -102,3 +102,10 @@ Se midieron antes de programarlas, y no rinden lo que arriesgan. Para que nadie 
   copia no), y el reflejo de la barra se correría. Aquí no hay motor de Safari para comprobarlo. No se hizo.
 
 Lo que SÍ mueve la aguja desde aquí es encender las copias de la fase 2 y medir con `ver_velocidad` antes y después.
+
+## Fase 2 · el hueco de la revisión, cerrado (2026-12-28)
+
+La revisión de otro agente encontró que la memoria del proceso también se llena sin sesión (agentes, formularios, tareas de
+cada hora) y que de eso no quedaba marca. Ahora el proceso lo cuenta, y la siguiente visita que mira empieza en la principal;
+quien acaba de escribir lee con sesión desde la principal y su marca incluye lo suyo (`src/replicas.ts`, `Proceso`). Sigue
+saliendo apagado. Lo que falta para encender: el toque de la persona dueña en Cloudflare, y medir antes y después.
