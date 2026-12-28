@@ -798,3 +798,5 @@ el detalle, en `docs/PLAN_RENDIMIENTO.md`.
 - Para los agentes: `ver_hilo` y `leer_chat` dicen si un tema es EL CHAT de la sala o un tema aparte, y `leer_chat` acepta la
   sala por su nombre, igual que `decir`. El panel no cambia.
 - Falta: la revisión de otro agente y el sí de la persona dueña para unirlo y publicarlo.
+- Encima (propuesta 27, con el sí; por revisar y unir): un tema aparte dice el número del chat de su sala, y la sala «chatman»
+  se rotula «donde están todos los sistemas».

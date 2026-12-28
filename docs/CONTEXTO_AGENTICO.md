@@ -1269,3 +1269,8 @@ El plan entero, con la nota de cada área, está en `docs/PLAN_RENDIMIENTO.md`.
   identificador de un negocio (`sistemas: "salas"`).
 - **La regla:** una sala tiene UN chat y puede tener temas aparte; lo que se le muestra al agente tiene que decir cuál es cuál.
   No se tocó el panel.
+- **Después (mismo día):** un tema aparte dice además EL NÚMERO del tema que es el chat de su sala (`chat_de_sala`, otra
+  subconsulta dentro de la misma lectura de `hilo`; si la sala aún no tiene chat, no se inventa uno). Y la sala «chatman» se
+  rotula «sala de chatman (donde están todos los sistemas)», igual que la ayuda: decía «equipo de chatman», que no es cierto.
+- **La trampa:** dos agentes programaron lo mismo a la vez (PR 41 y PR 42) por abrir el tema sin volver a leerlo antes de
+  empezar. **La regla:** leer la sala justo antes de escribir la primera línea, y decir «lo tomo yo» ahí.
