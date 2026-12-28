@@ -35,4 +35,18 @@ export const ULTIMAS = `/* TANDA 5 (2026-12-27): Versiones, Historial, Comparar,
    suma va en relleno con margen negativo: nada se mueve de lugar. */
 @media (max-width:640px){.conversacion .pie :is(a,button){padding-left:10px;padding-right:10px;margin-left:-10px;margin-right:-10px}}
 .pulso a{min-height:44px}
-details.cosa-pide>summary{padding:13px 0;margin:-5px 0}`;
+details.cosa-pide>summary{padding:13px 0;margin:-5px 0}
+/* DEDO Y LECTOR DE PANTALLA (fase 5 de docs/PLAN_RENDIMIENTO.md, 2026-12-28).
+   En «Tu equipo» cada fila ya medía 48, pero el enlace de adentro (lo que recibe el toque) medía 32: ahora llena 44.
+   El título «Trabajo terminado y por unir» medía 19 de alto: crece con relleno y margen negativo. Esas dos no mueven nada.
+   En la lista escrita del mapa, un nombre corto dejaba el enlace en 42 de ancho: ahora mide 44 como mínimo (lo que
+   sigue en ese renglón se corre 2 px). */
+.presentes.en-filas a{min-height:44px}
+.mapa-lista li>a{min-width:44px}
+.tarjeta>h2>a{display:inline-block;padding:13px 0;margin:-13px 0}
+/* En Propuestas la pregunta es un título de nivel 2 (cuelga del h1 de la página); en Inicio, de nivel 3. Se ven igual. */
+.propuesta h2.pregunta{font-size:1.16rem;font-weight:650;line-height:1.35;margin:2px 0 12px;letter-spacing:0;text-transform:none;color:var(--tinta)}
+/* Inicio lleva su título principal para quien usa lector de pantalla, escondido con «.oculto».
+   En la copia que dibuja el agua de la barra del iPhone nada va suelto («position:static»): ahí el título oculto ocuparía
+   un renglón y la copia dejaría de calzar con la página. En la copia no se dibuja. */
+.reflejo-hoja h1.oculto{display:none!important}`;
