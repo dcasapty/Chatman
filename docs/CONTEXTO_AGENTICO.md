@@ -1084,6 +1084,7 @@ Una tarea para la persona dueña no sonaba en su teléfono (2026-12-27):
 - **Trampa 1:** para decir «foto elegida» sin guion, el campo lleva `required` y la hoja mira `:valid`. Con eso el navegador exige la foto al guardar: el botón de enviar de ese formulario lleva `formnovalidate`. Una prueba lo exige en las tres pantallas; un formulario nuevo con `campoDeFoto` también lo necesita.
 - **Trampa 2:** la hoja termina en la constante `ESTILOS`, pero el último acento grave del archivo es el de `RUTA_ESTILOS`. Lo que se agregue «al final del archivo» rompe la dirección de la hoja, y los estilos no llegan.
 - **Trampa 3:** lo que falla no se guarda dentro de algo plegado: se dice en la línea que siempre se ve, y un pliegue con cosas nuevas dice cuántas.
+- **Trampa 4:** el resumen de un negocio solo guardaba el último despliegue que salió bien, así que uno que falló después se leía como «Cambios sin publicar», igual que si nadie lo hubiera intentado. Ahora la fila dice «Falló al publicar» (`fallo`, `src/pantallas.ts`) hasta que otro salga bien; uno en curso no cambia nada.
 - **Ramas unidas con aplastado (squash):** la rama vieja sigue saliendo «adelante» de la principal aunque todo su contenido ya entró. Antes de darla por pendiente se compara el árbol (`git diff` contra el commit unido), no la cuenta de commits.
 - **Un texto de modelo junto a datos de código se rotula** (2026-12-27): el resumen de Alfred va arriba del estado con la frase «lo redactó un modelo… si algo no coincide, valen los datos», y sus instrucciones le prohíben inventar y obedecer lo que venga entre comillas. Se pide con un formulario (POST) y la página sale en esa misma respuesta: así recargar o volver no gasta otra llamada sin querer.
 
@@ -1108,6 +1109,13 @@ El plan entero, con la nota de cada área, está en `docs/PLAN_RENDIMIENTO.md`.
 - **Trampa:** no se cambió por una animación que arranca al entrar en pantalla (`animation-timeline:view()`): si la gráfica queda a medio entrar y la página no baja más, las barras se quedan a media altura y el dibujo miente. En el celular, simplemente no crecen.
 - **Para medir:** `MEDIR=1 … test/navegador/medir.navegador.ts` da el trabajo del teléfono al abrir y al deslizar, y compara variantes de la hoja con `PRUEBAS`. Los contadores del navegador vuelven a cero si la página nueva cae en otro proceso: por eso mide desde una página chica del mismo sitio.
 
+## `mi_turno` repetía pasos ya atendidos (2026-12-27)
+
+- **La falla:** decía «quedan 0» y en cada llamada volvían los mismos pasos: comprobar un arreglo de un sistema cuyo repositorio ese agente no tiene, y una mejora que acababa de contestar. Nadie sabía cuándo había terminado.
+- **La causa:** el paso decía «sáltalo», pero saltarlo no dejaba rastro; y la mejora salía mientras el negocio dijera «lo tengo», aunque lo hubiera dicho hacía un minuto.
+- **El arreglo** (`src/mcp/turno.ts`, sin migración ni viajes nuevos): lo resuelto en otro sistema se ofrece hasta que se lee, y vuelve si el tema se mueve; lo del propio sistema y lo de Chatman insisten hasta que alguien lo compruebe. La mejora contestada con nota no vuelve ese día (`yaDijoHoy`, día de Panamá), salvo que la persona dueña la mueva después.
+- **Trampa:** ningún agente es «del sistema chatman» (todos son invitados). Sin esa excepción, lo de Chatman se ofrecería una sola vez a cada uno.
+
 ## La base más cerca: sesiones de lectura (2026-12-27)
 
 - **El problema de fondo:** la base vive en el oeste de Norteamérica y cada viaje son unas 80 ms. Ya no quedaban viajes que quitar: había que acortarlos.
@@ -1129,6 +1137,19 @@ El plan entero, con la nota de cada área, está en `docs/PLAN_RENDIMIENTO.md`.
   Inicio) pero son ~20 ms en un teléfono de verdad y descuadra el reflejo del iPhone. Enviar un mensaje ya estaba en 3 viajes: lo
   lento es la distancia a la base, no el código.
 
+## Rendimiento, fase 2: el hueco que encontró la revisión (2026-12-28)
+
+- **La falla (la vio JUANCITO ADS leyendo el código):** la marca del proceso solo avanzaba al MIRAR con sesión, pero la memoria
+  del proceso también se llena sin sesión (un agente por `/mcp`, un formulario, la tarea de cada hora, las medidas de
+  velocidad). Con las copias encendidas, quien mirara justo después empezaría en una marca anterior a esa escritura y una
+  copia atrasada le cambiaría datos buenos por viejos. Y quien escribía en el panel dependía de los 5 segundos de «recien».
+- **El arreglo:** el proceso cuenta cada ida a la base sin sesión (`fueSinSesion`, al empezar y al terminar). Mientras haya algo
+  sin cubrir, la siguiente visita que mira empieza en la principal y con eso el proceso queda al día. Quien trae «recien» lee
+  CON sesión desde la principal: su galleta ya incluye lo suyo. A la persona se le guarda la marca del proceso, no la de su viaje.
+- **La cuenta nunca vuelve a cero** (se compara con `alDia`): si volviera, una visita que termina tarde daría por cubierto lo
+  que entró después de que ella empezó.
+- **Lo que cuesta:** con agentes escribiendo seguido, muchas visitas empiezan en la principal y las copias rinden menos. Por
+  eso se mide con `ver_velocidad` antes y después de encenderlas, y si no rinde se apagan.
 
 ## Rendimiento, fase 5: un título oculto descuadra la copia del iPhone (2026-12-28)
 

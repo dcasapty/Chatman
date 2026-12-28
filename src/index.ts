@@ -33,7 +33,7 @@ import { Encargos } from "./encargos";
 import { Empujes } from "./empujes";
 import { Respaldo } from "./respaldo";
 import { leerSistemas } from "./tipos";
-import { comoEmpezar, esMirar, galletaDeMarca, masNueva } from "./replicas";
+import { alVolver, comoEmpezar, fueSinSesion, galletaDeMarca, nuevoProceso } from "./replicas";
 
 export interface Env {
   DB: D1Database;
@@ -95,24 +95,34 @@ function porTelegram(token: unknown, chat: unknown): Avisador | undefined {
   };
 }
 
-/** La marca más nueva de la base que este proceso ha visto al mirar (src/replicas.ts): lo que recuerda viene de ahí. */
-const VISTO = { marca: "" };
+/** Qué tan al día está la memoria de este proceso (src/replicas.ts): la marca más nueva que vio y si alguien fue sin sesión. */
+const VISTO = nuevoProceso();
+let avisoMarcaRara = false;
 
 /**
- * La base para MIRAR una pantalla: una sesión que puede leer de la copia más cercana, nunca más atrás que lo que ya vio
- * esta persona ni este proceso. Lo demás usa la base tal cual (la principal), como siempre. Con el valor SIN_COPIAS
- * puesto, o si el entorno no sabe de sesiones, nadie usa sesión.
+ * La base para esta visita. MIRAR una pantalla lleva una sesión, que puede leer de la copia más cercana, nunca más atrás
+ * que lo que ya vio esta persona ni este proceso. Lo demás usa la base tal cual (la principal), como siempre, y lo deja
+ * dicho (`fueSinSesion`). Con el valor SIN_COPIAS puesto, o si el entorno no sabe de sesiones, nadie usa sesión.
+ * `volvio` se llama cuando la visita (o algo que dejó al fondo) terminó: devuelve la marca que se guarda en el navegador.
  */
-function paraMirar(peticion: Request, env: Env): { db: D1Database; marca: () => string } {
-  const nada = { db: env.DB, marca: () => "" };
-  if (env.SIN_COPIAS || !esMirar(peticion) || typeof env.DB.withSession !== "function") return nada;
+function paraMirar(peticion: Request, env: Env): { db: D1Database; volvio: () => string } {
+  const sinSesion = { db: env.DB, volvio: () => (fueSinSesion(VISTO), "") };
+  const empezo = env.SIN_COPIAS || typeof env.DB.withSession !== "function" ? "" : comoEmpezar(peticion, VISTO);
+  if (!empezo) return fueSinSesion(VISTO), sinSesion;
   try {
-    const sesion = env.DB.withSession(comoEmpezar(peticion, VISTO.marca));
+    const pendientes = VISTO.sinSesion;
+    const sesion = env.DB.withSession(empezo);
     // Una sesión solo sabe preparar y mandar lotes; lo demás (lo usa la restauración) sigue yendo a la base.
     const db = { prepare: (sql: string) => sesion.prepare(sql), batch: (lista: D1PreparedStatement[]) => sesion.batch(lista), exec: (sql: string) => env.DB.exec(sql) };
-    return { db: db as unknown as D1Database, marca: () => sesion.getBookmark() ?? "" };
+    const volvio = (): string => {
+      const { marca, rara } = alVolver(VISTO, empezo, pendientes, sesion.getBookmark());
+      // Si Cloudflare cambia la forma de la marca, que se note: sin esto nadie guardaría marca y nadie lo sabría.
+      if (rara && !avisoMarcaRara) (avisoMarcaRara = true), console.warn("chatman: la marca de la base llegó con una forma que no se conoce; no se guarda (src/replicas.ts, FORMA)");
+      return marca;
+    };
+    return { db: db as unknown as D1Database, volvio };
   } catch {
-    return nada;
+    return fueSinSesion(VISTO), sinSesion;
   }
 }
 
@@ -248,7 +258,9 @@ function medir(peticion: Request, env: Env, ctx: ExecutionContext, m: Pick<Medid
   if (MEDIDAS.length < 8 && Date.now() - ultimaGuardada < 20000) return;
   ultimaGuardada = Date.now();
   const tanda = MEDIDAS.splice(0);
-  ctx.waitUntil(new Almacen(baseRapida(env.DB, DESPENSA)).anotarVelocidad(tanda).catch(() => undefined));
+  // Va sin sesión y pasa por la memoria del proceso: se dice antes y después (src/replicas.ts).
+  fueSinSesion(VISTO);
+  ctx.waitUntil(new Almacen(baseRapida(env.DB, DESPENSA)).anotarVelocidad(tanda).catch(() => undefined).finally(() => fueSinSesion(VISTO)));
 }
 
 /** La llave de MiniMax, venga de GitHub (LLAVE_MINIMAX) o puesta a mano en Cloudflare (MINIMAX_API_KEY). */
@@ -273,17 +285,14 @@ export default {
         despues: (grupo, claves) => rapida.despues(grupo, claves),
         escribio: () => rapida.escribio(),
         deMemoria: () => rapida.deMemoria(),
-        luego: (tarea) => ctx.waitUntil(tarea),
+        // Lo que queda al fondo también puede escribir: al terminar, la marca del proceso avanza hasta ahí.
+        luego: (tarea) => ctx.waitUntil(tarea.finally(() => void mirando.volvio())),
       });
       const cabeceras = new Headers(respuesta.headers);
       cabeceras.delete("X-Medida");
       // Hasta dónde de la base llegó lo que se leyó: el navegador lo guarda, y su próxima lectura no será más vieja que esta.
-      const marca = mirando.marca();
-      if (marca) {
-        VISTO.marca = masNueva(VISTO.marca, marca);
-        const galleta = galletaDeMarca(peticion, marca);
-        if (galleta) cabeceras.append("Set-Cookie", galleta);
-      }
+      const galleta = galletaDeMarca(peticion, mirando.volvio());
+      if (galleta) cabeceras.append("Set-Cookie", galleta);
       // Cuánto tardó, cuántos viajes hizo a la base y cuánto tenía recordado al llegar (0 = el programa recién despertó).
       cabeceras.set("Server-Timing", `total;dur=${Date.now() - t0}, base;desc="${cuenta.consultas} viajes", memoria;desc="${recordadas} recordadas${rapida.deMemoria() ? ", de memoria" : ""}"`);
       medir(peticion, env, ctx, { ms: Date.now() - t0, viajes: cuenta.consultas, recordadas, modo: rapida.deMemoria() ? "memoria" : "base" }, decodeURIComponent(respuesta.headers.get("X-Medida") ?? ""));
@@ -294,8 +303,10 @@ export default {
     }
   },
   async scheduled(_evento: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
-    ctx.waitUntil(tareasDeCadaHora(deps({ ...env, DB: baseRapida(env.DB, DESPENSA) })));
+    // Las tareas de cada hora van a la principal, sin sesión, y llenan la memoria del proceso: se dice antes y después.
+    fueSinSesion(VISTO);
+    ctx.waitUntil(tareasDeCadaHora(deps({ ...env, DB: baseRapida(env.DB, DESPENSA) })).finally(() => fueSinSesion(VISTO)));
     // Las medidas de velocidad se guardan una semana.
-    ctx.waitUntil(new Almacen(baseRapida(env.DB, DESPENSA)).podarVelocidad(new Date(Date.now() - 7 * 86400000).toISOString()).catch(() => undefined));
+    ctx.waitUntil(new Almacen(baseRapida(env.DB, DESPENSA)).podarVelocidad(new Date(Date.now() - 7 * 86400000).toISOString()).catch(() => undefined).finally(() => fueSinSesion(VISTO)));
   },
 } satisfies ExportedHandler<Env>;

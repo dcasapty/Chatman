@@ -45,6 +45,14 @@ describe("Chatman es un negocio más", () => {
     expect(await ver("/matriz")).not.toContain("Chatman todavía");
     expect(await ver("/matriz")).not.toMatch(/con=chatman/);
   });
+
+  it("lo resuelto en Chatman insiste en mi_turno aunque ya se haya leído: ningún agente es «de» Chatman", async () => {
+    const { deps, ana, beto } = await escenario();
+    const { hilo } = await usar(deps, beto.llave, "abrir_hilo", { tipo: "problema", para: "chatman", titulo: "El chat tarda mucho al abrir", texto: "Pasa al entrar desde el celular." });
+    await usar(deps, beto.llave, "resolver_hilo", { hilo, texto: "Ya abre rápido.", commit: "abc1234" });
+    await usar(deps, ana.llave, "ver_hilo", { hilo });
+    expect(JSON.stringify((await usar(deps, ana.llave, "mi_turno")).haz_ahora)).toContain("lo compruebe");
+  });
 });
 
 describe("las rondas", () => {

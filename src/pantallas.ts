@@ -172,13 +172,19 @@ export async function verVersiones(url: URL, deps: Deps, yo: Persona, extra: { e
     deps.leido.vistos(yo.id),
     deps.ramas.de(repos.map((s) => s.id)),
     deps.repos.cambios({ sistema, clase: clase || undefined, limite: MAX_BITACORA + 1 }),
-    ...repos.map(async (s) => ({
-      sistema: s,
-      commit: (await deps.repos.cambios({ sistema: s.id, clase: "commit", limite: 1 }))[0],
-      despliegue: (await deps.repos.cambios({ sistema: s.id, clase: "despliegue", limite: 200 })).find((c) => c.estado === "bien" && /^prod/i.test(c.titulo)),
-      propuestas: (await deps.repos.cambios({ sistema: s.id, clase: "propuesta", estados: ["abierta", "borrador"], limite: 200 })).length,
-      issues: (await deps.repos.cambios({ sistema: s.id, clase: "issue", estados: ["abierto"], limite: 200 })).length,
-    })),
+    ...repos.map(async (s) => {
+      const aProduccion = (await deps.repos.cambios({ sistema: s.id, clase: "despliegue", limite: 200 })).filter((c) => /^prod/i.test(c.titulo));
+      // El último que ya terminó: uno en curso todavía no dice nada, y uno que falló antes de otro que salió bien ya no importa.
+      const ultimo = aProduccion.find((c) => c.estado === "bien" || c.estado === "fallo");
+      return {
+        sistema: s,
+        commit: (await deps.repos.cambios({ sistema: s.id, clase: "commit", limite: 1 }))[0],
+        despliegue: aProduccion.find((c) => c.estado === "bien"),
+        fallo: ultimo?.estado === "fallo" ? ultimo : undefined,
+        propuestas: (await deps.repos.cambios({ sistema: s.id, clase: "propuesta", estados: ["abierta", "borrador"], limite: 200 })).length,
+        issues: (await deps.repos.cambios({ sistema: s.id, clase: "issue", estados: ["abierto"], limite: 200 })).length,
+      };
+    }),
   ]);
   const [fichas, historial, salud, despliegues, elementos, alias, noAplica] = await Promise.all([
     deps.almacen.ultimasFichas(), deps.almacen.historialDeFichas(), deps.almacen.salud(), deps.almacen.despliegues(),

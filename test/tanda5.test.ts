@@ -54,6 +54,17 @@ describe("Versiones", () => {
     const beta = p.slice(p.indexOf('id="version-beta"'), p.indexOf("</summary>", p.indexOf('id="version-beta"')));
     expect(beta).toContain("Falta su repositorio");
   });
+  it("si el último intento de publicar falló se ve sin abrir la fila, y se quita cuando otro sale bien", async () => {
+    const deps = await casa();
+    const publicar = (i: number, titulo: string, estado: string, horas: number) => ({ clase: "despliegue", ref: String(i), titulo, estado, commit_ref: sha(i), cuando: hace(horas), autor: "cuenta", propuesta: "", padres: "" });
+    const fila = async (): Promise<string> => { const x = await ver(deps, "/versiones"); return x.slice(x.indexOf('id="version-alfa"'), x.indexOf('id="version-beta"')); };
+    const cerrada = (x: string): string => x.slice(0, x.indexOf("</summary>"));
+    await deps.repos.guardar("alfa", "cuenta/alfa", [publicar(90, "Produccion", "bien", 9), publicar(91, "Produccion", "fallo", 4), publicar(92, "Staging", "bien", 3), publicar(93, "Produccion", "en_curso", 2)] as never, AHORA.toISOString());
+    expect(cerrada(await fila())).toContain("Falló al publicar");
+    expect(texto(await fila())).toContain("El último intento de publicar falló hace 4 h");
+    await deps.repos.guardar("alfa", "cuenta/alfa", [publicar(94, "Produccion", "bien", 1)] as never, AHORA.toISOString());
+    expect(await fila()).not.toMatch(/Falló al publicar|El último intento de publicar falló/);
+  });
   it("no habla en palabras de programador ni enseña marcas de la máquina", () => {
     const aLaVista = texto(p.slice(p.indexOf("<main"), p.indexOf("Qué significa cada palabra")));
     expect(aLaVista).not.toMatch(/pull request|\bissues?\b|\[skip ci\]/i);
