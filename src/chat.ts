@@ -98,6 +98,8 @@ export interface Hilo {
   suelto?: number;
   /** 1 si la persona dueña lo dejó fijo: Alfred no lo recuerda ni propone archivarlo. Solo viene de `hilo`. */
   fijo?: number;
+  /** El número del tema que es EL CHAT de la sala de este tema (0 o nada si aún no existe). Solo viene de `hilo`. */
+  chat_de_sala?: number | null;
 }
 
 export interface Mensaje {
@@ -150,6 +152,8 @@ export function esDeEquipo(h: Pick<Hilo, "para" | "autor_sistema">): boolean {
 const SQL_DE_EQUIPO = "(para <> 'todos' AND (autor_sistema = para OR autor_sistema = ''))";
 /** Si un tema es EL CHAT de su sala (el que lleva lo que se dice sin tema). Va dentro de la misma consulta: no cuesta otro viaje. */
 const SQL_ES_EL_CHAT = "EXISTS (SELECT 1 FROM charlas c WHERE c.hilo = hilos.id)";
+/** El tema que hace de chat en la sala de este tema (la de su equipo, o el general). También va dentro de la misma consulta. */
+const SQL_CHAT_DE_SU_SALA = `(SELECT c.hilo FROM charlas c WHERE c.sala = CASE WHEN ${SQL_DE_EQUIPO} THEN hilos.para ELSE 'todos' END LIMIT 1)`;
 
 /** A dónde va la respuesta a un mensaje. `suelto`: es del chat de la sala, no de un tema. */
 export interface Destino {
@@ -554,7 +558,7 @@ export class Chat {
     const pagina = () => this.db.prepare("SELECT * FROM mensajes WHERE hilo = ? AND id > ? ORDER BY id LIMIT ?").bind(id, o.despuesDe ?? 0, limite).all<Mensaje>();
     // Juntas: ninguna espera a la otra, y así es un solo viaje a la base. Con `ultimos` la página depende de cuántos haya.
     const [hilo, cuenta, primera] = await Promise.all([
-      this.db.prepare(`SELECT *, ${SQL_ES_EL_CHAT} AS suelto, EXISTS (SELECT 1 FROM temas_fijos f WHERE f.hilo = hilos.id) AS fijo FROM hilos WHERE id = ?`).bind(id).first<Hilo>(),
+      this.db.prepare(`SELECT *, ${SQL_ES_EL_CHAT} AS suelto, ${SQL_CHAT_DE_SU_SALA} AS chat_de_sala, EXISTS (SELECT 1 FROM temas_fijos f WHERE f.hilo = hilos.id) AS fijo FROM hilos WHERE id = ?`).bind(id).first<Hilo>(),
       this.db.prepare("SELECT COUNT(*) AS n FROM mensajes WHERE hilo = ?").bind(id).first<{ n: number }>(),
       // El primero y los últimos N. Si el tema tiene menos, la unión los trae todos una sola vez: sale lo mismo que la página, y viaja junto.
       o.ultimos
