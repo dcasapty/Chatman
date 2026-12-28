@@ -8,7 +8,9 @@
 import { esDeEquipo, esDeLaCasa, MAX_PENDIENTES, Rechazo, type Hilo } from "../chat";
 import { planDe } from "../rondas";
 import { ALCANCES, CLASES_DE_PROPUESTA, fraseDeDecision, MAX_ABIERTAS_POR_AGENTE, NOMBRE_DE_CLASE_DE_PROPUESTA, type Propuesta, SALIDAS, VUELTAS } from "../propuestas";
-import { MAX_TURNOS_AL_DIA } from "../turno";
+import { ID_DE_CHATMAN } from "../tipos";
+import { diaDePanama, MAX_TURNOS_AL_DIA } from "../turno";
+import type { Mejora } from "../mejoras";
 import { hace, NOTA, quienEs, texto, type Herramienta } from "./base";
 
 export const MAX_PASOS = 5;
@@ -32,6 +34,16 @@ const paraAgente = (p: Propuesta, ahora: Date): Record<string, unknown> => ({
   texto_del_agente: `${p.titulo} · ${p.pregunta}`,
   decision: fraseDeDecision(p),
 });
+
+/**
+ * ¿Su negocio ya contó hoy cómo va esta mejora aprobada? Entonces el paso no se repite hasta mañana. Cuenta solo lo dicho con nota
+ * (el «lo tengo» de quien la propuso no es un avance) y no cuenta si la persona dueña la movió después: eso es nuevo.
+ */
+export function yaDijoHoy(m: Pick<Mejora, "dicen" | "actualizado">, sistema: string, ahora: Date): boolean {
+  const suyo = m.dicen.find((s) => s.sistema === sistema);
+  if (!suyo?.nota || diaDePanama(new Date(suyo.cuando)) !== diaDePanama(ahora)) return false;
+  return !m.dicen.every((s) => s.cuando < m.actualizado);
+}
 
 /** Las últimas que se agregaron, de la más nueva a la más vieja. Al sumar una herramienta, se pone aquí al principio. */
 export const ULTIMAS_HERRAMIENTAS = ["responder_pedido", "dejar_tarea_al_dueno", "comprobar_tarea_del_dueno", "ver_tareas_del_dueno", "usar_herramienta", "llevar_rama", "informar_resultado", "ver_ramas", "pedir_enlace_de_subida", "ver_velocidad", "proponer_al_dueno", "ver_decisiones", "mi_turno"] as const;
@@ -126,15 +138,20 @@ export const HERRAMIENTAS_DE_TURNO: Herramienta[] = [
       // Primero lo que él mismo pidió, luego lo de su sistema; la sala de equipo de otro sistema no le toca.
       const cercania = (h: Hilo): number => (h.autor === q.nombre ? 0 : esDeLaCasa(q, h.autor_sistema) || esDeLaCasa(q, h.para) ? 1 : 2);
       const porComprobar = resueltos.filter((x) => x.resuelto_por !== q.nombre && !(esDeEquipo(x) && !esDeLaCasa(q, x.para))).sort((a, b) => cercania(a) - cercania(b));
+      // Lo de su sistema (y lo de Chatman, que es de todos) insiste hasta que alguien lo compruebe. Lo de otro sistema quizá no lo puede
+      // probar: se le ofrece hasta que lo lee, y vuelve solo si el tema se mueve. Si no, «sáltalo» le salía igual en cada visita.
+      const leToca = (h: Hilo): boolean => h.autor === q.nombre || [h.para, h.autor_sistema].some((s) => s !== "" && (s === q.sistema || s === ID_DE_CHATMAN));
+      const sinLeer = new Set(pendientes.map((h) => h.id));
       for (const h of porComprobar) {
-        if (yaVa.has(h.id)) continue;
+        const insiste = leToca(h);
+        if (yaVa.has(h.id) || (!insiste && !sinLeer.has(h.id))) continue;
         yaVa.add(h.id);
-        pasos.push({ haz: `${h.resuelto_por} dice que lo arregló y falta que OTRO lo compruebe. Si puedes probarlo en tu sistema, pruébalo y di el resultado con comprobar_hilo. Si no puedes, sáltalo: no digas que funciona sin haberlo probado.`, herramienta: "ver_hilo", argumentos: { hilo: h.id }, texto_del_agente: h.titulo });
+        pasos.push({ haz: `${h.resuelto_por} dice que lo arregló y falta que OTRO lo compruebe. Si puedes probarlo en tu sistema, pruébalo y di el resultado con comprobar_hilo. Si no puedes, ${insiste ? "sáltalo" : "con leerlo basta y no te vuelve a salir mientras el tema siga igual"}: no digas que funciona sin haberlo probado.`, herramienta: "ver_hilo", argumentos: { hilo: h.id }, texto_del_agente: h.titulo });
       }
       // 4. Mejoras comunes donde falta la palabra de su sistema.
       // Lo aprobado que su negocio sigue sin resolver: así una mejora llega a «Hechas» y no se queda para siempre en «Aprobadas».
-      for (const m of mejoras.filter((x) => x.columna === "en_marcha" && x.dicen.some((s) => s.sistema === q.sistema && s.postura === "lo_tengo")).slice(0, 3))
-        pasos.push({ haz: `La persona dueña ya APROBÓ esta mejora y tu negocio sigue con el problema. Si ya lo arreglaste, dilo con opinar_mejora (postura «resuelto» y su commit): así pasa a Hechas. Si no, di en la nota cómo va y qué falta.`, herramienta: "opinar_mejora", argumentos: { mejora: m.id }, texto_del_agente: `#${m.id} ${m.titulo}` });
+      for (const m of mejoras.filter((x) => x.columna === "en_marcha" && x.dicen.some((s) => s.sistema === q.sistema && s.postura === "lo_tengo") && !yaDijoHoy(x, q.sistema, ahora)).slice(0, 3))
+        pasos.push({ haz: `La persona dueña ya APROBÓ esta mejora y tu negocio sigue con el problema. Si ya lo arreglaste, dilo con opinar_mejora (postura «resuelto» y su commit): así pasa a Hechas. Si no, di en la nota cómo va y qué falta: con eso no te vuelve a salir hoy.`, herramienta: "opinar_mejora", argumentos: { mejora: m.id }, texto_del_agente: `#${m.id} ${m.titulo}` });
       for (const m of mejoras.filter((x) => x.estado !== "descartada" && !x.dicen.some((s) => s.sistema === q.sistema && s.postura !== "quiza")).slice(0, 6))
         pasos.push({ haz: `Falta que tu sistema diga si le pasa esto. Compruébalo en tu repositorio y dilo con opinar_mejora (lo_tengo, resuelto con su commit, o no_aplica con el porqué).`, herramienta: "ver_mejoras", argumentos: {}, texto_del_agente: `#${m.id} ${m.titulo}` });
       // 5. Lo no leído.

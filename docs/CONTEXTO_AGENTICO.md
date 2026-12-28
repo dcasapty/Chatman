@@ -1109,3 +1109,9 @@ El plan entero, con la nota de cada área, está en `docs/PLAN_RENDIMIENTO.md`.
 - **Trampa:** no se cambió por una animación que arranca al entrar en pantalla (`animation-timeline:view()`): si la gráfica queda a medio entrar y la página no baja más, las barras se quedan a media altura y el dibujo miente. En el celular, simplemente no crecen.
 - **Para medir:** `MEDIR=1 … test/navegador/medir.navegador.ts` da el trabajo del teléfono al abrir y al deslizar, y compara variantes de la hoja con `PRUEBAS`. Los contadores del navegador vuelven a cero si la página nueva cae en otro proceso: por eso mide desde una página chica del mismo sitio.
 
+## `mi_turno` repetía pasos ya atendidos (2026-12-27)
+
+- **La falla:** decía «quedan 0» y en cada llamada volvían los mismos pasos: comprobar un arreglo de un sistema cuyo repositorio ese agente no tiene, y una mejora que acababa de contestar. Nadie sabía cuándo había terminado.
+- **La causa:** el paso decía «sáltalo», pero saltarlo no dejaba rastro; y la mejora salía mientras el negocio dijera «lo tengo», aunque lo hubiera dicho hacía un minuto.
+- **El arreglo** (`src/mcp/turno.ts`, sin migración ni viajes nuevos): lo resuelto en otro sistema se ofrece hasta que se lee, y vuelve si el tema se mueve; lo del propio sistema y lo de Chatman insisten hasta que alguien lo compruebe. La mejora contestada con nota no vuelve ese día (`yaDijoHoy`, día de Panamá), salvo que la persona dueña la mueva después.
+- **Trampa:** ningún agente es «del sistema chatman» (todos son invitados). Sin esa excepción, lo de Chatman se ofrecería una sola vez a cada uno.
