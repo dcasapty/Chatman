@@ -38,10 +38,10 @@ const OTRAS = ["/agentes", "/mapa", "/matriz", "/versiones", "/sistemas", "/hist
 const TODAS = [...PESTANAS.map(([ruta]) => ruta), ...OTRAS];
 /** En el chat nada pasa por debajo de la barra: no lleva copia, no baja la hoja y la barra no se achica. */
 const CON_CHARLA = ["/chat"];
-/** Sin la copia detrás de la barra: el chat, y Avisos porque lleva un guion (correría dos veces). Ahí queda el vidrio. */
-const SIN_COPIA = [...CON_CHARLA, "/avisos"];
+/** Sin la copia detrás de la barra: el chat, y Avisos y el Cerebro de Memoria porque llevan un guion (correría dos veces). Ahí queda el vidrio. */
+const SIN_COPIA = [...CON_CHARLA, "/avisos", "/memoria"];
 /** Pantallas largas con los datos sembrados: aquí sí hay qué bajar. */
-const LARGAS = ["/", "/memoria", "/mejoras", "/ajustes", "/agentes", "/mapa", "/matriz", "/versiones", "/ramas", "/temas", "/chat/hilo?id=1"];
+const LARGAS = ["/", "/memoria?vista=lista", "/mejoras", "/ajustes", "/agentes", "/mapa", "/matriz", "/versiones", "/ramas", "/temas", "/chat/hilo?id=1"];
 // Las que caben enteras: no hay nada que bajar, y la copia es más baja que la pantalla.
 const CORTAS = ["/sistemas", "/propuestas", "/control"];
 
@@ -214,7 +214,7 @@ describe.each(CAMINOS)("la barra del celular (camino de %s)", (camino) => {
 
   it("al bajar se achica al 84 % desde su centro, se queda así al parar y vuelve al subir, sin esperar a llegar arriba", async () => {
     const pagina = await abrir({ camino });
-    await ir(pagina, "/memoria");
+    await ir(pagina, "/memoria?vista=lista");
     cerca(await pagina.evaluate(asentar), BARRA.ancho, 0.25, "la barra al abrir");
     const [bajando, frenando, parada, subiendo, deVuelta] = await pagina.evaluate(recorrer, {
       donde: "body>main",
@@ -241,7 +241,7 @@ describe.each(CAMINOS)("la barra del celular (camino de %s)", (camino) => {
 
   it("con el dedo lento o tembloroso el tamaño no tiembla: es chica o entera, nunca a medias", async () => {
     const pagina = await abrir({ camino });
-    await ir(pagina, "/memoria");
+    await ir(pagina, "/memoria?vista=lista");
     await pagina.evaluate(asentar);
     const chica = BARRA.ancho * CHICA;
     const quieta = { px: 0, ms: 450 };
@@ -269,7 +269,7 @@ describe.each(CAMINOS)("la barra del celular (camino de %s)", (camino) => {
 
   it("el ritmo sigue a la hoja que baja, y debajo de la barra se corta la herencia", async () => {
     const pagina = await abrir({ camino });
-    await ir(pagina, "/memoria");
+    await ir(pagina, "/memoria?vista=lista");
     for (const altura of [0, 250, 900]) {
       await pagina.evaluate(ponerEn, altura);
       await pagina.evaluate(asentar);
@@ -295,7 +295,7 @@ describe.each(CAMINOS)("la barra del celular (camino de %s)", (camino) => {
 
   it("a quien pide menos movimiento no se le achica la barra ni se le anima el cambio de página", async () => {
     const pagina = await abrir({ camino, menosMovimiento: true });
-    await ir(pagina, "/memoria");
+    await ir(pagina, "/memoria?vista=lista");
     const fases = await pagina.evaluate(recorrer, { donde: "body>main", fases: [{ px: 7, ms: 600 }, { px: 0, ms: 400 }, { px: -7, ms: 300 }, { px: 0, ms: 300 }] });
     // Solo para saber que la página se movió de verdad. En una máquina lenta hay menos cuadros y baja menos.
     expect(fases[0].bajado, "la página no se movió").toBeGreaterThan(50);
@@ -498,7 +498,7 @@ describe.each(CAMINOS)("la barra del celular (camino de %s)", (camino) => {
     const pagina = await abrir({ camino, alto: 400 });
     await ir(pagina, "/chat");
     expect(await pagina.locator("nav").isVisible()).toBe(false);
-    await ir(pagina, "/memoria");
+    await ir(pagina, "/memoria?vista=lista");
     expect(await pagina.locator("nav").isVisible()).toBe(true);
   });
 });
@@ -578,7 +578,7 @@ describe("el lente, mirado en los puntos de la pantalla", () => {
 
   it.skipIf(MOTOR !== "chromium").each([[390, 844], [1440, 800]])("a %i de ancho dobla las orillas y deja quieto el centro", async (ancho, alto) => {
     const pagina = await abrir({ ancho, alto, menosMovimiento: true });
-    await ir(pagina, "/memoria");
+    await ir(pagina, "/memoria?vista=lista");
     // Renglones de luz detrás de la barra: si el lente trabaja, en las orillas caen en otro sitio.
     await pagina.evaluate(() => {
       const d = (globalThis as any).document;
@@ -609,7 +609,7 @@ describe("en pantalla ancha", () => {
 
   it("es la misma barra del celular: alto, vidrio, naranja y una sola cápsula; va arriba y con las seis pestañas", async () => {
     const chica = await abrir();
-    await ir(chica, "/memoria");
+    await ir(chica, "/memoria?vista=lista");
     const elCelular = await chica.evaluate(acabado);
     for (const [ancho, conNombres] of [[1440, true], [1280, true], [1024, false], [768, false]] as const) {
       const pagina = await abrir({ ancho, alto: 800 });
@@ -650,7 +650,7 @@ describe("en pantalla ancha", () => {
       const cdp = await pagina.context().newCDPSession(pagina);
       await cdp.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-transparency", value: "reduce" }] });
     }
-    await ir(pagina, "/memoria");
+    await ir(pagina, "/memoria?vista=lista");
     const como = () =>
       pagina.evaluate(() => {
         const g = globalThis as any;
@@ -666,7 +666,7 @@ describe("en pantalla ancha", () => {
 
   it("al bajar se achica como en el celular, y al subir vuelve", async () => {
     const pagina = await abrir({ ancho: 1280, alto: 800 });
-    await ir(pagina, "/memoria");
+    await ir(pagina, "/memoria?vista=lista");
     const ancho = (await pagina.evaluate(medir)).barra!.ancho;
     const llegaA = (meta: number) =>
       pagina.waitForFunction((x) => Math.abs((globalThis as any).document.querySelector("nav").getBoundingClientRect().width - x) < 0.5, meta, { timeout: 8000 });
@@ -804,13 +804,13 @@ describe("lo nuevo en los temas y en las listas", () => {
     await base().prepare("INSERT OR REPLACE INTO visto_por_persona (persona, que, hasta, cuando) VALUES (0, 'memoria', ?, '')").bind(lecciones[8].creado).run();
     const page = await abrir();
     const cuantos = () => page.locator("main .es-nuevo").count();
-    await page.goto(`${panel.url}/memoria`);
+    await page.goto(`${panel.url}/memoria?vista=lista`);
     expect(await cuantos()).toBe(8);
     await page.waitForTimeout(1600);
     expect((await panel.deps.leido.vistos(0)).get("memoria")).toBe(lecciones[8].creado);
     await page.evaluate(`document.querySelector("main [data-visto]").scrollIntoView({ block: "center", behavior: "instant" })`);
     await expect.poll(async () => (await panel.deps.leido.vistos(0)).get("memoria"), { timeout: 4000 }).toBe(lecciones[0].creado);
-    await page.goto(`${panel.url}/memoria`);
+    await page.goto(`${panel.url}/memoria?vista=lista`);
     expect(await cuantos()).toBe(0);
   });
 });

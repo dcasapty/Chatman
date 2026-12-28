@@ -391,7 +391,7 @@ describe("la memoria en el panel", () => {
   it("si nadie ha probado una lección, no salen dos ceros", async () => {
     const deps = depsDePrueba();
     await deps.memoria.registrar(ANA, FALLA, AHORA);
-    const pagina = await (await atender(new Request(`${BASE}/memoria`, { headers: { Cookie: await galleta(deps) } }), deps)).text();
+    const pagina = await (await atender(new Request(`${BASE}/memoria?vista=lista`, { headers: { Cookie: await galleta(deps) } }), deps)).text();
     expect(pagina).toContain("El arranque revienta");
     expect(pagina).not.toContain("A otros sistemas");
   });
@@ -402,7 +402,7 @@ describe("la memoria en el panel", () => {
     await deps.memoria.confirmar(BETO, leccion.id, { veredicto: "me_fallo", donde_fallo: "github", nota: "A mí me pasó en la corrida de pruebas." }, AHORA);
     const cookie = await galleta(deps);
     const ver = async (ruta: string) => atender(new Request(`${BASE}${ruta}`, { headers: { Cookie: cookie } }), deps);
-    const lista = await (await ver("/memoria")).text();
+    const lista = await (await ver("/memoria?vista=lista")).text();
     // Primero para qué sirve; el nombre técnico, después.
     expect(lista).toContain("El arranque revienta");
     expect(lista).not.toContain("mod_adjuntos: el arranque revienta");

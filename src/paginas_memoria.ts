@@ -1,9 +1,10 @@
 /**
  * La memoria en el panel: lo que los agentes aprendieron, para leerlo desde el celular.
- * Una persona no escribe lecciones (eso lo hacen los agentes desde su sistema); sí puede retirar una que esté mal.
+ * Las lecciones las escriben los agentes desde su sistema. La persona dueña puede además escribir una, corregir el texto
+ * de cualquiera, retirar la que esté mal y recuperar una retirada (el editor, pedido el 2026-12-28).
  */
 import { juzgarCommit, marcaDeCommit, type CommitConocido } from "./commits";
-import { confianzaDe, MAX_EN_EL_MAPA, type Confianza, type Eco, type Estante, type Leccion } from "./memoria";
+import { CLASES, confianzaDe, LUGARES, MAXIMOS, MAX_EN_EL_MAPA, RESULTADOS, type Confianza, type Eco, type Estante, type Leccion } from "./memoria";
 import { acomodar, conexiones, fragmentoDe, NOMBRE_DE_MOTIVO, resumenDe, type Conexion, type Motivo, type Nodo, type Punto } from "./memoria_red";
 import { esBuscada, palabrasDeBusqueda } from "./texto";
 import { loNuevo } from "./leido";
@@ -61,8 +62,8 @@ export interface DatosDeMemoria {
   estantes?: readonly Estante[];
 }
 
-const FILTROS: ReadonlyArray<[string, string]> = [["", "Todas"], ["comprobadas", "Comprobadas"], ["fallas", "Fallas"], ["reglas", "Reglas"], ["en_duda", "En duda"]];
-const VISTAS: ReadonlyArray<[Vista, string, string]> = [["lista", "Lista", "lista"], ["mapa", "Mapa", "red"], ["piezas", "Biblioteca", "libros"]];
+const FILTROS: ReadonlyArray<[string, string]> = [["", "Todas"], ["comprobadas", "Comprobadas"], ["fallas", "Fallas"], ["reglas", "Reglas"], ["en_duda", "En duda"], ["retiradas", "Retiradas"]];
+const VISTAS: ReadonlyArray<[Vista, string, string]> = [["mapa", "Cerebro", "red"], ["lista", "Lista", "lista"], ["piezas", "Biblioteca", "libros"]];
 
 const DIBUJOS: Record<string, string> = {
   lista: '<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>',
@@ -177,7 +178,7 @@ ${suyas.length ? `<ul class="mem-vecinas">${suyas.map((c) => { const o = porId.g
 <p class="botones"><a class="boton" href="/memoria/leccion?id=${elegida.id}">Abrir la lección</a><a class="boton suave" href="${ruta(d, { vista: "mapa" })}">Soltar</a></p>
 </section>`
     : `<p class="tenue mem-ayuda">Toca un punto para ver qué dice y con cuáles se conecta.</p>`;
-  return `<div class="mem-mapa">${dibujoDeLaRed(d, lazos, donde, 390, 500, "mem-alto")}${dibujoDeLaRed(d, lazos, donde, 1040, 560, "mem-ancho")}</div>
+  const quieto = `<div class="mem-mapa">${dibujoDeLaRed(d, lazos, donde, 390, 500, "mem-alto")}${dibujoDeLaRed(d, lazos, donde, 1040, 560, "mem-ancho")}</div>
 ${panel}
 <ul class="mem-leyenda" aria-label="Cómo leer el dibujo">
 <li><svg viewBox="-9 -9 18 18" class="mem-nodo c-comprobada" aria-hidden="true">${FORMA.implementacion(6)}</svg>Cómo se hizo</li>
@@ -186,6 +187,27 @@ ${panel}
 <li><i class="mem-color c-comprobada"></i>Comprobada</li><li><i class="mem-color c-sin_comprobar"></i>Sin comprobar</li><li><i class="mem-color c-en_duda"></i>En duda</li>
 </ul>
 <p class="tenue">${nodos.length} ${nodos.length === 1 ? "lección" : "lecciones"} y ${lazos.length} ${lazos.length === 1 ? "conexión" : "conexiones"}${nodos.length >= MAX_EN_EL_MAPA ? ` (las ${MAX_EN_EL_MAPA} más nuevas; las demás están en la lista)` : ""}. ${(["pieza", "error", "sigue", "nombra", "parecida"] as Motivo[]).filter((m) => cuantas.get(m)).map((m) => `${cuantas.get(m)} por ${NOMBRE_DE_MOTIVO[m].toLowerCase()}`).join(" · ")}</p>`;
+  const mando = (cual: string, nombre: string, trazo: string): string => `<button type="button" data-mando="${cual}" aria-label="${nombre}" title="${nombre}"><svg class="mem-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${trazo}</svg></button>`;
+  // El Cerebro: con el guion (src/guion_memoria.ts) la red gira y se filtra al instante; sin él queda el dibujo quieto.
+  return `<section class="mem-cerebro" data-cerebro data-red="/memoria/red.json${d.sistema ? `?sistema=${encodeURIComponent(d.sistema)}` : ""}">
+<div class="mem-sin-guion">${quieto}</div>
+<div class="mem-vivo" hidden>
+<canvas class="mem-lienzo" role="img" aria-label="Las lecciones como una red: cada punto es una lección y cada raya una conexión. La misma información está en «Lista de lecciones», dentro de Explorar."></canvas>
+<p class="mem-titulo"><strong>El Cerebro</strong><span data-cuenta></span></p>
+<button type="button" class="mem-abrir" data-explora>${dibujo("lista")}Explorar</button>
+<aside class="mem-explorar" aria-label="Explorar la memoria">
+<p class="mem-cab"><strong>Explorar</strong><button type="button" class="mem-x" data-explora aria-label="Ocultar el panel">‹</button></p>
+<form class="mem-busca" role="search" action="/memoria" method="get"><input type="search" name="q" data-busca value="${h(d.q)}" placeholder="Buscar en títulos y en el texto…" maxlength="120" aria-label="Buscar en la memoria" autocomplete="off"></form>
+<div class="mem-hallados" data-hallados hidden></div>
+<div data-filtros></div>
+</aside>
+<aside class="mem-ficha" aria-label="La lección elegida" aria-live="polite" hidden></aside>
+<p class="mem-nada" data-nada hidden>Nada con estos filtros. <button type="button" class="ir" data-todo>Mostrar todo</button></p>
+<p class="mem-pista">Arrastra para girar · rueda o pellizco para acercar · toca un punto o su nombre para leerlo</p>
+<div class="mem-mandos" role="group" aria-label="Mover el dibujo">${mando("centro", "Volver al centro", '<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/>')}${mando("pausa", "Detener el giro", '<path d="M9 6v12M15 6v12"/>')}${mando("mas", "Acercar", '<path d="M12 5v14M5 12h14"/>')}${mando("menos", "Alejar", '<path d="M5 12h14"/>')}</div>
+<div class="mem-globo" hidden></div>
+</div>
+</section>`;
 }
 
 function vistaDeBiblioteca(d: DatosDeMemoria): string {
@@ -240,20 +262,20 @@ ${lista ? `<div class="hilos mem-lista">${lista}</div>` : `<p class="tenue">${d.
   return marco(
     "Memoria",
     "/memoria",
-    `<h1${entera && !ultima && nuevo.hasta ? finDeLoNuevo("memoria", nuevo.hasta) : ""}>Memoria</h1>
-<p class="entrada">Lo que los agentes ya aprendieron, conectado. Una lección es <strong>comprobada</strong> cuando otro negocio la siguió y le funcionó.</p>
-<form class="mem-buscar" method="get" action="/memoria" role="search">
+    `${vista === "mapa" ? `<div class="mem-encabezado">` : ""}<h1${entera && !ultima && nuevo.hasta ? finDeLoNuevo("memoria", nuevo.hasta) : ""}>Memoria</h1>
+${vista === "mapa" ? "" : `<p class="entrada">Lo que los agentes ya aprendieron, conectado. Una lección es <strong>comprobada</strong> cuando otro negocio la siguió y le funcionó.</p>`}
+${vista === "mapa" ? "" : `<form class="mem-buscar" method="get" action="/memoria" role="search">
 ${dibujo("lupa")}<input type="search" name="q" value="${h(d.q)}" placeholder="Una pieza o un error" maxlength="120" aria-label="Buscar en la memoria">
 ${d.filtro ? `<input type="hidden" name="ver" value="${h(d.filtro)}">` : ""}${d.sistema ? `<input type="hidden" name="sistema" value="${h(d.sistema)}">` : ""}
 <button>Buscar</button>
 </form>
-<p class="cifras cuatro mem-cifras"><span><strong>${d.cuentas.vigentes}</strong>lecciones</span><span class="c-comprobada"><strong>${d.cuentas.comprobadas}</strong>comprobadas</span><span><strong>${d.cuentas.sin_comprobar}</strong>sin comprobar</span><span class="c-en_duda"><strong>${d.cuentas.en_duda}</strong>en duda</span></p>
-<div class="mem-vistas" role="group" aria-label="Cómo verla">${VISTAS.map(([v, nombre, ico]) => `<a href="${ruta({ q: v === "lista" ? d.q : "", filtro: v === "lista" ? d.filtro : "", vista: v, sistema: d.sistema })}"${v === vista ? ' aria-current="true"' : ""}>${dibujo(ico)}${nombre}</a>`).join("")}</div>
+<p class="cifras cuatro mem-cifras"><span><strong>${d.cuentas.vigentes}</strong>lecciones</span><span class="c-comprobada"><strong>${d.cuentas.comprobadas}</strong>comprobadas</span><span><strong>${d.cuentas.sin_comprobar}</strong>sin comprobar</span><span class="c-en_duda"><strong>${d.cuentas.en_duda}</strong>en duda</span></p>`}
+<div class="mem-vistas" role="group" aria-label="Cómo verla">${VISTAS.map(([v, nombre, ico]) => `<a href="${ruta({ q: v === "lista" ? d.q : "", filtro: v === "lista" ? d.filtro : "", vista: v, sistema: d.sistema })}"${v === vista ? ' aria-current="true"' : ""}>${dibujo(ico)}${nombre}</a>`).join("")}</div>${vista === "mapa" ? "</div>" : ""}
 ${vista === "lista" ? `<div class="salas mem-filtros" role="group" aria-label="Qué ver">${FILTROS.map(([v, n]) => `<a class="boton ${v === d.filtro ? "" : "suave"}" href="${ruta(d, { ver: v })}"${v === d.filtro ? ' aria-current="true"' : ""}>${n}</a>`).join("")}</div>` : ""}
-${conSistemas && vista !== "piezas" ? `<div class="salas mem-filtros" role="group" aria-label="De qué sistema">${[["", "Todos los sistemas"] as const, ...d.sistemas.map((s) => [s.id, s.nombre] as const)].map(([id, n]) => `<a class="boton ${id === (d.sistema ?? "") ? "" : "suave"}" href="${ruta(d, { sistema: id })}"${id === (d.sistema ?? "") ? ' aria-current="true"' : ""}>${h(n)}</a>`).join("")}</div>` : ""}
+${conSistemas && vista === "lista" ? `<div class="salas mem-filtros" role="group" aria-label="De qué sistema">${[["", "Todos los sistemas"] as const, ...d.sistemas.map((s) => [s.id, s.nombre] as const)].map(([id, n]) => `<a class="boton ${id === (d.sistema ?? "") ? "" : "suave"}" href="${ruta(d, { sistema: id })}"${id === (d.sistema ?? "") ? ' aria-current="true"' : ""}>${h(n)}</a>`).join("")}</div>` : ""}
 ${d.pieza ? `<p class="mem-pieza">Solo ${d.pieza === "-" ? "lo general, <strong>sin pieza</strong>" : `lo de <code>${h(d.pieza)}</code>`} · <a href="${ruta(d, { pieza: "" })}">Quitar</a> · <a href="${ruta({ q: "", filtro: "", vista: "piezas" })}">Biblioteca</a></p>` : ""}
 ${cuerpo}
-<p class="mem-pie"><a href="/incidentes">Los incidentes que cada sistema ya tiene escritos →</a></p>`,
+${vista === "mapa" ? "" : `<p class="mem-pie"><a href="/incidentes">Los incidentes que cada sistema ya tiene escritos →</a></p>`}`,
   );
 }
 
@@ -307,7 +329,9 @@ ${etiquetas(l)}
 <p class="entrada">La escribió <strong>${h(l.autor)}</strong>${l.autor_sistema ? ` (${h(sistema(d.sistemas, l.autor_sistema))})` : ""}, ${haceCuanto(l.creado, d.ahora)}${l.elemento ? `, sobre <code>${h(l.elemento)}</code>` : ""}.</p>
 ${d.error ? `<p class="aviso" role="alert">${h(d.error)}</p>` : ""}
 ${l.estado === "superada" && l.superada_por ? `<p class="aviso">Esta lección fue superada por <a href="/memoria/leccion?id=${l.superada_por}">la lección ${l.superada_por}</a>.</p>` : ""}
-${l.estado === "retirada" ? `<p class="aviso">Retirada por ${h(l.retirada_por)}: los agentes ya no la reciben como válida.</p>` : ""}
+${l.estado === "retirada" ? `<p class="aviso">Retirada por ${h(l.retirada_por)}: los agentes ya no la reciben como válida.</p>${d.puedeRetirar ? `<form method="post" action="/memoria/restaurar" class="mem-acciones"><input type="hidden" name="id" value="${l.id}"><button class="suave">Recuperarla: que vuelva a valer</button></form>` : ""}` : ""}
+${l.corregida ? `<p class="tenue">Corregida por ${h(l.corregida_por ?? "")}, ${haceCuanto(l.corregida, d.ahora)}.</p>` : ""}
+${d.puedeRetirar && l.estado !== "superada" ? `<p class="mem-acciones"><a class="boton suave" href="/memoria/editar?id=${l.id}">✎ Editar el texto</a></p>` : ""}
 ${d.anterior ? `<p class="tenue">Siguió a <a href="/memoria/leccion?id=${d.anterior.id}">${h(d.anterior.titulo)}</a> (${h(sistema(d.sistemas, d.anterior.autor_sistema))}, ${h((NOMBRE_DE_RESULTADO[d.anterior.resultado] ?? d.anterior.resultado).toLowerCase())}).</p>` : ""}
 ${parte("Qué se hizo", l.que_se_hizo)}
 ${parte("El error, tal cual", l.sintoma, true)}
@@ -323,5 +347,52 @@ ${d.sucesoras.length ? `<h2 class="seccion">Quiénes la siguieron</h2><ul class=
 ${d.relacionadas?.length ? `<h2 class="seccion">Conectadas con esta</h2><ul class="mem-vecinas">${d.relacionadas.map((r) => `<li><a href="/memoria/leccion?id=${r.leccion.id}">${h(paraQueSirve(r.leccion))}</a><small>${r.por.map((m) => h(NOMBRE_DE_MOTIVO[m])).join(" · ")} · ${h(sistema(d.sistemas, r.leccion.autor_sistema))} · ${NOMBRE_DE_CONFIANZA[confianzaDe(r.leccion)]}</small></li>`).join("")}</ul><p><a href="/memoria?vista=mapa&amp;id=${l.id}#elegida">Verla en el mapa →</a></p>` : ""}
 ${tecnica.length ? `<details class="mas"><summary>Para quien programa</summary><ul class="lista">${tecnica.map((t) => `<li>${t}</li>`).join("")}</ul></details>` : ""}
 ${d.puedeRetirar && l.estado === "vigente" ? `<details class="tarjeta nuevo"><summary>Retirar esta lección</summary><p class="tenue">Úsalo si la lección está mal o es peligrosa. No se borra: deja de darse por válida y queda anotado quién la retiró.</p><form method="post" action="/memoria/retirar"><input type="hidden" name="id" value="${l.id}"><button class="suave">Retirar</button></form></details>` : ""}`,
+  );
+}
+
+
+export interface DatosDelEditor {
+  sistemas: readonly Sistema[];
+  /** La que se corrige; sin ella, es una lección nueva. */
+  leccion?: Leccion;
+  /** Lo que la persona había escrito, si el guardado se rechazó: no se pierde. */
+  escrito?: Record<string, string | undefined>;
+  error?: string;
+}
+
+/** El editor: una lección nueva, o corregir el texto de una que ya está. Solo lo ve la persona dueña. */
+export function paginaEditarLeccion(d: DatosDelEditor): string {
+  const l = d.leccion;
+  const v = (nombre: string, deLaLeccion = ""): string => h(d.escrito?.[nombre] ?? deLaLeccion);
+  const elegido = (nombre: string, valor: string, deLaLeccion = ""): string => ((d.escrito?.[nombre] ?? deLaLeccion) === valor ? " selected" : "");
+  const area = (nombre: keyof typeof MAXIMOS, titulo: string, ayuda: string, valor: string, obligatorio = false): string =>
+    `<label>${titulo}<small>${ayuda} Hasta ${MAXIMOS[nombre]} letras.</small><textarea name="${nombre}" maxlength="${MAXIMOS[nombre]}"${obligatorio ? " required" : ""}>${v(nombre, valor)}</textarea></label>`;
+  const vuelta = l ? `/memoria/leccion?id=${l.id}` : "/memoria";
+  return marco(
+    l ? "Editar lección" : "Nueva lección",
+    "/memoria",
+    `<p class="volver"><a href="${vuelta}">← ${l ? "La lección" : "Memoria"}</a></p>
+<h1>${l ? "Editar la lección" : "Nueva lección"}</h1>
+<p class="entrada">${l ? `La escribió <strong>${h(l.autor)}</strong>. Aquí corriges su texto; no cambia quién la escribió ni lo que opinaron los demás, y queda anotado que la corregiste.` : "La escribes tú, a nombre de uno de los sistemas. Solo técnica: nada de clientes, teléfonos, correos ni montos (lo que se parezca se quita solo)."}</p>
+${d.error ? `<p class="aviso" role="alert">${h(d.error)}</p>` : ""}
+<form method="post" action="/memoria/guardar" class="tarjeta mem-editor">
+${l ? `<input type="hidden" name="id" value="${l.id}"><input type="hidden" name="vista" value="${h(d.escrito?.vista ?? l.corregida ?? "")}">` : `<div class="dos">
+<label>De qué sistema es<small>Los demás sistemas son los que la pueden comprobar.</small><select name="sistema" required><option value="">Elige uno</option>${d.sistemas.map((s) => `<option value="${h(s.id)}"${elegido("sistema", s.id)}>${h(s.nombre)}</option>`).join("")}</select></label>
+<label>Qué clase de lección<small>Cómo se hizo algo, una falla o una regla.</small><select name="clase">${CLASES.map((c) => `<option value="${c}"${elegido("clase", c)}>${NOMBRE_DE_CLASE[c]}</option>`).join("")}</select></label>
+<label>Cómo salió<small>Una falla nunca lleva «Funcionó».</small><select name="resultado">${RESULTADOS.map((r) => `<option value="${r}"${elegido("resultado", r)}>${NOMBRE_DE_RESULTADO[r]}</option>`).join("")}</select></label>
+<label>Si no funcionó, dónde falló<small>Déjalo vacío si funcionó.</small><select name="donde_fallo"><option value="">No falló</option>${LUGARES.map((x) => `<option value="${x}"${elegido("donde_fallo", x)}>${NOMBRE_DE_LUGAR[x]}</option>`).join("")}</select></label>
+</div>`}
+<label>Título<small>En una línea: qué se hizo o qué falló. Hasta ${MAXIMOS.titulo} letras.</small><input name="titulo" maxlength="${MAXIMOS.titulo}" required value="${v("titulo", l?.titulo)}"></label>
+<div class="dos">
+<label>Pieza<small>Un solo nombre técnico, en minúsculas y sin espacios. Puede ir vacío.</small><input name="elemento" maxlength="80" autocapitalize="none" value="${v("elemento", l?.elemento)}"></label>
+${l ? "" : `<label>Commit<small>Lo pide una lección de «Cómo se hizo» que funcionó.</small><input name="commit" maxlength="40" autocapitalize="none" value="${v("commit")}"></label>`}
+</div>
+${area("que_se_hizo", "Qué se hizo", "Los pasos, en orden.", l?.que_se_hizo ?? "", true)}
+${area("sintoma", "El error, tal cual", "El mensaje copiado, sin cambiarlo.", l?.sintoma ?? "")}
+${area("registro", "Lo que mostró el registro", "Solo las líneas que importan.", l?.registro ?? "")}
+${area("causa", "Por qué pasó", "La causa, si se sabe.", l?.causa ?? "")}
+${area("arreglo", "Cómo se arregló", "Lo que lo resolvió.", l?.arreglo ?? "")}
+<p class="mem-acciones"><button>${l ? "Guardar los cambios" : "Guardar la lección"}</button> <a class="boton suave" href="${vuelta}">Cancelar</a></p>
+</form>`,
   );
 }

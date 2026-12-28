@@ -61,6 +61,9 @@ export interface Leccion {
   n_fallo: number;
   quitados: number;
   creado: string;
+  /** Cuándo la corrigió la persona dueña desde el panel, y quién. Vacío si nadie la tocó. */
+  corregida?: string;
+  corregida_por?: string;
 }
 
 export interface Eco {
@@ -309,6 +312,62 @@ export class Memoria {
     await this.db.prepare("UPDATE lecciones SET estado = 'retirada', retirada_por = ? WHERE id = ?").bind(persona, id).run();
   }
 
+  /** Una retirada vuelve a valer. Solo si sigue retirada: dos toques seguidos no hacen nada la segunda vez. */
+  async restaurar(id: number): Promise<void> {
+    const l = await this.leccion(id);
+    if (!l) throw new Rechazo("No existe esa lección.");
+    if (l.estado !== "retirada") throw new Rechazo("Esa lección no está retirada: no hay nada que recuperar.");
+    const entro = await this.db.prepare("UPDATE lecciones SET estado = 'vigente', retirada_por = '' WHERE id = ? AND estado = 'retirada' RETURNING id").bind(id).first<{ id: number }>();
+    if (!entro) throw new Rechazo("Alguien la cambió mientras tanto. Vuelve a abrirla.");
+  }
+
+  /**
+   * La persona dueña corrige el texto de una lección desde el panel. Pasa por el mismo limpiador y los mismos topes que
+   * cuando la escribe un agente; no cambia quién la escribió, ni su clase, ni su resultado, ni lo que opinaron los demás.
+   * `vista` es la marca que tenía cuando se abrió el formulario: si otro la corrigió entre tanto, no se pisa.
+   */
+  async corregir(id: number, datos: Record<string, unknown>, persona: string, vista: string, ahora: Date): Promise<Leccion> {
+    const l = await this.leccion(id);
+    if (!l) throw new Rechazo("No existe esa lección.");
+    if (l.estado === "superada") throw new Rechazo(`La lección ${id} fue superada por la ${l.superada_por}. Corrige esa.`);
+    const titulo = campo(datos.titulo, "titulo", true);
+    if (titulo.texto.length < 12) throw new Rechazo("El título es muy corto. Di en una línea qué se hizo o qué falló, con el nombre de la pieza.");
+    const queSeHizo = campo(datos.que_se_hizo, "que_se_hizo", true);
+    const sintoma = campo(datos.sintoma, "sintoma", false);
+    const registro = campo(datos.registro, "registro", false);
+    const causa = campo(datos.causa, "causa", false);
+    const arreglo = campo(datos.arreglo, "arreglo", false);
+    if (l.resultado !== "funciono" && !sintoma.texto) throw new Rechazo("Esta lección cuenta algo que no funcionó del todo: no le quites el mensaje de error.");
+    const elemento = typeof datos.elemento === "string" ? datos.elemento.trim().toLowerCase().slice(0, 80) : "";
+    if (elemento && !/^[a-z0-9_.:/-]+$/.test(elemento)) throw new Rechazo("La pieza es UN solo nombre técnico exacto, en minúsculas y sin espacios ni comas (letras, números y _ . - / :).");
+    const elementoTipo = elemento ? l.elemento_tipo || "modulo" : "";
+    const llano = tituloLlano(titulo.texto);
+    const firma = sintoma.texto || registro.texto ? firmaDeError(`${sintoma.texto}\n${registro.texto}`) : "";
+    const quitados = titulo.quitados + queSeHizo.quitados + sintoma.quitados + registro.quitados + causa.quitados + arreglo.quitados;
+    const cuando = ahora.toISOString();
+    const entro = await this.db
+      .prepare(
+        `UPDATE lecciones SET titulo = ?, titulo_llano = ?, elemento = ?, elemento_tipo = ?, que_se_hizo = ?, sintoma = ?, registro = ?, causa = ?, arreglo = ?,
+           firma_error = ?, quitados = quitados + ?, corregida = ?, corregida_por = ?
+         WHERE id = ? AND corregida = ? AND estado = ? RETURNING id`,
+      )
+      .bind(titulo.texto, llano, elemento, elementoTipo, queSeHizo.texto, sintoma.texto, registro.texto, causa.texto, arreglo.texto, firma, quitados, cuando, persona, id, vista, l.estado)
+      .first<{ id: number }>();
+    if (!entro) throw new Rechazo("Alguien cambió esta lección mientras la corregías. No se guardó nada: vuelve a abrirla y repite tu cambio.");
+    // Lo que se busca por palabras se pone al día, y su vector se bota: la próxima pasada lo vuelve a hacer con el texto nuevo.
+    await this.db.batch([
+      // La tabla de búsqueda no guarda el texto: para sacar una fila hay que decirle lo que tenía.
+      this.db
+        .prepare("INSERT INTO lecciones_buscar (lecciones_buscar, rowid, titulo, elemento, que_se_hizo, sintoma, registro, causa, arreglo) VALUES ('delete', ?, ?, ?, ?, ?, ?, ?, ?)")
+        .bind(id, l.titulo, l.elemento.replace(/[_.:/-]+/g, " "), l.que_se_hizo, l.sintoma, l.registro, l.causa, l.arreglo),
+      this.db
+        .prepare("INSERT INTO lecciones_buscar (rowid, titulo, elemento, que_se_hizo, sintoma, registro, causa, arreglo) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+        .bind(id, titulo.texto, elemento.replace(/[_.:/-]+/g, " "), queSeHizo.texto, sintoma.texto, registro.texto, causa.texto, arreglo.texto),
+      this.db.prepare("DELETE FROM lecciones_vector WHERE leccion_id = ?").bind(id),
+    ]);
+    return (await this.leccion(id))!;
+  }
+
   /**
    * Busca lecciones. Con palabras, por relevancia; sin ellas, las más recientes. Siempre con tope.
    * El título y la pieza pesan más que el cuerpo, y lo que otros sistemas ya comprobaron sube: una lección en duda baja.
@@ -402,7 +461,7 @@ export class Memoria {
     return (
       await this.db
         .prepare(
-          `SELECT id, clase, titulo, elemento, resultado, firma_error, sigue_a, hilo, autor_sistema, n_funciono, n_fallo, n_sin_prueba,
+          `SELECT id, clase, titulo, elemento, resultado, firma_error, sigue_a, hilo, autor_sistema, n_funciono, n_fallo, n_sin_prueba, creado,
              substr(que_se_hizo, 1, 600) AS que_se_hizo, substr(sintoma, 1, 240) AS sintoma, substr(causa, 1, 400) AS causa, substr(arreglo, 1, 400) AS arreglo
            FROM lecciones WHERE estado = 'vigente'${f.sistema ? " AND autor_sistema = ?" : ""} ORDER BY id DESC LIMIT ?`,
         )

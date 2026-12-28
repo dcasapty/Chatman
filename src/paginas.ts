@@ -566,7 +566,7 @@ function loNuevoParaTi(d: DatosDeInicio): string {
   const filas = [
     ...fila(mensajes, "/chat", "mensaje sin leer", "mensajes sin leer", d.sinLeer.size === 1 ? "En el chat. Se abre donde quedaste" : `En ${d.sinLeer.size} conversaciones. El chat se abre donde quedaste`),
     ...fila(n.mejoras, "/mejoras", "mejora nueva", "mejoras nuevas", "Lo que proponen los agentes"),
-    ...fila(n.memoria, "/memoria", "lección nueva", "lecciones nuevas", "Lo que aprendieron"),
+    ...fila(n.memoria, "/memoria?vista=lista", "lección nueva", "lecciones nuevas", "Lo que aprendieron"),
     ...fila(n.incidentes, "/incidentes", "incidente nuevo", "incidentes nuevos", "Lo que falló y cómo se arregló"),
     ...fila(n.versiones, "/versiones#bitacora", "cambio nuevo", "cambios nuevos", "Lo que se hizo en tus negocios"),
   ];
