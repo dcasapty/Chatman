@@ -3,7 +3,9 @@
  * Una persona no escribe lecciones (eso lo hacen los agentes desde su sistema); sí puede retirar una que esté mal.
  */
 import { juzgarCommit, marcaDeCommit, type CommitConocido } from "./commits";
-import { confianzaDe, type Confianza, type Eco, type Leccion } from "./memoria";
+import { confianzaDe, MAX_EN_EL_MAPA, type Confianza, type Eco, type Estante, type Leccion } from "./memoria";
+import { acomodar, conexiones, fragmentoDe, NOMBRE_DE_MOTIVO, resumenDe, type Conexion, type Motivo, type Nodo, type Punto } from "./memoria_red";
+import { esBuscada, palabrasDeBusqueda } from "./texto";
 import { loNuevo } from "./leido";
 import { finDeLoNuevo, h, haceCuanto, loQueHayDeNuevo, marco, NUEVO } from "./paginas";
 import type { Sistema } from "./tipos";
@@ -36,6 +38,8 @@ function aLosDemas(l: Leccion): string {
   return partes.length ? `<p class="tenue">A otros sistemas: ${partes.join(" · ")}</p>` : "";
 }
 
+export type Vista = "lista" | "mapa" | "piezas";
+
 export interface DatosDeMemoria {
   /** Hasta qué fecha vio la lista quien mira. */
   visto?: string;
@@ -45,39 +49,211 @@ export interface DatosDeMemoria {
   cuentas: { vigentes: number; comprobadas: number; en_duda: number; sin_comprobar: number };
   q: string;
   filtro: string;
+  vista?: Vista;
+  /** Solo lo de este sistema. */
+  sistema?: string;
+  /** Solo lo de esta pieza (se llega desde la biblioteca). */
+  pieza?: string;
+  /** El dibujo: las lecciones con sus conexiones, y la que se está mirando. */
+  nodos?: readonly Nodo[];
+  elegida?: number;
+  /** La biblioteca: cada pieza con lo que se sabe de ella. */
+  estantes?: readonly Estante[];
 }
 
 const FILTROS: ReadonlyArray<[string, string]> = [["", "Todas"], ["comprobadas", "Comprobadas"], ["fallas", "Fallas"], ["reglas", "Reglas"], ["en_duda", "En duda"]];
+const VISTAS: ReadonlyArray<[Vista, string, string]> = [["lista", "Lista", "lista"], ["mapa", "Mapa", "red"], ["piezas", "Biblioteca", "libros"]];
+
+const DIBUJOS: Record<string, string> = {
+  lista: '<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>',
+  red: '<circle cx="6" cy="7" r="2.4"/><circle cx="18" cy="6" r="2.4"/><circle cx="12" cy="17" r="2.4"/><path d="M8.2 7.6l7.5-1M7.2 9l3.6 6M16.8 8.1l-3.6 6.8"/>',
+  libros: '<path d="M5 4v16M9.5 4v16M14 5l4.5 15M3 20h18"/>',
+  lupa: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
+};
+const dibujo = (cual: string): string => `<svg class="mem-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${DIBUJOS[cual]}</svg>`;
+
+/** La dirección de Memoria con lo que ya está puesto, cambiando solo lo que se pide. Lo vacío no viaja. */
+function ruta(d: Pick<DatosDeMemoria, "q" | "filtro" | "vista" | "sistema" | "pieza">, cambia: Record<string, string | number | undefined> = {}, ancla = ""): string {
+  const todo: Record<string, string | number | undefined> = { vista: d.vista === "lista" ? "" : d.vista, ver: d.filtro, sistema: d.sistema, pieza: d.pieza, q: d.q, ...cambia };
+  const partes = Object.entries(todo).filter(([, v]) => v !== undefined && v !== "").map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`);
+  return h(`/memoria${partes.length ? `?${partes.join("&")}` : ""}${ancla}`);
+}
+
+/** Un texto con las palabras buscadas resaltadas. Se escapa todo: lo que escribió un agente nunca llega como HTML. */
+export function resaltar(texto: string, pregunta: string): string {
+  const raices = palabrasDeBusqueda(pregunta);
+  if (!raices.length) return h(texto);
+  let salida = "";
+  let desde = 0;
+  for (const m of texto.matchAll(/[\p{L}\p{N}_]+/gu)) {
+    salida += h(texto.slice(desde, m.index));
+    salida += esBuscada(m[0], raices) ? `<mark>${h(m[0])}</mark>` : h(m[0]);
+    desde = m.index + m[0].length;
+  }
+  return salida + h(texto.slice(desde));
+}
+
+const FORMA: Record<string, (r: number) => string> = {
+  implementacion: (r) => `<circle r="${r}"/>`,
+  falla: (r) => `<path d="M0 ${-r - 1.5}L${r + 1.5} ${r}H${-r - 1.5}Z"/>`,
+  regla: (r) => `<rect x="${-r}" y="${-r}" width="${2 * r}" height="${2 * r}" rx="1.5" transform="rotate(45)"/>`,
+};
+const n1 = (v: number): string => v.toFixed(1);
+
+/** Un nombre corto para rotular un punto del dibujo. */
+const rotulo = (n: Pick<Nodo, "elemento" | "titulo">): string => {
+  const t = n.elemento || paraQueSirve(n);
+  return t.length > 22 ? `${t.slice(0, 21)}…` : t;
+};
+
+/**
+ * El dibujo de la memoria, en SVG y sin JavaScript: cada lección es un punto (su forma dice la clase y su color la
+ * confianza), cada raya una conexión, y cada sistema tira de las suyas hacia su rincón. Tocar un punto lo elige: la
+ * página vuelve con ese punto encendido, sus conexiones a la vista y su resumen debajo.
+ */
+function dibujoDeLaRed(d: DatosDeMemoria, lazos: readonly Conexion[], donde: ReadonlyMap<number, Punto>, ancho: number, alto: number, clase: string): string {
+  const nodos = d.nodos ?? [];
+  const borde = 26;
+  const en = (id: number): { x: number; y: number } => {
+    const p = donde.get(id)!;
+    return { x: borde + p.x * (ancho - 2 * borde), y: borde + p.y * (alto - 2 * borde) };
+  };
+  const vecinos = new Set<number>();
+  if (d.elegida) for (const c of lazos) if (c.a === d.elegida || c.b === d.elegida) vecinos.add(c.a === d.elegida ? c.b : c.a);
+  const grado = new Map<number, number>();
+  for (const c of lazos) (grado.set(c.a, (grado.get(c.a) ?? 0) + 1), grado.set(c.b, (grado.get(c.b) ?? 0) + 1));
+  // Con algo elegido se rotulan él y sus vecinos; sin nada, los que más conexiones tienen.
+  const conRotulo = new Set(d.elegida ? [d.elegida, ...vecinos] : [...nodos].sort((x, y) => (grado.get(y.id) ?? 0) - (grado.get(x.id) ?? 0) || y.id - x.id).slice(0, ancho < 500 ? 5 : 9).filter((n) => (grado.get(n.id) ?? 0) > 1).filter((n, i, t) => t.findIndex((o) => rotulo(o) === rotulo(n)) === i).map((n) => n.id));
+  const rayas = lazos
+    .map((c) => {
+      const [a, b] = [en(c.a), en(c.b)];
+      const viva = d.elegida !== undefined && (c.a === d.elegida || c.b === d.elegida);
+      return `<line class="mem-lazo m-${c.por[0]}${viva ? " vivo" : ""}" x1="${n1(a.x)}" y1="${n1(a.y)}" x2="${n1(b.x)}" y2="${n1(b.y)}"/>`;
+    })
+    .join("");
+  // El rincón de cada sistema: un resplandor y su nombre, donde caen las suyas.
+  const rincones = [...new Set(nodos.map((n) => n.autor_sistema))]
+    .map((s) => {
+      const suyos = nodos.filter((n) => n.autor_sistema === s).map((n) => en(n.id));
+      const x = suyos.reduce((t, p) => t + p.x, 0) / suyos.length;
+      const y = suyos.reduce((t, p) => t + p.y, 0) / suyos.length;
+      const radio = Math.max(46, Math.min(ancho, alto) * 0.16 + Math.sqrt(suyos.length) * 9);
+      // El nombre va del lado de afuera de su grupo: arriba si el grupo está en la mitad de arriba, abajo si no.
+      const arriba = y <= alto / 2 ? Math.max(16, Math.min(...suyos.map((p) => p.y)) - 16) : Math.min(alto - 8, Math.max(...suyos.map((p) => p.y)) + 26);
+      return `<circle class="mem-rincon" cx="${n1(x)}" cy="${n1(y)}" r="${n1(radio)}" fill="url(#mem-luz-${clase})"/><text class="mem-sistema" x="${n1(Math.min(Math.max(x, 60), ancho - 60))}" y="${n1(arriba)}" text-anchor="middle">${h(sistema(d.sistemas, s))}</text>`;
+    })
+    .join("");
+  const puntos = nodos
+    .map((n) => {
+      const p = en(n.id);
+      const r = 5 + Math.min(4, n.n_funciono + n.n_fallo + Math.floor((grado.get(n.id) ?? 0) / 3));
+      const c = confianzaDe(n);
+      const estado = n.id === d.elegida ? " elegido" : d.elegida && !vecinos.has(n.id) ? " lejos" : "";
+      const aLaIzquierda = p.x > ancho - 130;
+      return `<a class="mem-nodo c-${c} k-${n.clase}${estado}" href="${ruta(d, { vista: "mapa", id: n.id === d.elegida ? undefined : n.id }, n.id === d.elegida ? "" : "#elegida")}" transform="translate(${n1(p.x)} ${n1(p.y)})"><title>${h(`${NOMBRE_DE_CLASE[n.clase] ?? n.clase} · ${NOMBRE_DE_CONFIANZA[c]} · ${n.titulo}`)}</title><circle class="mem-toque" r="18"/>${(FORMA[n.clase] ?? FORMA.implementacion)(r)}${
+        conRotulo.has(n.id) ? `<text class="mem-rotulo" x="${aLaIzquierda ? -r - 6 : r + 6}" y="4" text-anchor="${aLaIzquierda ? "end" : "start"}">${h(rotulo(n))}</text>` : ""
+      }</a>`;
+    })
+    .join("");
+  return `<svg class="mem-dibujo ${clase}" viewBox="0 0 ${ancho} ${alto}" role="img" aria-label="Las ${nodos.length} lecciones más nuevas y cómo se conectan. La misma información está en la lista."><defs><radialGradient id="mem-luz-${clase}"><stop offset="0" stop-color="currentColor" stop-opacity=".1"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></radialGradient></defs>${rincones}<g>${rayas}</g><g>${puntos}</g></svg>`;
+}
+
+function vistaDeMapa(d: DatosDeMemoria): string {
+  const nodos = d.nodos ?? [];
+  if (!nodos.length) return `<p class="tenue">Todavía no hay lecciones para dibujar. Aparecen cuando los agentes empiecen a trabajar conectados.</p>`;
+  const lazos = conexiones(nodos);
+  const donde = acomodar(nodos, lazos);
+  const elegida = nodos.find((n) => n.id === d.elegida);
+  const suyas = elegida ? lazos.filter((c) => c.a === elegida.id || c.b === elegida.id) : [];
+  const porId = new Map(nodos.map((n) => [n.id, n]));
+  const cuantas = new Map<Motivo, number>();
+  for (const c of lazos) cuantas.set(c.por[0], (cuantas.get(c.por[0]) ?? 0) + 1);
+  const panel = elegida
+    ? `<section class="mem-panel" id="elegida" aria-label="La lección elegida">
+<p class="etiquetas">${chips(elegida)}</p>
+<h2><a href="/memoria/leccion?id=${elegida.id}">${h(paraQueSirve(elegida))}</a></h2>
+<p class="mem-resumen">${h(resumenDe(elegida, 260))}</p>
+${suyas.length ? `<ul class="mem-vecinas">${suyas.map((c) => { const o = porId.get(c.a === elegida.id ? c.b : c.a)!; return `<li><a href="${ruta(d, { vista: "mapa", id: o.id }, "#elegida")}">${h(paraQueSirve(o))}</a><small>${c.por.map((m) => h(NOMBRE_DE_MOTIVO[m])).join(" · ")}</small></li>`; }).join("")}</ul>` : `<p class="tenue">Todavía no se conecta con ninguna otra.</p>`}
+<p class="botones"><a class="boton" href="/memoria/leccion?id=${elegida.id}">Abrir la lección</a><a class="boton suave" href="${ruta(d, { vista: "mapa" })}">Soltar</a></p>
+</section>`
+    : `<p class="tenue mem-ayuda">Toca un punto para ver qué dice y con cuáles se conecta.</p>`;
+  return `<div class="mem-mapa">${dibujoDeLaRed(d, lazos, donde, 390, 500, "mem-alto")}${dibujoDeLaRed(d, lazos, donde, 1040, 560, "mem-ancho")}</div>
+${panel}
+<ul class="mem-leyenda" aria-label="Cómo leer el dibujo">
+<li><svg viewBox="-9 -9 18 18" class="mem-nodo c-comprobada" aria-hidden="true">${FORMA.implementacion(6)}</svg>Cómo se hizo</li>
+<li><svg viewBox="-9 -9 18 18" class="mem-nodo c-sin_comprobar" aria-hidden="true">${FORMA.falla(6)}</svg>Falla</li>
+<li><svg viewBox="-9 -9 18 18" class="mem-nodo c-sin_comprobar" aria-hidden="true">${FORMA.regla(5)}</svg>Regla</li>
+<li><i class="mem-color c-comprobada"></i>Comprobada</li><li><i class="mem-color c-sin_comprobar"></i>Sin comprobar</li><li><i class="mem-color c-en_duda"></i>En duda</li>
+</ul>
+<p class="tenue">${nodos.length} ${nodos.length === 1 ? "lección" : "lecciones"} y ${lazos.length} ${lazos.length === 1 ? "conexión" : "conexiones"}${nodos.length >= MAX_EN_EL_MAPA ? ` (las ${MAX_EN_EL_MAPA} más nuevas; las demás están en la lista)` : ""}. ${(["pieza", "error", "sigue", "nombra", "parecida"] as Motivo[]).filter((m) => cuantas.get(m)).map((m) => `${cuantas.get(m)} por ${NOMBRE_DE_MOTIVO[m].toLowerCase()}`).join(" · ")}</p>`;
+}
+
+function vistaDeBiblioteca(d: DatosDeMemoria): string {
+  const estantes = d.estantes ?? [];
+  if (!estantes.length) return `<p class="tenue">La biblioteca está vacía. Se llena sola con cada lección que deja un agente.</p>`;
+  return `<p class="tenue">Cada pieza con lo que ya se sabe de ella. La barra dice cuánto está comprobado.</p>
+<div class="mem-estantes">${estantes
+    .map((e) => {
+      const otras = e.lecciones - e.comprobadas - e.en_duda;
+      const detalle = [e.fallas ? `${e.fallas} ${e.fallas === 1 ? "falla" : "fallas"}` : "", e.reglas ? `${e.reglas} ${e.reglas === 1 ? "regla" : "reglas"}` : "", e.sistemas > 1 ? `${e.sistemas} sistemas` : ""].filter(Boolean).join(" · ");
+      return `<a class="mem-estante" href="${ruta({ q: "", filtro: "", vista: "lista", sistema: d.sistema }, { pieza: e.elemento || "-" })}">
+<strong>${e.elemento ? `<code>${h(e.elemento)}</code>` : "Sin pieza: lo general"}</strong>
+<span class="mem-cuenta">${e.lecciones} ${e.lecciones === 1 ? "lección" : "lecciones"}${detalle ? ` · ${detalle}` : ""}</span>
+<svg class="mem-barra" viewBox="0 0 100 6" preserveAspectRatio="none" role="img" aria-label="${e.comprobadas} comprobadas, ${otras} sin comprobar, ${e.en_duda} en duda"><rect class="c-comprobada" width="${n1((e.comprobadas / e.lecciones) * 100)}" height="6"/><rect class="c-sin_comprobar" x="${n1((e.comprobadas / e.lecciones) * 100)}" width="${n1((otras / e.lecciones) * 100)}" height="6"/><rect class="c-en_duda" x="${n1(((e.comprobadas + otras) / e.lecciones) * 100)}" width="${n1((e.en_duda / e.lecciones) * 100)}" height="6"/></svg>
+<small>${haceCuanto(e.ultima, d.ahora)}</small>
+</a>`;
+    })
+    .join("")}</div>`;
+}
+
+function chips(l: Pick<Leccion, "clase" | "resultado" | "n_funciono" | "n_fallo">): string {
+  const c = confianzaDe(l);
+  return `<span class="chip ${CLASE_DE_CONFIANZA[c]}">${NOMBRE_DE_CONFIANZA[c]}</span><span class="chip">${h(NOMBRE_DE_CLASE[l.clase] ?? l.clase)}</span>${l.resultado !== "funciono" ? `<span class="chip g-alta">${h(NOMBRE_DE_RESULTADO[l.resultado] ?? l.resultado)}</span>` : ""}`;
+}
 
 export function paginaMemoria(d: DatosDeMemoria): string {
+  const vista = d.vista ?? "lista";
   const nuevo = loNuevo(d.lecciones, (l) => l.creado, d.visto, d.ahora);
-  const entera = !d.q && !d.filtro;
+  const entera = vista === "lista" && !d.q && !d.filtro && !d.sistema && !d.pieza;
   const ultima = d.lecciones.filter(nuevo.es).at(-1);
   const lista = d.lecciones
-    .map(
-      (l) => `<a class="tarjeta hilo" href="/memoria/leccion?id=${l.id}"${entera && l === ultima ? finDeLoNuevo("memoria", nuevo.hasta) : ""}>
+    .map((l) => {
+      const pedazo = d.q ? fragmentoDe(l, d.q, 200) : { de: "resumen", texto: resumenDe(l, 170) };
+      return `<a class="tarjeta hilo mem-leccion c-${confianzaDe(l)}" href="/memoria/leccion?id=${l.id}"${entera && l === ultima ? finDeLoNuevo("memoria", nuevo.hasta) : ""}>
 ${etiquetas(l)}
-<h2>${nuevo.es(l) ? `${NUEVO} ` : ""}${h(paraQueSirve(l))}</h2>
+<h2>${nuevo.es(l) ? `${NUEVO} ` : ""}${d.q ? resaltar(paraQueSirve(l), d.q) : h(paraQueSirve(l))}</h2>
+${pedazo.texto ? `<p class="mem-resumen">${d.q && pedazo.de !== "resumen" ? `<small>En ${h(pedazo.de)}:</small> ` : ""}${d.q ? resaltar(pedazo.texto, d.q) : h(pedazo.texto)}</p>` : ""}
 <p class="tenue"><strong class="quien">${h(l.autor)}</strong>${l.autor_sistema ? ` · ${h(sistema(d.sistemas, l.autor_sistema))}` : ""} · ${haceCuanto(l.creado, d.ahora)}${l.elemento ? ` · <code>${h(l.elemento)}</code>` : ""}</p>
 ${aLosDemas(l)}
-</a>`,
-    )
+</a>`;
+    })
     .join("\n");
+  const conSistemas = d.sistemas.length > 1;
+  const cuerpo =
+    vista === "mapa"
+      ? vistaDeMapa(d)
+      : vista === "piezas"
+        ? vistaDeBiblioteca(d)
+        : `${loQueHayDeNuevo(nuevo.cuantos, "lección que no habías visto", "lecciones que no habías visto", nuevo.cuantos >= 50)}
+${d.q && d.lecciones.length ? `<p class="tenue">${d.lecciones.length}${d.lecciones.length >= 50 ? "+" : ""} ${d.lecciones.length === 1 ? "lección" : "lecciones"} para «${h(d.q)}», la más parecida primero. Lo comprobado sube.</p>` : ""}
+${lista ? `<div class="hilos mem-lista">${lista}</div>` : `<p class="tenue">${d.q || d.filtro || d.sistema || d.pieza ? "No hay lecciones así. Prueba con otras palabras o quita un filtro." : "Todavía no hay lecciones. Aparecen cuando los agentes empiecen a trabajar conectados."}</p>`}`;
   return marco(
     "Memoria",
     "/memoria",
     `<h1${entera && !ultima && nuevo.hasta ? finDeLoNuevo("memoria", nuevo.hasta) : ""}>Memoria</h1>
-<p class="entrada">Lo que los agentes ya aprendieron. Una lección es <strong>comprobada</strong> cuando otro negocio la siguió y le funcionó.</p>
-<p class="cifras cuatro"><span><strong>${d.cuentas.vigentes}</strong>lecciones</span><span><strong>${d.cuentas.comprobadas}</strong>comprobadas</span><span><strong>${d.cuentas.sin_comprobar}</strong>sin comprobar</span><span><strong>${d.cuentas.en_duda}</strong>en duda</span></p>
-<p><a href="/incidentes">Los incidentes que cada sistema ya tiene escritos →</a></p>
-<form class="filtros" method="get" action="/memoria">
-<label class="campo"><span>Buscar</span><input type="search" name="q" value="${h(d.q)}" placeholder="Una pieza o un error" maxlength="120"></label>
-<input type="hidden" name="ver" value="${h(d.filtro)}">
+<p class="entrada">Lo que los agentes ya aprendieron, conectado. Una lección es <strong>comprobada</strong> cuando otro negocio la siguió y le funcionó.</p>
+<form class="mem-buscar" method="get" action="/memoria" role="search">
+${dibujo("lupa")}<input type="search" name="q" value="${h(d.q)}" placeholder="Una pieza o un error" maxlength="120" aria-label="Buscar en la memoria">
+${d.filtro ? `<input type="hidden" name="ver" value="${h(d.filtro)}">` : ""}${d.sistema ? `<input type="hidden" name="sistema" value="${h(d.sistema)}">` : ""}
 <button>Buscar</button>
 </form>
-<div class="salas" role="group" aria-label="Qué ver">${FILTROS.map(([v, n]) => `<a class="boton ${v === d.filtro ? "" : "suave"}" href="/memoria?ver=${h(v)}${d.q ? `&amp;q=${encodeURIComponent(d.q)}` : ""}"${v === d.filtro ? ' aria-current="true"' : ""}>${n}</a>`).join("")}</div>
-${loQueHayDeNuevo(nuevo.cuantos, "lección que no habías visto", "lecciones que no habías visto", nuevo.cuantos >= 50)}
-${lista ? `<div class="hilos">${lista}</div>` :  `<p class="tenue">${d.q || d.filtro ? "No hay lecciones así." : "Todavía no hay lecciones. Aparecen cuando los agentes empiecen a trabajar conectados."}</p>`}`,
+<p class="cifras cuatro mem-cifras"><span><strong>${d.cuentas.vigentes}</strong>lecciones</span><span class="c-comprobada"><strong>${d.cuentas.comprobadas}</strong>comprobadas</span><span><strong>${d.cuentas.sin_comprobar}</strong>sin comprobar</span><span class="c-en_duda"><strong>${d.cuentas.en_duda}</strong>en duda</span></p>
+<div class="mem-vistas" role="group" aria-label="Cómo verla">${VISTAS.map(([v, nombre, ico]) => `<a href="${ruta({ q: v === "lista" ? d.q : "", filtro: v === "lista" ? d.filtro : "", vista: v, sistema: d.sistema })}"${v === vista ? ' aria-current="true"' : ""}>${dibujo(ico)}${nombre}</a>`).join("")}</div>
+${vista === "lista" ? `<div class="salas mem-filtros" role="group" aria-label="Qué ver">${FILTROS.map(([v, n]) => `<a class="boton ${v === d.filtro ? "" : "suave"}" href="${ruta(d, { ver: v })}"${v === d.filtro ? ' aria-current="true"' : ""}>${n}</a>`).join("")}</div>` : ""}
+${conSistemas && vista !== "piezas" ? `<div class="salas mem-filtros" role="group" aria-label="De qué sistema">${[["", "Todos los sistemas"] as const, ...d.sistemas.map((s) => [s.id, s.nombre] as const)].map(([id, n]) => `<a class="boton ${id === (d.sistema ?? "") ? "" : "suave"}" href="${ruta(d, { sistema: id })}"${id === (d.sistema ?? "") ? ' aria-current="true"' : ""}>${h(n)}</a>`).join("")}</div>` : ""}
+${d.pieza ? `<p class="mem-pieza">Solo ${d.pieza === "-" ? "lo general, <strong>sin pieza</strong>" : `lo de <code>${h(d.pieza)}</code>`} · <a href="${ruta(d, { pieza: "" })}">Quitar</a> · <a href="${ruta({ q: "", filtro: "", vista: "piezas" })}">Biblioteca</a></p>` : ""}
+${cuerpo}
+<p class="mem-pie"><a href="/incidentes">Los incidentes que cada sistema ya tiene escritos →</a></p>`,
   );
 }
 
@@ -89,6 +265,8 @@ export interface DatosDeLeccion {
   sucesoras: Leccion[];
   anterior: Leccion | null;
   faltan: string[];
+  /** Las que tienen que ver con esta, y por qué. */
+  relacionadas?: ReadonlyArray<{ leccion: Leccion; por: Motivo[] }>;
   puedeRetirar: boolean;
   conocidos?: readonly CommitConocido[];
   error?: string;
@@ -142,6 +320,7 @@ ${l.quitados ? `<p class="tenue">${l.quitados} dato(s) con forma de teléfono, c
 ${ecos ? `<ul class="conversacion">${ecos}</ul>` : `<p class="tenue">Ningún otro sistema la ha seguido todavía.</p>`}
 ${d.faltan.length && l.estado === "vigente" ? `<p class="tenue">Falta que opine: ${d.faltan.map((s) => h(sistema(d.sistemas, s))).join(", ")}.</p>` : ""}
 ${d.sucesoras.length ? `<h2 class="seccion">Quiénes la siguieron</h2><ul class="lista">${d.sucesoras.map((s) => `<li><a href="/memoria/leccion?id=${s.id}">${h(s.titulo)}</a> · ${h(sistema(d.sistemas, s.autor_sistema))} · ${h(NOMBRE_DE_RESULTADO[s.resultado] ?? s.resultado)}</li>`).join("")}</ul>` : ""}
+${d.relacionadas?.length ? `<h2 class="seccion">Conectadas con esta</h2><ul class="mem-vecinas">${d.relacionadas.map((r) => `<li><a href="/memoria/leccion?id=${r.leccion.id}">${h(paraQueSirve(r.leccion))}</a><small>${r.por.map((m) => h(NOMBRE_DE_MOTIVO[m])).join(" · ")} · ${h(sistema(d.sistemas, r.leccion.autor_sistema))} · ${NOMBRE_DE_CONFIANZA[confianzaDe(r.leccion)]}</small></li>`).join("")}</ul><p><a href="/memoria?vista=mapa&amp;id=${l.id}#elegida">Verla en el mapa →</a></p>` : ""}
 ${tecnica.length ? `<details class="mas"><summary>Para quien programa</summary><ul class="lista">${tecnica.map((t) => `<li>${t}</li>`).join("")}</ul></details>` : ""}
 ${d.puedeRetirar && l.estado === "vigente" ? `<details class="tarjeta nuevo"><summary>Retirar esta lección</summary><p class="tenue">Úsalo si la lección está mal o es peligrosa. No se borra: deja de darse por válida y queda anotado quién la retiró.</p><form method="post" action="/memoria/retirar"><input type="hidden" name="id" value="${l.id}"><button class="suave">Retirar</button></form></details>` : ""}`,
   );

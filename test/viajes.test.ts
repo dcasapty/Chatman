@@ -268,7 +268,7 @@ describe("el panel", () => {
 });
 
 describe("los agentes", () => {
-  it("cada llamada repetida espera uno o dos viajes", async () => {
+  it("cada llamada repetida espera uno o dos viajes (buscar en la memoria, tres)", async () => {
     const { usar, viajes, ana } = await escenario();
     const TOPES: Array<[string, Record<string, unknown>, number]> = [
       ["quien_soy", {}, 1],
@@ -277,6 +277,8 @@ describe("los agentes", () => {
       ["ver_versiones", {}, 1],
       ["mi_turno", {}, 2],
       ["ver_hilo", { hilo: 1 }, 2],
+      // Las lecciones y los incidentes viajan juntos; después, las conectadas de la primera (dependen de cuál salió).
+      ["buscar_en_memoria", { q: "guardar los archivos en el depósito" }, 3],
     ];
     for (const [nombre, args] of TOPES) await usar(ana.llave, nombre, args);
     for (const [nombre, args, tope] of TOPES) expect(await viajes(() => usar(ana.llave, nombre, args)), nombre).toBeLessThanOrEqual(tope);

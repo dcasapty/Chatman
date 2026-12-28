@@ -174,6 +174,7 @@ it("la hoja se arma con todas las partes de src/estilos/, en orden y sin que sob
   expect(ESTILOS).toBe(`\n${PARTES.join("\n")}\n`);
   // El orden manda (a igual peso gana lo de después): los colores primero y lo último que entró, al final.
   expect(PARTES[0]).toContain(":root{");
-  expect(PARTES.at(-1)).toContain("/* RENDIMIENTO (2026-12-27");
+  expect(PARTES.at(-2)).toContain("/* RENDIMIENTO (2026-12-27");
+  expect(PARTES.at(-1)).toContain("/* ---- Memoria");
   for (const parte of PARTES) expect(parte.length).toBeGreaterThan(500);
 });

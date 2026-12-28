@@ -2,7 +2,7 @@
 import { claveDe, referencias, type ClaseDeReferencia } from "./menciones";
 import { claseDe } from "./media";
 import { paginaAjustes, type Persona } from "./paginas_ajustes";
-import { paginaLeccion, paginaMemoria } from "./paginas_memoria";
+import { paginaLeccion, paginaMemoria, type Vista } from "./paginas_memoria";
 import { paginaAgentes, paginaEditarAgente, paginaParticipan, paginaChat, paginaHilo, paginaImagen } from "./paginas_chat";
 import { paginaSistemas } from "./paginas_sistemas";
 import { paginaIncidente, paginaIncidentes } from "./paginas_incidentes";
@@ -658,22 +658,32 @@ export async function verMemoria(url: URL, deps: Deps, yo: Persona): Promise<Res
   const q = (url.searchParams.get("q") ?? "").trim().slice(0, 120);
   const ver = url.searchParams.get("ver") ?? "";
   const filtro = ["comprobadas", "fallas", "reglas", "en_duda"].includes(ver) ? ver : "";
-  const [vistos, todas, cuentas] = await Promise.all([
-    deps.leido.vistos(yo.id), deps.memoria.buscar({ q, clase: filtro === "fallas" ? "falla" : filtro === "reglas" ? "regla" : "", limite: 50 }),
+  const pedida = url.searchParams.get("vista") ?? "";
+  // Buscar siempre contesta con la lista: es donde se ve el pedazo que coincide.
+  const vista: Vista = q ? "lista" : pedida === "mapa" || pedida === "piezas" ? pedida : "lista";
+  const sistema = deps.sistemas.some((s) => s.id === url.searchParams.get("sistema")) ? url.searchParams.get("sistema")! : "";
+  const pieza = (url.searchParams.get("pieza") ?? "").trim().toLowerCase().slice(0, 80);
+  const elegida = Number(url.searchParams.get("id")) || undefined;
+  const confianza = filtro === "comprobadas" ? "comprobada" : filtro === "en_duda" ? "en_duda" : "";
+  const [vistos, lecciones, cuentas, nodos, estantes] = await Promise.all([
+    deps.leido.vistos(yo.id),
+    vista === "lista" ? deps.memoria.buscar({ q, clase: filtro === "fallas" ? "falla" : filtro === "reglas" ? "regla" : "", confianza, sistema, elemento: pieza === "-" ? "" : pieza, sinPieza: pieza === "-", limite: 50 }) : Promise.resolve([]),
     deps.memoria.cuentas(),
+    vista === "mapa" ? deps.memoria.paraElMapa({ sistema }) : Promise.resolve([]),
+    vista === "piezas" ? deps.memoria.estantes() : Promise.resolve([]),
   ]);
-  const lecciones = todas.filter((l) => (filtro === "comprobadas" ? l.n_fallo === 0 && l.n_funciono > 0 : filtro === "en_duda" ? l.n_fallo > 0 : true));
+  const datos = { visto: vistos.get("memoria"), ahora: deps.ahora(), sistemas: deps.sistemas, lecciones, cuentas, q, filtro, vista, sistema, pieza, nodos, elegida, estantes };
   // «Nuevo» sale siempre; darlo por visto, solo mirando la lista entera.
-  return conVisto(paginaMemoria({ visto: vistos.get("memoria"), ahora: deps.ahora(), sistemas: deps.sistemas, lecciones, cuentas, q, filtro }));
+  return vista === "lista" ? conVisto(paginaMemoria(datos)) : html(paginaMemoria(datos));
 }
 
 export async function verLeccion(id: number, deps: Deps, yo: Persona, error?: string): Promise<Response> {
   const leccion = await deps.memoria.leccion(id);
   if (!leccion) return html(paginaNoEncontrada(), 404);
-  const [ecos, sucesoras, anterior] = await Promise.all([deps.memoria.ecos(id), deps.memoria.sucesoras(id), leccion.sigue_a ? deps.memoria.leccion(leccion.sigue_a) : Promise.resolve(null)]);
+  const [ecos, sucesoras, anterior, relacionadas] = await Promise.all([deps.memoria.ecos(id), deps.memoria.sucesoras(id), leccion.sigue_a ? deps.memoria.leccion(leccion.sigue_a) : Promise.resolve(null), deps.memoria.relacionadas(leccion)]);
   const conocidos = await deps.almacen.commitsCitados([leccion.commit_ref, ...ecos.map((e) => e.commit_ref)]);
   return html(
-    paginaLeccion({ ahora: deps.ahora(), sistemas: [...deps.sistemas, ...archivados(deps)], conocidos, leccion, ecos, sucesoras, anterior, faltan: deps.memoria.faltanPorOpinar(leccion, ecos), puedeRetirar: yo.rol === "dueno", error }),
+    paginaLeccion({ ahora: deps.ahora(), sistemas: [...deps.sistemas, ...archivados(deps)], conocidos, leccion, ecos, sucesoras, anterior, faltan: deps.memoria.faltanPorOpinar(leccion, ecos), relacionadas, puedeRetirar: yo.rol === "dueno", error }),
     error ? 400 : 200,
   );
 }

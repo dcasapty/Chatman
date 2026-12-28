@@ -1173,3 +1173,23 @@ El plan entero, con la nota de cada área, está en `docs/PLAN_RENDIMIENTO.md`.
   viaje a la principal.
 - **Las medidas de velocidad ya no cuentan como «sin sesión»:** salen cada pocas visitas y no dejan en memoria nada que una
   pantalla enseñe. Si contaran, casi nadie leería de memoria ni de una copia.
+
+## Memoria como red: lista, mapa y biblioteca (2026-12-28)
+
+- **Qué se pidió:** que Memoria se vea mejor y que los agentes encuentren sin gastar tanto leyendo. La idea salió de otro
+  proyecto (notas como puntos, enlaces como rayas); aquí se hizo sin guion: el dibujo lo arma el servidor en SVG.
+- **Las conexiones no usan ningún modelo** (`src/memoria_red.ts`): la misma pieza, el mismo error, la que sigue a otra, la que
+  nombra la pieza de otra, el mismo tema y las que dicen algo parecido (palabras en común, con tope). Sale siempre igual.
+- **El acomodo del mapa tampoco tiene azar** (`acomodar`): así la página se puede contestar de memoria y dos personas ven lo
+  mismo. Se dibuja dos veces (alto para el celular, ancho para la computadora) y la hoja esconde uno.
+- **La falla:** la barra de la biblioteca salía vacía. **La causa:** su ancho iba en `style="…"` y la política de seguridad del
+  panel no deja estilos en la etiqueta. **El arreglo:** la barra es un SVG con el ancho como atributo. Ningún `style=` en el panel.
+- **La falla:** el punto del mapa medía 27 px en el celular. **La causa:** el dibujo se achica al ancho del teléfono y el redondel
+  de toque se achica con él. **El arreglo:** el redondel invisible mide 18 de radio en el dibujo (33 px en pantalla).
+- **Las pruebas de la hoja mandan:** una parte nueva no puede traer `border`, ni un redondeo fuera de los permitidos, ni nada
+  que se mueva sin parar. La parte de Memoria (`src/estilos/memoria.ts`) va al final y todo lo suyo empieza por `mem-`.
+- **Buscar:** un plural y su singular son la misma palabra (`palabrasDeBusqueda`), el título y la pieza pesan más que el
+  registro, y lo comprobado sube. `buscar_en_memoria` trae el pedazo que contesta con un tope de letras (`presupuesto`) y dice
+  `hay_mas` si algo no cupo; `ver_leccion` con `detalle: "resumen"` pesa mucho menos que la lección entera.
+- **«Me funcionó» no cuenta hasta que el commit llega en una ficha:** para sembrar una lección comprobada en una prueba hay
+  que guardar la ficha con ese commit y llamar a `revisarPruebas`.

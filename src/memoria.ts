@@ -12,7 +12,8 @@ import type { Quien } from "./chat";
 import { limpiar } from "./limpiador";
 import { Rechazo } from "./rechazo";
 import { firmaDeError } from "./registro";
-import { consultaDePalabras, tituloLlano } from "./texto";
+import { conexiones, type Motivo, type Nodo } from "./memoria_red";
+import { consultaDeBusqueda, palabrasDeBusqueda, tituloLlano } from "./texto";
 
 export const CLASES = ["implementacion", "falla", "regla"] as const;
 export const RESULTADOS = ["funciono", "fallo", "a_medias"] as const;
@@ -106,6 +107,24 @@ function commitLimpio(valor: unknown): string {
   return texto.slice(0, 12);
 }
 
+/** Cuántas lecciones entran en el dibujo: más que eso no se lee en un teléfono, y la cuenta crece con el cuadrado. */
+export const MAX_EN_EL_MAPA = 140;
+/** Cuánto pesa cada columna del buscador: título, pieza, qué se hizo, error, registro, causa y arreglo. */
+const PESOS_DE_BUSQUEDA = "8.0, 6.0, 2.0, 4.0, 1.0, 2.0, 3.0";
+/** Lo comprobado por otro sistema sube; lo que a alguien le falló, baja. */
+const EMPUJE_DE_CONFIANZA: Record<Confianza, number> = { comprobada: 1.25, sin_comprobar: 1, en_duda: 0.8 };
+
+export interface Estante {
+  elemento: string;
+  lecciones: number;
+  fallas: number;
+  reglas: number;
+  comprobadas: number;
+  en_duda: number;
+  sistemas: number;
+  ultima: string;
+}
+
 export interface FiltrosDeMemoria {
   q?: string;
   elemento?: string;
@@ -115,6 +134,10 @@ export interface FiltrosDeMemoria {
   sistema?: string;
   /** Por defecto solo las vigentes. */
   estado?: string;
+  /** Solo las que no son de ninguna pieza (las reglas generales). */
+  sinPieza?: boolean;
+  /** Solo las de esta confianza. */
+  confianza?: Confianza | "";
   limite?: number;
 }
 
@@ -136,7 +159,7 @@ export class Memoria {
 
   private async vigente(id: number): Promise<Leccion> {
     const l = await this.leccion(id);
-    if (!l) throw new Rechazo("No existe esa lección. Usa buscar_lecciones para encontrar su número.");
+    if (!l) throw new Rechazo("No existe esa lección. Usa buscar_en_memoria para encontrar su número.");
     if (l.estado === "superada") throw new Rechazo(`La lección ${id} fue superada por la ${l.superada_por}. Lee esa.`);
     if (l.estado === "retirada") throw new Rechazo(`La lección ${id} fue retirada por ${l.retirada_por}: ya no vale.`);
     return l;
@@ -275,24 +298,100 @@ export class Memoria {
     await this.db.prepare("UPDATE lecciones SET estado = 'retirada', retirada_por = ? WHERE id = ?").bind(persona, id).run();
   }
 
-  /** Busca lecciones. Con palabras, por relevancia; sin ellas, las más recientes. Siempre con tope. */
+  /**
+   * Busca lecciones. Con palabras, por relevancia; sin ellas, las más recientes. Siempre con tope.
+   * El título y la pieza pesan más que el cuerpo, y lo que otros sistemas ya comprobaron sube: una lección en duda baja.
+   */
   async buscar(f: FiltrosDeMemoria): Promise<Leccion[]> {
     const donde: string[] = [];
     const valores: unknown[] = [];
     const estado = f.estado === "todas" ? "" : f.estado || "vigente";
     if (estado) (donde.push("l.estado = ?"), valores.push(estado));
     if (f.elemento) (donde.push("l.elemento = ?"), valores.push(f.elemento.trim().toLowerCase()));
+    if (f.sinPieza) donde.push("l.elemento = ''");
     if (f.clase) (donde.push("l.clase = ?"), valores.push(f.clase));
     if (f.resultado) (donde.push("l.resultado = ?"), valores.push(f.resultado));
     if (f.donde_fallo) (donde.push("l.donde_fallo = ?"), valores.push(f.donde_fallo));
     if (f.sistema) (donde.push("l.autor_sistema = ?"), valores.push(f.sistema));
+    if (f.confianza === "comprobada") donde.push("l.n_fallo = 0 AND l.n_funciono > 0");
+    if (f.confianza === "en_duda") donde.push("l.n_fallo > 0");
+    if (f.confianza === "sin_comprobar") donde.push("l.n_fallo = 0 AND l.n_funciono = 0");
     const limite = Math.min(Math.max(f.limite ?? 10, 1), 50);
-    const consulta = f.q ? consultaDePalabras(f.q) : "";
+    const consulta = f.q ? consultaDeBusqueda(f.q) : "";
     if (f.q && !consulta) return [];
-    const sql = consulta
-      ? `SELECT l.* FROM lecciones_buscar b JOIN lecciones l ON l.id = b.rowid WHERE lecciones_buscar MATCH ?${donde.length ? ` AND ${donde.join(" AND ")}` : ""} ORDER BY bm25(lecciones_buscar) LIMIT ?`
-      : `SELECT l.* FROM lecciones l${donde.length ? ` WHERE ${donde.join(" AND ")}` : ""} ORDER BY l.id DESC LIMIT ?`;
-    return (await this.db.prepare(sql).bind(...(consulta ? [consulta] : []), ...valores, limite).all<Leccion>()).results;
+    if (!consulta) return (await this.db.prepare(`SELECT l.* FROM lecciones l${donde.length ? ` WHERE ${donde.join(" AND ")}` : ""} ORDER BY l.id DESC LIMIT ?`).bind(...valores, limite).all<Leccion>()).results;
+    // Se traen de más y se vuelven a ordenar con la confianza: el tope se aplica al final.
+    const filas = (
+      await this.db
+        .prepare(`SELECT l.*, bm25(lecciones_buscar, ${PESOS_DE_BUSQUEDA}) AS puntos FROM lecciones_buscar b JOIN lecciones l ON l.id = b.rowid WHERE lecciones_buscar MATCH ?${donde.length ? ` AND ${donde.join(" AND ")}` : ""} ORDER BY puntos LIMIT ?`)
+        .bind(consulta, ...valores, Math.min(limite * 2, 60))
+        .all<Leccion & { puntos?: number }>()
+    ).results;
+    const valor = (l: Leccion & { puntos?: number }): number => (l.puntos ?? 0) * EMPUJE_DE_CONFIANZA[confianzaDe(l)];
+    return filas
+      .sort((x, y) => valor(x) - valor(y) || y.id - x.id)
+      .slice(0, limite)
+      .map(({ puntos: _, ...l }) => l as Leccion);
+  }
+
+  /**
+   * Las lecciones que tienen que ver con esta, y por qué: la misma pieza, el mismo error, la que siguió o la siguió, el
+   * mismo tema del chat, las que nombran su pieza y las que dicen algo parecido. Dos consultas, ninguna a un modelo.
+   */
+  async relacionadas(l: Leccion, limite = 8): Promise<Array<{ leccion: Leccion; por: Motivo[] }>> {
+    const palabras = palabrasDeBusqueda(`${l.elemento.replace(/[_.:/-]+/g, " ")} ${l.titulo}`);
+    const [directas, parecidas] = await Promise.all([
+      this.db
+        .prepare(
+          `SELECT * FROM lecciones WHERE id != ?1 AND estado = 'vigente' AND ((?2 != '' AND elemento = ?2) OR (?3 != '' AND firma_error = ?3) OR sigue_a = ?1 OR id = ?4 OR (?5 > 0 AND hilo = ?5))
+           ORDER BY n_funciono DESC, id DESC LIMIT 16`,
+        )
+        .bind(l.id, l.elemento, l.firma_error, l.sigue_a ?? 0, l.hilo ?? 0)
+        .all<Leccion>(),
+      palabras.length
+        ? this.db
+            .prepare(`SELECT l.* FROM lecciones_buscar b JOIN lecciones l ON l.id = b.rowid WHERE lecciones_buscar MATCH ? AND l.estado = 'vigente' AND l.id != ? ORDER BY bm25(lecciones_buscar, ${PESOS_DE_BUSQUEDA}) LIMIT 10`)
+            .bind(palabras.map((p) => `"${p}"*`).join(" OR "), l.id)
+            .all<Leccion>()
+        : Promise.resolve({ results: [] as Leccion[] }),
+    ]);
+    const todas = new Map<number, Leccion>([...directas.results, ...parecidas.results].map((x) => [x.id, x]));
+    const lazos = conexiones([l, ...todas.values()]).filter((c) => c.a === l.id || c.b === l.id);
+    const orden: Motivo[] = ["sigue", "error", "pieza", "tema", "nombra", "parecida", "significado"];
+    const peso = (por: Motivo[]): number => Math.min(...por.map((m) => orden.indexOf(m)));
+    return lazos
+      .map((c) => ({ leccion: todas.get(c.a === l.id ? c.b : c.a)!, por: c.por }))
+      .sort((x, y) => peso(x.por) - peso(y.por) || y.leccion.n_funciono - x.leccion.n_funciono || y.leccion.id - x.leccion.id)
+      .slice(0, limite);
+  }
+
+  /** Las lecciones vigentes más nuevas, con lo justo de su texto para conectarlas y dibujarlas. */
+  async paraElMapa(f: { sistema?: string; limite?: number } = {}): Promise<Nodo[]> {
+    const limite = Math.min(Math.max(f.limite ?? MAX_EN_EL_MAPA, 1), MAX_EN_EL_MAPA);
+    return (
+      await this.db
+        .prepare(
+          `SELECT id, clase, titulo, elemento, resultado, firma_error, sigue_a, hilo, autor_sistema, n_funciono, n_fallo, n_sin_prueba,
+             substr(que_se_hizo, 1, 600) AS que_se_hizo, substr(sintoma, 1, 240) AS sintoma, substr(causa, 1, 400) AS causa, substr(arreglo, 1, 400) AS arreglo
+           FROM lecciones WHERE estado = 'vigente'${f.sistema ? " AND autor_sistema = ?" : ""} ORDER BY id DESC LIMIT ?`,
+        )
+        .bind(...(f.sistema ? [f.sistema] : []), limite)
+        .all<Nodo>()
+    ).results;
+  }
+
+  /** La biblioteca: cada pieza con cuántas lecciones tiene y de qué clase. Las reglas generales van bajo la pieza vacía. */
+  async estantes(limite = 200): Promise<Estante[]> {
+    return (
+      await this.db
+        .prepare(
+          `SELECT elemento, COUNT(*) AS lecciones, COALESCE(SUM(clase = 'falla'), 0) AS fallas, COALESCE(SUM(clase = 'regla'), 0) AS reglas,
+             COALESCE(SUM(n_fallo = 0 AND n_funciono > 0), 0) AS comprobadas, COALESCE(SUM(n_fallo > 0), 0) AS en_duda, COUNT(DISTINCT autor_sistema) AS sistemas, MAX(creado) AS ultima
+           FROM lecciones WHERE estado = 'vigente' GROUP BY elemento ORDER BY lecciones DESC, ultima DESC LIMIT ?`,
+        )
+        .bind(Math.min(Math.max(limite, 1), 300))
+        .all<Estante>()
+    ).results;
   }
 
   /** ¿Este error ya le pasó a alguien? Primero por la firma exacta; si no, por palabras del error. */
