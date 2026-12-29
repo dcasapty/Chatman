@@ -17,6 +17,8 @@ import { Rechazo } from "./rechazo";
 export const SQL_LO_ESCRIBIO_EL_DUENO = "(m.autor_oficio = 'dueno' AND m.autor NOT IN (SELECT nombre FROM usuarios WHERE rol <> 'dueno' AND activo = 1))";
 
 /** Cuántas menciones se traen de una vez. */
+/** Una pregunta de hace más de esto ya no frena el cierre de un tema: quien tenía que contestar no va a volver por ella. */
+export const DIAS_MENCION_VIVA = 7;
 const MAX_FILAS = 1000;
 
 export const MAX_MENCIONES = 10;
@@ -300,11 +302,19 @@ export class Menciones {
    * Las menciones de un tema que siguen sin respuesta: nada se cierra con una pregunta en el aire. Las que van a quien
    * cierra no cuentan (ya está ahí), ni las de alguien que ya no tiene acceso.
    */
-  async sinContestarEnHilo(hilo: number, salvo: { nombre: string; oficio: string }): Promise<Array<{ mensaje: number; a: string }>> {
-    const filas = await this.filas("me.hilo = ? AND me.clase IN ('agente', 'persona')", [hilo]);
-    return filas
-      .filter((f) => !f.contesto && !f.sinAcceso && !(f.clase === "agente" && f.nombre === salvo.nombre) && !(f.clase === "persona" && salvo.oficio === "dueno"))
-      .map((f) => ({ mensaje: f.mensaje, a: f.nombre }));
+  async sinContestarEnHilo(hilo: number, salvo: { nombre: string; oficio: string }, ahora: Date): Promise<Array<{ mensaje: number; a: string }>> {
+    const desde = new Date(ahora.getTime() - DIAS_MENCION_VIVA * 86400000).toISOString();
+    const filas = (await this.filas("me.hilo = ? AND me.clase IN ('agente', 'persona')", [hilo])).filter(
+      (f) => !f.contesto && !f.sinAcceso && !(f.clase === "agente" && f.nombre === salvo.nombre) && !(f.clase === "persona" && salvo.oficio === "dueno") && f.cuando >= desde,
+    );
+    if (!filas.length) return [];
+    // Solo frena una PREGUNTA: un «gracias @Ana por el aviso» sin contestar dejaba el tema sin poder cerrarse nunca.
+    const preguntas = new Set<number>();
+    for (const tanda of enTandas([...new Set(filas.map((f) => f.mensaje))])) {
+      const { results } = await this.db.prepare(`SELECT id FROM mensajes WHERE id IN (${tanda.map(() => "?").join(",")}) AND (instr(texto, '?') > 0 OR instr(texto, '¿') > 0) LIMIT ${tanda.length}`).bind(...tanda).all<{ id: number }>();
+      for (const r of results) preguntas.add(r.id);
+    }
+    return filas.filter((f) => preguntas.has(f.mensaje)).map((f) => ({ mensaje: f.mensaje, a: f.nombre }));
   }
 
   /** Las de estos mensajes, sean del tema que sean. */

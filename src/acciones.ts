@@ -225,7 +225,7 @@ export async function escribir(ruta: string, url: URL, peticion: Request, deps: 
     }
     if (ruta === "/propuestas/decidir") {
       if (yo.rol !== "dueno") throw new Rechazo("Contestar una propuesta lo hace solo quien tiene rol de dueño.");
-      const p = await deps.propuestas.decidir(yo.nombre, Number(c.id), c.que ?? "", ahora, c.vista || "espera");
+      const p = await deps.propuestas.decidir(yo.nombre, Number(c.id), c.que ?? "", ahora, c.vista || "espera", c.nota ?? "");
       // Con el «sí» empieza ya; con un arrepentimiento, se entera ya de que tiene que parar.
       if (p.estado === "si" || p.antes === "si") {
         const suyo = (await deps.chat.agentes()).find((a) => a.nombre === p.autor);

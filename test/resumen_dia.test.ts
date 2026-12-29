@@ -92,6 +92,19 @@ describe("el resumen del día", () => {
     const texto = textoDelResumen(r);
     expect(texto.length).toBeLessThanOrEqual(TOPE_DEL_RESUMEN);
     expect(texto).toContain("y 8 más");
+    // Las cuentas son las de verdad aunque se enseñen menos nombres: con 3 propuestas, 5 tareas y 9 temas, antes decía «2, 2, 2».
+    for (let i = 0; i < 9; i++) {
+      if (i < 3) await m.deps.propuestas.proponer(ANA, { clase: "chatman", titulo: `Que el chat avise cuando falta la migración número ${i} de la lista larga`, pregunta: "¿Agrego el aviso al chat?", motivo: "Hoy el arranque se detiene sin decir por qué.", efecto: "Lo programo hoy.", vuelta: "facil", negocio: "chatman" }, m.reloj.ahora);
+      if (i < 5) await m.deps.encargos.pedir(ANA, { titulo: `Renovar la llave de alfa en el panel número ${i}`, pasos: "Entrar al panel de alfa y pegar la llave nueva en Ajustes." }, m.reloj.ahora);
+      await m.tema(`¿Dejamos mod_adjuntos como está en el módulo número ${i} de la lista?`, DUENA);
+    }
+    m.pasan(DIAS_QUIETO); // los temas de la persona dueña cuentan como quietos a los tres días
+    const largo = textoDelResumen(await m.resumen());
+    expect(largo.length).toBeLessThanOrEqual(TOPE_DEL_RESUMEN);
+    expect(largo).toContain("3 propuesta(s)");
+    expect(largo).toContain("5 tarea(s)");
+    expect(largo).toContain("9 tema(s)");
+    expect(largo).toMatch(/tarea\(s\) tuya\(s\) \([^)]*; y \d+ más\)/);
   });
 
   it("sale como aviso una sola vez al día, a la hora del parte, y no de día", async () => {

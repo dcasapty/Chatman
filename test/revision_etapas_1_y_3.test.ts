@@ -30,9 +30,10 @@ describe("revisión de las etapas 1 y 3", () => {
     const gastado = await comprobar("https://x.example", 7, "clave", conEstado({ estado: "si", negocio: "chatman", alcance: "produccion", salio: "bien" }));
     expect(gastado).toHaveLength(1);
     expect(gastado[0]).toContain("ya se gastó");
-    expect(await comprobar("https://x.example", 7, "clave", conEstado({}, 404), (m: string) => avisos.push(m))).toEqual([]);
-    expect(avisos[0]).toContain("404");
-    expect((await comprobar("https://x.example", 7, "clave", conEstado({ error: "no existe" }, 500)))[0]).toContain("no existe");
+    // Sin la ruta en vivo no se publica: la excepción del 404 ya cumplió su función y se quitó.
+    expect((await comprobar("https://x.example", 7, "clave", conEstado({}, 404)))[0]).toContain("404");
+    expect((await comprobar("https://x.example", 7, "clave", conEstado({ error: "no existe" }, 500)))[0]).toContain("500");
+    expect((await comprobar("https://x.example", 7, "clave", conEstado({ error: "no existe" }, 200)))[0]).toContain("no existe");
   });
 
   it("lo «dicho en sesión» tiene su cupo propio", async () => {

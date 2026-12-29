@@ -949,20 +949,25 @@ export class Chat {
     return hilo;
   }
 
-  /** Nada se cierra con una pregunta en el aire: una mención sin contestar frena el cierre, y dice cuál. */
-  private async sinPreguntasEnElAire(hilo: Hilo, quien: Quien): Promise<void> {
-    const aire = await this.menciones.sinContestarEnHilo(hilo.id, quien);
-    if (!aire.length) return;
+  /**
+   * Nada se cierra con una pregunta en el aire: una pregunta sin contestar (de los últimos días) frena a un agente, y dice
+   * cuál. A la persona dueña no la frena: se lo apunta en el cierre. Devuelve ese apunte (o nada).
+   */
+  private async sinPreguntasEnElAire(hilo: Hilo, quien: Quien, ahora: Date): Promise<string> {
+    const aire = await this.menciones.sinContestarEnHilo(hilo.id, quien, ahora);
+    if (!aire.length) return "";
     const una = aire[0];
-    throw new Rechazo(`El hilo #${hilo.id} tiene ${aire.length === 1 ? "una mención sin contestar" : `${aire.length} menciones sin contestar`} (@${una.a} en #mensaje${una.mensaje}): no se cierra con una pregunta en el aire. Que conteste, aunque sea «no me toca», y entonces se cierra.`);
+    const cuales = `${aire.length === 1 ? "una pregunta sin contestar" : `${aire.length} preguntas sin contestar`} (@${una.a} en #mensaje${una.mensaje})`;
+    if (quien.oficio === "dueno") return ` Quedó ${cuales}.`;
+    throw new Rechazo(`El hilo #${hilo.id} tiene ${cuales}: no se cierra con una pregunta en el aire. Que conteste, aunque sea «no me toca», y entonces se cierra.`);
   }
 
   /** Archivar: queda cerrado, sigue saliendo en la búsqueda, recibe correcciones y cualquier agente lo puede volver a abrir. Alfred no vuelve a preguntar por él. */
   async archivar(quien: Quien, idHilo: number, motivo: unknown, ahora: Date): Promise<void> {
     const hilo = await this.vivo(idHilo);
     const texto = this.texto(motivo, "el motivo", 500);
-    await this.sinPreguntasEnElAire(hilo, quien);
-    await this.cambiar(hilo, quien, "estado = 'descartado', archivo = 'archivado', tomado_por = '', tomado_hasta = ''", [], `Lo archivó: ${texto.texto} Se puede volver a abrir con reabrir_hilo.`, ahora);
+    const aire = await this.sinPreguntasEnElAire(hilo, quien, ahora);
+    await this.cambiar(hilo, quien, "estado = 'descartado', archivo = 'archivado', tomado_por = '', tomado_hasta = ''", [], `Lo archivó: ${texto.texto}${aire} Se puede volver a abrir con reabrir_hilo.`, ahora);
   }
 
   /**
@@ -972,7 +977,7 @@ export class Chat {
   async archivarRelevo(quien: Quien, idHilo: number, encargos: { pedir(q: Quien, d: { titulo: unknown; pasos: unknown; negocio?: unknown }, ahora: Date): Promise<{ encargo: { id: number }; nuevo: boolean }> }, ahora: Date): Promise<{ tarea: number | null }> {
     const hilo = await this.vivo(idHilo);
     if (hilo.tipo !== "relevo" || hilo.estado !== "resuelto") throw new Rechazo(`El hilo #${idHilo} no es un relevo resuelto: «archivado sin comprobar» es solo para esos. Un tema de trabajo se comprueba (comprobar_hilo) o se archiva.`);
-    await this.sinPreguntasEnElAire(hilo, quien);
+    const aire = await this.sinPreguntasEnElAire(hilo, quien, ahora);
     const { results } = await this.db.prepare("SELECT texto FROM mensajes WHERE hilo = ? AND clase = 'mensaje' ORDER BY id LIMIT 400").bind(idHilo).all<{ texto: string }>();
     const lineas = [...new Set(results.flatMap((m) => sinProbar(m.texto)))];
     let tarea: number | null = null;
@@ -1084,8 +1089,8 @@ export class Chat {
     if (quien.oficio !== "dueno" && hilo.resuelto_por === quien.nombre) throw new Rechazo("No puedes comprobar tu propio arreglo: lo comprueba otro agente o la persona dueña.");
     const texto = this.texto(textoCrudo, "el texto (cómo lo comprobaste)", MAX_TEXTO);
     if (funciona) {
-      await this.sinPreguntasEnElAire(hilo, quien);
-      await this.cambiar(hilo, quien, "estado = 'comprobado'", [], `Comprobado, sí funciona: ${texto.texto}`, ahora);
+      const aire = await this.sinPreguntasEnElAire(hilo, quien, ahora);
+      await this.cambiar(hilo, quien, "estado = 'comprobado'", [], `Comprobado, sí funciona: ${texto.texto}${aire}`, ahora);
       return { estado: "comprobado" };
     }
     await this.cambiar(hilo, quien, "estado = 'abierto', resuelto_por = ''", [], `No era así, sigue fallando: ${texto.texto}`, ahora);
@@ -1096,8 +1101,8 @@ export class Chat {
   async descartar(quien: Quien, idHilo: number, motivo: unknown, ahora: Date): Promise<void> {
     const hilo = await this.vivo(idHilo);
     const texto = this.texto(motivo, "el motivo", 500);
-    await this.sinPreguntasEnElAire(hilo, quien);
-    await this.cambiar(hilo, quien, "estado = 'descartado', tomado_por = '', tomado_hasta = ''", [], `Lo descartó: ${texto.texto}`, ahora);
+    const aire = await this.sinPreguntasEnElAire(hilo, quien, ahora);
+    await this.cambiar(hilo, quien, "estado = 'descartado', tomado_por = '', tomado_hasta = ''", [], `Lo descartó: ${texto.texto}${aire}`, ahora);
   }
 
   /** Un tema archivado lo vuelve a abrir cualquier agente; uno comprobado o descartado por la persona dueña, solo ella. */

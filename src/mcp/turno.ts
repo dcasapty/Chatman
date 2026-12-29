@@ -48,7 +48,7 @@ export function yaLoDijo(m: Pick<Mejora, "dicen" | "decidido">, sistema: string)
 }
 
 /** Las últimas que se agregaron, de la más nueva a la más vieja. Al sumar una herramienta, se pone aquí al principio. */
-export const ULTIMAS_HERRAMIENTAS = ["reabrir_hilo", "tomar_propuesta", "buscar_en_memoria", "responder_pedido", "dejar_tarea_al_dueno", "comprobar_tarea_del_dueno", "ver_tareas_del_dueno", "usar_herramienta", "llevar_rama", "informar_resultado", "ver_ramas", "pedir_enlace_de_subida", "ver_velocidad", "proponer_al_dueno", "ver_decisiones", "mi_turno"] as const;
+export const ULTIMAS_HERRAMIENTAS = ["retirar_propuesta", "reabrir_hilo", "tomar_propuesta", "buscar_en_memoria", "responder_pedido", "dejar_tarea_al_dueno", "comprobar_tarea_del_dueno", "ver_tareas_del_dueno", "usar_herramienta", "llevar_rama", "informar_resultado", "ver_ramas", "pedir_enlace_de_subida", "ver_velocidad", "proponer_al_dueno", "ver_decisiones", "mi_turno"] as const;
 
 /**
  * Chatman no puede saber cuáles le llegaron a esa conexión (muchas guardan la lista del día en que se conectaron). Por eso dice cuántas
@@ -217,6 +217,19 @@ export const HERRAMIENTAS_DE_TURNO: Herramienta[] = [
     },
   },
   {
+    nombre: "retirar_propuesta", para: "escribe", requeridos: ["propuesta", "motivo"],
+    propiedades: {
+      propuesta: { type: "integer", description: "El número de TU propuesta que sigue sin decidir." },
+      motivo: { type: "string", description: "Por qué la retiras, en una frase (8 a 300): ya se hizo (di con qué cambio o commit), ya no hace falta, o la persona dueña te lo dijo en tu sesión." },
+    },
+    descripcion:
+      "Quita una propuesta TUYA que sigue SIN DECIDIR (en espera o para después): ya se hizo por otro camino, ya no hace falta, o la persona dueña te lo resolvió en tu sesión. Así no le queda esperando en su teléfono algo que ya no espera nada. NO la uses con una que ya tiene SÍ (eso se cuenta con informar_resultado) ni con la de otro agente (díselo en el chat). Libera tu cupo.",
+    hacer: async (a, q, d) => {
+      const p = await d.propuestas.retirar(quienEs(q), Number(a.propuesta), String(a.motivo ?? ""), d.ahora());
+      return { retirada: true, propuesta: p.id, decision: fraseDeDecision(p), que_sigue: "Ya no le sale a la persona dueña. Si más adelante hace falta de verdad, propónla de nuevo con proponer_al_dueno." };
+    },
+  },
+  {
     nombre: "tomar_propuesta", para: "escribe", requeridos: ["propuesta"],
     propiedades: {
       propuesta: { type: "integer", description: "El número de la propuesta aprobada." },
@@ -305,7 +318,7 @@ export const HERRAMIENTAS_DE_TURNO: Herramienta[] = [
   {
     nombre: "ver_decisiones", para: "todos", requeridos: [],
     propiedades: { propuesta: { type: "integer", description: "Solo esta propuesta (su número)." } },
-    descripcion: "Lo que se le propuso a la persona dueña y qué contestó: SÍ, NO, DESPUÉS o sin decidir. Úsala antes de proponer algo (puede que ya esté contestado) y antes de hacer algo que pedía permiso.",
+    descripcion: "Lo que se le propuso a la persona dueña y qué contestó: SÍ, NO (a veces con lo que propone en su lugar), DESPUÉS, sin decidir, o retirada por su agente. Úsala antes de proponer algo (puede que ya esté contestado) y antes de hacer algo que pedía permiso.",
     hacer: async (a, q, d) => {
       const ahora = d.ahora();
       const id = typeof a.propuesta === "number" ? a.propuesta : typeof a.propuesta === "string" ? Number(a.propuesta.replace(/^#/, "")) : 0;

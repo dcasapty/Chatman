@@ -27,9 +27,8 @@ Una migración ya aplicada no se deshace así: para eso está el punto de regres
 **Si Chatman está caído** la puerta del sí no puede leer la decisión y «desplegar» se frena a propósito: no hay un
 atajo que publique sin el sí. El camino decidido es: primero «volver» (deja en vivo lo anterior, que sí contestaba);
 con Chatman de pie otra vez, se pide el sí del arreglo en el panel y se publica como siempre. Un sí ya gastado
-(informado «bien») no vuelve a abrir la puerta: cada publicación lleva su propuesta. La primera publicación después de
-este cambio pasa con un aviso, porque la oficina en vivo todavía no tiene la ruta que lee la decisión; desde la
-siguiente, la puerta ya está.
+(informado «bien») no vuelve a abrir la puerta: cada publicación lleva su propuesta. Si el panel no sabe leer la
+decisión (un 404, un error), tampoco se publica: no hay ninguna excepción que deje pasar sin el sí.
 
 - `scripts/preparar_despliegue.mjs` decide qué falta y arma la configuración con el número real de la base. El de
   `wrangler.jsonc` se queda en ceros a propósito.

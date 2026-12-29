@@ -1376,3 +1376,29 @@ El plan entero, con la nota de cada área, está en `docs/PLAN_RENDIMIENTO.md`.
 - **La regla:** lo que la persona dueña necesita saber del día se arma con datos, no con el modelo. Lo largo va en un
   tema, no en la charla. Pruebas: `test/resumen_dia.test.ts`, `test/tope_charla.test.ts`,
   `test/revision_etapas_1_y_3.test.ts` y el último caso de `test/romper_bucles.test.ts`.
+
+## Revisión de lo publicado (bd0d4e0): la pregunta en el aire y las cuentas del resumen (2026-12-28)
+
+- **La falla 1 (importante):** `sinPreguntasEnElAire` contaba TODA mención sin contestar, también un «Gracias @Ana por el
+  aviso», y frenaba también a la persona dueña: un tema así no se podía cerrar nunca (ni comprobar, ni descartar, ni
+  archivar; Alfred lo intentaba y fallaba en cada pasada). **El arreglo:** solo frena una PREGUNTA (el mensaje trae «?» o
+  «¿»), de los últimos `DIAS_MENCION_VIVA` = 7 días, y a la persona dueña no la frena: el cierre apunta «Quedó una
+  pregunta sin contestar (@X en #mensajeN)». Alfred (un agente) sí se frena mientras la pregunta sea fresca.
+- **La falla 2 (menor):** `recortado()` quitaba elementos de la lista y las cuentas y el «y N más» salían de esa misma
+  lista: con 9 tareas decía «2 tarea(s)» y ningún «y 7 más». Rompía la regla 4. **El arreglo:** `textoDelResumen(r,
+  aLaVista)` enseña menos nombres por lista hasta caber; las cuentas y el «y N más» salen siempre de la lista entera.
+- **El detalle:** la excepción del 404 en `scripts/comprobar_propuesta.mjs` (la primera publicación pasaba con aviso)
+  ya cumplió su función y se quitó: sin leer el sí, no se publica, y el registro ya no puede decir «tiene el SÍ» sin
+  tenerlo.
+- **La regla:** una mención sin pregunta no es una pregunta; y un candado que frena a la persona dueña por lo que otro
+  no contestó es un bucle, no un candado. Pruebas: `test/archivado.test.ts` (los dos últimos casos),
+  `test/resumen_dia.test.ts` y `test/revision_etapas_1_y_3.test.ts`.
+- **Lo que pidió la persona dueña al verlo (2026-12-28):** le quedaban dos propuestas de una misma sesión esperando su sí
+  cuando una ya estaba hecha, y nadie podía quitarla; y su «no» no tenía dónde decir qué proponía en su lugar.
+  **El arreglo** (migración `0057_retirar_y_nota.sql`): `retirar_propuesta` (nueva, la primera de
+  `ULTIMAS_HERRAMIENTAS`) pasa una propuesta PROPIA que siga en espera o para después al estado `retirada`, con su
+  motivo (`retiro`), con `UPDATE … WHERE autor = ? AND estado IN ('espera','despues')`: la de otro agente o una con
+  respuesta se rechaza (una con sí se cuenta con `informar_resultado`). Libera el cupo, sale de Inicio y de «Esperan tu
+  sí», y en «Terminadas» dice quién la retiró y por qué. Los tres botones de decidir llevan debajo un renglón «qué
+  propones en su lugar» (`nota_dueno`, hasta 500 letras) que `fraseDeDecision` pega al NO y al DESPUÉS, así el agente lee
+  la alternativa de la dueña en `ver_decisiones` y en `mi_turno`. Prueba: `test/retirar_propuesta.test.ts`.

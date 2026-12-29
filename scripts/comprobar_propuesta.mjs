@@ -7,7 +7,7 @@
 import { pathToFileURL } from "node:url";
 
 /** Devuelve los problemas; vacío = se puede publicar. */
-export async function comprobar(origen, propuesta, clave, traer = fetch, avisar = (m) => console.warn(m)) {
+export async function comprobar(origen, propuesta, clave, traer = fetch) {
   const id = Number(String(propuesta ?? "").replace(/^#/, "").trim());
   if (!Number.isInteger(id) || id <= 0) return ["Falta el número de la propuesta con el SÍ (el campo «propuesta» del botón). Publicar sin él no se puede; para volver a la versión anterior está «volver»."];
   if (!clave) return ["Falta CLAVE_PANEL: sin ella no se puede leer la decisión en el panel."];
@@ -24,12 +24,8 @@ export async function comprobar(origen, propuesta, clave, traer = fetch, avisar 
   let d;
   try {
     const r = await pedir(`/propuestas/estado?id=${id}`, { headers: { Cookie: galleta } });
-    // La oficina en vivo todavía no tiene esta ruta (llega con este mismo cambio): la primera publicación pasa con aviso,
-    // y desde la siguiente la puerta ya está. Cualquier otra respuesta rara sí frena.
-    if (r.status === 404) {
-      avisar(`OJO: el panel en vivo todavía no sabe leer una propuesta (/propuestas/estado contestó 404). Se publica esta vez para que la puerta exista; la próxima publicación ya la comprueba.`);
-      return [];
-    }
+    // Sin la ruta (un 404) o con un error del panel no hay decisión que leer: no se publica. Ninguna excepción.
+    if (!r.ok) return [`El panel no supo leer la propuesta #${id} (contestó ${r.status}). Sin leer el sí no se publica.`];
     d = await r.json();
   } catch {
     return [`No se pudo leer la propuesta #${id} en el panel.`];

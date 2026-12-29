@@ -4,14 +4,14 @@ import { avatar } from "./avatar";
 import type { Despertador } from "./despertar";
 import { comoVaLaLlamada } from "./paginas_despertar";
 import { filaQueSeAbre, h, haceCuanto, marco } from "./paginas";
-import { enCamino, NOMBRE_DE_ALCANCE, NOMBRE_DE_CLASE_DE_PROPUESTA, RESPUESTAS, type Propuesta, type Respuesta, type Vuelta, laTiene, minutosQueQuedan } from "./propuestas";
+import { enCamino, sinPuntoFinal, NOMBRE_DE_ALCANCE, NOMBRE_DE_CLASE_DE_PROPUESTA, RESPUESTAS, type Propuesta, type Respuesta, type Vuelta, laTiene, minutosQueQuedan } from "./propuestas";
 import type { Sistema } from "./tipos";
 import { NOMBRE_DE_RITMO, type Asistencia } from "./turno";
 
 const nombreDe = (sistemas: readonly Sistema[], id: string): string => sistemas.find((s) => s.id === id)?.nombre ?? id;
 
 const RESPUESTA: Record<Propuesta["estado"], [clase: string, texto: string]> = {
-  espera: ["g-alta", "Espera tu respuesta"], si: ["e-comprobado", "Dijiste que sí"], no: ["", "Dijiste que no"], despues: ["", "Para después"],
+  espera: ["g-alta", "Espera tu respuesta"], si: ["e-comprobado", "Dijiste que sí"], no: ["", "Dijiste que no"], despues: ["", "Para después"], retirada: ["", "El agente la retiró"],
 };
 const VUELTA_ATRAS: Record<Vuelta, [clase: string, texto: string]> = {
   facil: ["verde", "Se puede deshacer fácil"], cuesta: ["ambar", "Se puede deshacer, pero cuesta"], no: ["rojo", "No se puede deshacer"],
@@ -35,11 +35,14 @@ ${p.cambio || p.commit_ref ? `<dt>Con qué se hizo</dt><dd>${p.cambio ? (/^https
 }
 
 const TEXTO_DE_BOTON: Record<Respuesta, string> = { si: "Sí", no: "No", despues: "Después" };
-/** Los botones llevan cómo estaba la propuesta cuando se tocaron (`vista`): si alguien contestó antes, no se le pisa. */
+/**
+ * Los botones llevan cómo estaba la propuesta cuando se tocaron (`vista`): si alguien contestó antes, no se le pisa. Debajo,
+ * un renglón para decir con sus palabras qué propone en su lugar (sobre todo con un «no»): el agente lo lee en la decisión.
+ */
 const botones = (p: Propuesta, volver: string): string =>
   `<form class="tres" method="post" action="/propuestas/decidir"><input type="hidden" name="id" value="${p.id}"><input type="hidden" name="vista" value="${p.estado}"><input type="hidden" name="volver" value="${volver}">${RESPUESTAS.filter((r) => r !== p.estado)
     .map((r) => `<button${r === "si" ? "" : ' class="suave"'} name="que" value="${r}">${TEXTO_DE_BOTON[r]}</button>`)
-    .join("")}</form>`;
+    .join("")}<label class="nota-dueno">Si dices que no o después: qué propones en su lugar <input name="nota" maxlength="500" value="${h(p.nota_dueno ?? "")}" placeholder="Opcional, con tus palabras"></label></form>`;
 
 /** Lo que se acaba de contestar, para que un toque por error se note y se arregle. */
 export function recienContestada(p: Propuesta | undefined, alMomento = false): string {
@@ -93,11 +96,12 @@ ${d.esDueno ? botones(p, "propuestas") : ""}
     return filaQueSeAbre({
       id: `propuesta-${p.id}`,
       nombre: h(p.titulo),
-      apoyo: `${h(p.autor)} · contestó ${h(p.decidio)} ${haceCuanto(p.decidido, d.ahora)}${p.antes ? " · cambió de opinión" : ""}`,
+      apoyo: p.estado === "retirada" ? `${h(p.autor)} · la retiró ${haceCuanto(p.decidido, d.ahora)}` : `${h(p.autor)} · contestó ${h(p.decidio)} ${haceCuanto(p.decidido, d.ahora)}${p.antes ? " · cambió de opinión" : ""}`,
       estado: `<span class="chip ${clase}">${texto}</span>`,
       dentro: `<div class="propuesta">${laTiene(p, d.ahora) ? `<p class="dato">La está haciendo <strong>${h(p.tomada_por!)}</strong> · le quedan ${minutosQueQuedan(p, d.ahora)} minutos para contar cómo quedó.</p>` : ""}${llamada(p) ? `<p class="dato">${llamada(p)}</p>` : ""}${p.resultado ? `<p class="aviso ${p.salio === "bien" ? "bien" : "alerta"}"><strong>${p.salio === "bien" ? "Cómo quedó" : "Qué lo impide"}:</strong> ${h(p.resultado)} <span class="tenue">${p.hecho ? haceCuanto(p.hecho, d.ahora) : ""}</span></p>` : ""}${cuerpo(p, d.sistemas, d.agentes, d.ahora)}
+${p.nota_dueno ? `<p class="dato">Lo que propones en su lugar: <strong>${h(p.nota_dueno)}</strong></p>` : ""}${p.estado === "retirada" ? `<p class="dato">${h(p.autor)} la retiró${p.retiro ? `: ${h(sinPuntoFinal(p.retiro))}` : ""}.</p>` : ""}
 ${p.estado === "despues" ? `<p class="tenue">Vuelve a salir el ${h(p.vuelve.slice(0, 10))}.</p>` : ""}
-${d.esDueno && p.salio !== "bien" ? `<p class="cambiar"><strong>Cambiar mi respuesta</strong>${p.estado === "si" ? ` <span class="tenue">Puede que el agente ya lo haya hecho: se le avisa que se detenga y cuente hasta dónde llegó.</span>` : ""}</p>${botones(p, "propuestas")}` : ""}</div>`,
+${d.esDueno && p.salio !== "bien" && p.estado !== "retirada" ? `<p class="cambiar"><strong>Cambiar mi respuesta</strong>${p.estado === "si" ? ` <span class="tenue">Puede que el agente ya lo haya hecho: se le avisa que se detenga y cuente hasta dónde llegó.</span>` : ""}</p>${botones(p, "propuestas")}` : ""}</div>`,
     });
   };
   return marco(
