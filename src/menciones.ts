@@ -295,6 +295,17 @@ export class Menciones {
     return filas.length < MAX_FILAS ? filas : null;
   }
 
+  /**
+   * Las menciones de un tema que siguen sin respuesta: nada se cierra con una pregunta en el aire. Las que van a quien
+   * cierra no cuentan (ya está ahí), ni las de alguien que ya no tiene acceso.
+   */
+  async sinContestarEnHilo(hilo: number, salvo: { nombre: string; oficio: string }): Promise<Array<{ mensaje: number; a: string }>> {
+    const filas = await this.filas("me.hilo = ? AND me.clase IN ('agente', 'persona')", [hilo]);
+    return filas
+      .filter((f) => !f.contesto && !f.sinAcceso && !(f.clase === "agente" && f.nombre === salvo.nombre) && !(f.clase === "persona" && salvo.oficio === "dueno"))
+      .map((f) => ({ mensaje: f.mensaje, a: f.nombre }));
+  }
+
   /** Las de estos mensajes, sean del tema que sean. */
   async deMensajes(ids: readonly number[]): Promise<FilaDeMencion[]> {
     const todas: FilaDeMencion[] = [];

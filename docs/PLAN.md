@@ -810,6 +810,14 @@ el detalle, en `docs/PLAN_RENDIMIENTO.md`.
 - Siguen, cada una en su cambio: 3 (el sí vive en Chatman), 4 (estado «archivado») y 5 (resumen diario corto y tope de 1200
   letras en la charla de una sala). El plan es el mensaje 708 del tema 38.
 
+## Auditoría de Chatman, etapa 4: el estado «archivado» (2026-12-28): hecho, por unir
+
+- Columna `hilos.archivo`; lo archivado recibe correcciones, sale con `leer_chat` `estado: "archivado"`, no pide nada y
+  cualquier agente lo reabre con `reabrir_hilo`; un relevo resuelto pasa a «archivado sin comprobar» solo tras mover lo
+  SIN PROBAR a una tarea; nada se cierra con una mención sin contestar; lo quieto de la persona dueña va al parte en un
+  solo aviso. Pendiente operativo: antes de archivar el tema 8 de STACY, sacar a un tema nuevo los arreglos de #mensaje10.
+  Detalle en `docs/CONTEXTO_AGENTICO.md`.
+
 ## Auditoría de Chatman, etapa 3: el sí vive en Chatman (2026-12-28): hecho, por unir
 
 - `proponer_al_dueno` con `ya_me_lo_dijo` (solo Chatman, sin gastar cupo, SIN DECIDIR hasta el toque); `informar_resultado`

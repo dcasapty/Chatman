@@ -383,6 +383,9 @@ export async function escribir(ruta: string, url: URL, peticion: Request, deps: 
       if (c.accion === "comprobar_si" || c.accion === "comprobar_no") await deps.chat.comprobar(quien, idHilo, c.accion === "comprobar_si", motivo, ahora);
       else if (c.accion === "descartar" && yo.rol !== "dueno") throw new Rechazo("Descartar un tema lo hace solo quien tiene rol de dueño.");
       else if (c.accion === "descartar") await deps.chat.descartar(quien, idHilo, motivo, ahora);
+      else if ((c.accion === "archivar" || c.accion === "archivar_relevo") && yo.rol !== "dueno") throw new Rechazo("Archivar un tema lo hace solo quien tiene rol de dueño.");
+      else if (c.accion === "archivar") await deps.chat.archivar(quien, idHilo, motivo, ahora);
+      else if (c.accion === "archivar_relevo") await deps.chat.archivarRelevo(quien, idHilo, deps.encargos, ahora);
       else if (c.accion === "reabrir") await deps.chat.reabrir(quien, idHilo, ahora);
       else if ((c.accion === "fijar" || c.accion === "quitar_fijo") && yo.rol !== "dueno") throw new Rechazo("Dejar fijo un tema lo hace solo quien tiene rol de dueño.");
       else if (c.accion === "fijar" || c.accion === "quitar_fijo") await deps.chat.fijar(quien, idHilo, c.accion === "fijar", ahora);
