@@ -45,4 +45,14 @@ describe("un argumento que la herramienta no tiene", () => {
     expect((await usar(deps, llave, "buscar_en_memoria", { q: "adjuntos" })).argumentos_sin_leer).toBeUndefined();
     expect((await usar(deps, llave, "mi_turno", {})).argumentos_sin_leer).toBeUndefined();
   });
+
+  it("al escribir no se publica nada: «decir» con «para» en vez de «sala» caía en el chat general", async () => {
+    const { deps, llave } = await armar();
+    const r = await usar(deps, llave, "decir", { texto: "Esto iba solo para mi equipo.", para: "mi_equipo" });
+    expect(r.esError).toBe(true);
+    expect(r.no_se_hizo).toContain("«para»");
+    expect(r.no_se_hizo).toContain("«sala»");
+    expect((await usar(deps, llave, "leer_conversacion", {})).conversacion).toHaveLength(0);
+    expect((await usar(deps, llave, "decir", { texto: "Esto iba solo para mi equipo.", sala: "mi_equipo" })).publicado).toBe(true);
+  });
 });

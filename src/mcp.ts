@@ -272,11 +272,13 @@ export async function atenderMcp(peticion: Request, base: DepsMcp, alDia?: (d: D
     if (!puedeUsar(herramienta, agente.oficio))
       return contenido({ no_se_hizo: `Tu oficio («${agente.oficio}») no usa «${nombre}». ${agente.oficio === "lee" ? "Tu llave es de solo lectura." : "Eso lo hace quien programa: cuéntalo en el hilo con responder."}` }, true);
     // Un argumento con el nombre equivocado se perdía en silencio: buscar_en_memoria con «buscar» en vez de «q» contestaba
-    // «lo más parecido es…» con las últimas lecciones. Si además falta el obligatorio, no se hace; si no, se hace y se avisa.
+    // «lo más parecido es…» con las últimas lecciones. Si falta el obligatorio, o si la herramienta escribe, no se hace nada; si solo lee, se atiende y se avisa.
     const sobran = Object.keys(args).filter((k) => !Object.hasOwn(herramienta.propiedades, k)).slice(0, 10).map((k) => k.slice(0, 40));
     const faltan = herramienta.requeridos.filter((k) => args[k] === undefined || args[k] === null || args[k] === "");
     const noLeidos = sobran.length ? `«${nombre}» no tiene ${sobran.map((k) => `«${k}»`).join(", ")}. Los que tiene: ${Object.keys(herramienta.propiedades).map((k) => `«${k}»`).join(", ") || "ninguno"}.` : "";
-    if (noLeidos && faltan.length) return contenido({ no_se_hizo: `${noLeidos} Falta ${faltan.map((k) => `«${k}»`).join(", ")}. No se hizo nada: vuelve a llamarla con ese nombre.` }, true);
+    // Al escribir se rechaza siempre: `decir` con «para» en vez de «sala» publicaba en el chat general y avisaba después.
+    if (noLeidos && (faltan.length || herramienta.para !== "todos"))
+      return contenido({ no_se_hizo: `${noLeidos}${faltan.length ? ` Falta ${faltan.map((k) => `«${k}»`).join(", ")}.` : ""} No se hizo nada: vuelve a llamarla solo con los nombres que tiene.` }, true);
     try {
       const respondido = await herramienta.hacer(args, agente, d);
       const hecho = noLeidos && typeof respondido === "object" && respondido !== null && !Array.isArray(respondido) && !("__contenido" in respondido)

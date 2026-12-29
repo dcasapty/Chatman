@@ -1419,7 +1419,10 @@ El plan entero, con la nota de cada área, está en `docs/PLAN_RENDIMIENTO.md`.
 - **Un argumento con el nombre equivocado:** `buscar_en_memoria` con «buscar» en vez de «q» contestaba «lo más parecido es la
   lección 73» con las últimas lecciones, sin haber buscado (visto en vivo). El esquema dice `additionalProperties: false`,
   pero quien llega por `usar_herramienta` no pasa por él. **El arreglo** (`src/mcp.ts`, para todas las herramientas): si
-  sobra un argumento y además falta uno obligatorio, no se hace y se dice cuáles tiene; si solo sobra, se atiende y la
-  respuesta trae `argumentos_sin_leer`.
+  sobra un argumento y además falta uno obligatorio, no se hace y se dice cuáles tiene; si solo sobra y la
+  herramienta lee, se atiende y la respuesta trae `argumentos_sin_leer`.
+- **Lo que faltaba (lo vieron D´CASA y JUANCITO ADS al revisar):** una herramienta que escribe (`para` distinto de «todos»)
+  rechaza el argumento de más ANTES de escribir: `decir` con «para» en vez de «sala» publicaba en el chat general y avisaba
+  después. Y la nota también sale cuando la persona dueña cambia de «sí» a «no» o «después».
 - **La regla:** lo que no se leyó se dice. Pruebas: `test/argumentos_sin_leer.test.ts` y el último caso de
   `test/retirar_propuesta.test.ts`.
