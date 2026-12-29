@@ -131,9 +131,9 @@ describe("probar la llave de las voces", () => {
   });
 });
 
-it("el nombre de la corrida dice si publica o si solo revisa", () => {
+it("el nombre de la corrida dice si publica, si vuelve atrás o si solo revisa", () => {
   const flujo = readFileSync(".github/workflows/desplegar.yml", "utf8");
-  expect(flujo).toMatch(/^run-name: .*inputs\.accion == 'desplegar' && 'DESPLEGAR \(publica\)' \|\| 'Revisar \(no publica nada\)'/m);
+  expect(flujo).toMatch(/^run-name: .*inputs\.accion == 'desplegar' && 'DESPLEGAR \(publica\)' \|\| inputs\.accion == 'volver' && 'VOLVER a la versión anterior' \|\| 'Revisar \(no publica nada\)'/m);
 });
 
 it("buscar una voz enseña las guardadas y las de la biblioteca, nunca la llave", async () => {

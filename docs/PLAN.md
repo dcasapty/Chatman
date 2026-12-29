@@ -810,6 +810,12 @@ el detalle, en `docs/PLAN_RENDIMIENTO.md`.
 - Siguen, cada una en su cambio: 3 (el sí vive en Chatman), 4 (estado «archivado») y 5 (resumen diario corto y tope de 1200
   letras en la charla de una sala). El plan es el mensaje 708 del tema 38.
 
+## Auditoría de Chatman, etapa 3: el sí vive en Chatman (2026-12-28): hecho, por unir
+
+- `proponer_al_dueno` con `ya_me_lo_dijo` (solo Chatman, sin gastar cupo, SIN DECIDIR hasta el toque); `informar_resultado`
+  guarda cambio y commit; el botón de desplegar pide el número de la propuesta y lo comprueba en el panel; acción «volver»
+  sin esperar a nadie. Detalle en `docs/CONTEXTO_AGENTICO.md`.
+
 ## Auditoría de Chatman, etapa 2: «la tomo yo» en lo aprobado (2026-12-28): hecho, por unir
 
 - `tomar_propuesta` aparta una propuesta aprobada 4 horas con una clave que solo tiene esa sesión; `informar_resultado` la

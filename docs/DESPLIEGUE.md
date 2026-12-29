@@ -11,10 +11,22 @@
 secreto de las sesiones, aplica las migraciones, publica y comprueba que quedó bien y con las puertas cerradas.
 Repetirlo es seguro: no duplica nada ni cambia lo que ya está.
 
+**El sí vive en Chatman (desde el 2026-12-28).** Para publicar hay que escribir el **número de la propuesta** con el SÍ de
+la persona dueña (el campo «propuesta» del botón). Antes de publicar, `scripts/comprobar_propuesta.mjs` entra al panel
+con `CLAVE_PANEL`, lee `/propuestas/estado?id=N` y exige: estado «sí», negocio «chatman» y alcance «produccion». Sin eso no
+publica. Un agente que pide el sí en su sesión lo apunta con `proponer_al_dueno` y `ya_me_lo_dijo: true`: queda SIN DECIDIR
+y sin gastar cupo hasta que la persona dueña lo toque en el panel. Al terminar, `informar_resultado` con «bien» guarda el
+**cambio** (el PR) y su **commit**: así se sabe qué se publicó y a qué volver.
+
+**Emergencia: «volver».** La acción `volver` del mismo botón deja en vivo la versión ANTERIOR del programa
+(`scripts/volver_atras.mjs`: `wrangler versions list` → `wrangler versions deploy <anterior>@100%`). No toca la base ni
+los secretos, no pide propuesta ni espera el toque de nadie: lo decidió la persona dueña (etapa 3 de la auditoría).
+Una migración ya aplicada no se deshace así: para eso está el punto de regreso de la base, abajo.
+
 - `scripts/preparar_despliegue.mjs` decide qué falta y arma la configuración con el número real de la base. El de
   `wrangler.jsonc` se queda en ceros a propósito.
 - `scripts/comprobar_en_vivo.mjs` mira la versión y que el panel, el conector y las fichas rechacen a quien no tiene llave.
-- Si la publicación sale mal: en Cloudflare, *Workers & Pages › chatman › Deployments*, volver a la anterior.
+- Si la publicación sale mal: el botón con la acción «volver», o en Cloudflare, *Workers & Pages › chatman › Deployments*, volver a la anterior.
 - Si se dañó la base: la hora anterior al cambio queda en el resumen de la corrida. Se vuelve con
   `npx wrangler d1 time-travel restore chatman --timestamp=<esa hora>` (30 días de historia). **Eso borra lo escrito
   después de esa hora**: primero se pregunta.

@@ -25,10 +25,12 @@ const VUELTA_ATRAS: Record<Vuelta, [clase: string, texto: string]> = {
 function cuerpo(p: Propuesta, sistemas: readonly Sistema[], agentes: readonly Agente[], ahora: Date, nivel: 2 | 3 = 2): string {
   const [color, vuelta] = (p.vuelta && VUELTA_ATRAS[p.vuelta]) || ["gris", "No dijo si se puede deshacer"];
   return `<h${nivel} class="pregunta">${h(p.pregunta)}</h${nivel}>
+${p.dicho_en_sesion && p.estado === "espera" ? `<p class="aviso alerta">${h(p.autor)} dice que ya le diste este sí en su sesión. Aquí sigue <strong>sin decidir</strong> y no lo hace hasta que lo toques: si es así, di que sí.</p>` : ""}
 <div class="ficha">${avatar(p.autor, agentes.find((a) => a.nombre === p.autor))}<p><strong class="quien">${h(p.autor)}</strong>${p.autor_sistema ? ` <span class="tenue">· ${h(nombreDe(sistemas, p.autor_sistema))}</span>` : ""} <span class="tenue">· ${haceCuanto(p.creado, ahora)}</span><br><span class="tenue">${h(NOMBRE_DE_CLASE_DE_PROPUESTA[p.clase] ?? p.clase)}: ${h(p.titulo)}</span></p></div>
 <dl class="consecuencias"><dt>Si dices que sí</dt><dd>${p.efecto ? h(p.efecto) : "El agente no explicó qué pasa. Puedes dejarlo para después y preguntarle."}</dd>
 ${p.alcance ? `<dt>Qué apruebas</dt><dd><strong>${h(NOMBRE_DE_ALCANCE[p.alcance])}</strong>${p.negocio ? ` <span class="tenue">· ${h(nombreDe(sistemas, p.negocio))}</span>` : ""}</dd>` : ""}
 <dt>Si te arrepientes</dt><dd><span class="punto ${color}" aria-hidden="true"></span> ${vuelta}</dd>
+${p.cambio || p.commit_ref ? `<dt>Con qué se hizo</dt><dd>${p.cambio ? (/^https:\/\/(github\.com|dash\.cloudflare\.com)\//.test(p.cambio) ? `<a href="${h(p.cambio)}">${h(p.cambio.replace(/^https:\/\/github\.com\//, ""))}</a>` : h(p.cambio)) : ""}${p.commit_ref ? ` <code>${h(p.commit_ref.slice(0, 12))}</code>` : ""}</dd>` : ""}
 <dt>Por qué lo pide</dt><dd>${h(p.motivo)}${p.pieza ? ` <span class="tenue">(<code>${h(p.pieza)}</code>)</span>` : ""}</dd></dl>`;
 }
 
