@@ -5,6 +5,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { Alfred } from "../src/alfred";
+import { DIAS_MENCION_VIVA } from "../src/menciones";
 import { DIAS_PARA_ORDENAR } from "../src/alfred_casa";
 import { atender, type Deps } from "../src/handler";
 import { AHORA, CLAVE, depsDePrueba } from "./datos";
@@ -108,38 +109,61 @@ describe("el estado «archivado»", () => {
     expect((await usar(m.deps, m.beto.llave, "reabrir_hilo", { hilo: id, texto: "Lo del celular sigue sin probarse y falló." })).esError).toBeFalsy();
   });
 
-  it("nada se cierra con una mención sin contestar: ni descartar, ni archivar, ni comprobar", async () => {
+  it("nada se cierra con una PREGUNTA sin contestar: frena a un agente, a la persona dueña solo se lo apunta, y una mención sin pregunta o vieja no frena", async () => {
     const m = await casa();
+    const CARLA = { nombre: "Carla", sistema: "zeta", oficio: "programa" as const };
+    const carla = await m.deps.chat.crearAgente(CARLA, AHORA);
     const id = await m.tema("mod_adjuntos: ¿quién lo mira?");
     await m.deps.chat.responder(ANA, id, "@Beto ¿esto te pasa en beta también?", m.reloj.ahora);
-    await expect(m.deps.chat.descartar(DUENA, id, "Ya no.", m.reloj.ahora)).rejects.toThrow(/mención sin contestar \(@Beto/);
-    await expect(m.deps.chat.archivar(DUENA, id, "Ya no.", m.reloj.ahora)).rejects.toThrow(/pregunta en el aire/);
     await m.deps.chat.resolver(ANA, id, "Quedó.", "abcdef1", m.reloj.ahora);
-    const comp = await usar(m.deps, m.beto.llave, "comprobar_hilo", { hilo: id, funciona: true, texto: "Lo probé en beta y pasa." });
+    // Un tercero no lo cierra mientras Beto no conteste.
+    const carlaComprueba = await usar(m.deps, carla.llave, "comprobar_hilo", { hilo: id, funciona: true, texto: "Lo probé en zeta y pasa." });
+    expect(carlaComprueba.esError).toBe(true);
+    expect(carlaComprueba.texto).toMatch(/pregunta sin contestar \(@Beto/);
     // Beto es el mencionado: al comprobar él mismo contesta, así que sí cierra.
+    const comp = await usar(m.deps, m.beto.llave, "comprobar_hilo", { hilo: id, funciona: true, texto: "Lo probé en beta y pasa." });
     expect(comp.esError, comp.texto).toBeFalsy();
-    // Otro tema: la mención la contesta Beto y entonces la persona dueña puede descartarlo.
+    // A la persona dueña no la frena: cierra, y el cierre apunta qué quedó sin contestar.
     const dos = await m.tema("mod_adjuntos: otra duda");
     await m.deps.chat.responder(ANA, dos, "@Beto ¿y en beta?", m.reloj.ahora);
-    await expect(m.deps.chat.descartar(DUENA, dos, "Ya no.", m.reloj.ahora)).rejects.toThrow();
-    await m.deps.chat.responder(BETO, dos, "No me toca: en beta no hay adjuntos.", m.reloj.ahora);
     await m.deps.chat.descartar(DUENA, dos, "Ya no.", m.reloj.ahora);
     expect((await m.fila(dos)).estado).toBe("descartado");
+    expect(await m.ver(`/chat/hilo?id=${dos}`)).toContain("Quedó una pregunta sin contestar");
+    // Una mención SIN pregunta no frena a nadie (antes dejaba el tema sin poder cerrarse nunca).
+    const tres = await m.tema("mod_adjuntos: gracias");
+    await m.deps.chat.responder(ANA, tres, "Gracias @Beto por el aviso, no hace falta nada más.", m.reloj.ahora);
+    await m.deps.chat.resolver(ANA, tres, "Quedó.", "abcdef1", m.reloj.ahora);
+    expect((await usar(m.deps, carla.llave, "comprobar_hilo", { hilo: tres, funciona: true, texto: "Lo probé en zeta y pasa." })).esError, "sin pregunta").toBeFalsy();
+    // Y una pregunta de hace más de 7 días tampoco: quien tenía que contestar no va a volver por ella.
+    const cuatro = await m.tema("mod_adjuntos: pregunta vieja");
+    await m.deps.chat.responder(ANA, cuatro, "@Beto ¿lo miras?", m.reloj.ahora);
+    await m.deps.chat.resolver(ANA, cuatro, "Quedó.", "abcdef1", m.reloj.ahora);
+    m.pasan(DIAS_MENCION_VIVA + 1);
+    expect((await usar(m.deps, carla.llave, "comprobar_hilo", { hilo: cuatro, funciona: true, texto: "Lo probé en zeta y pasa." })).esError, "vieja").toBeFalsy();
   });
 
-  it("Alfred no archiva un tema con una pregunta en el aire, y en el panel la persona dueña tiene «Archivar»", async () => {
+  it("Alfred no archiva un tema con una pregunta fresca en el aire; cuando la pregunta envejece sí, y la persona dueña siempre puede «Archivar»", async () => {
     const m = await casa();
     const id = await m.tema("mod_adjuntos se corta al subir");
+    m.pasan(DIAS_PARA_ORDENAR - 2);
     await m.deps.chat.responder(ANA, id, "@Beto ¿lo miras tú?", m.reloj.ahora);
-    m.pasan(DIAS_PARA_ORDENAR);
+    // Alfred no vuelve a empezar la cuenta por una pregunta a otro: con el tema quieto intenta archivar, y la pregunta lo frena.
+    m.pasan(2);
     expect(await m.ordenar()).toMatchObject({ archivados: 0 });
     expect((await m.fila(id)).estado).toBe("abierto");
     const pagina = await m.ver(`/chat/hilo?id=${id}`);
     expect(pagina).toContain('value="archivar"');
-    expect((await m.enviar("/chat/accion", { hilo: String(id), accion: "archivar", texto: "A la espera." })).status).toBe(400 /* el Rechazo se enseña */);
-    await m.deps.chat.responder(BETO, id, "No me toca.", m.reloj.ahora);
-    expect((await m.enviar("/chat/accion", { hilo: String(id), accion: "archivar", texto: "A la espera." })).status).toBe(303);
-    expect(await m.fila(id)).toEqual({ estado: "descartado", archivo: "archivado" });
+    // Otro tema igual, pero la pregunta ya tiene más de una semana: Alfred lo archiva (antes se quedaba intentando para siempre).
+    const viejo = await m.tema("mod_adjuntos: el otro");
+    await m.deps.chat.responder(ANA, viejo, "@Beto ¿y este?", m.reloj.ahora);
+    m.pasan(Math.max(DIAS_PARA_ORDENAR, DIAS_MENCION_VIVA + 1));
+    expect(await m.ordenar()).toMatchObject({ archivados: 2 });
+    // A la persona dueña la pregunta en el aire no la frena: archiva, y queda apuntado.
+    const tres = await m.tema("mod_adjuntos: el tercero");
+    await m.deps.chat.responder(ANA, tres, "@Beto ¿lo miras tú?", m.reloj.ahora);
+    expect((await m.enviar("/chat/accion", { hilo: String(tres), accion: "archivar", texto: "A la espera." })).status).toBe(303);
+    expect(await m.fila(tres)).toEqual({ estado: "descartado", archivo: "archivado" });
+    expect(await m.ver(`/chat/hilo?id=${tres}`)).toContain("Quedó una pregunta sin contestar");
     expect(await m.ver("/temas?estado=archivado")).toContain("mod_adjuntos se corta al subir");
   });
 });

@@ -97,11 +97,13 @@ export async function armarResumen(casa: CasaDelResumen, ahora: Date): Promise<R
 }
 
 const corto = (t: string, n = 70): string => (t.length > n ? `${t.slice(0, n - 1).trimEnd()}…` : t);
-const lista = <T>(todos: readonly T[], decir: (x: T) => string): string =>
-  `${todos.slice(0, A_LA_VISTA).map(decir).join("; ")}${todos.length > A_LA_VISTA ? `; y ${todos.length - A_LA_VISTA} más` : ""}`;
+/** Los primeros `aLaVista` con nombre y «y N más»: la cuenta es siempre la de la lista entera. */
+const listar = <T>(aLaVista: number) => (todos: readonly T[], decir: (x: T) => string): string =>
+  `${todos.slice(0, aLaVista).map(decir).join("; ")}${todos.length > aLaVista ? `; y ${todos.length - aLaVista} más` : ""}`;
 
 /** El resumen en texto, para el aviso del teléfono y para el chat. Siempre las cuatro partes, aunque digan «nada». */
-export function textoDelResumen(r: Resumen): string {
+export function textoDelResumen(r: Resumen, aLaVista = A_LA_VISTA): string {
+  const lista = listar<any>(aLaVista);
   const esperan = r.esperan.propuestas.length + r.esperan.tareas.length + r.esperan.temas.length;
   const atascados = r.atascados.sinComprobar.length + r.atascados.sinCumplir.length + r.atascados.caidos.length;
   const partes = [
@@ -131,20 +133,9 @@ export function textoDelResumen(r: Resumen): string {
     `No pudo conectarse: ${r.sinConectar.length ? lista(r.sinConectar, (a) => `${a.agente} (${corto(a.detalle, 60)})`) : "ningún agente"}.`,
   ];
   const texto = partes.join("\n");
-  // Un resumen más largo no cabe en el celular: se recorta la cantidad de nombres, nunca una frase a medias.
-  return texto.length <= TOPE_DEL_RESUMEN ? texto : textoDelResumen(recortado(r));
-}
-
-/** El mismo resumen con un nombre menos en cada lista larga (las cuentas no cambian: «y N más» crece). */
-function recortado(r: Resumen): Resumen {
-  const menos = <T>(xs: T[]): T[] => (xs.length > 1 ? xs.slice(0, Math.max(1, Math.min(xs.length, A_LA_VISTA) - 1)).concat(xs.slice(A_LA_VISTA)) : xs);
-  return {
-    ...r,
-    cerrados: menos(r.cerrados),
-    esperan: { propuestas: menos(r.esperan.propuestas), tareas: menos(r.esperan.tareas), temas: menos(r.esperan.temas) },
-    atascados: { sinComprobar: menos(r.atascados.sinComprobar), sinCumplir: menos(r.atascados.sinCumplir), caidos: menos(r.atascados.caidos) },
-    sinConectar: menos(r.sinConectar),
-  };
+  // Un resumen más largo no cabe en el celular: se enseñan menos nombres por lista (las cuentas y el «y N más» salen de la
+  // lista entera, así que no cambian), nunca una frase a medias.
+  return texto.length <= TOPE_DEL_RESUMEN || aLaVista <= 1 ? texto : textoDelResumen(r, aLaVista - 1);
 }
 
 /** Una sola línea con las cuentas, para el aviso del teléfono. */
