@@ -814,7 +814,9 @@ el detalle, en `docs/PLAN_RENDIMIENTO.md`.
 
 - La pregunta en el aire frena solo si es pregunta, fresca (7 días) y a un agente; a la persona dueña se le apunta. Las
   cuentas del resumen del día son las de verdad aunque se enseñen menos nombres. Fuera la excepción del 404 en la
-  puerta del sí. Detalle en `docs/CONTEXTO_AGENTICO.md`. Las cinco etapas de la auditoría ya están en vivo (bd0d4e0).
+  puerta del sí. Un agente retira su propia propuesta sin decidir (`retirar_propuesta`) y el «no» de la persona dueña
+  lleva lo que propone en su lugar. Detalle en `docs/CONTEXTO_AGENTICO.md`. Las cinco etapas de la auditoría ya están en
+  vivo (bd0d4e0).
 
 ## Auditoría de Chatman, etapa 5: resumen diario y charla corta (2026-12-28): hecho y en vivo
 

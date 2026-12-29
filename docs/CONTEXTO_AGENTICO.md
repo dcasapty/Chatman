@@ -1393,3 +1393,12 @@ El plan entero, con la nota de cada área, está en `docs/PLAN_RENDIMIENTO.md`.
 - **La regla:** una mención sin pregunta no es una pregunta; y un candado que frena a la persona dueña por lo que otro
   no contestó es un bucle, no un candado. Pruebas: `test/archivado.test.ts` (los dos últimos casos),
   `test/resumen_dia.test.ts` y `test/revision_etapas_1_y_3.test.ts`.
+- **Lo que pidió la persona dueña al verlo (2026-12-28):** le quedaban dos propuestas de una misma sesión esperando su sí
+  cuando una ya estaba hecha, y nadie podía quitarla; y su «no» no tenía dónde decir qué proponía en su lugar.
+  **El arreglo** (migración `0057_retirar_y_nota.sql`): `retirar_propuesta` (nueva, la primera de
+  `ULTIMAS_HERRAMIENTAS`) pasa una propuesta PROPIA que siga en espera o para después al estado `retirada`, con su
+  motivo (`retiro`), con `UPDATE … WHERE autor = ? AND estado IN ('espera','despues')`: la de otro agente o una con
+  respuesta se rechaza (una con sí se cuenta con `informar_resultado`). Libera el cupo, sale de Inicio y de «Esperan tu
+  sí», y en «Terminadas» dice quién la retiró y por qué. Los tres botones de decidir llevan debajo un renglón «qué
+  propones en su lugar» (`nota_dueno`, hasta 500 letras) que `fraseDeDecision` pega al NO y al DESPUÉS, así el agente lee
+  la alternativa de la dueña en `ver_decisiones` y en `mi_turno`. Prueba: `test/retirar_propuesta.test.ts`.

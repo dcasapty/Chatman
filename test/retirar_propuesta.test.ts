@@ -1,0 +1,118 @@
+/**
+ * Revisión de la auditoría (2026-12-28), pedido de la persona dueña: un agente retira su propia propuesta mientras siga sin
+ * decidir, y ella, al decir que no (o después), escribe con sus palabras qué propone en su lugar; el agente lo lee en la
+ * decisión. Datos inventados.
+ */
+import { describe, expect, it } from "vitest";
+import { atender, type Deps } from "../src/handler";
+import { fraseDeDecision } from "../src/propuestas";
+import { ULTIMAS_HERRAMIENTAS } from "../src/mcp/turno";
+import { AHORA, CLAVE, depsDePrueba } from "./datos";
+
+const BASE = "https://chatman.example";
+const PIDE = { clase: "chatman", titulo: "Que el chat avise cuando falta la migración", pregunta: "¿Agrego el aviso al chat y lo publico?", motivo: "Hoy el arranque se detiene sin decir por qué y hay que leer el registro entero.", si_dice_que_si: "Lo programo hoy y el aviso sale en el chat.", se_puede_deshacer: "facil", alcance: "produccion", negocio: "chatman" };
+
+async function usar(deps: Deps, llave: string, name: string, args: Record<string, unknown> = {}): Promise<any> {
+  const r = await atender(new Request(`${BASE}/mcp`, { method: "POST", headers: { Authorization: `Bearer ${llave}`, "Content-Type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }) }), deps);
+  const { result } = (await r.json()) as any;
+  try { const j = JSON.parse(result.content[0].text); return { ...j, texto: j.no_se_hizo ?? "", esError: result.isError }; } catch { return { texto: result.content[0].text, esError: result.isError }; }
+}
+
+async function armar() {
+  const deps = depsDePrueba();
+  deps.ahora = () => AHORA;
+  const db = (deps as any).registro.db;
+  await db.prepare("INSERT INTO sistemas (id, nombre, salud_url, creado, repo, molde, repaso) VALUES ('chatman', 'Chatman', '', '2026-01-01', 'cuenta/chatman', 'otro', 5)").run();
+  await deps.registro.cargar(AHORA);
+  deps.sistemas = deps.registro.activos;
+  const ana = await deps.chat.crearAgente({ nombre: "Ana", sistema: "alfa", oficio: "programa" }, AHORA);
+  const beto = await deps.chat.crearAgente({ nombre: "Beto", sistema: "beta", oficio: "programa" }, AHORA);
+  const cookie = (await atender(new Request(`${BASE}/entrar`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: `clave=${CLAVE}` }), deps)).headers.get("Set-Cookie")!.split(";")[0];
+  const ver = async (ruta: string) => atender(new Request(`${BASE}${ruta}`, { headers: { Cookie: cookie } }), deps);
+  const enviar = async (ruta: string, datos: Record<string, string>) => {
+    const f = new FormData();
+    for (const [k, v] of Object.entries(datos)) f.set(k, v);
+    return atender(new Request(`${BASE}${ruta}`, { method: "POST", headers: { Cookie: cookie, Origin: BASE }, body: f }), deps);
+  };
+  return { deps, ana, beto, ver, enviar };
+}
+
+describe("retirar una propuesta y la nota de la persona dueña", () => {
+  it("el agente retira la suya sin decidir; la de otro y la ya contestada, no", async () => {
+    const { deps, ana, beto, ver } = await armar();
+    const mia = await usar(deps, ana.llave, "proponer_al_dueno", PIDE);
+    expect(mia.esError, mia.texto).toBeFalsy();
+    const otra = await usar(deps, ana.llave, "proponer_al_dueno", { ...PIDE, titulo: "Otra cosa distinta que sí sigue" });
+    expect(otra.esError, otra.texto).toBeFalsy();
+    // La herramienta se anuncia como la última: así los agentes con la lista vieja saben que les falta.
+    expect(ULTIMAS_HERRAMIENTAS[0]).toBe("retirar_propuesta");
+    // Beto no retira lo de Ana.
+    const ajena = await usar(deps, beto.llave, "retirar_propuesta", { propuesta: mia.propuesta, motivo: "Ya está hecho en el PR 44." });
+    expect(ajena.esError).toBe(true);
+    expect(ajena.texto).toContain("solo quien la hizo");
+    // Sin motivo no se retira.
+    const sinMotivo = await usar(deps, ana.llave, "retirar_propuesta", { propuesta: mia.propuesta, motivo: "ya" });
+    expect(sinMotivo.esError).toBe(true);
+    // Ana sí.
+    const r = await usar(deps, ana.llave, "retirar_propuesta", { propuesta: mia.propuesta, motivo: "Ya está en vivo con el PR 44 (commit bd0d4e0)." });
+    expect(r.esError, r.texto).toBeFalsy();
+    expect(r.retirada).toBe(true);
+    expect(r.decision).toContain("RETIRADA");
+    expect(r.decision).toContain("PR 44");
+    // Ya no le sale a la persona dueña, ni en Inicio ni en Propuestas; en las terminadas se ve que la retiró.
+    expect(await deps.propuestas.enEspera(AHORA)).toHaveLength(1);
+    const inicio = await (await ver("/")).text();
+    expect(inicio).toContain("1 cosa por aprobar");
+    const terminadas = await (await ver("/propuestas?ver=decididas")).text();
+    expect(terminadas).toContain("El agente la retiró");
+    expect(terminadas).toContain("Ya está en vivo con el PR 44");
+    expect(terminadas).not.toContain("Cambiar mi respuesta");
+    // Libera el cupo: caben tres nuevas otra vez.
+    for (let i = 0; i < 2; i++) {
+      const n = await usar(deps, ana.llave, "proponer_al_dueno", { ...PIDE, titulo: `Cosa nueva número ${i}` });
+      expect(n.esError, n.texto).toBeFalsy();
+    }
+    // Repetirla no la vuelve a retirar, y el estado dice que está retirada.
+    const otraVez = await usar(deps, ana.llave, "retirar_propuesta", { propuesta: mia.propuesta, motivo: "Ya está en vivo con el PR 44 (commit bd0d4e0)." });
+    expect(otraVez.esError).toBe(true);
+    expect(otraVez.texto).toContain("ya estaba retirada");
+    const estado = (await (await ver(`/propuestas/estado?id=${mia.propuesta}`)).json()) as any;
+    expect(estado.estado).toBe("retirada");
+    // Una con SÍ no se retira: se cuenta con informar_resultado.
+    await deps.propuestas.decidir("Mida", otra.propuesta, "si", AHORA);
+    const conSi = await usar(deps, ana.llave, "retirar_propuesta", { propuesta: otra.propuesta, motivo: "Mejor la quito porque ya no hace falta." });
+    expect(conSi.esError).toBe(true);
+    expect(conSi.texto).toContain("informar_resultado");
+    // Y no le sale a nadie como decisión por leer.
+    const decisiones = await usar(deps, beto.llave, "ver_decisiones", {});
+    const retirada = decisiones.propuestas.find((p: any) => p.propuesta === mia.propuesta);
+    expect(retirada.decision).toContain("RETIRADA");
+  });
+
+  it("el no de la persona dueña lleva lo que propone en su lugar, y el agente lo lee", async () => {
+    const { deps, ana, ver, enviar } = await armar();
+    const mia = await usar(deps, ana.llave, "proponer_al_dueno", PIDE);
+    const pagina = await (await ver("/propuestas")).text();
+    expect(pagina).toContain('name="nota"');
+    const r = await enviar("/propuestas/decidir", { id: String(mia.propuesta), que: "no", vista: "espera", nota: "Mejor que el aviso salga en el parte de Alfred, no en el chat." });
+    expect(r.status).toBe(303);
+    const p = (await deps.propuestas.una(mia.propuesta))!;
+    expect(p.estado).toBe("no");
+    expect(p.nota_dueno).toBe("Mejor que el aviso salga en el parte de Alfred, no en el chat.");
+    const frase = fraseDeDecision(p);
+    expect(frase).toContain("NO ·");
+    expect(frase).toContain("Lo que propone en su lugar");
+    expect(frase).toContain("parte de Alfred");
+    // El agente lo ve en ver_decisiones y en su turno.
+    const una = await usar(deps, ana.llave, "ver_decisiones", { propuesta: mia.propuesta });
+    expect(una.decision).toContain("parte de Alfred");
+    // Y en la página de terminadas se lee.
+    const terminadas = await (await ver("/propuestas?ver=decididas")).text();
+    expect(terminadas).toContain("Lo que propones en su lugar");
+    expect(terminadas).toContain("parte de Alfred");
+    // Un sí sin nota no inventa nada.
+    const otra = await usar(deps, ana.llave, "proponer_al_dueno", { ...PIDE, titulo: "Otra cosa distinta que sí sigue" });
+    await enviar("/propuestas/decidir", { id: String(otra.propuesta), que: "si", vista: "espera" });
+    expect(fraseDeDecision((await deps.propuestas.una(otra.propuesta))!)).not.toContain("en su lugar");
+  });
+});

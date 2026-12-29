@@ -160,4 +160,6 @@ a.mem-leccion.c-en_duda h2{color:var(--naranja)}
 .mem-editor textarea{min-height:120px}
 .mem-editor .dos{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
 @media (max-width:760px){.mem-editor .dos{grid-template-columns:1fr}}
+/* Revisión de la auditoría (2026-12-28): lo que la persona dueña propone en su lugar, debajo de los tres botones. */
+form.tres label.nota-dueno{grid-column:1/-1;display:block;font-size:.88rem;color:var(--tenue);margin-top:4px}form.tres label.nota-dueno input{display:block;width:100%;font-size:16px;margin-top:4px}
 `;
