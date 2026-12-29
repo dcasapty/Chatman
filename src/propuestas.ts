@@ -25,6 +25,8 @@ export const VUELTAS = ["facil", "cuesta", "no"] as const;
 export type Vuelta = (typeof VUELTAS)[number];
 /** Hasta dónde llega el «sí». Cada uno incluye a los de antes: con uno solo alcanza para todo el camino. */
 export const ALCANCES = ["hacer", "unir", "staging", "produccion"] as const;
+/** Lo «ya dicho en sesión» no gasta los cupos de siempre, pero tampoco llena la pantalla: estas por agente, sin decidir. */
+export const CUPO_DE_DICHAS = 3;
 export type Alcance = (typeof ALCANCES)[number];
 /** En palabras de quien aprueba. */
 export const NOMBRE_DE_ALCANCE: Record<Alcance, string> = {
@@ -200,11 +202,13 @@ export class Propuestas {
       if (ya.estado !== "si" && ya.decidido > new Date(ahora.getTime() - DIAS_DE_UN_NO * 86400000).toISOString())
         throw new Rechazo(`Eso ya se propuso (#${ya.id}) y la respuesta fue NO el ${ya.decidido.slice(0, 10)}. No se vuelve a proponer hasta pasados ${DIAS_DE_UN_NO} días. Si algo cambió de verdad, cuéntalo en el chat.`);
     }
-    const [mias, todas] = await Promise.all([
-      // Lo que la persona ya dijo en una sesión no gasta cupo: solo espera su toque.
+    const [mias, todas, dichas] = await Promise.all([
+      // Lo que la persona ya dijo en una sesión no gasta cupo: solo espera su toque. Pero tiene el suyo, pequeño (revisión de la etapa 3).
       this.db.prepare("SELECT COUNT(*) AS n FROM propuestas WHERE autor = ? AND estado IN ('espera', 'despues') AND dicho_en_sesion = 0").bind(quien.nombre).first<{ n: number }>(),
       this.db.prepare("SELECT COUNT(*) AS n FROM propuestas WHERE estado = 'espera' AND dicho_en_sesion = 0").first<{ n: number }>(),
+      this.db.prepare("SELECT COUNT(*) AS n FROM propuestas WHERE autor = ? AND estado IN ('espera', 'despues') AND dicho_en_sesion = 1").bind(quien.nombre).first<{ n: number }>(),
     ]);
+    if (dicho && (dichas?.n ?? 0) >= CUPO_DE_DICHAS) throw new Rechazo(`Ya apuntaste ${CUPO_DE_DICHAS} síes «dichos en tu sesión» que la persona dueña no ha tocado. No se apunta otro hasta que toque alguno (ver_decisiones): si de verdad te los dio, pídele que los confirme en el panel.`);
     if ((mias?.n ?? 0) >= MAX_ABIERTAS_POR_AGENTE) throw new Rechazo(`Ya tienes ${MAX_ABIERTAS_POR_AGENTE} propuestas sin responder. Espera a que la persona dueña conteste alguna (ver_decisiones) antes de sumar otra; mientras, cuéntalo en el chat.`);
     if ((todas?.n ?? 0) >= MAX_ABIERTAS_EN_TOTAL) throw new Rechazo(`Ya hay ${MAX_ABIERTAS_EN_TOTAL} propuestas esperando a la persona dueña. No se suma otra hasta que conteste alguna; mientras, cuéntalo en el chat.`);
     const fila = await this.db
@@ -332,7 +336,8 @@ export class Propuestas {
     if (laTiene(p, ahora) && clave !== p.tomada_clave)
       throw new Rechazo(`${Propuestas.quienLaTiene(p, ahora)} Solo esa sesión cuenta cómo quedó: pasa en «clave» la que le dio tomar_propuesta. Si no eres esa sesión, no informes por ella.`);
     // En Chatman el sí se gasta con lo que se hizo: sin el cambio y su commit no hay con qué comprobarlo ni volver atrás.
-    if (d.salio === "bien" && (p.negocio || p.autor_sistema) === ID_DE_CHATMAN && (!cambio || !commit))
+    // Solo cuando el sí llegó a código que se unió o se publicó: un permiso de alcance «hacer» no tiene commit que dar (revisión de la etapa 3).
+    if (d.salio === "bien" && (p.negocio || p.autor_sistema) === ID_DE_CHATMAN && ["unir", "staging", "produccion"].includes(p.alcance ?? "") && (!cambio || !commit))
       throw new Rechazo("En Chatman, «bien» lleva «cambio» (el PR o la rama que se unió) y «commit» (el que quedó en la principal). Sin eso no se guarda: el sí se gasta con lo que se hizo.");
     const fila = await this.db
       .prepare("UPDATE propuestas SET salio = ?, resultado = ?, hecho = ?, cambio = ?, commit_ref = ?, entregada = '', tomada_por = '', tomada_hasta = '', tomada_clave = '' WHERE id = ? AND estado = 'si' AND salio <> 'bien' AND tomada_clave = ? RETURNING *")

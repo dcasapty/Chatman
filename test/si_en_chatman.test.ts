@@ -10,7 +10,7 @@ import { comprobar } from "../scripts/comprobar_propuesta.mjs";
 // @ts-expect-error: guion de Node, sin tipos.
 import { elegirAnterior, volver } from "../scripts/volver_atras.mjs";
 import { atender, type Deps } from "../src/handler";
-import { MAX_ABIERTAS_POR_AGENTE } from "../src/propuestas";
+import { CUPO_DE_DICHAS } from "../src/propuestas";
 import { AHORA, CLAVE, depsDePrueba } from "./datos";
 
 const BASE = "https://chatman.example";
@@ -46,15 +46,18 @@ describe("el sí dicho en la sesión", () => {
     const fuera = await usar(deps, ana.llave, "proponer_al_dueno", { ...PIDE, negocio: "alfa", ya_me_lo_dijo: true });
     expect(fuera.esError).toBe(true);
     expect(fuera.texto).toContain("solo para cambios de Chatman");
-    // Más del cupo, todas «ya me lo dijo»: ninguna gasta cupo.
+    // «Ya me lo dijo» no gasta el cupo de siempre, pero tiene el suyo (revisión de la etapa 3): tres sin tocar, y la cuarta se rechaza.
     const ids: number[] = [];
-    for (let i = 0; i <= MAX_ABIERTAS_POR_AGENTE; i++) {
+    for (let i = 0; i < CUPO_DE_DICHAS; i++) {
       const r = await usar(deps, ana.llave, "proponer_al_dueno", { ...PIDE, titulo: `${PIDE.titulo} ${i}`, ya_me_lo_dijo: true });
       expect(r.esError, r.texto).toBeFalsy();
       expect(r.decision).toContain("SIN DECIDIR");
       expect(r.decision).toContain("ya te dio el sí en tu sesión");
       ids.push(r.propuesta);
     }
+    const cuarta = await usar(deps, ana.llave, "proponer_al_dueno", { ...PIDE, titulo: `${PIDE.titulo} de más`, ya_me_lo_dijo: true });
+    expect(cuarta.esError).toBe(true);
+    expect(cuarta.texto).toContain("dichos en tu sesión");
     // Y una normal todavía cabe.
     const normal = await usar(deps, ana.llave, "proponer_al_dueno", { ...PIDE, titulo: "Otra cosa distinta" });
     expect(normal.esError, normal.texto).toBeFalsy();

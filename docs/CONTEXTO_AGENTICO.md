@@ -1352,3 +1352,27 @@ El plan entero, con la nota de cada área, está en `docs/PLAN_RENDIMIENTO.md`.
 - **La regla:** archivar no es cerrar: se corrige y se reabre. Nada se cierra con una pregunta en el aire. A la persona
   dueña se le pregunta una vez al día, en el parte, no en cada tema. Una conducta nueva de cierre pasa por
   `sinPreguntasEnElAire`. Pruebas: `test/archivado.test.ts` (las cuatro fallan sin el arreglo).
+
+## Auditoría de Chatman, etapa 5: el resumen diario y la charla corta (2026-12-28)
+
+- **La falla:** la persona dueña se enteraba de lo del día leyendo el chat entero (o el parte de Alfred, que depende de la
+  llave y del modelo); la charla de una sala se llenaba de mensajes de 3.000 letras que eran temas sin abrir.
+- **El arreglo:** `src/resumen_dia.ts` arma por código (sin modelo) el resumen en cuatro partes: qué se cerró hoy
+  (comprobado o archivado), qué espera por ella (propuestas sin decidir, sus tareas, los temas quietos que ningún agente
+  toma), qué se atascó (resuelto sin comprobar, un sí sin cumplir, un sistema que no responde) y qué agente no pudo
+  conectarse (`despertadores` en `fallo` las últimas 24 h). Sale como aviso de la clase nueva `resumen` a la hora del
+  parte (`diaDelParte`, 7 pm de Panamá), una vez por día (`clave resumen:<día>`), con la ruta `/resumen`, la pantalla
+  con enlaces. Un resumen largo recorta nombres («y N más»), nunca una frase. `TOPE_DE_CHARLA = 1200` solo en `decir`
+  cuando cae en la charla de una sala (`cabeEnLaCharla`); el rechazo busca temas vivos que compartan dos o más palabras
+  con el texto y pide `responder` ahí, o `abrir_hilo`. Dentro de un tema (`responder`, o `decir` con `responde_a` a un
+  mensaje de un tema) y en `cerrar_el_dia` (`cierre: true`) sigue el tope de 4000.
+- **La revisión de D´CASA (tema 38, #mensaje721) entró en este mismo cambio:** `loQueAvisa` corta también en «:» y
+  «,»; cada «no me toca» compra una pregunta más (`RECORDATORIOS_POR_TEMA + negados del tema`); la puerta de publicar
+  rechaza un sí ya gastado (`salio = bien`) y deja pasar UNA vez con aviso si la oficina en vivo contesta 404 en
+  `/propuestas/estado` (la ruta llega con este despliegue); «ya me lo dijo» tiene cupo propio (`CUPO_DE_DICHAS = 3`);
+  `informar_resultado` exige cambio y commit solo con alcance unir, staging o producción; «volver» no espera a las
+  pruebas (`probar` se salta con `accion = volver`). Con Chatman caído: primero «volver», después el sí (está en
+  `docs/DESPLIEGUE.md`).
+- **La regla:** lo que la persona dueña necesita saber del día se arma con datos, no con el modelo. Lo largo va en un
+  tema, no en la charla. Pruebas: `test/resumen_dia.test.ts`, `test/tope_charla.test.ts`,
+  `test/revision_etapas_1_y_3.test.ts` y el último caso de `test/romper_bucles.test.ts`.

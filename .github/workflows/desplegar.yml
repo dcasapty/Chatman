@@ -40,6 +40,8 @@ concurrency:
 jobs:
   probar:
     name: Pruebas
+    # «Volver» es la emergencia: no espera a las pruebas (si la principal está en rojo, igual hay que volver).
+    if: inputs.accion != 'volver'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -60,8 +62,9 @@ jobs:
   cloudflare:
     name: ${{ inputs.accion }}
     needs: probar
-    # Solo desde la rama principal del repositorio: una rama suelta no puede publicar.
-    if: github.ref_name == github.event.repository.default_branch
+    # Solo desde la rama principal del repositorio: una rama suelta no puede publicar. Revisar y desplegar esperan a las
+    # pruebas en verde; volver corre aunque se hayan saltado.
+    if: ${{ !cancelled() && github.ref_name == github.event.repository.default_branch && (inputs.accion == 'volver' || needs.probar.result == 'success') }}
     # Las claves viven en este entorno (Settings › Environments › Produccion). Las del repositorio también se leen.
     environment: Produccion
     runs-on: ubuntu-24.04

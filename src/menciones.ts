@@ -229,7 +229,8 @@ export function loQueAvisa(texto: string): string {
   const donde = NO_ME_TOCA.map((x) => ({ x, en: llano.indexOf(x) })).filter((d) => d.en >= 0).sort((a, b) => a.en - b.en)[0];
   if (!donde) return "";
   const resto = texto.slice(donde.en + donde.x.length);
-  const corte = /[.;\n]|,?\s+(?:pero|aunque|ojo|eso s[ií])(?!\p{L})/iu.exec(resto);
+  // Corta también en «:» y «,» (revisión de la etapa 1): «No me toca: staging está caído» traía el aviso y no llegaba al parte.
+  const corte = /[.;:,\n]|\s+(?:pero|aunque|ojo|eso s[ií])(?!\p{L})/iu.exec(resto);
   const aviso = corte ? resto.slice(corte.index + corte[0].length).replace(/^[\s,.;:]*(?:pero|aunque|ojo|eso s[ií])(?!\p{L})[\s,:]*/iu, "").replace(/#(?:mensaje|tema)\s?\d+/gi, " ").replace(/@/g, "").replace(/\s+/g, " ").replace(/^[\s,.;:]+|[\s,.;:]+$/g, "") : "";
   return aviso.length >= 15 ? aviso : "";
 }

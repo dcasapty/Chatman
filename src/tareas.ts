@@ -6,6 +6,8 @@ import { avisoDeMensajes, candidatos, JUNTAR_MENSAJES_MS } from "./avisos";
 import { porTodos } from "./push";
 import { leidoEn } from "./leido";
 import { armarVersiones } from "./versiones";
+import { diaDelParte } from "./alfred";
+import { armarResumen, lineaDelResumen } from "./resumen_dia";
 import { leerSalud, sinRespuesta } from "./salud";
 import { CON_LLAVE, SIN_LLAVE, type Topes } from "./historial";
 import { ErrorDeGithub, lector, traerRepo } from "./repos";
@@ -51,13 +53,26 @@ export async function revisarAvisos(deps: Deps, origen: string, rapido = false):
   }
   const [propuestas, contadas, encargos, asistencia] = await Promise.all([deps.propuestas.enEspera(ahora), deps.propuestas.contadas(new Date(horaEnPunto(ahora) - 86400000).toISOString()), deps.encargos.pendientes(), rapido ? Promise.resolve([]) : deps.turnos.asistencia(agentes, ahora)]);
   const ausentes = asistencia.filter((a) => a.falta).map((a) => ({ id: a.agente.id, nombre: a.agente.nombre, dias: a.falta }));
-  const lista = candidatos({ sistemas: deps.sistemas, hilos, salud, versiones, conexiones, agentes: rapido ? agentes.map((a) => ({ ...a, vence: "" })) : agentes, respaldos, menciones, propuestas, contadas, encargos, ausentes, ahora });
+  // El resumen del día sale a la hora del parte de Alfred, lo arma el código y no gasta nada; lo demás del aviso lo decide `candidatos`.
+  const resumen = !rapido && diaDelParte(ahora) ? await resumenDeHoy(deps, ahora) : undefined;
+  const lista = candidatos({ sistemas: deps.sistemas, hilos, salud, versiones, conexiones, agentes: rapido ? agentes.map((a) => ({ ...a, vence: "" })) : agentes, respaldos, menciones, propuestas, contadas, encargos, ausentes, resumen, ahora });
   const delChat = await mensajesNuevos(deps, new Set([...hilos.filter((h) => h.gravedad === "urgente").map((h) => h.id), ...menciones.map((m) => m.hilo)]), ahora);
   if (delChat) lista.push(delChat);
   const nuevos = await deps.avisos.anotar(lista, ahora);
   const publico = origen || deps.origenPublico || "";
   const envio = await deps.avisos.mandar(porTodos(deps.avisador, await deps.push.avisador(deps.traer, publico, ahora)), publico, ahora);
   return { nuevos, enviados: envio.enviados, fallidos: envio.fallidos };
+}
+
+/** La línea del resumen del día, o nada si no se pudo armar (el resto de los avisos sale igual). */
+async function resumenDeHoy(deps: Deps, ahora: Date): Promise<{ dia: string; texto: string } | undefined> {
+  try {
+    const r = await armarResumen({ ...deps, orden: deps.alfred.orden }, ahora);
+    return { dia: r.dia, texto: lineaDelResumen(r) };
+  } catch (error) {
+    console.error("chatman: el resumen del día falló", error instanceof Error ? error.message : error);
+    return undefined;
+  }
 }
 
 /** El cron de cada hora: la limpieza del chat (lo vencido deja de estorbar) y la salud de cada sistema. */

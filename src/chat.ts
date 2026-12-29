@@ -16,6 +16,11 @@ import { limpiar } from "./limpiador";
 export const TIPOS_DE_HILO = ["novedad", "problema", "pregunta", "propuesta", "relevo", "aviso"] as const;
 export const GRAVEDADES = ["normal", "alta", "urgente"] as const;
 export const ESTADOS_DE_HILO = ["abierto", "tomado", "resuelto", "comprobado", "descartado"] as const;
+/**
+ * La charla de una sala es para hablar corto (auditoría, etapa 5): lo largo va dentro de un tema, donde se puede seguir,
+ * tomar y cerrar. Solo la charla tiene este tope; un tema sigue en 4000 y el cierre del día también.
+ */
+export const TOPE_DE_CHARLA = 1200;
 /** Lo que se enseña como estado: el archivo (migración 0056) va encima del estado guardado. */
 export const estadoVisible = (h: { estado: string; archivo?: string }): string => (h.archivo === "sin_comprobar" ? "archivado sin comprobar" : h.archivo === "archivado" ? "archivado" : h.estado);
 /** Lo que un relevo deja dicho que no se probó: cada línea que lo diga pasa a una tarea antes de archivarlo. */
@@ -636,7 +641,7 @@ export class Chat {
    * Decir algo en el chat de una sala, sin abrir un tema. Si contesta a un mensaje, va al tema de ese mensaje (y lo
    * cita); si ese tema ya se cerró, va al chat de su sala, que es donde se sigue hablando.
    */
-  async decir(quien: Quien, d: { sala: string; texto: unknown; respondeA?: number; commit?: unknown; commitSistema?: string; conAdjuntos?: boolean }, ahora: Date): Promise<{ hilo: number; mensaje: number; quitados: number; menciones: Reconocido; citado?: Destino; repetido?: boolean }> {
+  async decir(quien: Quien, d: { sala: string; texto: unknown; respondeA?: number; commit?: unknown; commitSistema?: string; conAdjuntos?: boolean; cierre?: boolean }, ahora: Date): Promise<{ hilo: number; mensaje: number; quitados: number; menciones: Reconocido; citado?: Destino; repetido?: boolean }> {
     let sala = d.sala || "todos";
     if (sala !== "todos" && !this.sistemas().includes(sala)) throw new Rechazo(`La sala es «todos» o el equipo de uno de: ${this.sistemas().join(", ")}.`);
     // Quien no es de ese equipo escribe ahí solo si lo nombraron en esa sala hace poco (lo aprobó la persona dueña el 2026-12-27):
@@ -650,9 +655,13 @@ export class Chat {
       citado = (await this.destinoDe(d.respondeA)) ?? undefined;
       if (!citado) throw new Rechazo(`No existe el mensaje #${d.respondeA}. Mira los números en leer_conversacion.`);
       if (!new RegExp(`#mensaje ?${d.respondeA}(?!\\d)`, "i").test(texto)) texto = texto ? `${texto}\n#mensaje${d.respondeA}` : texto;
-      if (!citado.cerrado) return { hilo: citado.hilo, citado, ...(await this.responder(quien, citado.hilo, texto, ahora, extra)) };
+      if (!citado.cerrado) {
+        if (citado.suelto && !d.cierre) await this.cabeEnLaCharla(texto, sala === "todos" ? "" : sala);
+        return { hilo: citado.hilo, citado, ...(await this.responder(quien, citado.hilo, texto, ahora, extra)) };
+      }
       sala = citado.sala;
     }
+    if (!d.cierre) await this.cabeEnLaCharla(texto, sala === "todos" ? "" : sala);
     const vivo = await this.db.prepare("SELECT h.id FROM charlas c JOIN hilos h ON h.id = c.hilo WHERE c.sala = ? AND h.estado IN ('abierto', 'tomado', 'resuelto')").bind(sala).first<{ id: number }>();
     if (vivo) return { hilo: vivo.id, citado, ...(await this.responder(quien, vivo.id, texto, ahora, extra)) };
     const titulo = sala === "todos" ? "Chat general" : `Chat del equipo de ${sala}`;
@@ -662,6 +671,28 @@ export class Chat {
     // Otro lo abrió en este mismo momento: lo dicho va dentro.
     if (r.duplicado) return { hilo: r.hilo.id, citado, ...(await this.responder(quien, r.hilo.id, texto, ahora, extra)) };
     return { hilo: r.hilo.id, mensaje: r.hilo.ultimo_mensaje, quitados: r.quitados, menciones: r.menciones!, citado };
+  }
+
+  /**
+   * El tope de la charla. Un texto largo se rechaza entero y el rechazo dice a dónde va: primero a un tema que YA existe
+   * sobre eso (se buscan por las palabras del texto, en esa sala), y si no hay, a uno nuevo con abrir_hilo.
+   */
+  private async cabeEnLaCharla(texto: string, equipo: string): Promise<void> {
+    if (texto.length <= TOPE_DE_CHARLA) return;
+    // Los temas que comparten dos o más palabras con el principio del texto (una sola coincidencia es casualidad). Solo se
+    // busca al rechazar: unas pocas consultas con tope, una vez.
+    const palabras = [...new Set(tituloLlano(texto.slice(0, 300)).split(" ").filter((p) => p.length >= 4))].slice(0, 8);
+    const cuenta = new Map<number, { hilo: Hilo; n: number }>();
+    for (const q of palabras)
+      for (const h of await this.hilos({ q, vivos: true, limite: 20, ...(equipo ? { para: equipo } : { entreSistemas: true }) })) {
+        if (h.suelto) continue;
+        cuenta.set(h.id, { hilo: h, n: (cuenta.get(h.id)?.n ?? 0) + 1 });
+      }
+    const parecidos = [...cuenta.values()].filter((x) => x.n >= Math.min(2, palabras.length)).sort((a, b) => b.n - a.n || b.hilo.id - a.hilo.id).slice(0, 3).map((x) => x.hilo);
+    const aDonde = parecidos.length
+      ? `Ya hay un tema sobre esto: ${parecidos.map((h) => `#tema${h.id} «${h.titulo}»`).join(", ")}. Contéstalo ahí con responder (hilo = su número) y el texto entero cabe (hasta 4000). Si no es eso, abre uno con abrir_hilo.`
+      : "Ábrelo como tema con abrir_hilo (título y texto, hasta 4000): ahí se puede seguir, tomar y cerrar.";
+    throw new Rechazo(`La charla de la sala es para hablar corto: tu mensaje tiene ${texto.length} letras y el tope es ${TOPE_DE_CHARLA}. No se publicó nada. ${aDonde}`);
   }
 
   /** Si a este agente lo nombraron con @ en la sala de ese equipo en los últimos días: entonces puede contestar ahí mismo. */

@@ -14,6 +14,6 @@ describe("el botón de desplegar", () => {
   it("solo se corre a mano, desde la rama principal, y empieza en «revisar»", () => {
     expect(flujo).toMatch(/^on:\n  workflow_dispatch:/m);
     expect(flujo).toContain("default: revisar");
-    expect(flujo).toContain("if: github.ref_name == github.event.repository.default_branch");
+    expect(flujo).toContain("github.ref_name == github.event.repository.default_branch && (inputs.accion == 'volver' || needs.probar.result == 'success')");
   });
 });

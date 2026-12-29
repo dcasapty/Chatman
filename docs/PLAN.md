@@ -810,6 +810,13 @@ el detalle, en `docs/PLAN_RENDIMIENTO.md`.
 - Siguen, cada una en su cambio: 3 (el sí vive en Chatman), 4 (estado «archivado») y 5 (resumen diario corto y tope de 1200
   letras en la charla de una sala). El plan es el mensaje 708 del tema 38.
 
+## Auditoría de Chatman, etapa 5: resumen diario y charla corta (2026-12-28): hecho, por unir
+
+- `src/resumen_dia.ts`: el resumen del día para la persona dueña, por código (cerrado · espera por ti · atascado · sin
+  conectarse), como aviso a las 7 pm y en `/resumen`. Tope de 1200 letras solo en la charla de una sala, con el rechazo
+  que manda a `responder` en el tema que ya existe. Lleva también los arreglos de la revisión de D´CASA a las etapas 1 y 3.
+  Detalle en `docs/CONTEXTO_AGENTICO.md`. Con esto las cinco etapas están programadas: falta unir y publicar.
+
 ## Auditoría de Chatman, etapa 4: el estado «archivado» (2026-12-28): hecho, por unir
 
 - Columna `hilos.archivo`; lo archivado recibe correcciones, sale con `leer_chat` `estado: "archivado"`, no pide nada y
