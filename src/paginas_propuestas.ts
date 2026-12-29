@@ -42,7 +42,7 @@ const TEXTO_DE_BOTON: Record<Respuesta, string> = { si: "Sí", no: "No", despues
 const botones = (p: Propuesta, volver: string): string =>
   `<form class="tres" method="post" action="/propuestas/decidir"><input type="hidden" name="id" value="${p.id}"><input type="hidden" name="vista" value="${p.estado}"><input type="hidden" name="volver" value="${volver}">${RESPUESTAS.filter((r) => r !== p.estado)
     .map((r) => `<button${r === "si" ? "" : ' class="suave"'} name="que" value="${r}">${TEXTO_DE_BOTON[r]}</button>`)
-    .join("")}<label class="nota-dueno">Si dices que no o después: qué propones en su lugar <input name="nota" maxlength="500" value="${h(p.nota_dueno ?? "")}" placeholder="Opcional, con tus palabras"></label></form>`;
+    .join("")}<label class="nota-dueno">Tu nota: una condición, u otra idea en su lugar <input name="nota" maxlength="500" value="${h(p.nota_dueno ?? "")}" placeholder="Opcional, con tus palabras"></label></form>`;
 
 /** Lo que se acaba de contestar, para que un toque por error se note y se arregle. */
 export function recienContestada(p: Propuesta | undefined, alMomento = false): string {
@@ -99,7 +99,7 @@ ${d.esDueno ? botones(p, "propuestas") : ""}
       apoyo: p.estado === "retirada" ? `${h(p.autor)} · la retiró ${haceCuanto(p.decidido, d.ahora)}` : `${h(p.autor)} · contestó ${h(p.decidio)} ${haceCuanto(p.decidido, d.ahora)}${p.antes ? " · cambió de opinión" : ""}`,
       estado: `<span class="chip ${clase}">${texto}</span>`,
       dentro: `<div class="propuesta">${laTiene(p, d.ahora) ? `<p class="dato">La está haciendo <strong>${h(p.tomada_por!)}</strong> · le quedan ${minutosQueQuedan(p, d.ahora)} minutos para contar cómo quedó.</p>` : ""}${llamada(p) ? `<p class="dato">${llamada(p)}</p>` : ""}${p.resultado ? `<p class="aviso ${p.salio === "bien" ? "bien" : "alerta"}"><strong>${p.salio === "bien" ? "Cómo quedó" : "Qué lo impide"}:</strong> ${h(p.resultado)} <span class="tenue">${p.hecho ? haceCuanto(p.hecho, d.ahora) : ""}</span></p>` : ""}${cuerpo(p, d.sistemas, d.agentes, d.ahora)}
-${p.nota_dueno ? `<p class="dato">Lo que propones en su lugar: <strong>${h(p.nota_dueno)}</strong></p>` : ""}${p.estado === "retirada" ? `<p class="dato">${h(p.autor)} la retiró${p.retiro ? `: ${h(sinPuntoFinal(p.retiro))}` : ""}.</p>` : ""}
+${p.nota_dueno ? `<p class="dato">${p.estado === "si" ? "Tu nota junto al sí" : "Lo que propones en su lugar"}: <strong>${h(p.nota_dueno)}</strong></p>` : ""}${p.estado === "retirada" ? `<p class="dato">${h(p.autor)} la retiró${p.retiro ? `: ${h(sinPuntoFinal(p.retiro))}` : ""}.</p>` : ""}
 ${p.estado === "despues" ? `<p class="tenue">Vuelve a salir el ${h(p.vuelve.slice(0, 10))}.</p>` : ""}
 ${d.esDueno && p.salio !== "bien" && p.estado !== "retirada" ? `<p class="cambiar"><strong>Cambiar mi respuesta</strong>${p.estado === "si" ? ` <span class="tenue">Puede que el agente ya lo haya hecho: se le avisa que se detenga y cuente hasta dónde llegó.</span>` : ""}</p>${botones(p, "propuestas")}` : ""}</div>`,
     });

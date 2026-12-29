@@ -133,7 +133,9 @@ export function fraseDeDecision(p: Propuesta): string {
       : " Autoriza justo lo que dice la pregunta. Publicar en vivo el sistema de un negocio pide su «sí» aparte, salvo que la pregunta dijera exactamente eso.";
     const chatman = p.negocio === ID_DE_CHATMAN ? " En Chatman se une con la revisión de otro agente, y lo publica quien lo lleva." : "";
     if (p.salio === "bien") return `${vale} YA ESTÁ HECHO: ${p.resultado}`;
-    return `${vale}${hasta}${chatman}${p.salio === "mal" ? ` El último intento salió mal: ${p.resultado}` : ""} Al terminar, cuéntalo con informar_resultado.`;
+    // Lo que escribió junto al sí puede ser una condición: si no se le dice al agente, trabaja sin saberla.
+    const conNota = p.nota_dueno ? ` Junto al sí escribió: «${p.nota_dueno}». Es parte de la decisión: cúmplelo y, si no cuadra con la pregunta, pregunta antes de hacerlo.` : "";
+    return `${vale}${conNota}${hasta}${chatman}${p.salio === "mal" ? ` El último intento salió mal: ${p.resultado}` : ""} Al terminar, cuéntalo con informar_resultado.`;
   }
   if (p.estado === "no") return `NO · lo decidió ${p.decidio} el ${dia}.${nota} No lo hagas ni lo vuelvas a proponer con otras palabras${p.nota_dueno ? "; si propones algo, que sea lo que ella dice" : ""}.`;
   if (p.estado === "despues") return `DESPUÉS · ${p.decidio} lo dejó para más adelante el ${dia}.${nota} No lo hagas todavía; vuelve a salirle sola.`;

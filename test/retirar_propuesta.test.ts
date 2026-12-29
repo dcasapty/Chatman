@@ -115,4 +115,18 @@ describe("retirar una propuesta y la nota de la persona dueña", () => {
     await enviar("/propuestas/decidir", { id: String(otra.propuesta), que: "si", vista: "espera" });
     expect(fraseDeDecision((await deps.propuestas.una(otra.propuesta))!)).not.toContain("en su lugar");
   });
+
+  it("la nota escrita junto a un sí le llega al agente al tomar la propuesta", async () => {
+    const { deps, ana, ver, enviar } = await armar();
+    const mia = await usar(deps, ana.llave, "proponer_al_dueno", PIDE);
+    await enviar("/propuestas/decidir", { id: String(mia.propuesta), que: "si", vista: "espera", nota: "Sí, pero que no salga de noche." });
+    for (const herramienta of ["ver_decisiones", "tomar_propuesta"]) {
+      const r = await usar(deps, ana.llave, herramienta, { propuesta: mia.propuesta });
+      expect(r.decision, herramienta).toContain("SÍ ·");
+      expect(r.decision, herramienta).toContain("Junto al sí escribió: «Sí, pero que no salga de noche.»");
+      expect(r.decision, herramienta).not.toContain("en su lugar");
+    }
+    const pagina = await (await ver("/propuestas?ver=camino")).text();
+    expect(pagina).toContain("Tu nota junto al sí");
+  });
 });
