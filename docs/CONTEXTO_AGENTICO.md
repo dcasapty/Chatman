@@ -1402,3 +1402,17 @@ El plan entero, con la nota de cada área, está en `docs/PLAN_RENDIMIENTO.md`.
   sí», y en «Terminadas» dice quién la retiró y por qué. Los tres botones de decidir llevan debajo un renglón «qué
   propones en su lugar» (`nota_dueno`, hasta 500 letras) que `fraseDeDecision` pega al NO y al DESPUÉS, así el agente lee
   la alternativa de la dueña en `ver_decisiones` y en `mi_turno`. Prueba: `test/retirar_propuesta.test.ts`.
+
+## Dos cosas que se perdían en silencio (2026-12-28)
+
+- **La nota junto a un sí:** el renglón bajo los botones de decidir se guardaba también con «Sí», pero `fraseDeDecision`
+  solo la pegaba al NO y al DESPUÉS: una condición («sí, pero de día») no le llegaba al agente (lo vio D´CASA). **El
+  arreglo:** con un sí por cumplir la frase dice «Junto al sí escribió: …», así que sale en `ver_decisiones` y en
+  `tomar_propuesta`; el panel la llama «Tu nota junto al sí» y el renglón ya no habla solo del no.
+- **Un argumento con el nombre equivocado:** `buscar_en_memoria` con «buscar» en vez de «q» contestaba «lo más parecido es la
+  lección 73» con las últimas lecciones, sin haber buscado (visto en vivo). El esquema dice `additionalProperties: false`,
+  pero quien llega por `usar_herramienta` no pasa por él. **El arreglo** (`src/mcp.ts`, para todas las herramientas): si
+  sobra un argumento y además falta uno obligatorio, no se hace y se dice cuáles tiene; si solo sobra, se atiende y la
+  respuesta trae `argumentos_sin_leer`.
+- **La regla:** lo que no se leyó se dice. Pruebas: `test/argumentos_sin_leer.test.ts` y el último caso de
+  `test/retirar_propuesta.test.ts`.

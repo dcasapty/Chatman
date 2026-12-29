@@ -271,8 +271,17 @@ export async function atenderMcp(peticion: Request, base: DepsMcp, alDia?: (d: D
     if (!herramienta) return (typeof p.params?.name === "string" && p.params.name === PUENTE) ? contenido({ no_se_hizo: `No existe la herramienta «${nombre}». Llama a ${PUENTE} sin argumentos para ver los nombres; no los adivines.` }, true) : fallo(p.id, -32602, `No existe la herramienta «${nombre}». Usa tools/list para ver las que hay; no adivines nombres.`);
     if (!puedeUsar(herramienta, agente.oficio))
       return contenido({ no_se_hizo: `Tu oficio («${agente.oficio}») no usa «${nombre}». ${agente.oficio === "lee" ? "Tu llave es de solo lectura." : "Eso lo hace quien programa: cuéntalo en el hilo con responder."}` }, true);
+    // Un argumento con el nombre equivocado se perdía en silencio: buscar_en_memoria con «buscar» en vez de «q» contestaba
+    // «lo más parecido es…» con las últimas lecciones. Si además falta el obligatorio, no se hace; si no, se hace y se avisa.
+    const sobran = Object.keys(args).filter((k) => !Object.hasOwn(herramienta.propiedades, k)).slice(0, 10).map((k) => k.slice(0, 40));
+    const faltan = herramienta.requeridos.filter((k) => args[k] === undefined || args[k] === null || args[k] === "");
+    const noLeidos = sobran.length ? `«${nombre}» no tiene ${sobran.map((k) => `«${k}»`).join(", ")}. Los que tiene: ${Object.keys(herramienta.propiedades).map((k) => `«${k}»`).join(", ") || "ninguno"}.` : "";
+    if (noLeidos && faltan.length) return contenido({ no_se_hizo: `${noLeidos} Falta ${faltan.map((k) => `«${k}»`).join(", ")}. No se hizo nada: vuelve a llamarla con ese nombre.` }, true);
     try {
-      const hecho = await herramienta.hacer(args, agente, d);
+      const respondido = await herramienta.hacer(args, agente, d);
+      const hecho = noLeidos && typeof respondido === "object" && respondido !== null && !Array.isArray(respondido) && !("__contenido" in respondido)
+        ? { ...respondido, argumentos_sin_leer: `${noLeidos} Lo demás sí se atendió, pero eso no se tomó en cuenta: mira si la respuesta es la que querías.` }
+        : respondido;
       // Se anota quién preguntó. Si anotar falla, el agente recibe su respuesta igual.
       if ((HERRAMIENTAS_DE_CONSULTA as readonly string[]).includes(nombre)) {
         await aparte(d, d.uso.anotar(agente, nombre, nombre === "antes_de_empezar" && typeof args.pieza === "string" ? args.pieza : "", d.ahora()), "no se anotó la consulta");
