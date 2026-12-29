@@ -204,6 +204,8 @@ export class Bibliotecario {
    */
   private async aQuien(t: Tema, negados: readonly Negado[], agentes: readonly AgenteDeRonda[]): Promise<string | null> {
     const previsto = t.estado === "resuelto" ? (t.autor === t.resuelto_por ? "" : t.autor) : t.estado === "tomado" ? t.tomado_por : t.autor;
+    // Si a quien le tocaría es la persona dueña (abrió el tema y nadie más lo lleva), no se le escribe tema por tema: va al parte, un solo aviso al día.
+    if (previsto && !agentes.some((a) => a.nombre === previsto)) return null;
     const suyos = negados.filter((n) => n.hilo === t.id);
     const nego = suyos.find((n) => n.autor === previsto);
     if (!previsto || !nego) return previsto;
@@ -222,12 +224,19 @@ export class Bibliotecario {
     return hablo ?? (t.para === "todos" ? libres[0].nombre : null);
   }
 
-  /** Los temas que se quedaron sin nadie a quien preguntar, con quiénes dijeron que no les toca. Van en el parte: decide la persona dueña. */
-  async sinNadie(agentes: readonly AgenteDeRonda[]): Promise<Array<{ hilo: number; titulo: string; dijeron: string[] }>> {
+  /**
+   * Los temas que se quedaron sin agente a quien preguntar: porque quienes podían dijeron que no les toca (`dijeron`), o porque
+   * esperan por la persona dueña (`dijeron` vacío). Van en el parte, un solo aviso al día: decide ella.
+   */
+  async sinNadie(agentes: readonly AgenteDeRonda[], ahora: Date): Promise<Array<{ hilo: number; titulo: string; dijeron: string[] }>> {
     const [temas, negados] = await Promise.all([this.temasDeRevisar(), this.negados()]);
     const lista: Array<{ hilo: number; titulo: string; dijeron: string[] }> = [];
-    for (const t of temas.filter((x) => negados.some((n) => n.hilo === x.id)))
-      if ((await this.aQuien(t, negados, agentes)) === null) lista.push({ hilo: t.id, titulo: t.titulo, dijeron: negados.filter((n) => n.hilo === t.id).map((n) => n.autor) });
+    for (const t of temas) {
+      const quieto = diasDesde(t.movido ?? t.creado, ahora);
+      const toca = t.estado === "resuelto" ? quieto >= DIAS_SIN_COMPROBAR : quieto >= DIAS_QUIETO;
+      const negaron = negados.some((n) => n.hilo === t.id);
+      if ((negaron || toca) && (await this.aQuien(t, negados, agentes)) === null) lista.push({ hilo: t.id, titulo: t.titulo, dijeron: negados.filter((n) => n.hilo === t.id).map((n) => n.autor) });
+    }
     return lista;
   }
 
@@ -311,7 +320,7 @@ export class Bibliotecario {
           continue;
         }
         try {
-          await chat.descartar(yo, t.id, `Archivado por Alfred: ${motivo} Se puede volver a abrir.`, ahora);
+          await chat.archivar(yo, t.id, `Archivado por Alfred: ${motivo}`, ahora);
           salio.archivados++;
         } catch {
           // El tema cambió mientras tanto: no se tocó, y el paso no queda como hecho.
@@ -367,7 +376,7 @@ export class Bibliotecario {
    * La persona dueña contesta una propuesta («si», «no») o deshace algo que ya se hizo. `yo` es Alfred; `duena`, quien toca.
    * Archivar lo firma Alfred con su sí; cerrar un tema resuelto lo firma ella: es quien lo da por bueno.
    */
-  async decidir(chat: Chat, yo: Quien, duena: Quien, id: number, que: string, ahora: Date): Promise<Paso> {
+  async decidir(chat: Chat, yo: Quien, duena: Quien, id: number, que: string, ahora: Date, encargos: Parameters<Chat["archivarRelevo"]>[2] = { pedir: async () => { throw new Rechazo("Sin dónde dejar la tarea de lo SIN PROBAR, el relevo no se archiva."); } }): Promise<Paso> {
     const paso = await this.db.prepare("SELECT * FROM alfred_pasos WHERE id = ? LIMIT 1").bind(id).first<Paso>();
     if (!paso || paso.clase === "recordar") throw new Rechazo("No encuentro esa propuesta de Alfred. Vuelve a abrir la pantalla.");
     const cuando = ahora.toISOString();
@@ -391,7 +400,10 @@ export class Bibliotecario {
       }
       await pasar("propuesto", "hecho");
       try {
-        if (paso.clase === "archivar") await chat.descartar(yo, paso.hilo, `Archivado por Alfred con el sí de ${duena.nombre}: ${paso.motivo} Se puede volver a abrir.`, ahora);
+        if (paso.clase === "archivar") await chat.archivar(yo, paso.hilo, `Archivado por Alfred con el sí de ${duena.nombre}: ${paso.motivo}`, ahora);
+        else if ((await this.db.prepare("SELECT tipo FROM hilos WHERE id = ?").bind(paso.hilo).first<{ tipo: string }>())?.tipo === "relevo")
+          // Un relevo que nadie probó no se cierra como comprobado: queda archivado sin comprobar, y lo SIN PROBAR pasa a una tarea.
+          await chat.archivarRelevo(duena, paso.hilo, encargos, ahora);
         else await chat.comprobar(duena, paso.hilo, true, `Lo doy por cerrado a propuesta de Alfred: ${paso.motivo}`, ahora);
       } catch (error) {
         await this.db.prepare("UPDATE alfred_pasos SET estado = 'caducado' WHERE id = ? AND estado = 'hecho'").bind(id).run();
@@ -402,7 +414,7 @@ export class Bibliotecario {
     if (que === "deshacer") {
       // Solo si el tema sigue como Alfred lo dejó: si otro ya lo reabrió y lo tomó, deshacer le quitaría lo suyo.
       const tema = await this.db.prepare("SELECT estado FROM hilos WHERE id = ? LIMIT 1").bind(paso.hilo).first<{ estado: EstadoDeHilo }>();
-      if (paso.estado === "hecho" && tema?.estado !== (paso.clase === "cerrar" ? "comprobado" : "descartado")) {
+      if (paso.estado === "hecho" && tema?.estado !== "comprobado" && tema?.estado !== "descartado") {
         await this.db.prepare("UPDATE alfred_pasos SET estado = 'deshecho', decidido = ?, quien = ? WHERE id = ? AND estado = 'hecho'").bind(cuando, duena.nombre.slice(0, 60), id).run();
         throw new Rechazo("Ese tema ya no está como Alfred lo dejó: alguien lo volvió a abrir. No hay nada que deshacer.");
       }

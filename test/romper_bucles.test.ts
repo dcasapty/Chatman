@@ -114,7 +114,7 @@ describe("la regla «no me toca»", () => {
     m.pasan(3);
     expect(await m.ordenar()).toMatchObject({ recordados: 0 });
     expect(await m.deAlfred(id)).toHaveLength(2);
-    expect(await m.deps.alfred["orden"].sinNadie(await m.deps.chat.agentes())).toEqual([{ hilo: id, titulo: "mod_adjuntos se corta al subir", dijeron: ["Ana", "Beto"] }]);
+    expect(await m.deps.alfred["orden"].sinNadie(await m.deps.chat.agentes(), AHORA)).toEqual([{ hilo: id, titulo: "mod_adjuntos se corta al subir", dijeron: ["Ana", "Beto"] }]);
     const datos = await m.datosDelParte();
     expect(datos).toContain(`Temas que NADIE TOMA porque a quien se le preguntó dijo que no le toca, y no queda otro agente: 1 (#tema${id} «mod_adjuntos se corta al subir», dijeron que no les toca: Ana, Beto)`);
     expect(datos).toContain(`#tema${id} «mod_adjuntos se corta al subir», al agente Beto, Beto contestó que no le toca`);

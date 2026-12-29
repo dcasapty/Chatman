@@ -16,6 +16,10 @@ import { limpiar } from "./limpiador";
 export const TIPOS_DE_HILO = ["novedad", "problema", "pregunta", "propuesta", "relevo", "aviso"] as const;
 export const GRAVEDADES = ["normal", "alta", "urgente"] as const;
 export const ESTADOS_DE_HILO = ["abierto", "tomado", "resuelto", "comprobado", "descartado"] as const;
+/** Lo que se enseña como estado: el archivo (migración 0056) va encima del estado guardado. */
+export const estadoVisible = (h: { estado: string; archivo?: string }): string => (h.archivo === "sin_comprobar" ? "archivado sin comprobar" : h.archivo === "archivado" ? "archivado" : h.estado);
+/** Lo que un relevo deja dicho que no se probó: cada línea que lo diga pasa a una tarea antes de archivarlo. */
+export const sinProbar = (texto: string): string[] => texto.split(/\r?\n/).map((l) => l.trim()).filter((l) => /\bSIN PROBAR\b/i.test(l));
 export const OFICIOS = ["programa", "opera", "lee"] as const;
 export type TipoDeHilo = (typeof TIPOS_DE_HILO)[number];
 export type Gravedad = (typeof GRAVEDADES)[number];
@@ -94,6 +98,8 @@ export interface Hilo {
   resuelto_por: string;
   n_mensajes: number;
   ultimo_mensaje: number;
+  /** De la migración 0056: '' (no), 'archivado' o 'sin_comprobar'. Un tema archivado lleva estado 'descartado'. */
+  archivo: string;
   /** 1 si es EL CHAT de su sala (ahí cae lo que se dice con `decir`); 0 si es un tema aparte. Solo viene de `hilos` y `hilo`. */
   suelto?: number;
   /** 1 si la persona dueña lo dejó fijo: Alfred no lo recuerda ni propone archivarlo. Solo viene de `hilo`. */
@@ -520,7 +526,8 @@ export class Chat {
     const donde: string[] = [];
     const valores: Array<string | number> = [];
     if (esUno(TIPOS_DE_HILO, f.tipo)) (donde.push("tipo = ?"), valores.push(f.tipo));
-    if (esUno(ESTADOS_DE_HILO, f.estado)) (donde.push("estado = ?"), valores.push(f.estado));
+    if (f.estado === "archivado") donde.push("archivo <> ''");
+    else if (esUno(ESTADOS_DE_HILO, f.estado)) (donde.push("estado = ?"), valores.push(f.estado));
     else if (f.vivos) donde.push("estado IN ('abierto', 'tomado', 'resuelto')");
     if (f.para) (donde.push("(para = 'todos' OR para = ? OR autor_sistema = ?)"), valores.push(f.para, f.para));
     if (f.de) (donde.push("id IN (SELECT hilo FROM mensajes WHERE autor = ? AND clase = 'mensaje')"), valores.push(f.de));
@@ -616,12 +623,13 @@ export class Chat {
   async destinoDe(mensaje: number): Promise<Destino | null> {
     const h = await this.db
       .prepare(
-        `SELECT h.id, h.titulo, h.estado, h.para, h.autor_sistema, EXISTS (SELECT 1 FROM charlas c WHERE c.hilo = h.id) AS suelto, m.autor AS m_autor, m.autor_oficio AS m_oficio
+        `SELECT h.id, h.titulo, h.estado, h.archivo, h.para, h.autor_sistema, EXISTS (SELECT 1 FROM charlas c WHERE c.hilo = h.id) AS suelto, m.autor AS m_autor, m.autor_oficio AS m_oficio
          FROM mensajes m JOIN hilos h ON h.id = m.hilo WHERE m.id = ? AND m.clase = 'mensaje'`,
       )
       .bind(mensaje)
-      .first<Pick<Hilo, "id" | "titulo" | "estado" | "para" | "autor_sistema"> & { suelto: number; m_autor: string; m_oficio: string }>();
-    return h && { hilo: h.id, titulo: h.titulo, sala: this.salaDe(h), suelto: h.suelto === 1, cerrado: h.estado === "comprobado" || h.estado === "descartado", autor: h.m_autor, autor_oficio: h.m_oficio };
+      .first<Pick<Hilo, "id" | "titulo" | "estado" | "archivo" | "para" | "autor_sistema"> & { suelto: number; m_autor: string; m_oficio: string }>();
+    // Un tema archivado recibe correcciones: para «responde_a» cuenta como vivo.
+    return h && { hilo: h.id, titulo: h.titulo, sala: this.salaDe(h), suelto: h.suelto === 1, cerrado: (h.estado === "comprobado" || h.estado === "descartado") && !h.archivo, autor: h.m_autor, autor_oficio: h.m_oficio };
   }
 
   /**
@@ -900,17 +908,59 @@ export class Chat {
     return { hilo: hilo!, duplicado: false, quitados: titulo.quitados + texto.quitados, menciones };
   }
 
-  private async vivo(idHilo: number): Promise<Hilo> {
+  private async vivo(idHilo: number, o: { oArchivado?: boolean } = {}): Promise<Hilo> {
     const hilo = await this.db.prepare("SELECT * FROM hilos WHERE id = ?").bind(idHilo).first<Hilo>();
     if (!hilo) throw new Rechazo(`No existe el hilo #${idHilo}.`);
+    if (hilo.archivo && o.oArchivado) return hilo;
+    if (hilo.archivo) throw new Rechazo(`El hilo #${idHilo} está ${estadoVisible(hilo)}: recibe correcciones con responder, pero para trabajarlo vuélvelo a abrir con reabrir_hilo.`);
     if (hilo.estado === "comprobado" || hilo.estado === "descartado")
       throw new Rechazo(`El hilo #${idHilo} está cerrado (${hilo.estado}). Si el tema volvió, abre uno nuevo y cita el #${idHilo}.`);
     return hilo;
   }
 
+  /** Nada se cierra con una pregunta en el aire: una mención sin contestar frena el cierre, y dice cuál. */
+  private async sinPreguntasEnElAire(hilo: Hilo, quien: Quien): Promise<void> {
+    const aire = await this.menciones.sinContestarEnHilo(hilo.id, quien);
+    if (!aire.length) return;
+    const una = aire[0];
+    throw new Rechazo(`El hilo #${hilo.id} tiene ${aire.length === 1 ? "una mención sin contestar" : `${aire.length} menciones sin contestar`} (@${una.a} en #mensaje${una.mensaje}): no se cierra con una pregunta en el aire. Que conteste, aunque sea «no me toca», y entonces se cierra.`);
+  }
+
+  /** Archivar: queda cerrado, sigue saliendo en la búsqueda, recibe correcciones y cualquier agente lo puede volver a abrir. Alfred no vuelve a preguntar por él. */
+  async archivar(quien: Quien, idHilo: number, motivo: unknown, ahora: Date): Promise<void> {
+    const hilo = await this.vivo(idHilo);
+    const texto = this.texto(motivo, "el motivo", 500);
+    await this.sinPreguntasEnElAire(hilo, quien);
+    await this.cambiar(hilo, quien, "estado = 'descartado', archivo = 'archivado', tomado_por = '', tomado_hasta = ''", [], `Lo archivó: ${texto.texto} Se puede volver a abrir con reabrir_hilo.`, ahora);
+  }
+
+  /**
+   * Un relevo resuelto que nadie comprobó pasa a «archivado sin comprobar», pero SOLO después de mover a una tarea de la
+   * persona dueña lo que el relevo dejó dicho SIN PROBAR. Nunca se cierra como comprobado: nadie lo probó.
+   */
+  async archivarRelevo(quien: Quien, idHilo: number, encargos: { pedir(q: Quien, d: { titulo: unknown; pasos: unknown; negocio?: unknown }, ahora: Date): Promise<{ encargo: { id: number }; nuevo: boolean }> }, ahora: Date): Promise<{ tarea: number | null }> {
+    const hilo = await this.vivo(idHilo);
+    if (hilo.tipo !== "relevo" || hilo.estado !== "resuelto") throw new Rechazo(`El hilo #${idHilo} no es un relevo resuelto: «archivado sin comprobar» es solo para esos. Un tema de trabajo se comprueba (comprobar_hilo) o se archiva.`);
+    await this.sinPreguntasEnElAire(hilo, quien);
+    const { results } = await this.db.prepare("SELECT texto FROM mensajes WHERE hilo = ? AND clase = 'mensaje' ORDER BY id LIMIT 400").bind(idHilo).all<{ texto: string }>();
+    const lineas = [...new Set(results.flatMap((m) => sinProbar(m.texto)))];
+    let tarea: number | null = null;
+    if (lineas.length) {
+      // La tarea la firma quien dejó el relevo (o quien lo resolvió): la persona dueña y quien solo lee no dejan tareas.
+      const firma: Quien = quien.oficio === "programa" || quien.oficio === "opera" ? quien : { nombre: hilo.resuelto_por || hilo.autor, sistema: hilo.autor_sistema, oficio: "programa" };
+      const pasos = `Lo que el relevo #${idHilo} dejó SIN PROBAR, antes de darlo por cerrado:\n${lineas.map((l) => `- ${l}`).join("\n")}`.slice(0, 700);
+      const { encargo } = await encargos.pedir(firma, { titulo: `Probar lo del relevo #${idHilo}: ${hilo.titulo}`.slice(0, 90), pasos, negocio: hilo.autor_sistema || undefined }, ahora);
+      tarea = encargo.id;
+    }
+    const nota = tarea ? ` Lo que decía SIN PROBAR (${lineas.length}) pasó a la tarea #${tarea} de la persona dueña.` : " No dejó nada marcado SIN PROBAR.";
+    await this.cambiar(hilo, quien, "estado = 'descartado', archivo = 'sin_comprobar', tomado_por = '', tomado_hasta = ''", [], `Archivado sin comprobar: lo marcó resuelto ${hilo.resuelto_por} y nadie lo probó.${nota} Se puede volver a abrir con reabrir_hilo.`, ahora);
+    return { tarea };
+  }
+
   async responder(quien: Quien, idHilo: number, textoCrudo: unknown, ahora: Date, extra: { commit?: unknown; commitSistema?: string; conAdjuntos?: boolean } = {}): Promise<{ mensaje: number; quitados: number; menciones: Reconocido; repetido?: boolean }> {
     await this.puedeEscribir(quien, ahora);
-    const hilo = await this.vivo(idHilo);
+    // Un tema archivado recibe correcciones (una línea que diga qué quedó mal o qué cambió), sin volver a abrirlo.
+    const hilo = await this.vivo(idHilo, { oArchivado: true });
     // Un mensaje puede ser solo un archivo: entonces el texto es opcional.
     const vacio = extra.conAdjuntos && (typeof textoCrudo !== "string" || !textoCrudo.trim());
     const texto = vacio ? { texto: SOLO_ADJUNTO, quitados: 0 } : this.texto(textoCrudo, "el texto", MAX_TEXTO);
@@ -1003,6 +1053,7 @@ export class Chat {
     if (quien.oficio !== "dueno" && hilo.resuelto_por === quien.nombre) throw new Rechazo("No puedes comprobar tu propio arreglo: lo comprueba otro agente o la persona dueña.");
     const texto = this.texto(textoCrudo, "el texto (cómo lo comprobaste)", MAX_TEXTO);
     if (funciona) {
+      await this.sinPreguntasEnElAire(hilo, quien);
       await this.cambiar(hilo, quien, "estado = 'comprobado'", [], `Comprobado, sí funciona: ${texto.texto}`, ahora);
       return { estado: "comprobado" };
     }
@@ -1014,13 +1065,18 @@ export class Chat {
   async descartar(quien: Quien, idHilo: number, motivo: unknown, ahora: Date): Promise<void> {
     const hilo = await this.vivo(idHilo);
     const texto = this.texto(motivo, "el motivo", 500);
+    await this.sinPreguntasEnElAire(hilo, quien);
     await this.cambiar(hilo, quien, "estado = 'descartado', tomado_por = '', tomado_hasta = ''", [], `Lo descartó: ${texto.texto}`, ahora);
   }
 
-  async reabrir(quien: Quien, idHilo: number, ahora: Date): Promise<void> {
+  /** Un tema archivado lo vuelve a abrir cualquier agente; uno comprobado o descartado por la persona dueña, solo ella. */
+  async reabrir(quien: Quien, idHilo: number, ahora: Date, motivo = ""): Promise<void> {
     const hilo = await this.db.prepare("SELECT * FROM hilos WHERE id = ?").bind(idHilo).first<Hilo>();
     if (!hilo) throw new Rechazo(`No existe el hilo #${idHilo}.`);
-    await this.cambiar(hilo, quien, "estado = 'abierto', resuelto_por = '', tomado_por = '', tomado_hasta = ''", [], "Lo volvió a abrir.", ahora);
+    if (hilo.estado !== "comprobado" && hilo.estado !== "descartado") throw new Rechazo(`El hilo #${idHilo} no está cerrado (${hilo.estado}): no hay nada que volver a abrir.`);
+    if (!hilo.archivo && quien.oficio !== "dueno") throw new Rechazo(`El hilo #${idHilo} está ${hilo.estado}${hilo.estado === "comprobado" ? ": alguien ya probó que funciona" : " por la persona dueña"}. Un agente vuelve a abrir solo lo archivado; si el tema volvió, abre uno nuevo y cita el #${idHilo}.`);
+    const cola = motivo.trim() ? ` ${motivo.trim()}` : "";
+    await this.cambiar(hilo, quien, "estado = 'abierto', archivo = '', resuelto_por = '', tomado_por = '', tomado_hasta = ''", [], `Lo volvió a abrir.${cola}`, ahora);
   }
 
   /** Solo la persona dueña: un tema que vive abierto a propósito (un tablero). Alfred no le deja recordatorios ni propone archivarlo. */

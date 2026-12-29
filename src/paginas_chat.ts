@@ -40,7 +40,7 @@ function etiquetas(hilo: Hilo, ahora: Date): string {
   const vencido = hilo.vence !== "" && hilo.vence <= ahora.toISOString();
   return `<span class="chip t-${hilo.tipo}">${SIGNO_DE_TIPO[hilo.tipo]} ${NOMBRE_DE_TIPO[hilo.tipo]}</span>` +
     (hilo.gravedad !== "normal" ? `<span class="chip g-${hilo.gravedad}">${NOMBRE_DE_GRAVEDAD[hilo.gravedad]}</span>` : "") +
-    `<span class="chip e-${hilo.estado}">${NOMBRE_DE_ESTADO_HILO[hilo.estado]}</span>` +
+    (hilo.archivo ? `<span class="chip e-descartado">${hilo.archivo === "sin_comprobar" ? "Archivado sin comprobar" : "Archivado"}</span>` : `<span class="chip e-${hilo.estado}">${NOMBRE_DE_ESTADO_HILO[hilo.estado]}</span>`) +
     (esDeEquipo(hilo) ? `<span class="chip sala">Equipo</span>` : "") +
     (vencido ? `<span class="chip">Vencido</span>` : "");
 }
@@ -234,7 +234,7 @@ ${gente ? `<p class="tenue">Toca a un agente para ver solo los temas donde habla
 ${f.de ? `<input type="hidden" name="de" value="${h(f.de)}">` : ""}
 ${f.sala ? `<input type="hidden" name="sala" value="${h(f.sala)}">` : ""}
 <label>Qué <select name="tipo">${opciones([["", "Todo"], ...TIPOS_DE_HILO.map((t): [string, string] => [t, NOMBRE_DE_TIPO[t]])], f.tipo)}</select></label>
-<label>Estado <select name="estado">${opciones([["", "Vivos"], ["abierto", "Abiertos"], ["tomado", "En trabajo"], ["resuelto", "Por comprobar"], ["comprobado", "Comprobados"], ["descartado", "Descartados"], ["todo", "Todos"]], f.estado)}</select></label>
+<label>Estado <select name="estado">${opciones([["", "Vivos"], ["abierto", "Abiertos"], ["tomado", "En trabajo"], ["resuelto", "Por comprobar"], ["comprobado", "Comprobados"], ["archivado", "Archivados"], ["descartado", "Descartados"], ["todo", "Todos"]], f.estado)}</select></label>
 <label>Sistema <select name="para">${opciones([["", "Todos"], ...d.sistemas.map((s): [string, string] => [s.id, s.nombre])], f.para)}</select></label>
 <label>Buscar <input name="q" value="${h(f.q)}" maxlength="80" placeholder="palabra clave"></label>
 <button>Ver</button>
@@ -324,7 +324,8 @@ function caminoDeCierre(hilo: Hilo, falta: string): string {
 export function paginaHilo(d: DatosDeHilo): string {
   const { hilo } = d;
   const porNombre = new Map(d.agentes.map((a) => [a.nombre, a]));
-  const cerrado = hilo.estado === "comprobado" || hilo.estado === "descartado";
+  // Un tema archivado está cerrado, pero recibe correcciones: la caja de responder sigue.
+  const cerrado = (hilo.estado === "comprobado" || hilo.estado === "descartado") && !hilo.archivo;
   const falta = faltaParaCerrar(hilo, d.ahora, d.escribe);
   const ultimoMio = Math.max(0, ...d.mensajes.filter((m) => m.clase === "mensaje" && m.autor === d.yo && m.autor_oficio === "dueno").map((m) => m.id));
   // Un tema que nunca ha abierto se lee desde el principio: sin línea ni salto.
@@ -363,11 +364,13 @@ ${viejo ? `<p class="ojo">Ojo: ${h(nombreDeSistema(d, m.autor_sistema))} cambió
   const boton = (accion: string, texto: string, clase = "") => `<button name="accion" value="${accion}" class="${clase}">${texto}</button>`;
   if (hilo.estado === "resuelto") acciones.push(boton("comprobar_si", "Sí funciona"), boton("comprobar_no", "Sigue fallando", "suave"));
   if (hilo.estado === "tomado") acciones.push(boton("soltar", "Soltarlo", "suave"));
-  if (!cerrado) acciones.push(boton("descartar", "Descartar", "suave"));
+  if (!cerrado && !hilo.archivo && hilo.tipo === "relevo" && hilo.estado === "resuelto") acciones.push(boton("archivar_relevo", "Archivar sin comprobar", "suave"));
+  else if (!cerrado && !hilo.archivo && esDeRevisar(hilo)) acciones.push(boton("archivar", "Archivar", "suave"));
+  if (!cerrado && !hilo.archivo) acciones.push(boton("descartar", "Descartar", "suave"));
   // Solo donde sirve: el chat de una sala, una novedad o un aviso ya se quedan fuera de los recordatorios.
   if (d.mira?.dueno && hilo.fijo) acciones.push(boton("quitar_fijo", "Quitar fijo", "suave"));
   else if (d.mira?.dueno && !cerrado && !hilo.suelto && esDeRevisar(hilo)) acciones.push(boton("fijar", "Dejar fijo", "suave"));
-  if (cerrado) acciones.push(boton("reabrir", "Volver a abrir", "suave"));
+  if (cerrado || hilo.archivo) acciones.push(boton("reabrir", "Volver a abrir", "suave"));
   const pagina = marco(
     `#${hilo.id} ${hilo.titulo}`,
     "/chat",

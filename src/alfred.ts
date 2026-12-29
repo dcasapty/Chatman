@@ -28,7 +28,7 @@ import { DIAS_QUIETA, repartir, type Rama, type Ramas, type RamasDe, type Salida
 import { Rechazo } from "./rechazo";
 import { diaDePanama, type Turnos } from "./turno";
 import { FalloDelPensador, type Pensador } from "./alfred_meta";
-import { Bibliotecario, esDeRevisar, MAX_RECORDATORIO, type Nota, type ParaRedactar, type Paso, type Pregunta, type Tema } from "./alfred_casa";
+import { Bibliotecario, DIAS_QUIETO, esDeRevisar, MAX_RECORDATORIO, type Nota, type ParaRedactar, type Paso, type Pregunta, type Tema } from "./alfred_casa";
 import type { Memoria } from "./memoria";
 import { tituloLlano } from "./texto";
 
@@ -79,7 +79,6 @@ const HORAS_PARA_EL_PARTE = 5;
 const INTENTOS_AL_DIA = 3;
 /** Una pasada que se quedó a medias (el programa se cortó) se puede retomar pasado este rato. */
 const PLAZO_MS = 30 * 60000;
-const DIAS_TEMA_QUIETO = 3;
 const A_LA_VISTA = 5;
 
 export interface Pasada {
@@ -340,7 +339,7 @@ export async function resumenDeLaCasa(casa: Casa, ahora: Date, enfoque: Enfoque 
   const trabajo = vivos.filter((h) => esDeRevisar(h) && !enfoque.fijos?.has(h.id));
   const delFoco = (h: Hilo): number => Number(!!enfoque.foco && (h.para === enfoque.foco || h.autor_sistema === enfoque.foco));
   const cerrados = movidos.filter((h) => h.estado === "comprobado");
-  const quietos = trabajo.filter((h) => dias(h.actualizado, ahora) >= DIAS_TEMA_QUIETO).sort((a, b) => delFoco(b) - delFoco(a) || a.actualizado.localeCompare(b.actualizado));
+  const quietos = trabajo.filter((h) => dias(h.actualizado, ahora) >= DIAS_QUIETO).sort((a, b) => delFoco(b) - delFoco(a) || a.actualizado.localeCompare(b.actualizado));
   const porComprobar = trabajo.filter((h) => h.estado === "resuelto");
   const enMarcha = mejoras.filter((m) => m.columna === "en_marcha");
   const vinieron = asistencia.filter((a) => a.hoy).map((a) => a.agente.nombre);
@@ -350,7 +349,7 @@ export async function resumenDeLaCasa(casa: Casa, ahora: Date, enfoque: Enfoque 
     ...(enfoque.foco ? [`LA PREGUNTA ES POR EL NEGOCIO ${nombreDe(casa, enfoque.foco)}: contesta con lo de ese negocio. Lo de otros negocios no es suyo.`] : []),
     `Temas cerrados hoy: ${cerrados.length}${cerrados.length ? ` (${lista(cerrados, tema)})` : ""}.`,
     `Temas de trabajo abiertos (problemas, preguntas y propuestas): ${trabajo.length}. Resueltos que nadie ha comprobado: ${porComprobar.length}${porComprobar.length ? ` (${lista(porComprobar, tema)})` : ""}.`,
-    `Temas de trabajo sin moverse hace ${DIAS_TEMA_QUIETO} días o más: ${quietos.length}${quietos.length ? ` (${lista(quietos, (h) => `${tema(h)}, ${dias(h.actualizado, ahora)} días${h.tomado_por ? `, lo lleva ${h.tomado_por}` : ", nadie lo lleva"}`)})` : ""}.`,
+    `Temas de trabajo sin moverse hace ${DIAS_QUIETO} días o más: ${quietos.length}${quietos.length ? ` (${lista(quietos, (h) => `${tema(h)}, ${dias(h.actualizado, ahora)} días${h.tomado_por ? `, lo lleva ${h.tomado_por}` : ", nadie lo lleva"}`)})` : ""}.`,
     `Temas de consulta abiertos (novedades, presentaciones, conocimiento, relevos, temas fijos): ${vivos.length - trabajo.length}. No son trabajo: no se terminan y NO cuentan como parados.`,
     `Propuestas que esperan el sí o el no de la persona dueña: ${propuestas.length}${propuestas.length ? ` (${lista(propuestas, (p) => `«${corto(p.titulo)}» de ${p.autor}`)})` : ""}.`,
     `Aprobadas por la persona dueña que nadie ha contado cómo quedaron (lo aprobado sin cumplir): ${sinCumplir.length}${sinCumplir.length ? ` (${lista(sinCumplir, (p) => `«${corto(p.titulo)}» de ${p.autor}, aprobada hace ${dias(p.decidido || p.creado, ahora)} días`)})` : ""}.`,
@@ -488,7 +487,7 @@ export class Alfred {
   async decidir(casa: Casa, duena: Quien, id: number, que: string, ahora: Date): Promise<Paso> {
     const yo = await this.yo(casa);
     if (!yo) throw new Rechazo("Falta el agente ALFRED en Agentes, o no tiene acceso.");
-    return this.orden.decidir(casa.chat, yo, duena, id, que, ahora);
+    return this.orden.decidir(casa.chat, yo, duena, id, que, ahora, casa.encargos);
   }
 
   /** Lo suyo con los temas, en líneas de datos: lo que propone y lo último que hizo. Va en el parte y al contestar. */
@@ -496,7 +495,7 @@ export class Alfred {
     const [propuestas, hechos, preguntas, agentes, ultimo] = await Promise.all([this.orden.propuestas(), this.orden.hechos(), this.orden.preguntas(), casa.chat.agentes(), this.ultimoParte()]);
     // Lo avisado desde el parte anterior; si hace mucho que no hay parte, lo de la última semana.
     const semana = new Date(horaEnPunto(ahora) - 7 * 86400000).toISOString();
-    const [sinNadie, avisos] = await Promise.all([this.orden.sinNadie(agentes.filter((a) => a.activo)), this.orden.avisos(ultimo && ultimo.cuando > semana ? ultimo.cuando : semana)]);
+    const [sinNadie, avisos] = await Promise.all([this.orden.sinNadie(agentes.filter((a) => a.activo), ahora), this.orden.avisos(ultimo && ultimo.cuando > semana ? ultimo.cuando : semana)]);
     const archivados = hechos.filter((p) => p.clase !== "recordar" && p.estado === "hecho");
     const tema = (p: { hilo: number; titulo: string }): string => `#tema${p.hilo} «${corto(p.titulo)}»`;
     // Una pregunta deja de esperar cuando alguien escribe después en el tema, o cuando el tema se cerró o alguien lo tomó.
@@ -507,7 +506,8 @@ export class Alfred {
       `Temas que Alfred propone archivar o cerrar y esperan el sí o el no de la persona dueña en Ajustes › Alfred: ${propuestas.length}${propuestas.length ? ` (${lista(propuestas, (p) => `${p.clase} ${tema(p)}: ${p.motivo}`)})` : ""}.`,
       `Preguntas que Alfred dejó en temas quietos y siguen SIN RESPUESTA: ${sinRespuesta.length}${sinRespuesta.length ? ` (${lista(sinRespuesta, (q) => `${tema(q)}${q.para ? `, al agente ${q.para}` : ""}${q.nego ? `, ${q.nego} contestó que no le toca` : ""}, hace ${haceRato(q.cuando, ahora).replace(/^hace /, "")}`)})` : ""}.`,
       `Preguntas de Alfred que ya le contestaron: ${contestadas.length}${contestadas.length ? ` (${lista(contestadas, (q) => `${tema(q)}, contestó ${q.contesto}`)})` : ""}.`,
-      `Temas que NADIE TOMA porque a quien se le preguntó dijo que no le toca, y no queda otro agente: ${sinNadie.length}${sinNadie.length ? ` (${lista(sinNadie, (t) => `${tema(t)}, dijeron que no les toca: ${t.dijeron.join(", ")}`)})` : ""}.`,
+      `Temas que NADIE TOMA porque a quien se le preguntó dijo que no le toca, y no queda otro agente: ${sinNadie.filter((t) => t.dijeron.length).length}${sinNadie.some((t) => t.dijeron.length) ? ` (${lista(sinNadie.filter((t) => t.dijeron.length), (t) => `${tema(t)}, dijeron que no les toca: ${t.dijeron.join(", ")}`)})` : ""}.`,
+      `Temas quietos que ESPERAN POR LA PERSONA DUEÑA (los abrió ella y nadie más los lleva; Alfred no le escribe en cada tema: se los junta aquí, una vez al día): ${sinNadie.filter((t) => !t.dijeron.length).length}${sinNadie.some((t) => !t.dijeron.length) ? ` (${lista(sinNadie.filter((t) => !t.dijeron.length), tema)})` : ""}.`,
       `Avisos que alguien dejó de paso al decir «no me toca» (reportes por comprobar): ${avisos.length}${avisos.length ? ` (${lista(avisos, (a) => `${a.autor} en #tema${a.hilo}: «${a.aviso.length > LETRAS_DE_AVISO ? `${a.aviso.slice(0, LETRAS_DE_AVISO).trimEnd()}…` : a.aviso}»`)})` : ""}.`,
       `Últimos temas archivados o cerrados a propuesta de Alfred: ${archivados.length}${archivados.length ? ` (${lista(archivados, tema)})` : ""}.`,
     ].join("\n");

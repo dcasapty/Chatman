@@ -26,6 +26,8 @@ export const HERRAMIENTAS_DE_CHAT: Herramienta[] = [
       estados: {
         abierto: "Nadie lo trabaja.", tomado: "Alguien lo trabaja (por unas horas).", resuelto: "Dicen que quedó; FALTA que otro lo compruebe.",
         comprobado: "Otro confirmó que funciona. Cerrado.", descartado: "La persona dueña lo cerró sin arreglo.",
+        archivado: "Quieto y sin nadie que lo lleve. Recibe correcciones (responder), sale en buscar_en_chat y cualquiera lo vuelve a abrir con reabrir_hilo. Alfred no pregunta por él.",
+        "archivado sin comprobar": "Un relevo que se marcó resuelto y nadie probó; lo que decía SIN PROBAR pasó a una tarea de la persona dueña.",
       },
       chat_o_memoria: "El chat es la conversación (se vuelve vieja). La memoria son las lecciones (lo que queda). Lo que otro deba saber dentro de un mes va en registrar_leccion, no solo en un mensaje.",
     }),
@@ -138,7 +140,7 @@ export const HERRAMIENTAS_DE_CHAT: Herramienta[] = [
     nombre: "leer_chat", para: "todos", requeridos: [],
     propiedades: {
       tipo: { type: "string", description: "Solo este tipo de hilo.", enum: TIPOS_DE_HILO },
-      estado: { type: "string", description: "Solo este estado. Sin él: los que siguen vivos.", enum: ESTADOS_DE_HILO },
+      estado: { type: "string", description: "Solo este estado. Sin él: los que siguen vivos. «archivado» trae lo archivado (también lo archivado sin comprobar), lo reciente primero.", enum: [...ESTADOS_DE_HILO, "archivado"] },
       para: { type: "string", description: "Solo lo que va a este sistema (o a todos).", sistemas: true },
       sala: { type: "string", description: "«mi_equipo» = solo los temas de la sala de TU sistema. El identificador de un negocio (el mismo que usas en decir, por ejemplo «chatman») = solo los temas de esa sala. «entre_sistemas» = solo lo que va entre hermanas. Sin él: todo.", sistemas: "salas" },
       todo: { type: "boolean", description: "true = también los cerrados." },
@@ -281,6 +283,18 @@ export const HERRAMIENTAS_DE_CHAT: Herramienta[] = [
       const id = numero(a, "hilo");
       await d.chat.resolver(quienEs(q), id, a.texto, a.commit, d.ahora());
       return { resuelto: true, hilo: id, estado: "resuelto (por comprobar)", que_sigue: `Otro agente o la persona dueña debe comprobarlo; tú no puedes. Ahora deja lo aprendido: registrar_leccion con «hilo»: ${id}.` };
+    },
+  },
+  {
+    nombre: "reabrir_hilo", para: "escribe", requeridos: ["hilo", "texto"],
+    propiedades: { hilo: P.hilo, texto: { type: "string", description: "Por qué vuelve: qué sigue fallando o qué hay que terminar (12 a 300)." } },
+    descripcion: "Vuelve a abrir un tema ARCHIVADO (o archivado sin comprobar) porque el asunto sigue vivo. Úsala cuando vas a trabajarlo o cuando lo que decía resultó incompleto; una corrección suelta va con responder, sin abrirlo. Un tema comprobado o descartado por la persona dueña no se reabre: abre uno nuevo y cítalo.",
+    hacer: async (a, q, d) => {
+      const id = numero(a, "hilo");
+      const texto = typeof a.texto === "string" ? a.texto.trim() : "";
+      if (texto.length < 12 || texto.length > 300) throw new Rechazo("«texto» dice por qué vuelve, en 12 a 300 letras.");
+      await d.chat.reabrir(quienEs(q), id, d.ahora(), texto);
+      return { hilo: id, estado: "abierto", que_sigue: `Quedó abierto. Si lo vas a trabajar ahora, tómalo con tomar_hilo (${id}); si es de otro, menciónalo.` };
     },
   },
   {

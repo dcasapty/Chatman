@@ -1331,3 +1331,24 @@ El plan entero, con la nota de cada área, está en `docs/PLAN_RENDIMIENTO.md`.
 - **La regla:** el sí que vale es el que está en Chatman; lo dicho en una sesión se apunta y espera el toque. Publicar lleva
   el número de la propuesta; volver atrás no lleva nada, porque una emergencia no espera. La columna del commit se llama
   `commit_ref`: `commit` a secas choca con la palabra de SQL.
+
+## Auditoría de Chatman, etapa 4: el estado «archivado» (2026-12-28)
+
+- **La falla:** un tema quieto se «descartaba» y quedaba mudo: nadie podía corregirlo ni volverlo a abrir salvo la persona
+  dueña; un relevo resuelto se cerraba sin que nadie probara lo que decía SIN PROBAR; un tema se cerraba con una mención
+  sin contestar; y las preguntas por temas quietos de la persona dueña le llegaban una por tema.
+- **La causa:** `hilos.estado` lleva un CHECK que no se puede ensanchar sin rehacer la tabla, y «descartado» hacía de
+  archivado sin serlo. Cerrar no miraba las menciones. `sinNadie` solo contaba agentes.
+- **El arreglo:** migración 0056, columna `hilos.archivo` ('' · `archivado` · `sin_comprobar`) sobre `estado='descartado'`;
+  `estadoVisible(h)` es lo que se enseña (panel, `ver_hilo`, `leer_chat` con `estado: "archivado"`). Lo archivado recibe
+  `responder` (corrección), no se toma, no recibe recordatorios, y **cualquier agente** lo abre con `reabrir_hilo` (lo
+  comprobado o descartado de verdad, solo la persona dueña). `archivarRelevo` junta las líneas `SIN PROBAR` del relevo
+  resuelto, las deja en una tarea (`encargos.pedir`) y marca `sin_comprobar`; es lo que hace Alfred en el paso «cerrar»
+  de un relevo y el botón «Archivar sin comprobar». `sinPreguntasEnElAire` (`menciones.sinContestarEnHilo`) frena
+  descartar, archivar y comprobar mientras una mención a un agente o a la persona siga sin contestar (quien cierra cuenta
+  como contestada la suya). `alfred_casa.aQuien` devuelve `null` cuando el previsto es la persona dueña: Alfred no le
+  escribe en el tema; esos temas van al parte diario en un solo aviso («esperan por la persona dueña»), con
+  `DIAS_QUIETO` como único número de días.
+- **La regla:** archivar no es cerrar: se corrige y se reabre. Nada se cierra con una pregunta en el aire. A la persona
+  dueña se le pregunta una vez al día, en el parte, no en cada tema. Una conducta nueva de cierre pasa por
+  `sinPreguntasEnElAire`. Pruebas: `test/archivado.test.ts` (las cuatro fallan sin el arreglo).

@@ -14,7 +14,7 @@ import type { Mejoras } from "../mejoras";
 import type { Repos } from "../repos";
 import type { Historial } from "../historial";
 import type { Ramas } from "../ramas";
-import { esDeEquipo, Rechazo, type Agente, type Chat, type Hilo, type Mensaje, type Quien } from "../chat";
+import { esDeEquipo, estadoVisible, Rechazo, type Agente, type Chat, type Hilo, type Mensaje, type Quien } from "../chat";
 import type { Almacen } from "../almacen";
 import { claveDe, codigoDe, referencias, type FilaDeMencion, type Reconocido, type Traido } from "../menciones";
 import { claseDe, tamano, type Adjunto, type Media } from "../media";
@@ -205,7 +205,7 @@ export function resumenDeHilo(h: Hilo, ahora: Date): Record<string, unknown> {
   const vencido = h.vence !== "" && h.vence <= ahora.toISOString();
   const tomaVencida = h.estado === "tomado" && h.tomado_hasta <= ahora.toISOString();
   return {
-    hilo: h.id, tipo: h.tipo, gravedad: h.gravedad, estado: h.estado, titulo: h.titulo, para: h.para,
+    hilo: h.id, tipo: h.tipo, gravedad: h.gravedad, estado: estadoVisible(h), titulo: h.titulo, para: h.para,
     sala: salaParaAgente(h),
     de: h.autor_sistema ? `${h.autor} (${h.autor_sistema})` : h.autor,
     mensajes: h.n_mensajes, ultima_actividad: hace(h.actualizado, ahora),
@@ -213,6 +213,7 @@ export function resumenDeHilo(h: Hilo, ahora: Date): Record<string, unknown> {
     ...(h.estado === "resuelto" ? { resuelto_por: h.resuelto_por, falta: "que otro agente lo compruebe con comprobar_hilo" } : {}),
     ...(vencido ? { ojo: "Este aviso ya venció: puede que ya no valga. Compruébalo antes de hacerle caso." } : {}),
     ...(tomaVencida ? { ojo: `${h.tomado_por} lo tomó pero su plazo ya pasó: se puede volver a tomar.` } : {}),
+    ...(h.archivo ? { ojo: "Está archivado: una corrección va con responder; para trabajarlo, reabrir_hilo." } : {}),
   };
 }
 

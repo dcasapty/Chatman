@@ -90,14 +90,13 @@ describe("recuerda lo que se quedó quieto", () => {
     expect(await m.estado(id)).toBe("resuelto");
   });
 
-  it("un tema abierto que nadie lleva: pregunta si sigue haciendo falta; a una persona no la nombra", async () => {
+  it("un tema quieto de la persona dueña: no le escribe en el tema; va al parte, en un solo aviso al día (etapa 4)", async () => {
     const m = await casa(null);
     const id = await m.tema("¿Quién revisa mod_adjuntos?", DUENA);
     m.pasan(3);
-    await m.ordenar();
-    const [suyo] = await m.deAlfred(id);
-    expect(suyo.texto.startsWith("Este tema lleva 3 días sin moverse y nadie lo lleva.")).toBe(true);
-    expect(suyo.texto).not.toContain("@");
+    expect(await m.ordenar()).toMatchObject({ recordados: 0 });
+    expect(await m.deAlfred(id)).toHaveLength(0);
+    expect(await m.deps.alfred["orden"].sinNadie(await m.deps.chat.agentes(), m.reloj.ahora)).toEqual([{ hilo: id, titulo: "¿Quién revisa mod_adjuntos?", dijeron: [] }]);
   });
 
   it("apagado, sin su agente o con el chat en pausa no hace nada; sin llave del modelo sí trabaja", async () => {
