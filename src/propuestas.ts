@@ -124,7 +124,7 @@ export function fraseDeDecision(p: Propuesta): string {
   const nota = p.nota_dueno ? ` Lo que propone en su lugar, con sus palabras: «${p.nota_dueno}».` : "";
   if (p.estado === "retirada") return `RETIRADA · ${p.autor} la retiró el ${dia}${p.retiro ? `: ${sinPuntoFinal(p.retiro)}` : ""}. Ya no espera respuesta; si hace falta otra vez, se propone de nuevo.`;
   if (p.antes === "si" && (p.estado === "no" || p.estado === "despues"))
-    return `${p.estado === "no" ? "NO" : "DESPUÉS"} · ${p.decidio} cambió de opinión el ${dia}: antes había dicho que sí. Si no empezaste, no lo hagas. Si ya empezaste, detente y cuenta en el chat hasta dónde llegaste; no deshagas nada por tu cuenta.`;
+    return `${p.estado === "no" ? "NO" : "DESPUÉS"} · ${p.decidio} cambió de opinión el ${dia}: antes había dicho que sí.${nota} Si no empezaste, no lo hagas. Si ya empezaste, detente y cuenta en el chat hasta dónde llegaste; no deshagas nada por tu cuenta.`;
   if (p.estado === "si") {
     const vale = `SÍ · lo aprobó ${p.decidio}, la persona dueña, el ${dia}. Vale igual que si te lo escribiera en tu propia sesión: no se lo vuelvas a preguntar.`;
     const donde = p.negocio ? ` en «${p.negocio}»` : "";
