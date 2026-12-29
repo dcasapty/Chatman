@@ -47,7 +47,7 @@ export function paginaAlfred(d: { estado: EstadoDeAlfred; ahora: Date; probada?:
   // Una pregunta deja de esperar cuando alguien escribe después, o cuando el tema se cerró o alguien lo tomó.
   const espera = (q: Pregunta): boolean => !q.contesto && (q.estado_tema === "abierto" || q.estado_tema === "resuelto");
   const comoVa = (q: Pregunta): string =>
-    q.contesto ? `Contestó ${h(q.contesto)} ${haceCuanto(q.contestado, d.ahora)}` : q.estado_tema === "tomado" ? "Nadie contestó, pero alguien tomó el tema" : espera(q) ? "Sin respuesta" : "El tema ya se cerró";
+    q.contesto ? `Contestó ${h(q.contesto)} ${haceCuanto(q.contestado, d.ahora)}` : q.estado_tema === "tomado" ? "Nadie contestó, pero alguien tomó el tema" : espera(q) ? (q.nego ? `Sin respuesta: ${h(q.nego)} dijo que no le toca` : "Sin respuesta") : "El tema ya se cerró";
   const pregunta = (q: Pregunta): string =>
     `<li><div class="cosa"><span class="cosa-nombre"><small>${q.para ? `A ${h(q.para)}` : "A quien lo tome"} · ${haceCuanto(q.cuando, d.ahora)}</small><strong><span class="punto ${espera(q) ? "ambar" : "verde"}" aria-hidden="true"></span> ${comoVa(q)}</strong><small><a href="/chat/hilo?id=${q.hilo}#m${q.mensaje}">#tema${q.hilo} ${h(q.titulo)}</a></small><small>${h(q.texto.replace(/^@[^:\n]{1,60}: /, ""))}</small></span></div></li>`;
   const esperan = e.preguntas.filter(espera).length;

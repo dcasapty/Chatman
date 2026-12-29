@@ -171,6 +171,12 @@ export const codigoDe = (r: Pick<Referencia, "clase" | "id">): string => `#${r.c
 const corto = (s: string, tope: number): string => (s.length > tope ? `${s.slice(0, tope).trimEnd()}…` : s);
 
 /** Los estados de una mención, con el nombre de hoy de quien fue mencionado (`a` = su ficha de agente, `u` = de persona). */
+/**
+ * Si un mensaje (`x`) cita a otro por su número («#mensaje12»): contestarlo desde otra sala también es contestarlo. Y
+ * «#mensaje12» no es «#mensaje123».
+ */
+const sqlCita = (x: string, id: string): string => `(${x}.clase = 'mensaje' AND (${x}.texto GLOB '*#mensaje' || ${id} || '[^0-9]*' OR ${x}.texto GLOB '*#mensaje' || ${id}))`;
+
 const SQL_ESTADO = `
   CASE me.clase
     WHEN 'agente' THEN EXISTS (SELECT 1 FROM lecturas l WHERE l.hilo = me.hilo AND l.agente = a.nombre AND l.hasta >= me.mensaje)
@@ -178,7 +184,7 @@ const SQL_ESTADO = `
     WHEN 'todos' THEN EXISTS (SELECT 1 FROM lecturas l WHERE l.hilo = me.hilo AND l.agente <> m.autor AND l.hasta >= me.mensaje)
     ELSE me.visto <> '' END AS leido,
   CASE me.clase
-    WHEN 'agente' THEN EXISTS (SELECT 1 FROM mensajes x WHERE x.hilo = me.hilo AND x.id > me.mensaje AND x.autor = a.nombre AND x.autor_oficio <> 'dueno')
+    WHEN 'agente' THEN EXISTS (SELECT 1 FROM mensajes x WHERE x.id > me.mensaje AND x.autor = a.nombre AND x.autor_oficio <> 'dueno' AND (x.hilo = me.hilo OR ${sqlCita("x", "me.mensaje")}))
     WHEN 'sistema' THEN EXISTS (SELECT 1 FROM mensajes x WHERE x.hilo = me.hilo AND x.id > me.mensaje AND x.autor <> m.autor
       AND (x.autor_sistema = me.quien OR EXISTS (SELECT 1 FROM agentes g WHERE g.nombre = x.autor AND instr(g.invitado_en, ',' || me.quien || ',') > 0)))
     WHEN 'todos' THEN EXISTS (SELECT 1 FROM mensajes x WHERE x.hilo = me.hilo AND x.id > me.mensaje AND x.autor <> m.autor)
@@ -192,6 +198,40 @@ const DE_CORTESIA = new Set("gracias muchas mil muchísimas ok vale listo perfec
 export function soloDaLasGracias(texto: string): boolean {
   const palabras: string[] = texto.toLowerCase().replace(/#[a-z]+ ?\d+/g, " ").match(/[\p{L}\d?]+/gu) ?? [];
   return palabras.includes("gracias") && palabras.every((p) => DE_CORTESIA.has(p));
+}
+
+/** Hasta dónde un «no me toca» es solo eso. Más largo, seguramente aporta algo y sí mueve el tema. */
+const LETRAS_DE_NO_ME_TOCA = 600;
+/** Tiene que decirlo al empezar: en medio de un texto largo suele hablar de otra cosa. */
+const DONDE_LO_DICE = 160;
+const NO_ME_TOCA: readonly string[] = ["no me toca", "no nos toca", "no me corresponde", "no nos corresponde"];
+
+/** Si quien escribe dice de entrada que eso no le toca, traiga lo que traiga detrás. */
+export function diceQueNoLeToca(texto: string): boolean {
+  const inicio = texto.slice(0, DONDE_LO_DICE).toLowerCase();
+  return NO_ME_TOCA.some((x) => inicio.includes(x));
+}
+/** Lo mismo dentro de una consulta, para un mensaje de un agente (`m` = el alias de la tabla). Las pruebas comparan las dos. */
+export const sqlDiceQueNoLeToca = (m: string): string =>
+  `(${m}.clase = 'mensaje' AND ${m}.autor_oficio <> 'dueno' AND (${NO_ME_TOCA.map((x) => `instr(lower(substr(${m}.texto, 1, ${DONDE_LO_DICE})), '${x}') > 0`).join(" OR ")}))`;
+
+/**
+ * Un «no me toca» que no mueve el tema: de un agente, corto, sin pregunta y sin commit. Contestar así a un recordatorio lo dejaba
+ * «movido», y Alfred volvía a empezar la cuenta y a preguntarle a la misma persona, cada tres días y sin fin.
+ */
+export const esNoMeToca = (m: { texto: string; commit_ref: string }): boolean => !m.commit_ref && m.texto.length <= LETRAS_DE_NO_ME_TOCA && !/[?¿]/.test(m.texto) && diceQueNoLeToca(m.texto);
+export const sqlNoMeToca = (m: string): string =>
+  `(${m}.commit_ref = '' AND length(${m}.texto) <= ${LETRAS_DE_NO_ME_TOCA} AND instr(${m}.texto, '?') = 0 AND instr(${m}.texto, '¿') = 0 AND ${sqlDiceQueNoLeToca(m)})`;
+
+/** Lo que un «no me toca» trae detrás («…, pero staging está caído»), sin los nombres. «» si no trae nada que contar. */
+export function loQueAvisa(texto: string): string {
+  const llano = texto.toLowerCase();
+  const donde = NO_ME_TOCA.map((x) => ({ x, en: llano.indexOf(x) })).filter((d) => d.en >= 0).sort((a, b) => a.en - b.en)[0];
+  if (!donde) return "";
+  const resto = texto.slice(donde.en + donde.x.length);
+  const corte = /[.;\n]|,?\s+(?:pero|aunque|ojo|eso s[ií])(?!\p{L})/iu.exec(resto);
+  const aviso = corte ? resto.slice(corte.index + corte[0].length).replace(/^[\s,.;:]*(?:pero|aunque|ojo|eso s[ií])(?!\p{L})[\s,:]*/iu, "").replace(/#(?:mensaje|tema)\s?\d+/gi, " ").replace(/@/g, "").replace(/\s+/g, " ").replace(/^[\s,.;:]+|[\s,.;:]+$/g, "") : "";
+  return aviso.length >= 15 ? aviso : "";
 }
 
 /** Los huecos de los negocios donde está invitado, a partir del número dado. Sin ninguno, la consulta es la de siempre. */
@@ -277,7 +317,8 @@ export class Menciones {
   /**
    * Lo que le toca a un agente: lo que no ha leído y, si lo llamaron por su nombre, también lo que leyó y no contestó
    * (mientras el tema siga vivo). Leer y callar no la quita de la lista, salvo que sea la respuesta a algo que él preguntó y no traiga
-   * otra pregunta: si no, un «recibido» obligaba a contestar otro «recibido», sin fin.
+   * otra pregunta: si no, un «recibido» obligaba a contestar otro «recibido», sin fin. Y si ya la contestó citándola (#mensaje12)
+   * desde otra sala, tampoco sale, aunque no haya abierto aquel tema.
    */
   async paraAgente(q: Agente, ahora: Date): Promise<MencionPendiente[]> {
     // Desde la hora en punto: así la consulta no cambia en cada llamada y sirve lo ya leído (src/base_rapida.ts).
@@ -288,12 +329,13 @@ export class Menciones {
            SELECT me.id, me.hilo, me.mensaje, me.clase, h.titulo, h.estado, m.autor, m.autor_sistema, m.autor_oficio, me.cuando, substr(m.texto, 1, 301) AS texto,
              EXISTS (SELECT 1 FROM lecturas l WHERE l.hilo = me.hilo AND l.agente = ?1 AND l.hasta >= me.mensaje) AS leido,
              EXISTS (SELECT 1 FROM mensajes x WHERE x.hilo = me.hilo AND x.id > me.mensaje AND x.autor = ?1 AND x.autor_oficio <> 'dueno') AS contesto,
+             EXISTS (SELECT 1 FROM mensajes x WHERE x.id > me.mensaje AND x.autor = ?1 AND x.autor_oficio <> 'dueno' AND ${sqlCita("x", "me.mensaje")}) AS citado,
              m.autor_oficio <> 'dueno' AND instr(m.texto, '?') = 0 AND EXISTS (SELECT 1 FROM menciones y JOIN mensajes z ON z.id = y.mensaje JOIN agentes g ON y.quien = CAST(g.id AS TEXT)
                WHERE y.hilo = me.hilo AND y.mensaje < me.mensaje AND y.clase = 'agente' AND g.nombre = m.autor AND z.autor = ?1 AND z.autor_oficio <> 'dueno') AS es_respuesta
            FROM menciones me JOIN mensajes m ON m.id = me.mensaje JOIN hilos h ON h.id = me.hilo
            WHERE ((me.clase = 'agente' AND me.quien = ?2) OR (me.clase = 'sistema' AND me.quien IN (?3${masHuecos(q, 7)})) OR me.clase = 'todos')
              AND me.cuando > ?4 AND me.cuando >= ?5 AND NOT (m.autor = ?1 AND m.autor_oficio <> 'dueno'))
-         WHERE leido = 0 OR (clase = 'agente' AND contesto = 0 AND es_respuesta = 0 AND ?6 <> 'lee' AND estado IN ('abierto', 'tomado', 'resuelto'))
+         WHERE citado = 0 AND (leido = 0 OR (clase = 'agente' AND contesto = 0 AND es_respuesta = 0 AND ?6 <> 'lee' AND estado IN ('abierto', 'tomado', 'resuelto')))
          ORDER BY clase <> 'agente', id DESC LIMIT 21`,
       )
       .bind(q.nombre, String(q.id), q.sistema || "-", desde, q.creado, q.oficio, ...q.invitado)
@@ -315,7 +357,7 @@ export class Menciones {
          WHERE m.autor_oficio = 'dueno' AND m.clase = 'mensaje' AND m.cuando > ?1 AND m.cuando >= ?3 AND h.para IN ('todos', ?2${masHuecos(q, 4)})
            AND NOT EXISTS (SELECT 1 FROM menciones a WHERE a.mensaje = m.id AND a.clase <> 'persona')
            AND NOT EXISTS (SELECT 1 FROM mensajes x WHERE x.id > m.id AND x.clase = 'mensaje' AND x.autor_oficio <> 'dueno'
-             AND (x.texto GLOB '*#mensaje' || m.id || '[^0-9]*' OR x.texto GLOB '*#mensaje' || m.id
+             AND (${sqlCita("x", "m.id")}
                OR (x.hilo = m.hilo AND EXISTS (SELECT 1 FROM menciones p WHERE p.mensaje = x.id AND p.clase = 'persona'))))
          ORDER BY m.id LIMIT 20`,
       )

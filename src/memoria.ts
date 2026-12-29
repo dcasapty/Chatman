@@ -306,6 +306,30 @@ export class Memoria {
     return (await this.leccion(id))!;
   }
 
+  /**
+   * Quien registra una lección que sigue a otra ya dijo cómo le fue: con eso queda contestada la que siguió, sin pedirle que lo repita con
+   * confirmar_leccion. Con las mismas reglas: nadie confirma la de su propio negocio y «funcionó» pide su commit. «A medias» no dice
+   * ni que sí ni que no. Devuelve qué pasó, para decírselo.
+   */
+  async confirmarLaSeguida(quien: Quien, nueva: Leccion, ahora: Date): Promise<{ hecha: boolean; dice: string }> {
+    const id = nueva.sigue_a;
+    if (!id) return { hecha: false, dice: "" };
+    const seguida = await this.leccion(id);
+    if (!seguida) return { hecha: false, dice: "" };
+    if (!quien.sistema || seguida.autor_sistema === quien.sistema) return { hecha: false, dice: `La #leccion${id} que seguiste es de tu propio negocio: nadie confirma lo suyo, la tiene que confirmar otro.` };
+    if (seguida.estado !== "vigente") return { hecha: false, dice: `La #leccion${id} que seguiste ya no está vigente: no se confirmó.` };
+    if (nueva.resultado === "a_medias") return { hecha: false, dice: `Como a ti te salió a medias, la #leccion${id} no quedó ni confirmada ni en duda. Cuando lo sepas, dilo con confirmar_leccion.` };
+    if (nueva.resultado === "funciono" && !nueva.commit_ref) return { hecha: false, dice: `La #leccion${id} NO quedó confirmada: falta tu commit. Dilo con confirmar_leccion («me_funciono» y el commit).` };
+    const nota = `Lo contó en su lección #leccion${nueva.id}: ${nueva.titulo}`;
+    try {
+      await this.confirmar(quien, id, nueva.resultado === "funciono" ? { veredicto: "me_funciono", nota, commit: nueva.commit_ref } : { veredicto: "me_fallo", nota, donde_fallo: nueva.donde_fallo }, ahora);
+    } catch (error) {
+      if (!(error instanceof Rechazo)) throw error;
+      return { hecha: false, dice: `La #leccion${id} no se confirmó sola: ${error.message}` };
+    }
+    return { hecha: true, dice: nueva.resultado === "funciono" ? `Con esto quedó confirmada la #leccion${id} que seguiste: no hace falta confirmar_leccion.` : `Con esto quedó anotado que la #leccion${id} que seguiste te falló: no hace falta confirmar_leccion.` };
+  }
+
   /** Una persona retira una lección que está mal. No se borra: deja de mostrarse como válida y queda quién la retiró. */
   async retirar(id: number, persona: string): Promise<void> {
     await this.vigente(id);

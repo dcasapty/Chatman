@@ -800,3 +800,12 @@ el detalle, en `docs/PLAN_RENDIMIENTO.md`.
 - Falta: la revisión de otro agente y el sí de la persona dueña para unirlo y publicarlo.
 - Encima (propuesta 27, con el sí; por revisar y unir): un tema aparte dice el número del chat de su sala, y la sala «chatman»
   se rotula «donde están todos los sistemas».
+
+## Auditoría de Chatman, etapa 1: romper los bucles (2026-12-28): hecho, por unir
+
+- «No me toca» no mueve un tema ni se vuelve a preguntar a quien lo dijo; Alfred no gasta en contestar un recordatorio citado;
+  temas fijos (botón de la persona dueña) y el chat de una sala sin recordatorios; relevos resueltos en la revisión; un sí
+  cumplido no se repite; una lección que sigue a otra la confirma; `mi_turno` no repite una mejora ya anotada y da por
+  contestada una mención citada en otra sala. Detalle en `docs/CONTEXTO_AGENTICO.md`.
+- Siguen, cada una en su cambio: etapa 2 («la tomo yo» por sesión y con plazo), 3 (el sí vive en Chatman), 4 (estado
+  «archivado») y 5 (resumen diario corto y tope de 1200 letras en la charla de una sala). El plan es el mensaje 708 del tema 38.

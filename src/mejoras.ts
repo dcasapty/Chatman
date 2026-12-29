@@ -35,6 +35,8 @@ export interface Mejora {
   autor_oficio: string;
   creado: string;
   actualizado: string;
+  /** Cuándo decidió por última vez la persona dueña («» = nunca). `actualizado` también cambia cuando opina un agente. */
+  decidido: string;
   decidio: string;
   /** Quién la dio por hecha (la persona dueña), aunque algún negocio no lo haya dicho. Vacío: se cierra sola cuando todos la resuelven. */
   cerro?: string;
@@ -142,7 +144,7 @@ export class Mejoras {
   async cerrar(quien: string, id: number, abrir: boolean, ahora: Date): Promise<void> {
     const m = await this.una(id);
     if (m.estado !== "aprobada") throw new Rechazo("Solo se da por hecha una mejora aprobada.");
-    const hecho = await this.db.prepare("UPDATE mejoras SET cerro = ?, actualizado = ? WHERE id = ? AND estado = 'aprobada' AND cerro = ? RETURNING id").bind(abrir ? "" : quien.slice(0, 60), ahora.toISOString(), id, m.cerro ?? "").first();
+    const hecho = await this.db.prepare("UPDATE mejoras SET cerro = ?1, actualizado = ?2, decidido = ?2 WHERE id = ?3 AND estado = 'aprobada' AND cerro = ?4 RETURNING id").bind(abrir ? "" : quien.slice(0, 60), ahora.toISOString(), id, m.cerro ?? "").first();
     if (!hecho) throw new Rechazo("Alguien la cambió mientras decidías. Mírala otra vez.");
   }
 
@@ -152,7 +154,7 @@ export class Mejoras {
     const estado = ({ aprobar: "aprobada", descartar: "descartada", volver: "propuesta" } as Record<string, Mejora["estado"]>)[que];
     if (!estado) throw new Rechazo("Eso no se puede decidir sobre una mejora.");
     if (estado === "aprobada" && !esComun(m.dicen)) throw new Rechazo("Todavía no es común: hacen falta al menos dos sistemas que digan que lo tienen. Lo de un solo cliente se trata en la sala de su equipo.");
-    const hecho = await this.db.prepare("UPDATE mejoras SET estado = ?, decidio = ?, actualizado = ? WHERE id = ? AND estado = ? RETURNING id").bind(estado, quien.slice(0, 60), ahora.toISOString(), id, m.estado).first();
+    const hecho = await this.db.prepare("UPDATE mejoras SET estado = ?1, decidio = ?2, actualizado = ?3, decidido = ?3 WHERE id = ?4 AND estado = ?5 RETURNING id").bind(estado, quien.slice(0, 60), ahora.toISOString(), id, m.estado).first();
     if (!hecho) throw new Rechazo("Alguien la cambió mientras decidías. Mírala otra vez.");
   }
 }

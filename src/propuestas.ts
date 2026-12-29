@@ -170,8 +170,9 @@ export class Propuestas {
     const ya = await this.db.prepare("SELECT * FROM propuestas WHERE titulo_llano = ? ORDER BY id DESC LIMIT 1").bind(llano).first<Propuesta>();
     if (ya) {
       if (ya.estado === "espera" || ya.estado === "despues") return { propuesta: ya, nueva: false };
-      if (ya.estado === "si") return { propuesta: ya, nueva: false };
-      if (ya.decidido > new Date(ahora.getTime() - DIAS_DE_UN_NO * 86400000).toISOString())
+      if (ya.estado === "si" && ya.salio !== "bien") return { propuesta: ya, nueva: false };
+      // Un sí ya cumplido se gastó: pedir lo mismo otra vez es otro permiso, no aquel. Un NO sí se respeta unos días.
+      if (ya.estado !== "si" && ya.decidido > new Date(ahora.getTime() - DIAS_DE_UN_NO * 86400000).toISOString())
         throw new Rechazo(`Eso ya se propuso (#${ya.id}) y la respuesta fue NO el ${ya.decidido.slice(0, 10)}. No se vuelve a proponer hasta pasados ${DIAS_DE_UN_NO} días. Si algo cambió de verdad, cuéntalo en el chat.`);
     }
     const [mias, todas] = await Promise.all([
