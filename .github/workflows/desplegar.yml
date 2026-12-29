@@ -1,9 +1,10 @@
 name: Desplegar Chatman
 # El nombre de cada corrida dice cuál de las dos fue: antes salían iguales y se tomó una revisión por un despliegue.
-run-name: ${{ inputs.accion == 'desplegar' && 'DESPLEGAR (publica)' || 'Revisar (no publica nada)' }}
+run-name: ${{ inputs.accion == 'desplegar' && 'DESPLEGAR (publica)' || inputs.accion == 'volver' && 'VOLVER a la versión anterior' || 'Revisar (no publica nada)' }}
 
 # SOLO A MANO: Actions → «Desplegar Chatman» → Run workflow. Nada despliega solo.
 #   revisar    corre las pruebas y dice qué falta. No cambia nada en Cloudflare.
+#   volver     emergencia: deja en vivo la versión ANTERIOR del programa (ni la base ni los secretos se tocan). No pide propuesta.
 #   desplegar  lo mismo y además: crea la base y el depósito si no existen, pone los secretos, aplica las migraciones,
 #              publica y comprueba que quedó bien. Repetirlo es seguro.
 # Qué secretos necesita y dónde se ponen: docs/PASO_A_PASO.md.
@@ -13,11 +14,16 @@ on:
   workflow_dispatch:
     inputs:
       accion:
-        description: "revisar = solo mirar qué falta · desplegar = publicar de verdad"
+        description: "revisar = solo mirar qué falta · desplegar = publicar de verdad · volver = emergencia, la versión anterior"
         type: choice
-        options: [revisar, desplegar]
+        options: [revisar, desplegar, volver]
         required: true
         default: revisar
+      propuesta:
+        description: "al desplegar: el número de la propuesta de Chatman con el SÍ de la persona dueña hasta producción (sin él no publica)"
+        type: string
+        required: false
+        default: ""
       estilos:
         description: "solo al revisar: qué voces de hombre buscar en ElevenLabs (elegante,formal). Vacío = no busca"
         type: string
@@ -72,7 +78,7 @@ jobs:
       - name: Qué hay y qué falta
         id: preparar
         env:
-          MODO: ${{ inputs.accion == 'desplegar' && 'preparar' || 'revisar' }}
+          MODO: ${{ inputs.accion == 'desplegar' && 'preparar' || 'revisar' }}  # «volver» solo revisa: no toca la base
           SALIDA: ${{ runner.temp }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -101,6 +107,24 @@ jobs:
         env:
           META_API_KEY: ${{ secrets.META_API_KEY }}
         run: node scripts/probar_meta.mjs
+      - name: El sí de la persona dueña, en Chatman
+        if: inputs.accion == 'desplegar'
+        env:
+          ORIGEN: ${{ steps.preparar.outputs.origen }}
+          PROPUESTA: ${{ inputs.propuesta }}
+          CLAVE_PANEL: ${{ secrets.CLAVE_PANEL }}
+        run: node scripts/comprobar_propuesta.mjs "$ORIGEN" "$PROPUESTA"
+      - name: Volver a la versión anterior
+        if: inputs.accion == 'volver'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          ORIGEN: ${{ steps.preparar.outputs.origen }}
+        run: |
+          node scripts/volver_atras.mjs
+          sleep 10
+          curl -fsS "$ORIGEN/__salud"
+          echo "### Se volvió a la versión anterior en $ORIGEN" >> "$GITHUB_STEP_SUMMARY"
       - name: Punto de regreso de la base
         if: inputs.accion == 'desplegar'
         env:

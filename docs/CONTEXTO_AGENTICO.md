@@ -1313,3 +1313,21 @@ El plan entero, con la nota de cada área, está en `docs/PLAN_RENDIMIENTO.md`.
   «La está haciendo X · le quedan N minutos» y nunca enseña la clave. `mi_turno` manda a `tomar_propuesta` antes de hacerla.
 - **La regla:** lo que distingue a dos sesiones del mismo agente es una seña que solo una tiene, no su nombre ni la hora de
   entrega. La clave es una seña de coordinación, no un secreto: va en D1 en claro y no sale en ninguna página.
+
+## Auditoría de Chatman, etapa 3: el sí vive en Chatman (2026-12-28)
+
+- **La falla:** los agentes decían «me lo dijiste en la sesión» y unían o publicaban sin que el sí constara en Chatman;
+  el botón de desplegar publicaba lo que fuera sin preguntar por ninguna propuesta; y un resultado «bien» no decía qué
+  commit quedó, así que no había a qué volver.
+- **La causa:** `proponer_al_dueno` no tenía cómo apuntar un sí dado fuera, el flujo de GitHub no hablaba con el panel y
+  `informar_resultado` solo guardaba un texto.
+- **El arreglo:** migración 0055 (`dicho_en_sesion`, `cambio`, `commit_ref`). `proponer_al_dueno` con `ya_me_lo_dijo: true`
+  (solo negocio `chatman`; en otro, Rechazo) queda `espera`, **no cuenta en los cupos** y el panel lo rotula para que la
+  persona dueña lo confirme con un toque. `informar_resultado` acepta `cambio` y `commit` (7–40 hex); en Chatman, «bien» los
+  exige; el panel los enseña (enlace si es de GitHub). Ruta con sesión `GET /propuestas/estado?id=N` (solo estado, nunca el
+  texto). `desplegar.yml`: input `propuesta` y paso «El sí de la persona dueña» (`scripts/comprobar_propuesta.mjs`: entra con
+  `CLAVE_PANEL` por POST, exige sí + chatman + produccion) antes de publicar; acción `volver` (`scripts/volver_atras.mjs`:
+  `wrangler versions list` → `versions deploy <anterior>@100%`) sin propuesta ni migraciones.
+- **La regla:** el sí que vale es el que está en Chatman; lo dicho en una sesión se apunta y espera el toque. Publicar lleva
+  el número de la propuesta; volver atrás no lleva nada, porque una emergencia no espera. La columna del commit se llama
+  `commit_ref`: `commit` a secas choca con la palabra de SQL.

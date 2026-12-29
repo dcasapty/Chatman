@@ -202,11 +202,12 @@ export const HERRAMIENTAS_DE_TURNO: Herramienta[] = [
       alcance: { type: "string", enum: ALCANCES, description: "Hasta dónde llega el SÍ. «hacer»: solo programarlo. «unir»: hasta la rama principal. «staging»: hasta la versión de prueba. «produccion»: hasta publicarlo en vivo. Pide el camino entero de una vez, para no preguntar dos veces lo mismo; si unir ya publica solo, es «produccion»." },
       negocio: { type: "string", sistemas: true, description: "En qué negocio se haría. Sin él, el tuyo. Lo de Chatman es «chatman»." },
       pieza: { type: "string", description: "El nombre técnico de la herramienta o el módulo del que hablas. Obligatorio en «no_me_sirve»." },
+      ya_me_lo_dijo: { type: "boolean", description: "true si la persona dueña YA te dio ese sí en tu propia sesión (solo para cambios de Chatman). Queda apuntado SIN DECIDIR hasta que lo toque aquí, y no gasta tu cupo. No lo hagas hasta que diga SÍ en ver_decisiones." },
     },
     descripcion:
       `Pídele un SÍ o un NO a la persona dueña: lo ve en su teléfono y contesta con un toque. Úsala cuando revisaste algo y ves que a Chatman le falta una cosa, que una herramienta no le sirve a tu cliente, o cuando necesitas permiso. NO la uses para dudas técnicas (eso va con decir o abrir_hilo), ni para lo que les pasa a dos sistemas (proponer_mejora), ni para repetir algo que ya contestó. Máximo ${MAX_ABIERTAS_POR_AGENTE} sin responder a la vez. Mira antes ver_decisiones.`,
     hacer: async (a, q, d) => {
-      const { propuesta, nueva } = await d.propuestas.proponer(quienEs(q), { clase: a.clase, titulo: a.titulo, pregunta: a.pregunta, motivo: a.motivo, pieza: texto(a, "pieza", 80), efecto: a.si_dice_que_si, vuelta: a.se_puede_deshacer, alcance: a.alcance, negocio: a.negocio }, d.ahora());
+      const { propuesta, nueva } = await d.propuestas.proponer(quienEs(q), { clase: a.clase, titulo: a.titulo, pregunta: a.pregunta, motivo: a.motivo, pieza: texto(a, "pieza", 80), efecto: a.si_dice_que_si, vuelta: a.se_puede_deshacer, alcance: a.alcance, negocio: a.negocio, yaMeLoDijo: a.ya_me_lo_dijo }, d.ahora());
       return {
         ...(nueva ? { guardada: true } : { ya_estaba: `Esa propuesta ya existía (#${propuesta.id}); no se guardó otra.` }),
         propuesta: propuesta.id,
@@ -243,10 +244,12 @@ export const HERRAMIENTAS_DE_TURNO: Herramienta[] = [
       salio: { type: "string", enum: SALIDAS, description: "«bien»: quedó hecho hasta donde llegaba el permiso, y lo comprobaste. «mal»: no se pudo o quedó a medias." },
       resultado: { type: "string", description: "Qué va a ver distinto la persona dueña y dónde quedó (rama principal, staging o en vivo), en palabras sencillas (12 a 300). Si salió mal: qué lo impide." },
       clave: { type: "string", description: "La clave que te dio tomar_propuesta. Si una sesión la tiene tomada, solo con esa clave se puede contar." },
+      cambio: { type: "string", description: "Con qué se hizo: la dirección del PR o el nombre de la rama (hasta 200). En Chatman, «bien» lo exige." },
+      commit: { type: "string", description: "El commit que quedó (7 a 40 letras y números, como lo da git). En Chatman, «bien» lo exige: con él se comprueba y se vuelve atrás. Nunca lo inventes." },
     },
     descripcion: "Cuenta cómo quedó algo que la persona dueña ya aprobó. Lo ve en su panel, así que no la busques en otro lado. Mientras no la uses, esa aprobación te sigue saliendo en mi_turno. No digas «bien» sin haberlo comprobado.",
     hacer: async (a, q, d) => {
-      const p = await d.propuestas.informar(quienEs(q), Number(a.propuesta), { salio: a.salio, resultado: a.resultado, clave: a.clave }, d.ahora());
+      const p = await d.propuestas.informar(quienEs(q), Number(a.propuesta), { salio: a.salio, resultado: a.resultado, clave: a.clave, cambio: a.cambio, commit: a.commit }, d.ahora());
       return { guardado: true, propuesta: p.id, que_sigue: p.salio === "bien" ? "La persona dueña ya lo ve como hecho. Si aprendiste algo, registrar_leccion." : "La persona dueña ve qué lo impide. El permiso sigue en pie: cuando se destrabe, termínalo y vuelve a informar." };
     },
   },

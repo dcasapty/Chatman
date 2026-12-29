@@ -79,7 +79,14 @@ export interface Propuesta {
   tomada_por?: string;
   tomada_hasta?: string;
   tomada_clave?: string;
+  /** De la migración 0055: 1 si el agente apuntó que la persona dueña ya le dio el sí en su sesión (sigue sin decidir). */
+  dicho_en_sesion?: number;
+  /** Con qué se hizo: el cambio (PR) y su commit. En Chatman, «bien» los exige. */
+  cambio?: string;
+  commit_ref?: string;
 }
+
+export const ES_COMMIT = /^[0-9a-f]{7,40}$/i;
 
 /** Cuánto dura «la tomo yo» en una propuesta: lo mismo que en un tema. Pasado el plazo, otra sesión la puede tomar. */
 export const HORAS_DE_UNA_TOMA = 4;
@@ -119,6 +126,7 @@ export function fraseDeDecision(p: Propuesta): string {
   }
   if (p.estado === "no") return `NO · lo decidió ${p.decidio} el ${dia}. No lo hagas ni lo vuelvas a proponer con otras palabras.`;
   if (p.estado === "despues") return `DESPUÉS · ${p.decidio} lo dejó para más adelante el ${dia}. No lo hagas todavía; vuelve a salirle sola.`;
+  if (p.dicho_en_sesion) return "SIN DECIDIR · apuntaste que la persona dueña ya te dio el sí en tu sesión; aquí sigue SIN DECIDIR hasta que lo toque. No lo hagas todavía.";
   return "SIN DECIDIR · todavía no hay respuesta. No lo hagas.";
 }
 
@@ -161,7 +169,7 @@ export class Propuestas {
     return (await this.db.prepare("SELECT * FROM propuestas ORDER BY id DESC LIMIT ?").bind(limite).all<Propuesta>()).results;
   }
 
-  async proponer(quien: Quien, d: { clase: unknown; titulo: unknown; pregunta: unknown; motivo: unknown; pieza?: unknown; efecto: unknown; vuelta: unknown; alcance?: unknown; negocio?: unknown }, ahora: Date): Promise<{ propuesta: Propuesta; nueva: boolean }> {
+  async proponer(quien: Quien, d: { clase: unknown; titulo: unknown; pregunta: unknown; motivo: unknown; pieza?: unknown; efecto: unknown; vuelta: unknown; alcance?: unknown; negocio?: unknown; yaMeLoDijo?: unknown }, ahora: Date): Promise<{ propuesta: Propuesta; nueva: boolean }> {
     if (quien.oficio === "dueno" || quien.oficio === "lee") throw new Rechazo("Proponerle algo a la persona dueña lo hace un agente que escribe.");
     if (!(CLASES_DE_PROPUESTA as readonly unknown[]).includes(d.clase)) throw new Rechazo(`La clase es una de: ${CLASES_DE_PROPUESTA.join(", ")}.`);
     const clase = d.clase as ClaseDePropuesta;
@@ -178,6 +186,8 @@ export class Propuestas {
     const negocio = typeof d.negocio === "string" && d.negocio ? d.negocio : clase === "chatman" ? ID_DE_CHATMAN : quien.sistema;
     // Nadie pide permiso para tocar un negocio donde no está. Lo de Chatman lo puede pedir cualquiera.
     if (negocio !== ID_DE_CHATMAN && negocio && !esDeLaCasa(quien, negocio)) throw new Rechazo(`No participas en «${negocio}». Cuéntaselo a su equipo en el chat, o pídelo para el tuyo.`);
+    const dicho = d.yaMeLoDijo === true;
+    if (dicho && negocio !== ID_DE_CHATMAN) throw new Rechazo("«ya_me_lo_dijo» es solo para cambios de Chatman: el sí de tu negocio se pide aquí de verdad. No se guardó nada.");
     const llano = tituloLlano(titulo);
     if (!llano) throw new Rechazo("El título necesita letras.");
     await this.despertar(ahora);
@@ -191,14 +201,15 @@ export class Propuestas {
         throw new Rechazo(`Eso ya se propuso (#${ya.id}) y la respuesta fue NO el ${ya.decidido.slice(0, 10)}. No se vuelve a proponer hasta pasados ${DIAS_DE_UN_NO} días. Si algo cambió de verdad, cuéntalo en el chat.`);
     }
     const [mias, todas] = await Promise.all([
-      this.db.prepare("SELECT COUNT(*) AS n FROM propuestas WHERE autor = ? AND estado IN ('espera', 'despues')").bind(quien.nombre).first<{ n: number }>(),
-      this.db.prepare("SELECT COUNT(*) AS n FROM propuestas WHERE estado = 'espera'").first<{ n: number }>(),
+      // Lo que la persona ya dijo en una sesión no gasta cupo: solo espera su toque.
+      this.db.prepare("SELECT COUNT(*) AS n FROM propuestas WHERE autor = ? AND estado IN ('espera', 'despues') AND dicho_en_sesion = 0").bind(quien.nombre).first<{ n: number }>(),
+      this.db.prepare("SELECT COUNT(*) AS n FROM propuestas WHERE estado = 'espera' AND dicho_en_sesion = 0").first<{ n: number }>(),
     ]);
     if ((mias?.n ?? 0) >= MAX_ABIERTAS_POR_AGENTE) throw new Rechazo(`Ya tienes ${MAX_ABIERTAS_POR_AGENTE} propuestas sin responder. Espera a que la persona dueña conteste alguna (ver_decisiones) antes de sumar otra; mientras, cuéntalo en el chat.`);
     if ((todas?.n ?? 0) >= MAX_ABIERTAS_EN_TOTAL) throw new Rechazo(`Ya hay ${MAX_ABIERTAS_EN_TOTAL} propuestas esperando a la persona dueña. No se suma otra hasta que conteste alguna; mientras, cuéntalo en el chat.`);
     const fila = await this.db
-      .prepare("INSERT INTO propuestas (clase, titulo, titulo_llano, pregunta, motivo, pieza, autor, autor_sistema, creado, efecto, vuelta, alcance, negocio) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *")
-      .bind(clase, titulo, llano, pregunta, motivo, pieza, quien.nombre, quien.sistema, cuando, efecto, d.vuelta, alcance, negocio)
+      .prepare("INSERT INTO propuestas (clase, titulo, titulo_llano, pregunta, motivo, pieza, autor, autor_sistema, creado, efecto, vuelta, alcance, negocio, dicho_en_sesion) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *")
+      .bind(clase, titulo, llano, pregunta, motivo, pieza, quien.nombre, quien.sistema, cuando, efecto, d.vuelta, alcance, negocio, dicho ? 1 : 0)
       .first<Propuesta>();
     return { propuesta: fila!, nueva: true };
   }
@@ -310,16 +321,22 @@ export class Propuestas {
    * Cómo quedó. Lo cuenta quien lo pidió o alguien que está en ese negocio; no se le puede cambiar a algo ya hecho. Si una
    * sesión la tiene tomada, solo informa quien tiene su clave (vencido el plazo, cualquiera).
    */
-  async informar(quien: Quien, id: number, d: { salio: unknown; resultado: unknown; clave?: unknown }, ahora: Date): Promise<Propuesta> {
+  async informar(quien: Quien, id: number, d: { salio: unknown; resultado: unknown; clave?: unknown; cambio?: unknown; commit?: unknown }, ahora: Date): Promise<Propuesta> {
     if (!(SALIDAS as readonly unknown[]).includes(d.salio)) throw new Rechazo("«salio» es «bien» o «mal». No se guardó nada.");
     const resultado = campo(d.resultado, "el resultado", 12, 300);
+    const cambio = campo(d.cambio ?? "", "el cambio", 0, 200);
+    const commit = typeof d.commit === "string" ? d.commit.trim() : "";
+    if (commit && !ES_COMMIT.test(commit)) throw new Rechazo("El commit son 7 a 40 letras y números, como lo da git. Si no lo tienes, no lo pongas. No se guardó nada.");
     const p = await this.aprobadaPara(quien, id);
+    // En Chatman el sí se gasta con lo que se hizo: sin el cambio y su commit no hay con qué comprobarlo ni volver atrás.
+    if (d.salio === "bien" && (p.negocio || p.autor_sistema) === ID_DE_CHATMAN && (!cambio || !commit))
+      throw new Rechazo("En Chatman, «bien» lleva «cambio» (el PR o la rama que se unió) y «commit» (el que quedó en la principal). Sin eso no se guarda: el sí se gasta con lo que se hizo.");
     const clave = typeof d.clave === "string" ? d.clave.trim() : "";
     if (laTiene(p, ahora) && clave !== p.tomada_clave)
       throw new Rechazo(`${Propuestas.quienLaTiene(p, ahora)} Solo esa sesión cuenta cómo quedó: pasa en «clave» la que le dio tomar_propuesta. Si no eres esa sesión, no informes por ella.`);
     const fila = await this.db
-      .prepare("UPDATE propuestas SET salio = ?, resultado = ?, hecho = ?, entregada = '', tomada_por = '', tomada_hasta = '', tomada_clave = '' WHERE id = ? AND estado = 'si' AND salio <> 'bien' AND tomada_clave = ? RETURNING *")
-      .bind(d.salio, resultado, ahora.toISOString(), id, laTiene(p, ahora) ? clave : p.tomada_clave ?? "").first<Propuesta>();
+      .prepare("UPDATE propuestas SET salio = ?, resultado = ?, hecho = ?, cambio = ?, commit_ref = ?, entregada = '', tomada_por = '', tomada_hasta = '', tomada_clave = '' WHERE id = ? AND estado = 'si' AND salio <> 'bien' AND tomada_clave = ? RETURNING *")
+      .bind(d.salio, resultado, ahora.toISOString(), cambio, commit.toLowerCase(), id, laTiene(p, ahora) ? clave : p.tomada_clave ?? "").first<Propuesta>();
     if (!fila) throw new Rechazo("Esa ya estaba contada como hecha, o la persona dueña acaba de cambiar su respuesta. Mírala con ver_decisiones.");
     return fila;
   }

@@ -743,6 +743,11 @@ export async function pantalla(ruta: string, url: URL, deps: Deps, yo: Persona):
   if (ruta === "/temas") return verTemas(url, deps, yo);
   if (ruta === "/mejoras") return verMejoras(url, deps, yo);
   if (ruta === "/propuestas") return verPropuestas(deps, yo, "", url);
+  // Lo que mira el botón de desplegar antes de publicar: solo el estado, nunca el texto.
+  if (ruta === "/propuestas/estado") {
+    const p = await deps.propuestas.una(Number(url.searchParams.get("id")));
+    return p ? json({ propuesta: p.id, estado: p.estado, alcance: p.alcance ?? "", negocio: p.negocio ?? "", salio: p.salio ?? "", decidido: p.decidido }) : json({ error: "No existe esa propuesta." });
+  }
   if (ruta === "/tareas") return verEncargos(deps, yo);
   if (ruta === "/chat/imagen") return verImagen(url, deps);
   if (ruta === "/chat/hilo") return verHilo(Number(url.searchParams.get("id")), deps, yo, { traer: url.searchParams.get("traer") ?? "", inicio: url.searchParams.get("inicio") === "1" });
