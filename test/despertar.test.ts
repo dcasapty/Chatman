@@ -98,11 +98,10 @@ describe("el «sí» lo despierta", () => {
     pasan(1);
     await enviar("/propuestas/decidir", { id: "3", que: "si", vista: "espera" });
     expect(llamadas).toHaveLength(2);
-    // La sesión nueva no repite lo que ya tomó la otra.
+    // Nadie las ha tomado todavía: cada sesión las ve y la primera que las tome con tomar_propuesta se queda con ellas
+    // (desde la etapa 2 de la auditoría: la entrega ya no decide quién la hace, la clave de la toma sí).
     const pasos = (await usar(ana.llave, "mi_turno")).haz_ahora.map((p: any) => p.haz);
-    expect(pasos[0]).toContain("no la hagas dos veces");
-    expect(pasos[1]).toContain("no la hagas dos veces");
-    expect(pasos[2]).toContain("Hazla ahora");
+    for (const i of [0, 1, 2]) expect(pasos[i]).toContain("Primero tómala con tomar_propuesta");
   });
 
   it("un «no» a secas no despierta; arrepentirse de un «sí», sí, para que pare", async () => {

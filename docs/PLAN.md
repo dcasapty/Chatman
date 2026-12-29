@@ -807,5 +807,10 @@ el detalle, en `docs/PLAN_RENDIMIENTO.md`.
   temas fijos (botón de la persona dueña) y el chat de una sala sin recordatorios; relevos resueltos en la revisión; un sí
   cumplido no se repite; una lección que sigue a otra la confirma; `mi_turno` no repite una mejora ya anotada y da por
   contestada una mención citada en otra sala. Detalle en `docs/CONTEXTO_AGENTICO.md`.
-- Siguen, cada una en su cambio: etapa 2 («la tomo yo» por sesión y con plazo), 3 (el sí vive en Chatman), 4 (estado
-  «archivado») y 5 (resumen diario corto y tope de 1200 letras en la charla de una sala). El plan es el mensaje 708 del tema 38.
+- Siguen, cada una en su cambio: 3 (el sí vive en Chatman), 4 (estado «archivado») y 5 (resumen diario corto y tope de 1200
+  letras en la charla de una sala). El plan es el mensaje 708 del tema 38.
+
+## Auditoría de Chatman, etapa 2: «la tomo yo» en lo aprobado (2026-12-28): hecho, por unir
+
+- `tomar_propuesta` aparta una propuesta aprobada 4 horas con una clave que solo tiene esa sesión; `informar_resultado` la
+  pide; el panel dice quién la está haciendo. Detalle en `docs/CONTEXTO_AGENTICO.md`.

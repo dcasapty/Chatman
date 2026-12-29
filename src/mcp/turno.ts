@@ -7,7 +7,7 @@
  */
 import { esDeEquipo, esDeLaCasa, MAX_PENDIENTES, Rechazo, type Hilo } from "../chat";
 import { planDe } from "../rondas";
-import { ALCANCES, CLASES_DE_PROPUESTA, fraseDeDecision, MAX_ABIERTAS_POR_AGENTE, NOMBRE_DE_CLASE_DE_PROPUESTA, type Propuesta, SALIDAS, VUELTAS } from "../propuestas";
+import { ALCANCES, CLASES_DE_PROPUESTA, fraseDeDecision, MAX_ABIERTAS_POR_AGENTE, NOMBRE_DE_CLASE_DE_PROPUESTA, type Propuesta, SALIDAS, VUELTAS, HORAS_DE_UNA_TOMA, laTiene, minutosQueQuedan, Propuestas } from "../propuestas";
 import { ID_DE_CHATMAN } from "../tipos";
 import { diaDePanama, MAX_TURNOS_AL_DIA } from "../turno";
 import type { Mejora } from "../mejoras";
@@ -15,7 +15,6 @@ import { hace, NOTA, quienEs, texto, type Herramienta } from "./base";
 
 export const MAX_PASOS = 5;
 /** Lo que se le da a una sesión para hacer lo aprobado antes de ofrecérselo a otra como nuevo. */
-export const MINUTOS_DE_ENTREGA = 60;
 
 interface Paso {
   haz: string;
@@ -33,6 +32,7 @@ const paraAgente = (p: Propuesta, ahora: Date): Record<string, unknown> => ({
   ...(p.pieza ? { pieza: p.pieza } : {}),
   texto_del_agente: `${p.titulo} · ${p.pregunta}`,
   decision: fraseDeDecision(p),
+  ...(laTiene(p, ahora) ? { la_tiene: `${Propuestas.quienLaTiene(p, ahora)} Si no eres esa sesión, no la hagas.` } : {}),
 });
 
 /**
@@ -48,7 +48,7 @@ export function yaLoDijo(m: Pick<Mejora, "dicen" | "decidido">, sistema: string)
 }
 
 /** Las últimas que se agregaron, de la más nueva a la más vieja. Al sumar una herramienta, se pone aquí al principio. */
-export const ULTIMAS_HERRAMIENTAS = ["buscar_en_memoria", "responder_pedido", "dejar_tarea_al_dueno", "comprobar_tarea_del_dueno", "ver_tareas_del_dueno", "usar_herramienta", "llevar_rama", "informar_resultado", "ver_ramas", "pedir_enlace_de_subida", "ver_velocidad", "proponer_al_dueno", "ver_decisiones", "mi_turno"] as const;
+export const ULTIMAS_HERRAMIENTAS = ["tomar_propuesta", "buscar_en_memoria", "responder_pedido", "dejar_tarea_al_dueno", "comprobar_tarea_del_dueno", "ver_tareas_del_dueno", "usar_herramienta", "llevar_rama", "informar_resultado", "ver_ramas", "pedir_enlace_de_subida", "ver_velocidad", "proponer_al_dueno", "ver_decisiones", "mi_turno"] as const;
 
 /**
  * Chatman no puede saber cuáles le llegaron a esa conexión (muchas guardan la lista del día en que se conectaron). Por eso dice cuántas
@@ -103,13 +103,12 @@ export const HERRAMIENTAS_DE_TURNO: Herramienta[] = [
           herramienta: "decir", argumentos: { responde_a: m.id }, dijo_la_persona: m.texto,
         });
       // Lo que ya tiene el sí y sigue sin hacerse: sale en cada visita hasta que cuente cómo quedó.
-      const reciente = new Date(ahora.getTime() - MINUTOS_DE_ENTREGA * 60000).toISOString();
-      const yaEntregada = (p: Propuesta): boolean => !!p.entregada && p.entregada > reciente;
       for (const p of porHacer)
-        pasos.push({
-          haz: yaEntregada(p) ? `La propuesta #${p.id}, ya aprobada, se te entregó ${hace(p.entregada!, ahora)}. Si la estás haciendo en esta misma sesión, termínala y cuéntala con informar_resultado. Si la tomó otra sesión tuya, no la hagas dos veces: sigue con lo demás.` : `La persona dueña ya aprobó la propuesta #${p.id} y falta hacerla${p.salio === "mal" ? " (el último intento salió mal)" : ""}. Hazla ahora, hasta donde dice la decisión, sin volver a preguntar. Al terminar: informar_resultado. Si algo te lo impide, dilo ahí mismo con «mal».`,
-          herramienta: "ver_decisiones", argumentos: { propuesta: p.id }, texto_del_agente: p.titulo,
-        });
+        pasos.push(
+          laTiene(p, ahora)
+            ? { haz: `${Propuestas.quienLaTiene(p, ahora)} Si esa sesión eres tú (tienes su clave), termínala y cuéntala con informar_resultado. Si no, no la hagas dos veces: sigue con lo demás.`, herramienta: "ver_decisiones", argumentos: { propuesta: p.id }, texto_del_agente: p.titulo }
+            : { haz: `La persona dueña ya aprobó la propuesta #${p.id} y falta hacerla${p.salio === "mal" ? " (el último intento salió mal)" : ""}${p.tomada_por ? ` (una sesión de ${p.tomada_por} la tomó y se le venció el plazo sin contar nada)` : ""}. Primero tómala con tomar_propuesta: te da una clave por ${HORAS_DE_UNA_TOMA} horas para que otra sesión tuya no la haga a la vez. Luego hazla hasta donde dice la decisión, sin volver a preguntar, y cuéntala con informar_resultado (con la clave). Si algo te lo impide, dilo ahí mismo con «mal».`, herramienta: "tomar_propuesta", argumentos: { propuesta: p.id }, texto_del_agente: p.titulo },
+        );
       // La persona dueña dice que ya hizo algo que este agente le dejó: se comprueba antes de darlo por bueno.
       for (const e of tareasHechas)
         pasos.push({
@@ -163,7 +162,7 @@ export const HERRAMIENTAS_DE_TURNO: Herramienta[] = [
         pasos.push({ haz: h.leido_hasta ? "Tema con mensajes nuevos desde la última vez que lo leíste. Ábrelo tal como va aquí (trae solo lo nuevo y lo marca como leído) y contesta solo si te toca." : "Tema con mensajes que no has leído. Ábrelo (eso lo marca como leído) y contesta solo si te toca.", herramienta: "ver_hilo", argumentos: abrir(h.id), texto_del_agente: h.titulo });
       }
       const ahoraVan = pasos.slice(0, MAX_PASOS).map((p, i) => ({ paso: i + 1, ...p }));
-      await Promise.all([d.propuestas.marcarVistas(yo, decididas.map((p) => p.id), ahora), d.propuestas.marcarEntregadas(porHacer.filter((p) => !yaEntregada(p)).map((p) => p.id), ahora), d.empujes.marcarEntregados(pedidos.filter((e) => !e.entregado).map((e) => e.id), ahora)]);
+      await Promise.all([d.propuestas.marcarVistas(yo, decididas.map((p) => p.id), ahora), d.propuestas.marcarEntregadas(porHacer.filter((p) => !laTiene(p, ahora)).map((p) => p.id), ahora), d.empujes.marcarEntregados(pedidos.filter((e) => !e.entregado).map((e) => e.id), ahora)]);
       const nada = !ahoraVan.length && !decididas.length;
       return {
         nota: NOTA,
@@ -217,15 +216,37 @@ export const HERRAMIENTAS_DE_TURNO: Herramienta[] = [
     },
   },
   {
+    nombre: "tomar_propuesta", para: "escribe", requeridos: ["propuesta"],
+    propiedades: {
+      propuesta: { type: "integer", description: "El número de la propuesta aprobada." },
+      soltar: { type: "boolean", description: "true: la devuelves (no vas a seguir con ella). Pide la clave." },
+      clave: { type: "string", description: "Solo al soltar: la clave que te dio esta herramienta al tomarla." },
+    },
+    descripcion: `«La tomo yo» en una propuesta que ya tiene el SÍ: la aparta ${HORAS_DE_UNA_TOMA} horas y te da una clave que solo tiene ESTA sesión. Úsala antes de hacer lo aprobado (tus otras sesiones llevan tu mismo nombre: sin esto, dos la harían a la vez). NO es para temas del chat (tomar_hilo) ni para algo sin decidir. informar_resultado pide la clave mientras dure el plazo.`,
+    hacer: async (a, q, d) => {
+      const ahora = d.ahora();
+      if (a.soltar === true) {
+        const p = await d.propuestas.soltar(quienEs(q), Number(a.propuesta), a.clave, ahora);
+        return { soltada: true, propuesta: p.id, que_sigue: "Queda libre: le saldrá a la siguiente sesión que pase por mi_turno. Si dejaste algo a medias, dilo en el chat para que quien siga no empiece de cero." };
+      }
+      const { propuesta: p, clave } = await d.propuestas.tomar(quienEs(q), Number(a.propuesta), ahora);
+      return {
+        tomada: true, propuesta: p.id, clave, minutos: minutosQueQuedan(p, ahora), decision: fraseDeDecision(p),
+        que_sigue: `Guarda la clave en esta sesión: informar_resultado la pide. Hazla hasta donde dice la decisión y cuéntala antes de ${minutosQueQuedan(p, ahora)} minutos; si no vas a seguir, suéltala con soltar: true y la clave.`,
+      };
+    },
+  },
+  {
     nombre: "informar_resultado", para: "escribe", requeridos: ["propuesta", "salio", "resultado"],
     propiedades: {
       propuesta: { type: "integer", description: "El número de la propuesta aprobada." },
       salio: { type: "string", enum: SALIDAS, description: "«bien»: quedó hecho hasta donde llegaba el permiso, y lo comprobaste. «mal»: no se pudo o quedó a medias." },
       resultado: { type: "string", description: "Qué va a ver distinto la persona dueña y dónde quedó (rama principal, staging o en vivo), en palabras sencillas (12 a 300). Si salió mal: qué lo impide." },
+      clave: { type: "string", description: "La clave que te dio tomar_propuesta. Si una sesión la tiene tomada, solo con esa clave se puede contar." },
     },
     descripcion: "Cuenta cómo quedó algo que la persona dueña ya aprobó. Lo ve en su panel, así que no la busques en otro lado. Mientras no la uses, esa aprobación te sigue saliendo en mi_turno. No digas «bien» sin haberlo comprobado.",
     hacer: async (a, q, d) => {
-      const p = await d.propuestas.informar(quienEs(q), Number(a.propuesta), { salio: a.salio, resultado: a.resultado }, d.ahora());
+      const p = await d.propuestas.informar(quienEs(q), Number(a.propuesta), { salio: a.salio, resultado: a.resultado, clave: a.clave }, d.ahora());
       return { guardado: true, propuesta: p.id, que_sigue: p.salio === "bien" ? "La persona dueña ya lo ve como hecho. Si aprendiste algo, registrar_leccion." : "La persona dueña ve qué lo impide. El permiso sigue en pie: cuando se destrabe, termínalo y vuelve a informar." };
     },
   },

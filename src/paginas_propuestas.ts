@@ -4,7 +4,7 @@ import { avatar } from "./avatar";
 import type { Despertador } from "./despertar";
 import { comoVaLaLlamada } from "./paginas_despertar";
 import { filaQueSeAbre, h, haceCuanto, marco } from "./paginas";
-import { enCamino, NOMBRE_DE_ALCANCE, NOMBRE_DE_CLASE_DE_PROPUESTA, RESPUESTAS, type Propuesta, type Respuesta, type Vuelta } from "./propuestas";
+import { enCamino, NOMBRE_DE_ALCANCE, NOMBRE_DE_CLASE_DE_PROPUESTA, RESPUESTAS, type Propuesta, type Respuesta, type Vuelta, laTiene, minutosQueQuedan } from "./propuestas";
 import type { Sistema } from "./tipos";
 import { NOMBRE_DE_RITMO, type Asistencia } from "./turno";
 
@@ -93,7 +93,7 @@ ${d.esDueno ? botones(p, "propuestas") : ""}
       nombre: h(p.titulo),
       apoyo: `${h(p.autor)} · contestó ${h(p.decidio)} ${haceCuanto(p.decidido, d.ahora)}${p.antes ? " · cambió de opinión" : ""}`,
       estado: `<span class="chip ${clase}">${texto}</span>`,
-      dentro: `<div class="propuesta">${llamada(p) ? `<p class="dato">${llamada(p)}</p>` : ""}${p.resultado ? `<p class="aviso ${p.salio === "bien" ? "bien" : "alerta"}"><strong>${p.salio === "bien" ? "Cómo quedó" : "Qué lo impide"}:</strong> ${h(p.resultado)} <span class="tenue">${p.hecho ? haceCuanto(p.hecho, d.ahora) : ""}</span></p>` : ""}${cuerpo(p, d.sistemas, d.agentes, d.ahora)}
+      dentro: `<div class="propuesta">${laTiene(p, d.ahora) ? `<p class="dato">La está haciendo <strong>${h(p.tomada_por!)}</strong> · le quedan ${minutosQueQuedan(p, d.ahora)} minutos para contar cómo quedó.</p>` : ""}${llamada(p) ? `<p class="dato">${llamada(p)}</p>` : ""}${p.resultado ? `<p class="aviso ${p.salio === "bien" ? "bien" : "alerta"}"><strong>${p.salio === "bien" ? "Cómo quedó" : "Qué lo impide"}:</strong> ${h(p.resultado)} <span class="tenue">${p.hecho ? haceCuanto(p.hecho, d.ahora) : ""}</span></p>` : ""}${cuerpo(p, d.sistemas, d.agentes, d.ahora)}
 ${p.estado === "despues" ? `<p class="tenue">Vuelve a salir el ${h(p.vuelve.slice(0, 10))}.</p>` : ""}
 ${d.esDueno && p.salio !== "bien" ? `<p class="cambiar"><strong>Cambiar mi respuesta</strong>${p.estado === "si" ? ` <span class="tenue">Puede que el agente ya lo haya hecho: se le avisa que se detenga y cuente hasta dónde llegó.</span>` : ""}</p>${botones(p, "propuestas")}` : ""}</div>`,
     });

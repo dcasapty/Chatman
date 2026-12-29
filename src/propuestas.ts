@@ -75,6 +75,21 @@ export interface Propuesta {
   hecho?: string;
   /** La última vez que `mi_turno` se la entregó al agente, ya aprobada. */
   entregada?: string;
+  /** De la migración 0054: qué sesión la está haciendo. La clave solo la tiene esa sesión; nunca se enseña en el panel. */
+  tomada_por?: string;
+  tomada_hasta?: string;
+  tomada_clave?: string;
+}
+
+/** Cuánto dura «la tomo yo» en una propuesta: lo mismo que en un tema. Pasado el plazo, otra sesión la puede tomar. */
+export const HORAS_DE_UNA_TOMA = 4;
+/** Alguien la tiene tomada y el plazo no venció. */
+export const laTiene = (p: Pick<Propuesta, "tomada_por" | "tomada_hasta">, ahora: Date): boolean => !!p.tomada_por && (p.tomada_hasta ?? "") > ahora.toISOString();
+export const minutosQueQuedan = (p: Pick<Propuesta, "tomada_hasta">, ahora: Date): number => Math.max(1, Math.round((Date.parse(p.tomada_hasta ?? "") - ahora.getTime()) / 60000));
+/** Seis letras y números que se leen sin confundirse: no es un secreto de seguridad, es la seña de una sesión. */
+export function claveDeToma(): string {
+  const letras = "abcdefghjkmnpqrstuvwxyz23456789";
+  return Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => letras[b % letras.length]).join("");
 }
 
 /** Ya tiene el sí y falta que alguien lo haga (o salió mal y hay que volver). */
@@ -201,7 +216,7 @@ export class Propuestas {
     const cuando = ahora.toISOString();
     const vuelve = respuesta === "despues" ? new Date(ahora.getTime() + DIAS_DE_UN_DESPUES * 86400000).toISOString() : "";
     const hecho = await this.db
-      .prepare("UPDATE propuestas SET estado = ?, decidio = ?, decidido = ?, vuelve = ?, antes = ?, entregada = '' WHERE id = ? AND estado = ? AND salio <> 'bien' RETURNING *")
+      .prepare("UPDATE propuestas SET estado = ?, decidio = ?, decidido = ?, vuelve = ?, antes = ?, entregada = '', tomada_por = '', tomada_hasta = '', tomada_clave = '' WHERE id = ? AND estado = ? AND salio <> 'bien' RETURNING *")
       .bind(respuesta, quien.slice(0, 60), cuando, vuelve, vista === "espera" ? "" : vista, id, vista)
       .first<Propuesta>();
     if (!hecho) throw new Rechazo(p.salio === "bien" ? "Eso ya se hizo: cambiar la respuesta no lo deshace. Pídele al agente en el chat que lo quite." : "Esa propuesta ya tenía respuesta. Mira cómo quedó.");
@@ -248,17 +263,63 @@ export class Propuestas {
     return (await this.db.prepare("SELECT * FROM propuestas WHERE hecho > ? AND salio <> '' ORDER BY id DESC LIMIT 10").bind(desde).all<Propuesta>()).results;
   }
 
-  /** Cómo quedó. Lo cuenta quien lo pidió o alguien que está en ese negocio; no se le puede cambiar a algo ya hecho. */
-  async informar(quien: Quien, id: number, d: { salio: unknown; resultado: unknown }, ahora: Date): Promise<Propuesta> {
-    if (!(SALIDAS as readonly unknown[]).includes(d.salio)) throw new Rechazo("«salio» es «bien» o «mal». No se guardó nada.");
-    const resultado = campo(d.resultado, "el resultado", 12, 300);
+  /** Quién puede hacer o contar una propuesta aprobada: quien la pidió, o alguien del negocio donde se hace. */
+  private async aprobadaPara(quien: Quien, id: number): Promise<Propuesta> {
     const p = await this.una(id);
     if (!p) throw new Rechazo("Esa propuesta no existe. Mira los números con ver_decisiones.");
-    if (p.autor !== quien.nombre && !esDeLaCasa(quien, p.negocio || p.autor_sistema)) throw new Rechazo("Eso lo cuenta quien lo pidió, o alguien que participa en ese negocio.");
+    if (p.autor !== quien.nombre && !esDeLaCasa(quien, p.negocio || p.autor_sistema)) throw new Rechazo("Eso lo hace quien lo pidió, o alguien que participa en ese negocio.");
     if (p.estado !== "si") throw new Rechazo(`Esa propuesta no tiene un sí. ${fraseDeDecision(p)}`);
+    if (p.salio === "bien") throw new Rechazo(`La propuesta #${p.id} ya está hecha: ${p.resultado}`);
+    return p;
+  }
+
+  /** Frase para quien llega y otra sesión ya la tiene. Las sesiones del mismo agente comparten nombre: por eso se dice así. */
+  static quienLaTiene(p: Propuesta, ahora: Date): string {
+    return `La propuesta #${p.id} la tomó una sesión de ${p.tomada_por} hace ${Math.max(0, HORAS_DE_UNA_TOMA * 60 - minutosQueQuedan(p, ahora))} minutos y le quedan ${minutosQueQuedan(p, ahora)}.`;
+  }
+
+  /**
+   * «La tomo yo»: aparta la propuesta aprobada por HORAS_DE_UNA_TOMA y devuelve una clave que solo tiene esta sesión.
+   * Otra sesión del mismo agente ve el nombre y el plazo, no la clave: así no la hacen dos veces.
+   */
+  async tomar(quien: Quien, id: number, ahora: Date): Promise<{ propuesta: Propuesta; clave: string }> {
+    if (quien.oficio === "dueno") throw new Rechazo("Una propuesta la toma el agente que la va a hacer, no la persona dueña.");
+    const p = await this.aprobadaPara(quien, id);
+    if (laTiene(p, ahora)) throw new Rechazo(`${Propuestas.quienLaTiene(p, ahora)} Si esa sesión eres tú, usa la clave que te dio; si no, no la hagas dos veces: sigue con lo demás, o espera a que informe o venza el plazo.`);
+    const clave = claveDeToma();
+    const hasta = new Date(ahora.getTime() + HORAS_DE_UNA_TOMA * 3600000).toISOString();
     const fila = await this.db
-      .prepare("UPDATE propuestas SET salio = ?, resultado = ?, hecho = ?, entregada = '' WHERE id = ? AND estado = 'si' AND salio <> 'bien' RETURNING *")
-      .bind(d.salio, resultado, ahora.toISOString(), id).first<Propuesta>();
+      .prepare("UPDATE propuestas SET tomada_por = ?, tomada_hasta = ?, tomada_clave = ? WHERE id = ? AND estado = 'si' AND salio <> 'bien' AND (tomada_por = '' OR tomada_hasta <= ?) RETURNING *")
+      .bind(quien.nombre, hasta, clave, id, ahora.toISOString()).first<Propuesta>();
+    if (!fila) throw new Rechazo(`Otra sesión acaba de tomar la propuesta #${id}. Mírala con ver_decisiones y no la hagas dos veces.`);
+    return { propuesta: fila, clave };
+  }
+
+  /** Devuelve la propuesta: solo con la clave de la sesión que la tomó. */
+  async soltar(quien: Quien, id: number, clave: unknown, ahora: Date): Promise<Propuesta> {
+    const p = await this.aprobadaPara(quien, id);
+    if (!laTiene(p, ahora)) throw new Rechazo(`La propuesta #${id} no la tiene tomada nadie: no hay nada que soltar.`);
+    const fila = await this.db
+      .prepare("UPDATE propuestas SET tomada_por = '', tomada_hasta = '', tomada_clave = '' WHERE id = ? AND tomada_clave = ? AND tomada_clave <> '' RETURNING *")
+      .bind(id, typeof clave === "string" ? clave.trim() : "").first<Propuesta>();
+    if (!fila) throw new Rechazo(`Esa clave no es la de la propuesta #${id}: la soltará sola cuando venza su plazo (${minutosQueQuedan(p, ahora)} minutos), o la sesión que la tomó.`);
+    return fila;
+  }
+
+  /**
+   * Cómo quedó. Lo cuenta quien lo pidió o alguien que está en ese negocio; no se le puede cambiar a algo ya hecho. Si una
+   * sesión la tiene tomada, solo informa quien tiene su clave (vencido el plazo, cualquiera).
+   */
+  async informar(quien: Quien, id: number, d: { salio: unknown; resultado: unknown; clave?: unknown }, ahora: Date): Promise<Propuesta> {
+    if (!(SALIDAS as readonly unknown[]).includes(d.salio)) throw new Rechazo("«salio» es «bien» o «mal». No se guardó nada.");
+    const resultado = campo(d.resultado, "el resultado", 12, 300);
+    const p = await this.aprobadaPara(quien, id);
+    const clave = typeof d.clave === "string" ? d.clave.trim() : "";
+    if (laTiene(p, ahora) && clave !== p.tomada_clave)
+      throw new Rechazo(`${Propuestas.quienLaTiene(p, ahora)} Solo esa sesión cuenta cómo quedó: pasa en «clave» la que le dio tomar_propuesta. Si no eres esa sesión, no informes por ella.`);
+    const fila = await this.db
+      .prepare("UPDATE propuestas SET salio = ?, resultado = ?, hecho = ?, entregada = '', tomada_por = '', tomada_hasta = '', tomada_clave = '' WHERE id = ? AND estado = 'si' AND salio <> 'bien' AND tomada_clave = ? RETURNING *")
+      .bind(d.salio, resultado, ahora.toISOString(), id, laTiene(p, ahora) ? clave : p.tomada_clave ?? "").first<Propuesta>();
     if (!fila) throw new Rechazo("Esa ya estaba contada como hecha, o la persona dueña acaba de cambiar su respuesta. Mírala con ver_decisiones.");
     return fila;
   }
