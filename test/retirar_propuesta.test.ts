@@ -129,4 +129,14 @@ describe("retirar una propuesta y la nota de la persona dueña", () => {
     const pagina = await (await ver("/propuestas?ver=camino")).text();
     expect(pagina).toContain("Tu nota junto al sí");
   });
+
+  it("si cambia de «sí» a «no» y escribe una nota, el agente también la lee", async () => {
+    const { deps, ana, enviar } = await armar();
+    const mia = await usar(deps, ana.llave, "proponer_al_dueno", PIDE);
+    await enviar("/propuestas/decidir", { id: String(mia.propuesta), que: "si", vista: "espera" });
+    await enviar("/propuestas/decidir", { id: String(mia.propuesta), que: "no", vista: "si", nota: "Mejor en el parte de Alfred." });
+    const r = await usar(deps, ana.llave, "ver_decisiones", { propuesta: mia.propuesta });
+    expect(r.decision).toContain("cambió de opinión");
+    expect(r.decision).toContain("«Mejor en el parte de Alfred.»");
+  });
 });
