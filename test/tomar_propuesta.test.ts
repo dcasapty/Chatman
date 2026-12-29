@@ -59,11 +59,11 @@ describe("«la tomo yo» en una propuesta aprobada", () => {
     expect(paso.herramienta).toBe("ver_decisiones");
     // Sin la clave, o con otra, nadie cuenta cómo quedó; con la clave, sí, y queda libre.
     for (const clave of [undefined, "zzzzzz"]) {
-      const r = await usar(deps, ana2.llave, "informar_resultado", { propuesta, salio: "bien", resultado: "Quedó publicado en vivo con su prueba.", clave });
+      const r = await usar(deps, ana2.llave, "informar_resultado", { propuesta, salio: "bien", resultado: "Quedó publicado en vivo con su prueba.", cambio: "https://github.com/cuenta/chatman/pull/9", commit: "abcdef1234567", clave });
       expect(r.esError).toBe(true);
       expect(r.texto).toContain("Solo esa sesión cuenta cómo quedó");
     }
-    const bien = await usar(deps, ana.llave, "informar_resultado", { propuesta, salio: "bien", resultado: "Quedó publicado en vivo con su prueba.", clave: toma.clave });
+    const bien = await usar(deps, ana.llave, "informar_resultado", { propuesta, salio: "bien", resultado: "Quedó publicado en vivo con su prueba.", cambio: "https://github.com/cuenta/chatman/pull/9", commit: "abcdef1234567", clave: toma.clave });
     expect(bien.guardado).toBe(true);
     const p = (await deps.propuestas.una(propuesta))!;
     expect([p.salio, p.tomada_por, p.tomada_clave]).toEqual(["bien", "", ""]);

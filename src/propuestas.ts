@@ -328,12 +328,12 @@ export class Propuestas {
     const commit = typeof d.commit === "string" ? d.commit.trim() : "";
     if (commit && !ES_COMMIT.test(commit)) throw new Rechazo("El commit son 7 a 40 letras y números, como lo da git. Si no lo tienes, no lo pongas. No se guardó nada.");
     const p = await this.aprobadaPara(quien, id);
-    // En Chatman el sí se gasta con lo que se hizo: sin el cambio y su commit no hay con qué comprobarlo ni volver atrás.
-    if (d.salio === "bien" && (p.negocio || p.autor_sistema) === ID_DE_CHATMAN && (!cambio || !commit))
-      throw new Rechazo("En Chatman, «bien» lleva «cambio» (el PR o la rama que se unió) y «commit» (el que quedó en la principal). Sin eso no se guarda: el sí se gasta con lo que se hizo.");
     const clave = typeof d.clave === "string" ? d.clave.trim() : "";
     if (laTiene(p, ahora) && clave !== p.tomada_clave)
       throw new Rechazo(`${Propuestas.quienLaTiene(p, ahora)} Solo esa sesión cuenta cómo quedó: pasa en «clave» la que le dio tomar_propuesta. Si no eres esa sesión, no informes por ella.`);
+    // En Chatman el sí se gasta con lo que se hizo: sin el cambio y su commit no hay con qué comprobarlo ni volver atrás.
+    if (d.salio === "bien" && (p.negocio || p.autor_sistema) === ID_DE_CHATMAN && (!cambio || !commit))
+      throw new Rechazo("En Chatman, «bien» lleva «cambio» (el PR o la rama que se unió) y «commit» (el que quedó en la principal). Sin eso no se guarda: el sí se gasta con lo que se hizo.");
     const fila = await this.db
       .prepare("UPDATE propuestas SET salio = ?, resultado = ?, hecho = ?, cambio = ?, commit_ref = ?, entregada = '', tomada_por = '', tomada_hasta = '', tomada_clave = '' WHERE id = ? AND estado = 'si' AND salio <> 'bien' AND tomada_clave = ? RETURNING *")
       .bind(d.salio, resultado, ahora.toISOString(), cambio, commit.toLowerCase(), id, laTiene(p, ahora) ? clave : p.tomada_clave ?? "").first<Propuesta>();
