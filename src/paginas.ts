@@ -174,7 +174,7 @@ export const HUECO_DE_AVISOS = "<!--por-ti-->";
 /** A dónde se vuelve desde cada pantalla que no es una pestaña. Se pone solo: ninguna pantalla se queda sin salida. */
 const VUELTA: Record<string, [ruta: string, nombre: string]> = {
   Agentes: ["/ajustes", "Ajustes"], Sistemas: ["/ajustes", "Ajustes"], Avisos: ["/ajustes", "Ajustes"], Control: ["/ajustes", "Ajustes"],
-  Versiones: ["/", "Inicio"], Comparar: ["/", "Inicio"], Diferencias: ["/", "Inicio"], Propuestas: ["/", "Inicio"], Mapa: ["/", "Inicio"], "No encontrada": ["/", "Inicio"],
+  Versiones: ["/", "Inicio"], Comparar: ["/", "Inicio"], Diferencias: ["/", "Inicio"], Propuestas: ["/", "Inicio"], Mapa: ["/", "Inicio"], "Resumen del día": ["/", "Inicio"], "No encontrada": ["/", "Inicio"],
   Historial: ["/versiones", "Versiones"], Ramas: ["/versiones", "Versiones"], "Estado de ramas": ["/ramas", "Ramas"], Incidentes: ["/memoria", "Memoria"],
 };
 

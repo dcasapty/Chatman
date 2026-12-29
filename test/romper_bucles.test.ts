@@ -294,3 +294,26 @@ describe("una mención contestada desde otra sala", () => {
     expect(pagina).not.toContain("sin contestar");
   });
 });
+
+describe("revisión de la etapa 1: cada «no me toca» compra una pregunta más", () => {
+  it("con tres agentes y dos que declinan, al tercero sí se le pregunta", async () => {
+    const m = await casa();
+    const CARLA = { nombre: "Carla", sistema: "zeta", oficio: "programa" as const };
+    await m.deps.chat.crearAgente(CARLA, AHORA);
+    const id = await m.tema("mod_adjuntos se corta al subir");
+    m.pasan(3);
+    expect(await m.ordenar()).toMatchObject({ recordados: 1 });
+    const [primero] = await m.deAlfred(id);
+    await m.deps.chat.responder(ANA, id, `#mensaje${primero.id} No me toca, eso es de otro equipo.`, m.reloj.ahora);
+    m.pasan(2);
+    expect(await m.ordenar()).toMatchObject({ recordados: 1 });
+    const [, segundo] = await m.deAlfred(id);
+    const segundoNombre = segundo.texto.startsWith("@Beto: ") ? BETO : CARLA;
+    await m.deps.chat.responder(segundoNombre, id, `#mensaje${segundo.id} No me toca.`, m.reloj.ahora);
+    // Antes el tope de 2 recordatorios por tema ya estaba gastado y al tercero nunca se le preguntaba.
+    m.pasan(2);
+    expect(await m.ordenar()).toMatchObject({ recordados: 1 });
+    const [, , tercero] = await m.deAlfred(id);
+    expect(tercero.texto.startsWith(segundoNombre === BETO ? "@Carla: " : "@Beto: ")).toBe(true);
+  });
+});

@@ -22,6 +22,14 @@ y sin gastar cupo hasta que la persona dueña lo toque en el panel. Al terminar,
 (`scripts/volver_atras.mjs`: `wrangler versions list` → `wrangler versions deploy <anterior>@100%`). No toca la base ni
 los secretos, no pide propuesta ni espera el toque de nadie: lo decidió la persona dueña (etapa 3 de la auditoría).
 Una migración ya aplicada no se deshace así: para eso está el punto de regreso de la base, abajo.
+«Volver» tampoco espera a las pruebas del repositorio: si la principal está en rojo, igual corre (revisión de la etapa 3).
+
+**Si Chatman está caído** la puerta del sí no puede leer la decisión y «desplegar» se frena a propósito: no hay un
+atajo que publique sin el sí. El camino decidido es: primero «volver» (deja en vivo lo anterior, que sí contestaba);
+con Chatman de pie otra vez, se pide el sí del arreglo en el panel y se publica como siempre. Un sí ya gastado
+(informado «bien») no vuelve a abrir la puerta: cada publicación lleva su propuesta. La primera publicación después de
+este cambio pasa con un aviso, porque la oficina en vivo todavía no tiene la ruta que lee la decisión; desde la
+siguiente, la puerta ya está.
 
 - `scripts/preparar_despliegue.mjs` decide qué falta y arma la configuración con el número real de la base. El de
   `wrangler.jsonc` se queda en ceros a propósito.

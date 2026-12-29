@@ -48,6 +48,8 @@ import { paginaAlfred } from "./paginas_alfred";
 import { loQueMira, paginaMapa } from "./paginas_mapa";
 import type { RamasDe } from "./ramas";
 import { CON_GUION, type Deps, html, esTipo, redirigir } from "./http";
+import { armarResumen, textoDelResumen } from "./resumen_dia";
+import { paginaResumen } from "./paginas_resumen";
 
 export async function matrizDe(tipo: Tipo, deps: Deps, sistemas: readonly string[]): Promise<Fila[]> {
   const [elementos, alias, noAplica] = await Promise.all([
@@ -771,6 +773,11 @@ export async function pantalla(ruta: string, url: URL, deps: Deps, yo: Persona):
   if (ruta === "/voces") return yo.rol === "dueno" ? verVoces(deps, url.searchParams.has("listo")) : redirigir("/ajustes");
   if (ruta === "/alfred") return yo.rol === "dueno" ? verAlfred(deps, { probada: url.searchParams.has("probada") }) : redirigir("/ajustes");
   if (ruta === "/escuchar") return redirigir("/chat");
+  if (ruta === "/resumen") {
+    const ahora = deps.ahora();
+    const resumen = await armarResumen({ ...deps, orden: deps.alfred.orden }, ahora);
+    return html(paginaResumen({ resumen, texto: textoDelResumen(resumen), ahora }));
+  }
   if (ruta === "/avisos") return verAvisos(deps, yo, url.searchParams.has("encendido") ? { aviso: "Listo: este aparato ya recibe los avisos. Manda uno de prueba para oírlo." } : {});
   if (ruta === "/control") return verControl(deps);
   if (ruta === "/incidentes") return verIncidentes(url, deps, yo);

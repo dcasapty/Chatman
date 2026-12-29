@@ -332,7 +332,9 @@ export class Bibliotecario {
       const toca = t.estado === "resuelto" ? quieto >= DIAS_SIN_COMPROBAR : quieto >= DIAS_QUIETO;
       if (!toca || salio.recordados >= RECORDATORIOS_POR_PASADA || recordadosHoy >= RECORDATORIOS_AL_DIA) continue;
       const desdeQueSeMovio = suyos.filter((p) => p.clase === "recordar" && p.estado === "hecho" && p.cuando > movido);
-      if (desdeQueSeMovio.length >= RECORDATORIOS_POR_TEMA) continue;
+      // Cada «no me toca» compra una pregunta más: con tres agentes y dos que declinaron, al tercero sí se le pregunta
+      // (revisión de la etapa 1: antes el tope se gastaba en los que dijeron que no, y el tema no salía en «nadie toma»).
+      if (desdeQueSeMovio.length >= RECORDATORIOS_POR_TEMA + negados.filter((n) => n.hilo === t.id).length) continue;
       const ultimo = suyos.find((p) => p.clase === "recordar");
       if (ultimo && ahora.getTime() - Date.parse(ultimo.cuando) < HORAS_ENTRE_RECORDATORIOS * 3600000) continue;
       // A quién va, y el texto de siempre. Si hay quien redacte (el modelo), lee el tema y escribe la pregunta concreta; si falla, sale este.

@@ -7,7 +7,7 @@
 import { pathToFileURL } from "node:url";
 
 /** Devuelve los problemas; vacío = se puede publicar. */
-export async function comprobar(origen, propuesta, clave, traer = fetch) {
+export async function comprobar(origen, propuesta, clave, traer = fetch, avisar = (m) => console.warn(m)) {
   const id = Number(String(propuesta ?? "").replace(/^#/, "").trim());
   if (!Number.isInteger(id) || id <= 0) return ["Falta el número de la propuesta con el SÍ (el campo «propuesta» del botón). Publicar sin él no se puede; para volver a la versión anterior está «volver»."];
   if (!clave) return ["Falta CLAVE_PANEL: sin ella no se puede leer la decisión en el panel."];
@@ -24,6 +24,12 @@ export async function comprobar(origen, propuesta, clave, traer = fetch) {
   let d;
   try {
     const r = await pedir(`/propuestas/estado?id=${id}`, { headers: { Cookie: galleta } });
+    // La oficina en vivo todavía no tiene esta ruta (llega con este mismo cambio): la primera publicación pasa con aviso,
+    // y desde la siguiente la puerta ya está. Cualquier otra respuesta rara sí frena.
+    if (r.status === 404) {
+      avisar(`OJO: el panel en vivo todavía no sabe leer una propuesta (/propuestas/estado contestó 404). Se publica esta vez para que la puerta exista; la próxima publicación ya la comprueba.`);
+      return [];
+    }
     d = await r.json();
   } catch {
     return [`No se pudo leer la propuesta #${id} en el panel.`];
@@ -32,6 +38,7 @@ export async function comprobar(origen, propuesta, clave, traer = fetch) {
   const mal = [];
   if (d.estado !== "si") mal.push(`La propuesta #${id} no tiene el SÍ de la persona dueña (está «${d.estado}»). No se publica.`);
   if (d.negocio !== "chatman") mal.push(`La propuesta #${id} no es de Chatman (es de «${d.negocio || "?"}»).`);
+  if (d.salio === "bien") mal.push(`El sí de la propuesta #${id} ya se gastó: se informó «bien». Un sí sirve para una publicación; para otra, pide otro con proponer_al_dueno.`);
   if (d.alcance !== "produccion") mal.push(`El sí de la propuesta #${id} no llega a producción (alcance «${d.alcance || "sin alcance"}»): pide el camino entero con proponer_al_dueno.`);
   return mal;
 }

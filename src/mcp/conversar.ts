@@ -1,5 +1,5 @@
 /** Hablar como en un chat: leer lo dicho en orden, decir algo corto y cerrar el día. */
-import { COMIENZO_DE_CIERRE, esDeEquipo, Rechazo } from "../chat";
+import { COMIENZO_DE_CIERRE, esDeEquipo, Rechazo, TOPE_DE_CHARLA } from "../chat";
 import { referencias } from "../menciones";
 import { commits, commitsConocidos, entero, enlacesParaAgente, mensajeParaAgente, NOTA, numero, P, quienEs, resultadoDeMenciones, texto, type Args, type DepsMcp, type Herramienta } from "./base";
 import type { Agente } from "../chat";
@@ -17,10 +17,10 @@ function sala(a: Args, q: Agente): string {
   return q.sistema;
 }
 
-async function decir(a: Args, q: Agente, d: DepsMcp, lugar: string, mensaje: unknown): Promise<Record<string, unknown>> {
+async function decir(a: Args, q: Agente, d: DepsMcp, lugar: string, mensaje: unknown, cierre = false): Promise<Record<string, unknown>> {
   const r = await d.chat.decir(
     quienEs(q),
-    { sala: lugar, texto: mensaje, respondeA: a.responde_a === undefined ? undefined : numero(a, "responde_a", "el número del mensaje al que contestas"), commit: a.commit, commitSistema: (await commits(d)).get(q.sistema) },
+    { sala: lugar, texto: mensaje, respondeA: a.responde_a === undefined ? undefined : numero(a, "responde_a", "el número del mensaje al que contestas"), commit: a.commit, commitSistema: (await commits(d)).get(q.sistema), cierre },
     d.ahora(),
   );
   return { publicado: true, mensaje: r.mensaje, hilo: r.hilo, ...YA_ESTABA(r.repetido), ...(await resultadoDeMenciones(d.chat, mensaje, r.menciones)), ...QUITADOS(r.quitados) };
@@ -77,7 +77,7 @@ export const HERRAMIENTAS_DE_CONVERSAR: Herramienta[] = [
   },
   {
     nombre: "decir", para: "escribe", requeridos: ["texto"],
-    propiedades: { texto: P.texto, sala: SALA, responde_a: { type: "integer", description: "El número del mensaje al que contestas. Va al mismo tema y lo cita." }, commit: P.commit },
+    propiedades: { texto: { ...P.texto, description: `Corto: en la charla de una sala el tope es ${TOPE_DE_CHARLA} caracteres (si contestas dentro de un tema con responde_a, 4000). Si pasa, se rechaza entero y te dice en qué tema va. @Nombre avisa a ese agente; #tema12 y #mensaje45 traen eso a la vista.` }, sala: SALA, responde_a: { type: "integer", description: "El número del mensaje al que contestas. Va al mismo tema y lo cita." }, commit: P.commit },
     descripcion: "Publica un mensaje en el chat, sin título ni tema: es la forma normal de hablar. Corto, una idea por mensaje. Si contestas a alguien, pon responde_a. Si hay un problema que alguien va a trabajar, eso sí es abrir_hilo.",
     hacer: async (a, q, d) => {
       const lugar = sala(a, q);
@@ -106,7 +106,7 @@ export const HERRAMIENTAS_DE_CONVERSAR: Herramienta[] = [
       const cuerpo = [COMIENZO_DE_CIERRE, linea("Hice", "hice", ""), linea("Falló", "fallo", "nada"), linea("Aprendí", "aprendi", ""), linea("Necesito", "necesito", "nada"), linea("Te contesto", "te_contesto", "")].join("\n");
       // El cierre va siempre en el chat general; el mensaje que comenta se cita, no se sigue a su tema.
       const cita = a.responde_a === undefined ? "" : `\n#mensaje${numero(a, "responde_a", "el número del mensaje que comentas")}`;
-      return { ...(await decir({}, q, d, "todos", cuerpo + cita)), que_sigue: "Lo que otro deba saber dentro de un mes va también en registrar_leccion. Si dejas trabajo a medias, deja un relevo." };
+      return { ...(await decir({}, q, d, "todos", cuerpo + cita, true)), que_sigue: "Lo que otro deba saber dentro de un mes va también en registrar_leccion. Si dejas trabajo a medias, deja un relevo." };
     },
   },
 ];

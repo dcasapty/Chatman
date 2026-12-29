@@ -13,7 +13,7 @@ import type { FilaDeRespaldo } from "./respaldo";
 import type { Sistema } from "./tipos";
 import type { VersionDeSistema } from "./versiones";
 
-export const CLASES_DE_AVISO = ["mensaje", "urgente", "mencion", "salud", "arranque", "conexion", "despliegue", "llave", "respaldo", "propuesta", "tarea", "ausente"] as const;
+export const CLASES_DE_AVISO = ["mensaje", "urgente", "mencion", "salud", "arranque", "conexion", "despliegue", "llave", "respaldo", "propuesta", "tarea", "ausente", "resumen"] as const;
 export type ClaseDeAviso = (typeof CLASES_DE_AVISO)[number];
 
 export const NOMBRE_DE_CLASE: Record<ClaseDeAviso, { titulo: string; cuando: string }> = {
@@ -28,6 +28,7 @@ export const NOMBRE_DE_CLASE: Record<ClaseDeAviso, { titulo: string; cuando: str
   propuesta: { titulo: "Un agente te propone algo", cuando: "Un agente pide tu sí o tu no (algo que le falta a Chatman, una herramienta que no le sirve a su cliente, o un permiso). Una vez por propuesta." },
   tarea: { titulo: "Te dejaron una tarea", cuando: "Un agente te deja algo que solo puedes hacer tú, con tus manos, o revisó una que ya marcaste y todavía falta algo. Una vez por cada cosa." },
   ausente: { titulo: "Un agente dejó de venir", cuando: "Un agente al que se espera todos los días o cada semana lleva más de lo debido sin pedir su turno. Una vez al día por agente." },
+  resumen: { titulo: "Resumen del día", cuando: "Cada noche a las 7 (hora de Panamá): qué se cerró, qué espera por ti, qué se atascó y qué agente no pudo conectarse. Una vez al día." },
   respaldo: { titulo: "Problema con el respaldo", cuando: "Pasaron más de dos días sin un respaldo completo, o el último salió con mucho menos de lo normal." },
 };
 
@@ -108,6 +109,8 @@ export function candidatos(d: {
   encargos?: ReadonlyArray<{ id: number; titulo: string; autor: string; creado: string; revisado: string }>;
   /** Quién falta, según el ritmo que se le puso. */
   ausentes?: ReadonlyArray<{ id: number; nombre: string; dias: number }>;
+  /** El resumen del día para la persona dueña, si ya es su hora: una línea con las cuentas. */
+  resumen?: { dia: string; texto: string };
   ahora: Date;
 }): Candidato[] {
   const lista: Candidato[] = [];
@@ -160,6 +163,7 @@ export function candidatos(d: {
     // Una de hace días no es novedad: al encender esta clase no suenan de golpe todas las viejas.
     else if (!e.revisado && e.creado >= ayer) lista.push({ clave: `tarea:${e.id}`, clase: "tarea", texto: `${e.autor} te dejó una tarea: «${corto(e.titulo, 140)}». Toca para ver los pasos.`, ruta });
   }
+  if (d.resumen) lista.push({ clave: `resumen:${d.resumen.dia}`, clase: "resumen", texto: d.resumen.texto, ruta: "/resumen" });
   for (const a of d.ausentes ?? []) lista.push({ clave: `ausente:${a.id}:${hoy}`, clase: "ausente", texto: `${a.nombre} no pide su turno desde hace ${a.dias} días. Puede que su tarea programada se haya detenido.`, ruta: "/" });
   if (d.respaldos?.length) {
     const bueno = d.respaldos.find((r) => r.estado === "completo");
