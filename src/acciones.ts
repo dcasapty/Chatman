@@ -7,6 +7,7 @@ import { RAMAS_POR_LECTURA } from "./ramas";
 import { ErrorDeGithub, lector } from "./repos";
 import { NOMBRE_DE_ALFRED } from "./alfred";
 import type { Reconocido } from "./menciones";
+import { MAX_POR_ARCHIVADA } from "./paginas_ordenar";
 import { MAX_ARCHIVOS_POR_MENSAJE } from "./media";
 import { type Persona } from "./paginas_ajustes";
 import { paginaNoEncontrada } from "./paginas";
@@ -376,6 +377,29 @@ export async function escribir(ruta: string, url: URL, peticion: Request, deps: 
       await deps.media.retirar(Number(c.id), yo.nombre, ahora);
       return redirigir(`/chat/hilo?id=${idHilo}`);
     }
+    if (ruta === "/temas/archivar") {
+      if (yo.rol !== "dueno") throw new Rechazo("Archivar un tema lo hace solo quien tiene rol de dueño.");
+      const pedidos = Object.keys(c).filter((k) => /^t-\d{1,9}$/.test(k)).map((k) => Number(k.slice(2)));
+      if (!pedidos.length) throw new Rechazo("No marcaste ningún tema. No se archivó nada.");
+      if (pedidos.length > MAX_POR_ARCHIVADA) throw new Rechazo(`Van hasta ${MAX_POR_ARCHIVADA} temas de una vez. No se archivó nada.`);
+      // Se vuelve a leer: el chat de una sala no se archiva, y lo que ya se cerró desde que se abrió la pantalla se deja quieto.
+      const vivos = new Map((await deps.chat.hilos({ vivos: true, limite: 200 })).filter((t) => !t.suelto).map((t) => [t.id, t]));
+      const fallo: number[] = [];
+      // Si uno no se puede, los demás siguen, y al final se dice cuál no entró. De a ocho: uno tras otro, veinte temas eran diez segundos.
+      const uno = async (id: number): Promise<void> => {
+        const tema = vivos.get(id);
+        try {
+          if (!tema) throw new Rechazo("Ya no está abierto.");
+          if (tema.tipo === "relevo" && tema.estado === "resuelto") await deps.chat.archivarRelevo(quien, id, deps.encargos, ahora);
+          else await deps.chat.archivar(quien, id, `Lo decidió ${yo.nombre} al ordenar los temas.`, ahora);
+        } catch (error) {
+          if (!(error instanceof Rechazo)) throw error;
+          fallo.push(id);
+        }
+      };
+      for (let i = 0; i < pedidos.length; i += 8) await Promise.all(pedidos.slice(i, i + 8).map(uno));
+      return redirigir(`/temas/ordenar?listo=${pedidos.length - fallo.length}${fallo.length ? `&fallo=${fallo.join(",")}` : ""}`);
+    }
     if (ruta === "/chat/accion") {
       // Lo que estaba a medio escribir en la caja de responder viaja con el botón (lo pone el guion del chat) y se guarda antes de decidir.
       if ((c.borrador ?? "").trim()) await deps.borradores.guardar(yo.id, lugarDe(c.hilo), c.borrador, false, ahora);
@@ -550,7 +574,7 @@ export async function escribir(ruta: string, url: URL, peticion: Request, deps: 
     if (ruta === "/participan") return verParticipan(deps, { error: error.message });
     if (ruta.startsWith("/agentes")) return verAgentes(url, deps, { error: error.message });
     if (ruta.startsWith("/sistemas")) return verSistemas(url, deps, yo, { error: error.message });
-    if (ruta === "/chat/nuevo") return verTemas(url, deps, yo, error.message);
+    if (ruta === "/chat/nuevo" || ruta === "/temas/archivar") return verTemas(url, deps, yo, error.message);
     if (ruta === "/chat/decir" || (ruta === "/chat/ir" && !c.hilo)) return verChat(new URL(`/chat?${new URLSearchParams({ sala: c.sala ?? "", ...(c.responde ? { traer: `mensaje:${c.responde}` } : {}) })}`, url), deps, yo, { error: error.message, borrador: c.texto });
     if (ruta.startsWith("/propuestas/")) return verPropuestas(deps, yo, error.message);
     if (ruta.startsWith("/tareas")) return verEncargos(deps, yo, error.message);

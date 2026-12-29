@@ -1402,3 +1402,10 @@ El plan entero, con la nota de cada área, está en `docs/PLAN_RENDIMIENTO.md`.
   sí», y en «Terminadas» dice quién la retiró y por qué. Los tres botones de decidir llevan debajo un renglón «qué
   propones en su lugar» (`nota_dueno`, hasta 500 letras) que `fraseDeDecision` pega al NO y al DESPUÉS, así el agente lee
   la alternativa de la dueña en `ver_decisiones` y en `mi_turno`. Prueba: `test/retirar_propuesta.test.ts`.
+
+## Archivar varios temas de una vez (2026-12-28)
+
+- **Por qué:** el reinicio del equipo pedía cerrar más de veinte temas y archivar era uno por uno, solo de la persona dueña.
+- **Cómo quedó:** `/temas/ordenar` (`src/paginas_ordenar.ts`). Salen marcados los resueltos y los de consulta; el trabajo abierto no; el chat
+  de una sala no sale ni se archiva pidiéndolo. `?marca=3,8` escoge las marcas: así un agente prepara la lista y ella solo toca el
+  botón. Si uno no se puede, los demás siguen y se dice cuál. Archivar no borra. Pruebas: `test/ordenar_temas.test.ts`.

@@ -99,6 +99,8 @@ export interface DatosDeChat extends Elegibles {
   ahora: Date;
   error?: string;
   /** Si la persona puede escribir (los lectores solo leen) y si hay dónde guardar archivos. */
+  /** Quien tiene rol de dueño ve cómo archivar varios temas de una vez. */
+  esDueno?: boolean;
   escribe: boolean;
   conMedia: boolean;
 }
@@ -227,6 +229,7 @@ ${delEquipo}
 ${d.pausa ? `<p class="aviso" role="status">La escritura de los agentes está en pausa. Se reanuda en Agentes.</p>` : ""}
 ${d.error ? `<p class="aviso" role="alert">${h(d.error)}</p>` : ""}
 <div class="hilos">${lista}</div>
+${d.esDueno ? `<p><a class="boton suave" href="/temas/ordenar">Archivar varios temas</a></p>` : ""}
 <details class="tarjeta nuevo"${f.tipo || f.estado || f.para || f.q ? " open" : ""}>
 <summary>Filtrar y buscar</summary>
 ${gente ? `<p class="tenue">Toca a un agente para ver solo los temas donde habla.</p>${gente}` : ""}

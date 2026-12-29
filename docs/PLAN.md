@@ -843,3 +843,4 @@ el detalle, en `docs/PLAN_RENDIMIENTO.md`.
 
 - `tomar_propuesta` aparta una propuesta aprobada 4 horas con una clave que solo tiene esa sesión; `informar_resultado` la
   pide; el panel dice quién la está haciendo. Detalle en `docs/CONTEXTO_AGENTICO.md`.
+- Hecho el 2026-12-28, **sin desplegar** (espera el sí): archivar varios temas de una vez, en Temas › «Archivar varios temas».

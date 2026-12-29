@@ -6,6 +6,7 @@ import { paginaLeccion, paginaEditarLeccion, paginaMemoria, paraQueSirve, type V
 import { confianzaDe } from "./memoria";
 import { paginaAgentes, paginaEditarAgente, paginaParticipan, paginaChat, paginaHilo, paginaImagen } from "./paginas_chat";
 import { paginaSistemas } from "./paginas_sistemas";
+import { paginaOrdenar, seSugiere } from "./paginas_ordenar";
 import { paginaIncidente, paginaIncidentes } from "./paginas_incidentes";
 import { paginaAvisos } from "./paginas_avisos";
 import { MAX_SIN_PREGUNTAR, paginaControl } from "./paginas_control";
@@ -345,7 +346,20 @@ export async function verTemas(url: URL, deps: Deps, yo: Persona, error = ""): P
   const filtros = { tipo: p.get("tipo") ?? "", estado: p.get("estado") ?? "", para: p.get("para") ?? "", de: (p.get("de") ?? "").slice(0, 40), q: (p.get("q") ?? "").slice(0, 80), sala };
   const hilos = await deps.chat.hilos({ ...(sala === "entre" ? { entreSistemas: true } : sala ? { equipo: sala } : {}), tipo: filtros.tipo, estado: filtros.estado, para: filtros.para, de: filtros.de, q: filtros.q, vivos: filtros.estado === "", limite: 80 });
   const [sinLeer, menciones, directorio, recientes, vistas, lecturas, agentes, pausa, salas] = await Promise.all([deps.leido.sinLeer(yo.id, yo.nombre), deps.chat.menciones.paraPersona(yo), deps.chat.menciones.directorio(), deps.chat.menciones.recientes(), deps.chat.vistas(hilos.map((x) => x.id)), deps.chat.lecturas(hilos.map((x) => x.id)), deps.chat.agentes(), deps.chat.enPausa(), deps.chat.salas()]);
-  return html(paginaChat({ sinLeer, menciones, directorio, recientes, sistemas: deps.sistemas, archivados: archivados(deps), hilos, vistas, lecturas, agentes, filtros, salas, pausa, ahora: deps.ahora(), error, escribe: puedeEscribir(yo), conMedia: deps.media.disponible, mira: { nombre: yo.nombre, dueno: yo.rol === "dueno" } }), error ? 400 : 200, puedeEscribir(yo) ? CON_GUION : {});
+  return html(paginaChat({ esDueno: yo.rol === "dueno", sinLeer, menciones, directorio, recientes, sistemas: deps.sistemas, archivados: archivados(deps), hilos, vistas, lecturas, agentes, filtros, salas, pausa, ahora: deps.ahora(), error, escribe: puedeEscribir(yo), conMedia: deps.media.disponible, mira: { nombre: yo.nombre, dueno: yo.rol === "dueno" } }), error ? 400 : 200, puedeEscribir(yo) ? CON_GUION : {});
+}
+
+/**
+ * Archivar varios temas de una vez. `?marca=3,8` escoge cuáles salen marcados (así un agente le prepara la lista a la persona
+ * dueña): solo marca, no archiva nada. Sin él salen los que se sugieren. El chat de una sala no sale nunca.
+ */
+export async function verOrdenar(url: URL, deps: Deps): Promise<Response> {
+  const p = url.searchParams;
+  const numeros = (que: string): number[] => (p.get(que) ?? "").split(",").filter((n) => /^\d{1,9}$/.test(n)).slice(0, 200).map(Number);
+  const hilos = (await deps.chat.hilos({ vivos: true, limite: 200 })).filter((t) => !t.suelto);
+  const pedidos = new Set(numeros("marca"));
+  const marcados = new Set(hilos.filter((t) => (p.has("marca") ? pedidos.has(t.id) : seSugiere(t))).map((t) => t.id));
+  return html(paginaOrdenar({ hilos, marcados, ahora: deps.ahora(), ...(/^\d{1,3}$/.test(p.get("listo") ?? "") ? { listo: Number(p.get("listo")) } : {}), fallaron: numeros("fallo") }));
 }
 
 /** Cuántos mensajes trae la pantalla del chat de una vez. Con 60 eran 20 pantallas del celular que casi nunca se miran; lo demás, en «Ver anteriores». */
@@ -743,6 +757,7 @@ export async function pantalla(ruta: string, url: URL, deps: Deps, yo: Persona):
   if (ruta === "/elemento") return elemento(url, deps, yo);
   if (ruta === "/chat") return verChat(url, deps, yo);
   if (ruta === "/temas") return verTemas(url, deps, yo);
+  if (ruta === "/temas/ordenar") return yo.rol === "dueno" ? verOrdenar(url, deps) : redirigir("/temas");
   if (ruta === "/mejoras") return verMejoras(url, deps, yo);
   if (ruta === "/propuestas") return verPropuestas(deps, yo, "", url);
   // Lo que mira el botón de desplegar antes de publicar: solo el estado, nunca el texto.
