@@ -315,7 +315,7 @@ export class Propuestas {
     const p = await this.una(id);
     if (!p) throw new Rechazo("Esa propuesta no existe. Mira los números con ver_decisiones.");
     if (p.autor !== quien.nombre && !esDeLaCasa(quien, p.negocio || p.autor_sistema)) throw new Rechazo("Eso lo hace quien lo pidió, o alguien que participa en ese negocio.");
-    if (p.estado !== "si") throw new Rechazo(`Esa propuesta no tiene un sí. ${fraseDeDecision(p)}`);
+    if (p.estado !== "si") throw new Rechazo(`Esa propuesta no tiene un sí. ${fraseDeDecision(p)}${p.autor === quien.nombre && (p.estado === "espera" || p.estado === "despues") ? " Si la persona dueña ya te contestó en tu propia sesión, o ya no hace falta, quítala con retirar_propuesta para que no le siga esperando." : ""}`);
     if (p.salio === "bien") throw new Rechazo(`La propuesta #${p.id} ya está hecha: ${p.resultado}`);
     return p;
   }

@@ -161,5 +161,5 @@ a.mem-leccion.c-en_duda h2{color:var(--naranja)}
 .mem-editor .dos{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
 @media (max-width:760px){.mem-editor .dos{grid-template-columns:1fr}}
 /* Revisión de la auditoría (2026-12-28): lo que la persona dueña propone en su lugar, debajo de los tres botones. */
-form.tres label.nota-dueno{grid-column:1/-1;display:block;font-size:.88rem;color:var(--tenue);margin-top:4px}form.tres label.nota-dueno input{display:block;width:100%;font-size:16px;margin-top:4px}
+form.tres label.nota-dueno{grid-column:1/-1;display:block;font-size:.92rem;color:var(--tinta)}form.tres textarea{grid-column:1/-1;width:100%;min-height:64px;font-size:16px;margin:0}form.tres .pero{display:none}form.tres textarea:not(:placeholder-shown)~button .pero{display:inline}
 `;

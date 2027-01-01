@@ -36,18 +36,20 @@ ${p.cambio || p.commit_ref ? `<dt>Con qué se hizo</dt><dd>${p.cambio ? (/^https
 
 const TEXTO_DE_BOTON: Record<Respuesta, string> = { si: "Sí", no: "No", despues: "Después" };
 /**
- * Los botones llevan cómo estaba la propuesta cuando se tocaron (`vista`): si alguien contestó antes, no se le pisa. Debajo,
- * un renglón para decir con sus palabras qué propone en su lugar (sobre todo con un «no»): el agente lo lee en la decisión.
+ * Los botones llevan cómo estaba la propuesta cuando se tocaron (`vista`): si alguien contestó antes, no se le pisa.
+ * Lo que quiere agregar se escribe ANTES de los botones y, con algo escrito, dicen «Sí, pero…» y «No, pero…» (lo hace la
+ * hoja, sin JavaScript: por eso la caja va primero). Es una caja de varios renglones a propósito: en una de un renglón, el
+ * «Ir» del teclado del celular toca el primer botón y mandaba un «Sí» a quien estaba escribiendo un «no, pero…».
  */
 const botones = (p: Propuesta, volver: string): string =>
-  `<form class="tres" method="post" action="/propuestas/decidir"><input type="hidden" name="id" value="${p.id}"><input type="hidden" name="vista" value="${p.estado}"><input type="hidden" name="volver" value="${volver}">${RESPUESTAS.filter((r) => r !== p.estado)
-    .map((r) => `<button${r === "si" ? "" : ' class="suave"'} name="que" value="${r}">${TEXTO_DE_BOTON[r]}</button>`)
-    .join("")}<label class="nota-dueno">Tu nota: una condición, u otra idea en su lugar <input name="nota" maxlength="500" value="${h(p.nota_dueno ?? "")}" placeholder="Opcional, con tus palabras"></label></form>`;
+  `<form class="tres" method="post" action="/propuestas/decidir"><input type="hidden" name="id" value="${p.id}"><input type="hidden" name="vista" value="${p.estado}"><input type="hidden" name="volver" value="${volver}"><label class="nota-dueno" for="nota-${p.id}">¿Sí o no, pero con algo más? Escríbelo aquí y luego toca tu respuesta.</label><textarea id="nota-${p.id}" name="nota" rows="2" maxlength="500" placeholder="Opcional. Por ejemplo: pero solo en la tienda de pruebas">${h(p.nota_dueno ?? "")}</textarea>${RESPUESTAS.filter((r) => r !== p.estado)
+    .map((r) => `<button${r === "si" ? "" : ' class="suave"'} name="que" value="${r}">${TEXTO_DE_BOTON[r]}${r === "despues" ? "" : '<span class="pero">, pero…</span>'}</button>`)
+    .join("")}</form>`;
 
 /** Lo que se acaba de contestar, para que un toque por error se note y se arregle. */
 export function recienContestada(p: Propuesta | undefined, alMomento = false): string {
   if (!p) return "";
-  return `<p class="aviso bien contestada" role="status"><span><strong>${RESPUESTA[p.estado][1]}</strong> a «${h(p.titulo)}».${enCamino(p) ? (alMomento ? " Ya estoy despertando al agente." : ` ${h(p.autor)} lo hará en su próxima visita.`) : ""}</span> <a href="/propuestas?ver=${enCamino(p) ? "camino" : "decididas"}#propuesta-${p.id}">Cambiar mi respuesta</a></p>`;
+  return `<p class="aviso bien contestada" role="status"><span><strong>${RESPUESTA[p.estado][1]}</strong> a «${h(p.titulo)}»${p.nota_dueno ? `, y agregaste: «${h(p.nota_dueno)}»` : ""}.${enCamino(p) ? (alMomento ? " Ya estoy despertando al agente." : ` ${h(p.autor)} lo hará en su próxima visita.`) : ""}</span> <a href="/propuestas?ver=${enCamino(p) ? "camino" : "decididas"}#propuesta-${p.id}">Cambiar mi respuesta</a></p>`;
 }
 
 /** En Inicio: una sola propuesta a la vez, la más vieja, con tres botones grandes. */

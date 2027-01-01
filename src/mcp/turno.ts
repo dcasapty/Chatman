@@ -109,6 +109,14 @@ export const HERRAMIENTAS_DE_TURNO: Herramienta[] = [
             ? { haz: `${Propuestas.quienLaTiene(p, ahora)} Si esa sesión eres tú (tienes su clave), termínala y cuéntala con informar_resultado. Si no, no la hagas dos veces: sigue con lo demás.`, herramienta: "ver_decisiones", argumentos: { propuesta: p.id }, texto_del_agente: p.titulo }
             : { haz: `La persona dueña ya aprobó la propuesta #${p.id} y falta hacerla${p.salio === "mal" ? " (el último intento salió mal)" : ""}${p.tomada_por ? ` (una sesión de ${p.tomada_por} la tomó y se le venció el plazo sin contar nada)` : ""}. Primero tómala con tomar_propuesta: te da una clave por ${HORAS_DE_UNA_TOMA} horas para que otra sesión tuya no la haga a la vez. Luego hazla hasta donde dice la decisión, sin volver a preguntar, y cuéntala con informar_resultado (con la clave). Si algo te lo impide, dilo ahí mismo con «mal».`, herramienta: "tomar_propuesta", argumentos: { propuesta: p.id }, texto_del_agente: p.titulo },
         );
+      // Una vez al día, lo suyo que sigue esperando: si ya se lo contestaron en su sesión o ya está hecho, lo quita él. Si no, a la
+      // persona dueña le queda en el teléfono una pregunta que ya contestó en otro lado. Lo «dicho en sesión» espera su toque aquí.
+      const porSiSobran = veces === 1 ? misPropuestas.filter((p) => !p.dicho_en_sesion) : [];
+      if (porSiSobran.length)
+        pasos.push({
+          haz: `Repasa lo que le preguntaste a la persona dueña y sigue en su teléfono (${porSiSobran.map((p) => `#${p.id} «${p.titulo}»`).join(", ")}). Si ya te lo contestó en tu propia sesión, si ya está hecho o si ya no hace falta, quítalo con retirar_propuesta y di por qué. Si sigue haciendo falta, no hagas nada: no la apures.`,
+          herramienta: "ver_decisiones", argumentos: {},
+        });
       // La persona dueña dice que ya hizo algo que este agente le dejó: se comprueba antes de darlo por bueno.
       for (const e of tareasHechas)
         pasos.push({
@@ -176,7 +184,7 @@ export const HERRAMIENTAS_DE_TURNO: Herramienta[] = [
         ...plan,
         quedan: Math.max(0, pasos.length - MAX_PASOS),
         ...(pendientes.length > MAX_PENDIENTES ? { hay_mas_sin_leer: `Tienes más de ${MAX_PENDIENTES} temas sin leer: «quedan» cuenta solo los primeros ${MAX_PENDIENTES}.` } : {}),
-        ...(misPropuestas.length ? { esperan_respuesta_de_la_persona_duena: misPropuestas.map((p) => ({ propuesta: p.id, texto_del_agente: p.titulo, decision: fraseDeDecision(p) })) } : {}),
+        ...(misPropuestas.length ? { esperan_respuesta_de_la_persona_duena: misPropuestas.map((p) => ({ propuesta: p.id, texto_del_agente: p.titulo, decision: fraseDeDecision(p) })), si_ya_te_contesto: "Si la persona dueña te contesta alguna de estas en tu propia sesión, quítala en ese momento con retirar_propuesta: que no la tenga que contestar dos veces." } : {}),
         ...(nada ? { nada_nuevo: "No hay nada que te toque ahora." } : {}),
         que_sigue: pausa
           ? "La escritura está en pausa: lee lo que te toca y no escribas nada en Chatman. Sigue con tu trabajo y vuelve a llamar mi_turno más tarde."
@@ -212,7 +220,7 @@ export const HERRAMIENTAS_DE_TURNO: Herramienta[] = [
         ...(nueva ? { guardada: true } : { ya_estaba: `Esa propuesta ya existía (#${propuesta.id}); no se guardó otra.` }),
         propuesta: propuesta.id,
         decision: fraseDeDecision(propuesta),
-        que_sigue: propuesta.estado === "si" ? "Ya tiene un SÍ: hazlo hasta donde dice la decisión y cuéntalo con informar_resultado." : "NO lo hagas todavía. La respuesta te sale primero en mi_turno, o mírala con ver_decisiones. Mientras, sigue con otra cosa.",
+        que_sigue: propuesta.estado === "si" ? "Ya tiene un SÍ: hazlo hasta donde dice la decisión y cuéntalo con informar_resultado." : "NO lo hagas todavía. La respuesta te sale primero en mi_turno, o mírala con ver_decisiones. Mientras, sigue con otra cosa. Si te la contesta en tu propia sesión, quítala de aquí con retirar_propuesta.",
       };
     },
   },

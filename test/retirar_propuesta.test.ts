@@ -93,7 +93,9 @@ describe("retirar una propuesta y la nota de la persona dueña", () => {
     const { deps, ana, ver, enviar } = await armar();
     const mia = await usar(deps, ana.llave, "proponer_al_dueno", PIDE);
     const pagina = await (await ver("/propuestas")).text();
-    expect(pagina).toContain('name="nota"');
+    // La caja va ANTES de los botones y es de varios renglones: en una de un renglón, el «Ir» del teclado mandaba un «Sí».
+    expect(pagina).toMatch(/<textarea[^>]*name="nota"[\s\S]*?<\/textarea><button name="que" value="si">Sí<span class="pero">, pero…/);
+    expect(pagina).not.toMatch(/<input[^>]*name="nota"/);
     const r = await enviar("/propuestas/decidir", { id: String(mia.propuesta), que: "no", vista: "espera", nota: "Mejor que el aviso salga en el parte de Alfred, no en el chat." });
     expect(r.status).toBe(303);
     const p = (await deps.propuestas.una(mia.propuesta))!;
@@ -138,5 +140,23 @@ describe("retirar una propuesta y la nota de la persona dueña", () => {
     const r = await usar(deps, ana.llave, "ver_decisiones", { propuesta: mia.propuesta });
     expect(r.decision).toContain("cambió de opinión");
     expect(r.decision).toContain("«Mejor en el parte de Alfred.»");
+  });
+
+  it("al agente se le recuerda una vez al día quitar lo que ya le contestaron en su sesión", async () => {
+    const { deps, ana } = await armar();
+    const p = await usar(deps, ana.llave, "proponer_al_dueno", PIDE);
+    expect(p.que_sigue).toContain("retirar_propuesta");
+    const repaso = (t: any) => t.haz_ahora.filter((x: any) => x.haz.includes("retirar_propuesta"));
+    const primera = await usar(deps, ana.llave, "mi_turno");
+    expect(repaso(primera)).toHaveLength(1);
+    expect(repaso(primera)[0].haz).toContain(`#${p.propuesta}`);
+    // En las demás visitas no insiste, pero la lista lo sigue diciendo.
+    const segunda = await usar(deps, ana.llave, "mi_turno");
+    expect(repaso(segunda)).toHaveLength(0);
+    expect(segunda.si_ya_te_contesto).toContain("retirar_propuesta");
+    // Si quiere contar como hecha una que no tiene respuesta, se le dice la salida.
+    const r = await usar(deps, ana.llave, "informar_resultado", { propuesta: p.propuesta, salio: "bien", resultado: "Ya quedó: me lo dijo en mi sesión y está probado." });
+    expect(r.esError).toBe(true);
+    expect(r.texto).toContain("quítala con retirar_propuesta");
   });
 });
