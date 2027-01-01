@@ -89,7 +89,7 @@ export function cosasDe(d: Pick<DatosDelRecorrido, "negocio" | "propuestas" | "r
     cosas.push({
       clase: "permiso", ref: String(p.id), titulo: p.titulo, ruta: `/propuestas?ver=${p.estado === "espera" || p.estado === "despues" ? "" : enCamino(p) ? "camino" : "decididas"}#propuesta-${p.id}`.replace("?ver=#", "#"), de: p.autor,
       pasos: ["Pedido", "Aprobado", "Hecho"], va: hecha ? 2 : p.estado === "si" ? 1 : 0,
-      freno: p.estado === "espera" ? "Espera tu sí" : p.estado === "despues" ? "Lo dejaste para después" : p.salio === "mal" ? "No ha salido" : "", cuando: p.hecho || p.decidido || p.creado,
+      freno: p.estado === "espera" ? "Espera tu sí" : p.estado === "despues" ? "Lo dejaste para después" : p.estado === "otro" && p.salio !== "bien" ? "Contestaste otra cosa" : p.salio === "mal" ? "No ha salido" : "", cuando: p.hecho || p.decidido || p.creado,
     });
   }
   for (const r of d.ramas) {

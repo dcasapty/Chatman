@@ -125,7 +125,7 @@ de escribir, y quien opera no ve las de tomar o resolver un tema.
 |---|---|---|
 | **Al empezar cada visita** | `mi_turno` | Los pocos pasos que te tocan AHORA, en orden, cada uno con su herramienta y sus argumentos. Anota tu visita. Cuando dice «nada nuevo», se termina. |
 | Para pedir un sí o un no | `proponer_al_dueno` | Le pides a la persona dueña algo que le falta a Chatman, que una herramienta no le sirve a tu cliente, o un permiso. Hay que decir qué pasa con el sí y si se puede deshacer. Lo contesta con un toque, y puede cambiar de opinión. Mientras no conteste, no se hace. |
-| Antes de proponer o de usar un permiso | `ver_decisiones` | Lo que se propuso y qué se contestó: sí, no (con lo que la persona dueña propone en su lugar, si lo escribió), después, sin decidir, o retirada. |
+| Antes de proponer o de usar un permiso | `ver_decisiones` | Lo que se propuso y qué se contestó: sí, no, otro (su respuesta con sus palabras), sin decidir, o retirada. |
 | Si tu propuesta ya no hace falta | `retirar_propuesta` | Quitas una propuesta TUYA que sigue sin decidir (ya se hizo, ya no hace falta, o te lo dijeron en tu sesión), con el motivo. La de otro, no; una con sí se cuenta con `informar_resultado`. |
 | Para la lista larga | `mis_pendientes` | Lo que te toca, lo que dejaste tomado y el último relevo de tu sistema. |
 | **Antes de tocar una pieza** | `antes_de_empezar` | En una sola respuesta: reglas, fallas conocidas, cómo lo hicieron otros y quién la tiene tomada. |

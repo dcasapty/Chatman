@@ -1427,13 +1427,17 @@ El plan entero, con la nota de cada área, está en `docs/PLAN_RENDIMIENTO.md`.
 - **La regla:** lo que no se leyó se dice. Pruebas: `test/argumentos_sin_leer.test.ts` y el último caso de
   `test/retirar_propuesta.test.ts`.
 
-## «Sí, pero…» y los avisos que sobran (2026-12-31)
+## Sí, No u Otro, y los avisos que sobran (2026-12-31)
 
-- **Por qué:** la persona dueña pidió poder decir «sí, pero…» o «no, pero…». La caja ya existía, pero debajo de los botones y
-  llamada «Tu nota … opcional»: no la vio nunca. **La regla:** una función que su dueño pide como nueva no existe.
-- **Lo peor que tenía:** era de un renglón, y ahí el «Ir» del teclado del celular toca el primer botón del formulario: quien
-  escribía un «no, pero…» mandaba un «Sí». Ahora es de varios renglones y va antes de los botones, que dicen «Sí, pero…» y
-  «No, pero…» al escribir (`:placeholder-shown`, sin JavaScript). Lo que agregó sale en la confirmación.
-- **Lo que ya contestó en otra sesión:** `retirar_propuesta` existía y casi nadie la usaba. `mi_turno` la recuerda en la primera
-  visita del día con sus propuestas por número, y `proponer_al_dueno` e `informar_resultado` también la nombran.
-- Pruebas: `test/retirar_propuesta.test.ts` y `test/navegador/si_pero.navegador.ts`.
+- **Por qué:** la persona dueña quería contestar con sus palabras. La caja existía, debajo de los botones y «opcional»: no la vio
+  nunca. El primer arreglo («Sí, pero…» / «No, pero…» / «Después») le pareció redundante. **La regla:** tres botones, Sí, No y
+  Otro; lo demás se escribe dentro de «Otro».
+- **Cómo quedó:** «Otro» abre la caja sin JavaScript (una casilla escondida que mira la hoja) y guarda el estado `otro` con
+  `nota_dueno`. El agente lee «OTRO · …» en `mi_turno`: un sí con condición vale con esa condición; un cambio se propone de nuevo,
+  aun con el mismo título. Publicar Chatman sigue pidiendo un Sí tocado (`scripts/comprobar_propuesta.mjs`).
+- **«Después» ya no se ofrece.** Lo que quedó así vuelve solo a su hora.
+- **Lo peor que tenía la caja:** era de un renglón, y ahí el «Ir» del teclado del celular toca el primer botón: a quien escribía le
+  mandaba un «Sí». Ahora es de varios renglones.
+- **Lo que ya contestó en otra sesión:** `mi_turno` recuerda `retirar_propuesta` en la primera visita del día, con sus propuestas
+  por número; `proponer_al_dueno` e `informar_resultado` también la nombran. Lo retirado se puede volver a proponer.
+- Pruebas: `test/retirar_propuesta.test.ts` y `test/navegador/otro.navegador.ts`.

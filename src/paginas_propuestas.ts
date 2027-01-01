@@ -4,14 +4,14 @@ import { avatar } from "./avatar";
 import type { Despertador } from "./despertar";
 import { comoVaLaLlamada } from "./paginas_despertar";
 import { filaQueSeAbre, h, haceCuanto, marco } from "./paginas";
-import { enCamino, sinPuntoFinal, NOMBRE_DE_ALCANCE, NOMBRE_DE_CLASE_DE_PROPUESTA, RESPUESTAS, type Propuesta, type Respuesta, type Vuelta, laTiene, minutosQueQuedan } from "./propuestas";
+import { enCamino, sinPuntoFinal, NOMBRE_DE_ALCANCE, NOMBRE_DE_CLASE_DE_PROPUESTA, type Propuesta, type Vuelta, laTiene, minutosQueQuedan } from "./propuestas";
 import type { Sistema } from "./tipos";
 import { NOMBRE_DE_RITMO, type Asistencia } from "./turno";
 
 const nombreDe = (sistemas: readonly Sistema[], id: string): string => sistemas.find((s) => s.id === id)?.nombre ?? id;
 
 const RESPUESTA: Record<Propuesta["estado"], [clase: string, texto: string]> = {
-  espera: ["g-alta", "Espera tu respuesta"], si: ["e-comprobado", "Dijiste que sí"], no: ["", "Dijiste que no"], despues: ["", "Para después"], retirada: ["", "El agente la retiró"],
+  espera: ["g-alta", "Espera tu respuesta"], si: ["e-comprobado", "Dijiste que sí"], no: ["", "Dijiste que no"], otro: ["", "Contestaste otra cosa"], despues: ["", "Para después"], retirada: ["", "El agente la retiró"],
 };
 const VUELTA_ATRAS: Record<Vuelta, [clase: string, texto: string]> = {
   facil: ["verde", "Se puede deshacer fácil"], cuesta: ["ambar", "Se puede deshacer, pero cuesta"], no: ["rojo", "No se puede deshacer"],
@@ -34,22 +34,21 @@ ${p.cambio || p.commit_ref ? `<dt>Con qué se hizo</dt><dd>${p.cambio ? (/^https
 <dt>Por qué lo pide</dt><dd>${h(p.motivo)}${p.pieza ? ` <span class="tenue">(<code>${h(p.pieza)}</code>)</span>` : ""}</dd></dl>`;
 }
 
-const TEXTO_DE_BOTON: Record<Respuesta, string> = { si: "Sí", no: "No", despues: "Después" };
 /**
- * Los botones llevan cómo estaba la propuesta cuando se tocaron (`vista`): si alguien contestó antes, no se le pisa.
- * Lo que quiere agregar se escribe ANTES de los botones y, con algo escrito, dicen «Sí, pero…» y «No, pero…» (lo hace la
- * hoja, sin JavaScript: por eso la caja va primero). Es una caja de varios renglones a propósito: en una de un renglón, el
- * «Ir» del teclado del celular toca el primer botón y mandaba un «Sí» a quien estaba escribiendo un «no, pero…».
+ * Sí, No u Otro, y nada más (lo pidió la persona dueña el 2026-12-31). «Otro» abre la caja sin JavaScript: una casilla
+ * escondida que la hoja mira. Los botones llevan cómo estaba la propuesta cuando se tocaron (`vista`): si alguien contestó
+ * antes, no se le pisa. La caja es de varios renglones a propósito: en una de un renglón, el «Ir» del teclado del celular
+ * toca el primer botón y mandaba un «Sí» a quien todavía estaba escribiendo.
  */
-const botones = (p: Propuesta, volver: string): string =>
-  `<form class="tres" method="post" action="/propuestas/decidir"><input type="hidden" name="id" value="${p.id}"><input type="hidden" name="vista" value="${p.estado}"><input type="hidden" name="volver" value="${volver}"><label class="nota-dueno" for="nota-${p.id}">¿Sí o no, pero con algo más? Escríbelo aquí y luego toca tu respuesta.</label><textarea id="nota-${p.id}" name="nota" rows="2" maxlength="500" placeholder="Opcional. Por ejemplo: pero solo en la tienda de pruebas">${h(p.nota_dueno ?? "")}</textarea>${RESPUESTAS.filter((r) => r !== p.estado)
-    .map((r) => `<button${r === "si" ? "" : ' class="suave"'} name="que" value="${r}">${TEXTO_DE_BOTON[r]}${r === "despues" ? "" : '<span class="pero">, pero…</span>'}</button>`)
-    .join("")}</form>`;
+function botones(p: Propuesta, volver: string): string {
+  const abre = `otro-${p.id}`;
+  return `<form class="tres" method="post" action="/propuestas/decidir"><input type="hidden" name="id" value="${p.id}"><input type="hidden" name="vista" value="${p.estado}"><input type="hidden" name="volver" value="${volver}">${p.estado === "si" ? "" : '<button name="que" value="si" formnovalidate>Sí</button>'}${p.estado === "no" ? "" : '<button class="suave" name="que" value="no" formnovalidate>No</button>'}${p.estado === "otro" ? "" : `<input class="abre-otro" type="checkbox" id="${abre}"><label class="boton suave" for="${abre}">Otro</label><div class="otro"><textarea name="nota" rows="3" maxlength="500" required aria-label="Tu respuesta" placeholder="Escribe tu respuesta"></textarea><button name="que" value="otro">Enviar</button></div>`}</form>`;
+}
 
 /** Lo que se acaba de contestar, para que un toque por error se note y se arregle. */
 export function recienContestada(p: Propuesta | undefined, alMomento = false): string {
   if (!p) return "";
-  return `<p class="aviso bien contestada" role="status"><span><strong>${RESPUESTA[p.estado][1]}</strong> a «${h(p.titulo)}»${p.nota_dueno ? `, y agregaste: «${h(p.nota_dueno)}»` : ""}.${enCamino(p) ? (alMomento ? " Ya estoy despertando al agente." : ` ${h(p.autor)} lo hará en su próxima visita.`) : ""}</span> <a href="/propuestas?ver=${enCamino(p) ? "camino" : "decididas"}#propuesta-${p.id}">Cambiar mi respuesta</a></p>`;
+  return `<p class="aviso bien contestada" role="status"><span><strong>${RESPUESTA[p.estado][1]}</strong> a «${h(p.titulo)}»${p.nota_dueno ? `: «${h(p.nota_dueno)}»` : ""}.${enCamino(p) ? (alMomento ? " Ya estoy despertando al agente." : ` ${h(p.autor)} lo hará en su próxima visita.`) : p.estado === "otro" ? ` ${h(p.autor)} la lee ${alMomento ? "ahora" : "en su próxima visita"}.` : ""}</span> <a href="/propuestas?ver=${enCamino(p) ? "camino" : "decididas"}#propuesta-${p.id}">Cambiar mi respuesta</a></p>`;
 }
 
 /** En Inicio: una sola propuesta a la vez, la más vieja, con tres botones grandes. */
@@ -101,7 +100,7 @@ ${d.esDueno ? botones(p, "propuestas") : ""}
       apoyo: p.estado === "retirada" ? `${h(p.autor)} · la retiró ${haceCuanto(p.decidido, d.ahora)}` : `${h(p.autor)} · contestó ${h(p.decidio)} ${haceCuanto(p.decidido, d.ahora)}${p.antes ? " · cambió de opinión" : ""}`,
       estado: `<span class="chip ${clase}">${texto}</span>`,
       dentro: `<div class="propuesta">${laTiene(p, d.ahora) ? `<p class="dato">La está haciendo <strong>${h(p.tomada_por!)}</strong> · le quedan ${minutosQueQuedan(p, d.ahora)} minutos para contar cómo quedó.</p>` : ""}${llamada(p) ? `<p class="dato">${llamada(p)}</p>` : ""}${p.resultado ? `<p class="aviso ${p.salio === "bien" ? "bien" : "alerta"}"><strong>${p.salio === "bien" ? "Cómo quedó" : "Qué lo impide"}:</strong> ${h(p.resultado)} <span class="tenue">${p.hecho ? haceCuanto(p.hecho, d.ahora) : ""}</span></p>` : ""}${cuerpo(p, d.sistemas, d.agentes, d.ahora)}
-${p.nota_dueno ? `<p class="dato">${p.estado === "si" ? "Tu nota junto al sí" : "Lo que propones en su lugar"}: <strong>${h(p.nota_dueno)}</strong></p>` : ""}${p.estado === "retirada" ? `<p class="dato">${h(p.autor)} la retiró${p.retiro ? `: ${h(sinPuntoFinal(p.retiro))}` : ""}.</p>` : ""}
+${p.nota_dueno ? `<p class="dato">${p.estado === "otro" ? "Tu respuesta" : p.estado === "si" ? "Tu nota junto al sí" : "Lo que propones en su lugar"}: <strong>${h(p.nota_dueno)}</strong></p>` : ""}${p.estado === "retirada" ? `<p class="dato">${h(p.autor)} la retiró${p.retiro ? `: ${h(sinPuntoFinal(p.retiro))}` : ""}.</p>` : ""}
 ${p.estado === "despues" ? `<p class="tenue">Vuelve a salir el ${h(p.vuelve.slice(0, 10))}.</p>` : ""}
 ${d.esDueno && p.salio !== "bien" && p.estado !== "retirada" ? `<p class="cambiar"><strong>Cambiar mi respuesta</strong>${p.estado === "si" ? ` <span class="tenue">Puede que el agente ya lo haya hecho: se le avisa que se detenga y cuente hasta dónde llegó.</span>` : ""}</p>${botones(p, "propuestas")}` : ""}</div>`,
     });
@@ -118,7 +117,7 @@ ${d.ver === "camino"
       : d.ver === "decididas"
       ? decididas.length ? decididas.map(cerrada).join("\n") : `<p class="tenue">Todavía no hay ninguna terminada.</p>`
       : enEspera.length ? enEspera.map(abierta).join("\n") : `<p class="nadie-espera"><span class="punto verde" aria-hidden="true"></span>Ninguna propuesta espera tu respuesta.</p>`}
-<p class="tenue">Un «no» cierra ese tema por 30 días. «Después» vuelve a salir en una semana. Cada agente puede tener hasta 3 sin responder.</p>`,
+<p class="tenue">Un «no» cierra ese tema por 30 días. Con «Otro» le contestas con tus palabras. Cada agente puede tener hasta 3 sin responder.</p>`,
   );
 }
 

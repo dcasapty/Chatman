@@ -6,7 +6,7 @@ import { soloDaLasGracias } from "../src/menciones";
 import { HERRAMIENTAS } from "../src/mcp";
 import { MAX_PASOS, ULTIMAS_HERRAMIENTAS } from "../src/mcp/turno";
 import { paginaPropuestas } from "../src/paginas_propuestas";
-import { DIAS_DE_UN_DESPUES, MAX_ABIERTAS_EN_TOTAL, MAX_ABIERTAS_POR_AGENTE } from "../src/propuestas";
+import { MAX_ABIERTAS_EN_TOTAL, MAX_ABIERTAS_POR_AGENTE } from "../src/propuestas";
 import { revisarAvisos } from "../src/tareas";
 import { diaDePanama, MAX_TURNOS_AL_DIA } from "../src/turno";
 import { AHORA, CLAVE, depsDePrueba, SISTEMAS } from "./datos";
@@ -207,7 +207,7 @@ describe("proponer_al_dueno: el agente pide, la persona contesta con un toque", 
     expect(inicio).toContain("Avisar cuando un sistema calla tres días");
     // La pestaña de Inicio dice cuántas cosas esperan por ti, estés donde estés; y se va al contestar.
     for (const ruta of ["/", "/memoria", "/chat"]) expect(await ver(ruta), ruta).toMatch(/<b class="por-ti" aria-label="1 por aprobar">1<\/b>/);
-    for (const que of ["si", "no", "despues"]) expect(inicio).toContain(`name="que" value="${que}"`);
+    for (const que of ["si", "no", "otro"]) expect(inicio).toContain(`name="que" value="${que}"`);
     expect((await usar(deps, ana.llave, "mi_turno")).esperan_respuesta_de_la_persona_duena).toHaveLength(1);
     expect((await enviar("/propuestas/decidir", { id: "1", que: "si" })).status).toBe(303);
     expect(await ver("/")).not.toContain("1 cosa por aprobar");
@@ -313,15 +313,15 @@ describe("proponer_al_dueno: el agente pide, la persona contesta con un toque", 
     expect((await usar(deps, ana.llave, "mi_turno")).decidio_la_persona_duena[0].decision).toMatch(/^NO ·/);
   });
 
-  it("«después» la quita de Inicio y vuelve sola a la semana", async () => {
+  it("lo que quedó en «después» (ya no se ofrece) vuelve solo cuando le toca", async () => {
     const reloj = { ahora: AHORA };
     const { deps, ana, ver, enviar } = await escenario(reloj);
     await usar(deps, ana.llave, "proponer_al_dueno", PROPUESTA);
-    await enviar("/propuestas/decidir", { id: "1", que: "despues" });
+    await (deps as any).registro.db.prepare("UPDATE propuestas SET estado = 'despues', decidio = 'Dueño', decidido = ?, vuelve = ? WHERE id = 1").bind(AHORA.toISOString(), new Date(AHORA.getTime() + 7 * DIA).toISOString()).run();
     expect(await ver("/")).not.toContain("1 cosa por aprobar");
     // Mientras tanto no puede colar la misma con otro número.
     expect(await usar(deps, ana.llave, "proponer_al_dueno", PROPUESTA)).toMatchObject({ propuesta: 1, ya_estaba: expect.any(String) });
-    reloj.ahora = new Date(AHORA.getTime() + (DIAS_DE_UN_DESPUES + 1) * DIA);
+    reloj.ahora = new Date(AHORA.getTime() + 8 * DIA);
     expect(await ver("/")).toContain("1 cosa por aprobar");
     expect((await enviar("/propuestas/decidir", { id: "1", que: "si" })).status).toBe(303);
     expect((await deps.propuestas.una(1))!.estado).toBe("si");

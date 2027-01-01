@@ -1,12 +1,13 @@
 /**
  * Lo que un agente le pide decidir a la persona dueña: «a Chatman le falta tal cosa», «esta herramienta no le sirve a mi
- * cliente, pero tal otra sí», o un permiso. La persona contesta con un toque: sí, no o después.
+ * cliente, pero tal otra sí», o un permiso. La persona contesta con un toque: sí, no, u otra cosa con sus palabras.
  *
  * Reglas que cumple el servidor, no la buena voluntad del agente:
  *  - Decide solo quien tiene rol de dueño, y un «sí» NO ejecuta nada: deja escrito el permiso, hasta dónde llega
  *    (`alcance`) y en qué negocio. Le vuelve a salir al agente en cada visita hasta que cuenta cómo quedó.
  *  - Pocas a la vez (por agente y en total): al dueño no se le llena de preguntas.
- *  - Un título repetido devuelve la que ya existe; un «no» cierra ese título por un tiempo; «después» vuelve sola.
+ *  - Un título repetido devuelve la que ya existe; un «no» cierra ese título por un tiempo; «otro» se vuelve a proponer ya cambiado.
+ *    («Después» se dejó de ofrecer el 2026-12-31: lo que quedó así vuelve solo.)
  *  - Todo texto pasa por el limpiador, y la decisión la escribe Chatman, nunca un agente.
  */
 import { esDeLaCasa, type Quien } from "./chat";
@@ -43,12 +44,12 @@ const HASTA: Record<Alcance, string> = {
 };
 export const SALIDAS = ["bien", "mal"] as const;
 export type Salida = (typeof SALIDAS)[number];
-export const RESPUESTAS = ["si", "no", "despues"] as const;
+/** «Otro» lleva siempre lo que escribió: ni sí ni no, su propia respuesta. */
+export const RESPUESTAS = ["si", "no", "otro"] as const;
 export type Respuesta = (typeof RESPUESTAS)[number];
 export const MAX_ABIERTAS_POR_AGENTE = 3;
 export const MAX_ABIERTAS_EN_TOTAL = 10;
 export const DIAS_DE_UN_NO = 30;
-export const DIAS_DE_UN_DESPUES = 7;
 
 export interface Propuesta {
   id: number;
@@ -61,7 +62,7 @@ export interface Propuesta {
   autor: string;
   autor_sistema: string;
   /** «retirada»: el propio agente la quitó antes de que se decidiera (migración 0057). */
-  estado: "espera" | Respuesta | "retirada";
+  estado: "espera" | Respuesta | "despues" | "retirada";
   decidio: string;
   creado: string;
   decidido: string;
@@ -69,7 +70,7 @@ export interface Propuesta {
   /** Las tres llegaron en la migración 0021: una fila recordada de antes puede no traerlas. */
   efecto?: string;
   vuelta?: Vuelta | "";
-  antes?: Respuesta | "";
+  antes?: Respuesta | "despues" | "";
   /** De la migración 0037. Sin alcance: el agente no lo dijo, y vale solo lo que dice la pregunta. */
   alcance?: Alcance | "";
   negocio?: string;
@@ -125,6 +126,10 @@ export function fraseDeDecision(p: Propuesta): string {
   if (p.estado === "retirada") return `RETIRADA · ${p.autor} la retiró el ${dia}${p.retiro ? `: ${sinPuntoFinal(p.retiro)}` : ""}. Ya no espera respuesta; si hace falta otra vez, se propone de nuevo.`;
   if (p.antes === "si" && (p.estado === "no" || p.estado === "despues"))
     return `${p.estado === "no" ? "NO" : "DESPUÉS"} · ${p.decidio} cambió de opinión el ${dia}: antes había dicho que sí.${nota} Si no empezaste, no lo hagas. Si ya empezaste, detente y cuenta en el chat hasta dónde llegaste; no deshagas nada por tu cuenta.`;
+  if (p.estado === "otro") {
+    const hecho = p.salio === "bien" ? ` YA ESTÁ HECHO: ${p.resultado}` : "";
+    return `OTRO · ${p.decidio}, la persona dueña, contestó el ${dia} con sus palabras: «${p.nota_dueno}».${p.antes === "si" ? " Antes había dicho que sí: si ya empezaste, detente y mira si cuadra con esto." : ""}${hecho || ` Eso es lo que decide, no lo que decía la pregunta. Si ahí dice que sí con una condición, vale como un SÍ con esa condición: hazlo y cuéntalo con informar_resultado${p.negocio === ID_DE_CHATMAN ? " (para publicar Chatman hace falta un SÍ tocado: proponlo otra vez, ya con la condición)" : ""}. Si pide un cambio, cámbialo y proponlo de nuevo ya así. Si pregunta algo, contéstale en el chat. Si dice que esperes, espera. Si no te queda claro, pregúntale: no lo supongas.`}`;
+  }
   if (p.estado === "si") {
     const vale = `SÍ · lo aprobó ${p.decidio}, la persona dueña, el ${dia}. Vale igual que si te lo escribiera en tu propia sesión: no se lo vuelvas a preguntar.`;
     const donde = p.negocio ? ` en «${p.negocio}»` : "";
@@ -210,7 +215,8 @@ export class Propuestas {
       if (ya.estado === "espera" || ya.estado === "despues") return { propuesta: ya, nueva: false };
       if (ya.estado === "si" && ya.salio !== "bien") return { propuesta: ya, nueva: false };
       // Un sí ya cumplido se gastó: pedir lo mismo otra vez es otro permiso, no aquel. Un NO sí se respeta unos días.
-      if (ya.estado !== "si" && ya.decidido > new Date(ahora.getTime() - DIAS_DE_UN_NO * 86400000).toISOString())
+      // Lo retirado y lo contestado con «otro» sí se vuelve a proponer: para eso se contestó así.
+      if (ya.estado === "no" && ya.decidido > new Date(ahora.getTime() - DIAS_DE_UN_NO * 86400000).toISOString())
         throw new Rechazo(`Eso ya se propuso (#${ya.id}) y la respuesta fue NO el ${ya.decidido.slice(0, 10)}. No se vuelve a proponer hasta pasados ${DIAS_DE_UN_NO} días. Si algo cambió de verdad, cuéntalo en el chat.`);
     }
     const [mias, todas, dichas] = await Promise.all([
@@ -255,16 +261,16 @@ export class Propuestas {
 
   /** `nota`: lo que la persona dueña propone en su lugar, con sus palabras (sobre todo con un «no»). */
   async decidir(quien: string, id: number, respuesta: string, ahora: Date, vista = "espera", nota = ""): Promise<Propuesta> {
-    if (!(RESPUESTAS as readonly string[]).includes(respuesta)) throw new Rechazo("La respuesta es sí, no o después.");
+    if (!(RESPUESTAS as readonly string[]).includes(respuesta)) throw new Rechazo("La respuesta es sí, no u otro.");
+    if (respuesta === "otro" && !nota.trim()) throw new Rechazo("En «Otro», escribe qué le contestas. No se guardó nada.");
     if (vista === respuesta) throw new Rechazo("Esa ya era tu respuesta. No se cambió nada.");
     await this.despertar(ahora);
     const p = await this.una(id);
     if (!p) throw new Rechazo("Esa propuesta no existe.");
     const cuando = ahora.toISOString();
-    const vuelve = respuesta === "despues" ? new Date(ahora.getTime() + DIAS_DE_UN_DESPUES * 86400000).toISOString() : "";
     const hecho = await this.db
-      .prepare("UPDATE propuestas SET estado = ?, decidio = ?, decidido = ?, vuelve = ?, antes = ?, nota_dueno = ?, entregada = '', tomada_por = '', tomada_hasta = '', tomada_clave = '' WHERE id = ? AND estado = ? AND salio <> 'bien' RETURNING *")
-      .bind(respuesta, quien.slice(0, 60), cuando, vuelve, vista === "espera" ? "" : vista, nota.trim().slice(0, 500), id, vista)
+      .prepare("UPDATE propuestas SET estado = ?, decidio = ?, decidido = ?, vuelve = '', antes = ?, nota_dueno = ?, entregada = '', tomada_por = '', tomada_hasta = '', tomada_clave = '' WHERE id = ? AND estado = ? AND salio <> 'bien' RETURNING *")
+      .bind(respuesta, quien.slice(0, 60), cuando, vista === "espera" ? "" : vista, nota.trim().slice(0, 500), id, vista)
       .first<Propuesta>();
     if (!hecho) throw new Rechazo(p.salio === "bien" ? "Eso ya se hizo: cambiar la respuesta no lo deshace. Pídele al agente en el chat que lo quite." : "Esa propuesta ya tenía respuesta. Mira cómo quedó.");
     // Una decisión nueva la tienen que volver a ver todos.
@@ -277,7 +283,7 @@ export class Propuestas {
     const { results } = await this.db
       .prepare(
         `SELECT p.* FROM propuestas p LEFT JOIN propuesta_vistas v ON v.propuesta = p.id AND v.agente = ?1
-         WHERE p.estado IN ('si', 'no', 'despues') AND v.propuesta IS NULL AND (p.autor = ?1 OR p.clase = 'chatman' OR (p.autor_sistema <> '' AND p.autor_sistema = ?2) OR (p.negocio <> '' AND p.negocio = ?2))
+         WHERE p.estado IN ('si', 'no', 'otro', 'despues') AND v.propuesta IS NULL AND (p.autor = ?1 OR p.clase = 'chatman' OR (p.autor_sistema <> '' AND p.autor_sistema = ?2) OR (p.negocio <> '' AND p.negocio = ?2))
          ORDER BY p.decidido LIMIT ?3`,
       )
       .bind(quien.nombre, quien.sistema, limite)
@@ -315,7 +321,7 @@ export class Propuestas {
     const p = await this.una(id);
     if (!p) throw new Rechazo("Esa propuesta no existe. Mira los números con ver_decisiones.");
     if (p.autor !== quien.nombre && !esDeLaCasa(quien, p.negocio || p.autor_sistema)) throw new Rechazo("Eso lo hace quien lo pidió, o alguien que participa en ese negocio.");
-    if (p.estado !== "si") throw new Rechazo(`Esa propuesta no tiene un sí. ${fraseDeDecision(p)}${p.autor === quien.nombre && (p.estado === "espera" || p.estado === "despues") ? " Si la persona dueña ya te contestó en tu propia sesión, o ya no hace falta, quítala con retirar_propuesta para que no le siga esperando." : ""}`);
+    if (p.estado !== "si" && p.estado !== "otro") throw new Rechazo(`Esa propuesta no tiene un sí. ${fraseDeDecision(p)}${p.autor === quien.nombre && (p.estado === "espera" || p.estado === "despues") ? " Si la persona dueña ya te contestó en tu propia sesión, o ya no hace falta, quítala con retirar_propuesta para que no le siga esperando." : ""}`);
     if (p.salio === "bien") throw new Rechazo(`La propuesta #${p.id} ya está hecha: ${p.resultado}`);
     return p;
   }
@@ -336,7 +342,7 @@ export class Propuestas {
     const clave = claveDeToma();
     const hasta = new Date(ahora.getTime() + HORAS_DE_UNA_TOMA * 3600000).toISOString();
     const fila = await this.db
-      .prepare("UPDATE propuestas SET tomada_por = ?, tomada_hasta = ?, tomada_clave = ? WHERE id = ? AND estado = 'si' AND salio <> 'bien' AND (tomada_por = '' OR tomada_hasta <= ?) RETURNING *")
+      .prepare("UPDATE propuestas SET tomada_por = ?, tomada_hasta = ?, tomada_clave = ? WHERE id = ? AND estado IN ('si', 'otro') AND salio <> 'bien' AND (tomada_por = '' OR tomada_hasta <= ?) RETURNING *")
       .bind(quien.nombre, hasta, clave, id, ahora.toISOString()).first<Propuesta>();
     if (!fila) throw new Rechazo(`Otra sesión acaba de tomar la propuesta #${id}. Mírala con ver_decisiones y no la hagas dos veces.`);
     return { propuesta: fila, clave };
@@ -372,7 +378,7 @@ export class Propuestas {
     if (d.salio === "bien" && (p.negocio || p.autor_sistema) === ID_DE_CHATMAN && ["unir", "staging", "produccion"].includes(p.alcance ?? "") && (!cambio || !commit))
       throw new Rechazo("En Chatman, «bien» lleva «cambio» (el PR o la rama que se unió) y «commit» (el que quedó en la principal). Sin eso no se guarda: el sí se gasta con lo que se hizo.");
     const fila = await this.db
-      .prepare("UPDATE propuestas SET salio = ?, resultado = ?, hecho = ?, cambio = ?, commit_ref = ?, entregada = '', tomada_por = '', tomada_hasta = '', tomada_clave = '' WHERE id = ? AND estado = 'si' AND salio <> 'bien' AND tomada_clave = ? RETURNING *")
+      .prepare("UPDATE propuestas SET salio = ?, resultado = ?, hecho = ?, cambio = ?, commit_ref = ?, entregada = '', tomada_por = '', tomada_hasta = '', tomada_clave = '' WHERE id = ? AND estado IN ('si', 'otro') AND salio <> 'bien' AND tomada_clave = ? RETURNING *")
       .bind(d.salio, resultado, ahora.toISOString(), cambio, commit.toLowerCase(), id, laTiene(p, ahora) ? clave : p.tomada_clave ?? "").first<Propuesta>();
     if (!fila) throw new Rechazo("Esa ya estaba contada como hecha, o la persona dueña acaba de cambiar su respuesta. Mírala con ver_decisiones.");
     return fila;

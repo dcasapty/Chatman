@@ -161,5 +161,5 @@ a.mem-leccion.c-en_duda h2{color:var(--naranja)}
 .mem-editor .dos{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
 @media (max-width:760px){.mem-editor .dos{grid-template-columns:1fr}}
 /* Revisión de la auditoría (2026-12-28): lo que la persona dueña propone en su lugar, debajo de los tres botones. */
-form.tres label.nota-dueno{grid-column:1/-1;display:block;font-size:.92rem;color:var(--tinta)}form.tres textarea{grid-column:1/-1;width:100%;min-height:64px;font-size:16px;margin:0}form.tres .pero{display:none}form.tres textarea:not(:placeholder-shown)~button .pero{display:inline}
+form.tres .abre-otro{position:absolute;opacity:0;width:1px;height:1px}main form.tres label.boton{display:flex;align-items:center;justify-content:center;background:var(--toque);color:var(--tinta);border-radius:999px;padding:10px 6px;min-width:0;min-height:44px;margin:0;font-size:.98rem;font-weight:650;cursor:pointer}form.tres .abre-otro:focus-visible+label{outline:2px solid var(--agua);outline-offset:2px}form.tres .abre-otro:checked+label{box-shadow:inset 0 0 0 2px var(--naranja)}form.tres .otro{display:none;grid-column:1/-1}form.tres .abre-otro:checked~.otro{display:grid;gap:8px}form.tres .otro textarea{width:100%;min-height:84px;font-size:16px;margin:0}
 `;

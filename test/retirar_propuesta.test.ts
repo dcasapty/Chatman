@@ -93,8 +93,10 @@ describe("retirar una propuesta y la nota de la persona dueña", () => {
     const { deps, ana, ver, enviar } = await armar();
     const mia = await usar(deps, ana.llave, "proponer_al_dueno", PIDE);
     const pagina = await (await ver("/propuestas")).text();
-    // La caja va ANTES de los botones y es de varios renglones: en una de un renglón, el «Ir» del teclado mandaba un «Sí».
-    expect(pagina).toMatch(/<textarea[^>]*name="nota"[\s\S]*?<\/textarea><button name="que" value="si">Sí<span class="pero">, pero…/);
+    // Sí, No u Otro y nada más. La caja es de varios renglones: en una de un renglón, el «Ir» del teclado mandaba un «Sí».
+    for (const que of ["si", "no", "otro"]) expect(pagina).toContain(`name="que" value="${que}"`);
+    expect(pagina).not.toContain('value="despues"');
+    expect(pagina).toMatch(/<textarea name="nota"/);
     expect(pagina).not.toMatch(/<input[^>]*name="nota"/);
     const r = await enviar("/propuestas/decidir", { id: String(mia.propuesta), que: "no", vista: "espera", nota: "Mejor que el aviso salga en el parte de Alfred, no en el chat." });
     expect(r.status).toBe(303);
@@ -158,5 +160,29 @@ describe("retirar una propuesta y la nota de la persona dueña", () => {
     const r = await usar(deps, ana.llave, "informar_resultado", { propuesta: p.propuesta, salio: "bien", resultado: "Ya quedó: me lo dijo en mi sesión y está probado." });
     expect(r.esError).toBe(true);
     expect(r.texto).toContain("quítala con retirar_propuesta");
+  });
+
+  it("«Otro»: contesta con sus palabras, el agente las lee, lo puede cumplir o proponer de nuevo", async () => {
+    const { deps, ana, ver, enviar } = await armar();
+    const mia = await usar(deps, ana.llave, "proponer_al_dueno", PIDE);
+    // Vacío no se guarda.
+    await enviar("/propuestas/decidir", { id: String(mia.propuesta), que: "otro", vista: "espera", nota: "  " });
+    expect((await deps.propuestas.una(mia.propuesta))!.estado).toBe("espera");
+    await enviar("/propuestas/decidir", { id: String(mia.propuesta), que: "otro", vista: "espera", nota: "Hazlo, pero primero enséñame cómo se ve." });
+    const turno = await usar(deps, ana.llave, "mi_turno");
+    const dicho = JSON.stringify(turno.decidio_la_persona_duena);
+    expect(dicho).toContain("OTRO ·");
+    expect(dicho).toContain("primero enséñame cómo se ve");
+    expect(dicho).toContain("no lo supongas");
+    // Ya no espera en el teléfono, y queda con sus palabras en la lista.
+    expect(await (await ver("/")).text()).not.toContain("cosa por aprobar");
+    const lista = await (await ver("/propuestas?ver=decididas")).text();
+    expect(lista).toContain("Contestaste otra cosa");
+    expect(lista).toContain("Tu respuesta");
+    // Con el mismo título se puede volver a proponer ya cambiado: «otro» no cierra el tema.
+    const nueva = await usar(deps, ana.llave, "proponer_al_dueno", { ...PIDE, motivo: "Ya con la captura que pediste antes de publicar." });
+    expect(nueva.guardada, nueva.texto).toBe(true);
+    // Y si lo que escribió era un sí con condición, se puede tomar.
+    expect((await usar(deps, ana.llave, "tomar_propuesta", { propuesta: mia.propuesta })).esError).toBeFalsy();
   });
 });
