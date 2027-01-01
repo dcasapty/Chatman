@@ -99,7 +99,7 @@ it("la barra lleva un filo fino de luz y ningún color", () => {
 
 it("nada corre la copia de su sitio: las fotos tienen alto fijo y los botones ocultos no ocupan lugar en ella", () => {
   expect(ESTILOS).toMatch(/\.adjunto img,\.adjunto video\{[^}]*;height:min\(260px,50vh\)/);
-  expect(ESTILOS).toContain(".reflejo-hoja :is(.opciones,.miniaturas) input{display:none!important}");
+  expect(ESTILOS).toContain(".reflejo-hoja :is(.opciones,.miniaturas,.tres) input{display:none!important}");
 });
 
 it("la página pide la hoja por su versión: un despliegue no deja a nadie con el diseño viejo", () => {
