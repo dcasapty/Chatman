@@ -1441,3 +1441,6 @@ El plan entero, con la nota de cada área, está en `docs/PLAN_RENDIMIENTO.md`.
 - **Lo que ya contestó en otra sesión:** `mi_turno` recuerda `retirar_propuesta` en la primera visita del día, con sus propuestas
   por número; `proponer_al_dueno` e `informar_resultado` también la nombran. Lo retirado se puede volver a proponer.
 - Pruebas: `test/retirar_propuesta.test.ts` y `test/navegador/otro.navegador.ts`.
+- **El reflejo de la barra (iPhone):** la copia de la página pone todo en `position:static`, así que una casilla escondida ocupa
+  un renglón y la descuadra; y lo que hace crecer la página tiene que apagar el agua (`src/estilos/barra.ts`, con los desplegables).
+  Las dos las vio `barra.navegador.ts`: **si se agrega algo que se abre, se corre completa antes de dar por bueno**.

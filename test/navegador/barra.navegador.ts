@@ -554,6 +554,19 @@ describe.runIf(CAMINOS.includes("iphone"))("el agua del iPhone: la copia de la p
     await titulo.click();
     expect((await pagina.evaluate(medir)).agua, "al dejarlo como estaba vuelve el agua").not.toBeNull();
   });
+
+  it("al abrir «Otro» en una propuesta también se quita el agua, y vuelve al cerrarlo", async () => {
+    const pagina = await abrir({ camino: "iphone" });
+    await ir(pagina, "/propuestas");
+    expect((await pagina.evaluate(medir)).agua).not.toBeNull();
+    const otro = pagina.locator("body>main label.boton", { hasText: "Otro" }).first();
+    await otro.click();
+    const abierto = await pagina.evaluate(medir);
+    expect(abierto.agua, "con la caja abierta la copia ya no calza").toBeNull();
+    expect(abierto.fondoDeLaBarra).toContain("blur(");
+    await otro.click();
+    expect((await pagina.evaluate(medir)).agua, "al cerrar la caja vuelve el agua").not.toBeNull();
+  });
 });
 
 describe("el lente, mirado en los puntos de la pantalla", () => {

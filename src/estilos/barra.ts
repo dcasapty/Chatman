@@ -69,8 +69,8 @@ body:has(.reflejo) nav{-webkit-backdrop-filter:none;backdrop-filter:none}
 .reflejo-agua{position:absolute;inset:0;overflow:hidden;background:var(--fondo);filter:url(#lente-tercio)}
 .reflejo-ventana{width:calc(100vw - 2*var(--lado));height:60px;overflow:hidden;transform-origin:0 0;transform:scale(calc(1/3))}
 /* Si alguien abre o cierra un desplegable, la copia ya no calza: ahí queda el vidrio sin agua. */
-body:has(>main details[open]:not([data-abierto]),>main details[data-abierto]:not([open])) .reflejo{display:none}
-body:has(>main details[open]:not([data-abierto]),>main details[data-abierto]:not([open])) nav{-webkit-backdrop-filter:blur(14px) saturate(160%);backdrop-filter:blur(14px) saturate(160%)}
+body:has(>main details[open]:not([data-abierto]),>main details[data-abierto]:not([open]),>main .abre-otro:checked) .reflejo{display:none}
+body:has(>main details[open]:not([data-abierto]),>main details[data-abierto]:not([open]),>main .abre-otro:checked) nav{-webkit-backdrop-filter:blur(14px) saturate(160%);backdrop-filter:blur(14px) saturate(160%)}
 /* La hoja sube un píxel por cada píxel que se baja (el rango va en píxeles, no hace falta saber el largo de la página).
    Va con margin y sin capas propias adentro: una capa hija haría que Safari pasara el filtro por la página entera. */
 .reflejo-hoja{width:100vw;margin-left:calc(-1*var(--lado));margin-top:calc(60px + var(--pie) - var(--alto));animation:bajar linear both;animation-timeline:--pagina;animation-range:0px 400000px}
@@ -82,7 +82,7 @@ body:has(>main details[open]:not([data-abierto]),>main details[data-abierto]:not
 .reflejo-hoja *::before,.reflejo-hoja *::after{animation:none!important;transition:none!important}
 .reflejo-hoja .presentes a::before{display:none!important}
 /* Los botones ocultos de una opción van sueltos en la página; quietos aquí ocuparían lugar. */
-.reflejo-hoja :is(.opciones,.miniaturas) input{display:none!important}
+.reflejo-hoja :is(.opciones,.miniaturas,.tres) input{display:none!important}
 /* Lo que la página recorta (una foto redonda, un registro con tope de alto) aquí se saldría de su caja: no se dibuja. */
 .reflejo-hoja .avatar img{visibility:hidden!important}
 .reflejo-hoja :is(.registro,.adjunto pre){color:transparent!important}
