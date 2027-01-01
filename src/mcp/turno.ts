@@ -105,7 +105,9 @@ export const HERRAMIENTAS_DE_TURNO: Herramienta[] = [
       // Lo que ya tiene el sí y sigue sin hacerse: sale en cada visita hasta que cuente cómo quedó.
       for (const p of porHacer)
         pasos.push(
-          laTiene(p, ahora)
+          p.estado === "otro" && !laTiene(p, ahora)
+            ? { haz: `La persona dueña contestó tu propuesta #${p.id} con «Otro», con sus palabras: «${p.nota_dueno}». NO es un sí por sí solo. Léelo y haz lo que dice: si pregunta, contéstale en el chat; si pide un cambio, cámbialo y proponla de nuevo con el mismo título; si es un sí con una condición, tómala y cúmplela así; si dice que esperes, espera. Te sale hasta que la cumplas, la propongas de nuevo o la quites con retirar_propuesta (di qué hiciste con su respuesta).`, herramienta: "ver_decisiones", argumentos: { propuesta: p.id }, texto_del_agente: p.titulo }
+            : laTiene(p, ahora)
             ? { haz: `${Propuestas.quienLaTiene(p, ahora)} Si esa sesión eres tú (tienes su clave), termínala y cuéntala con informar_resultado. Si no, no la hagas dos veces: sigue con lo demás.`, herramienta: "ver_decisiones", argumentos: { propuesta: p.id }, texto_del_agente: p.titulo }
             : { haz: `La persona dueña ya aprobó la propuesta #${p.id} y falta hacerla${p.salio === "mal" ? " (el último intento salió mal)" : ""}${p.tomada_por ? ` (una sesión de ${p.tomada_por} la tomó y se le venció el plazo sin contar nada)` : ""}. Primero tómala con tomar_propuesta: te da una clave por ${HORAS_DE_UNA_TOMA} horas para que otra sesión tuya no la haga a la vez. Luego hazla hasta donde dice la decisión, sin volver a preguntar, y cuéntala con informar_resultado (con la clave). Si algo te lo impide, dilo ahí mismo con «mal».`, herramienta: "tomar_propuesta", argumentos: { propuesta: p.id }, texto_del_agente: p.titulo },
         );
@@ -227,7 +229,7 @@ export const HERRAMIENTAS_DE_TURNO: Herramienta[] = [
   {
     nombre: "retirar_propuesta", para: "escribe", requeridos: ["propuesta", "motivo"],
     propiedades: {
-      propuesta: { type: "integer", description: "El número de TU propuesta que sigue sin decidir." },
+      propuesta: { type: "integer", description: "El número de TU propuesta que sigue sin decidir, o que te contestó con «Otro» y ya atendiste." },
       motivo: { type: "string", description: "Por qué la retiras, en una frase (8 a 300): ya se hizo (di con qué cambio o commit), ya no hace falta, o la persona dueña te lo dijo en tu sesión." },
     },
     descripcion:
@@ -254,7 +256,9 @@ export const HERRAMIENTAS_DE_TURNO: Herramienta[] = [
       const { propuesta: p, clave } = await d.propuestas.tomar(quienEs(q), Number(a.propuesta), ahora);
       return {
         tomada: true, propuesta: p.id, clave, minutos: minutosQueQuedan(p, ahora), decision: fraseDeDecision(p),
-        que_sigue: `Guarda la clave en esta sesión: informar_resultado la pide. Hazla hasta donde dice la decisión y cuéntala antes de ${minutosQueQuedan(p, ahora)} minutos; si no vas a seguir, suéltala con soltar: true y la clave.`,
+        que_sigue: p.estado === "otro"
+          ? `OJO: esta se contestó con «Otro», no con un Sí. Sigue solo si sus palabras son un sí con una condición, y cúmplela tal cual. Si preguntó, pidió un cambio o dijo que esperes, NO la hagas: suéltala ahora con soltar: true y la clave. Si sigues, guarda la clave (informar_resultado la pide) y cuéntala antes de ${minutosQueQuedan(p, ahora)} minutos.`
+          : `Guarda la clave en esta sesión: informar_resultado la pide. Hazla hasta donde dice la decisión y cuéntala antes de ${minutosQueQuedan(p, ahora)} minutos; si no vas a seguir, suéltala con soltar: true y la clave.`,
       };
     },
   },
@@ -271,7 +275,7 @@ export const HERRAMIENTAS_DE_TURNO: Herramienta[] = [
     descripcion: "Cuenta cómo quedó algo que la persona dueña ya aprobó. Lo ve en su panel, así que no la busques en otro lado. Mientras no la uses, esa aprobación te sigue saliendo en mi_turno. No digas «bien» sin haberlo comprobado.",
     hacer: async (a, q, d) => {
       const p = await d.propuestas.informar(quienEs(q), Number(a.propuesta), { salio: a.salio, resultado: a.resultado, clave: a.clave, cambio: a.cambio, commit: a.commit }, d.ahora());
-      return { guardado: true, propuesta: p.id, que_sigue: p.salio === "bien" ? "La persona dueña ya lo ve como hecho. Si aprendiste algo, registrar_leccion." : "La persona dueña ve qué lo impide. El permiso sigue en pie: cuando se destrabe, termínalo y vuelve a informar." };
+      return { guardado: true, propuesta: p.id, que_sigue: p.salio === "bien" ? "La persona dueña ya lo ve como hecho. Si aprendiste algo, registrar_leccion." : p.estado === "otro" ? "La persona dueña ve qué lo impide. Esto se contestó con «Otro»: no hay un sí en pie. Haz lo que ella escribió, o proponla de nuevo ya cambiada." : "La persona dueña ve qué lo impide. El permiso sigue en pie: cuando se destrabe, termínalo y vuelve a informar." };
     },
   },
   {

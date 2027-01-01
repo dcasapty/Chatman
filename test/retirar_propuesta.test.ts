@@ -185,4 +185,44 @@ describe("retirar una propuesta y la nota de la persona dueña", () => {
     // Y si lo que escribió era un sí con condición, se puede tomar.
     expect((await usar(deps, ana.llave, "tomar_propuesta", { propuesta: mia.propuesta })).esError).toBeFalsy();
   });
+
+  it("un «Otro» que solo pregunta no se confunde con un permiso ni se olvida", async () => {
+    const { deps, ana, enviar } = await armar();
+    const mia = await usar(deps, ana.llave, "proponer_al_dueno", { ...PIDE, alcance: "produccion", negocio: "chatman" });
+    expect(mia.esError, mia.texto).toBeFalsy();
+    await enviar("/propuestas/decidir", { id: String(mia.propuesta), que: "otro", vista: "espera", nota: "¿Y eso cuánto cuesta?" });
+    const pasos = (t: any) => t.haz_ahora.filter((x: any) => x.haz.includes("con «Otro»"));
+    // Sale en cada visita, no solo en la primera, y nunca como «ya aprobó».
+    for (const vez of [1, 2, 3]) {
+      const t = await usar(deps, ana.llave, "mi_turno");
+      expect(pasos(t), `visita ${vez}`).toHaveLength(1);
+      expect(pasos(t)[0].haz).toContain("cuánto cuesta");
+      expect(JSON.stringify(t.haz_ahora)).not.toContain("ya aprobó la propuesta");
+    }
+    const tomada = await usar(deps, ana.llave, "tomar_propuesta", { propuesta: mia.propuesta });
+    expect(tomada.que_sigue).toContain("no con un Sí");
+    expect(tomada.que_sigue).not.toContain("Hazla hasta donde dice");
+    // En Chatman el servidor no deja darla por publicada, aunque el agente lea mal.
+    const bien = await usar(deps, ana.llave, "informar_resultado", { propuesta: mia.propuesta, salio: "bien", resultado: "Quedó publicado en vivo y comprobado.", clave: tomada.clave, cambio: "PR 99", commit: "abcdef1" });
+    expect(bien.esError).toBe(true);
+    expect(bien.texto).toContain("no con un Sí");
+    const mal = await usar(deps, ana.llave, "informar_resultado", { propuesta: mia.propuesta, salio: "mal", resultado: "Ella preguntó el costo antes de decidir.", clave: tomada.clave });
+    expect(mal.que_sigue).not.toContain("El permiso sigue en pie");
+    // Se va al proponerla de nuevo ya contestada.
+    expect((await usar(deps, ana.llave, "proponer_al_dueno", { ...PIDE, alcance: "produccion", negocio: "chatman" })).guardada).toBe(true);
+    expect(pasos(await usar(deps, ana.llave, "mi_turno"))).toHaveLength(0);
+  });
+
+  it("un «Otro» ya atendido se quita; uno con un sí con condición en su propio negocio se puede cumplir", async () => {
+    const { deps, ana, enviar } = await armar();
+    const una = await usar(deps, ana.llave, "proponer_al_dueno", { ...PIDE, clase: "permiso", negocio: "alfa" });
+    await enviar("/propuestas/decidir", { id: String(una.propuesta), que: "otro", vista: "espera", nota: "Ya no hace falta, gracias." });
+    const quitada = await usar(deps, ana.llave, "retirar_propuesta", { propuesta: una.propuesta, motivo: "Ella dijo que ya no hace falta." });
+    expect(quitada.esError, quitada.texto).toBeFalsy();
+    const dos = await usar(deps, ana.llave, "proponer_al_dueno", { ...PIDE, clase: "permiso", negocio: "alfa", titulo: "Otra cosa distinta que sí sigue" });
+    await enviar("/propuestas/decidir", { id: String(dos.propuesta), que: "otro", vista: "espera", nota: "Sí, pero de noche." });
+    const t = await usar(deps, ana.llave, "tomar_propuesta", { propuesta: dos.propuesta });
+    const r = await usar(deps, ana.llave, "informar_resultado", { propuesta: dos.propuesta, salio: "bien", resultado: "Quedó hecho de noche, como pidió.", clave: t.clave });
+    expect(r.esError, r.texto).toBeFalsy();
+  });
 });

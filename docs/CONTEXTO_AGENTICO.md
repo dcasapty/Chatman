@@ -1444,3 +1444,6 @@ El plan entero, con la nota de cada área, está en `docs/PLAN_RENDIMIENTO.md`.
 - **El reflejo de la barra (iPhone):** la copia de la página pone todo en `position:static`, así que una casilla escondida ocupa
   un renglón y la descuadra; y lo que hace crecer la página tiene que apagar el agua (`src/estilos/barra.ts`, con los desplegables).
   Las dos las vio `barra.navegador.ts`: **si se agrega algo que se abre, se corre completa antes de dar por bueno**.
+- **Lo que encontraron MIDA y JUANCITO ADS al revisarlo:** un «Otro» que solo pregunta se podía tomar como permiso (`tomar_propuesta` decía
+  «Hazla…») y salía una sola vez en `mi_turno`, así que una respuesta de la persona dueña se podía olvidar. Ahora sale en cada visita
+  hasta cumplirla, proponerla de nuevo o quitarla; y en Chatman el servidor no acepta «bien» sin un Sí tocado.

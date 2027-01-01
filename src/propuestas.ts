@@ -251,7 +251,7 @@ export class Propuestas {
     if (!p) throw new Rechazo("Esa propuesta no existe.");
     if (p.autor !== quien.nombre) throw new Rechazo(`La propuesta #${id} es de ${p.autor}: solo quien la hizo la puede retirar. Si crees que sobra, díselo en el chat con @${p.autor}.`);
     const hecho = await this.db
-      .prepare("UPDATE propuestas SET estado = 'retirada', retiro = ?, decidido = ?, vuelve = '', entregada = '', tomada_por = '', tomada_hasta = '', tomada_clave = '' WHERE id = ? AND autor = ? AND estado IN ('espera', 'despues') RETURNING *")
+      .prepare("UPDATE propuestas SET estado = 'retirada', retiro = ?, decidido = ?, vuelve = '', entregada = '', tomada_por = '', tomada_hasta = '', tomada_clave = '' WHERE id = ? AND autor = ? AND salio <> 'bien' AND estado IN ('espera', 'despues', 'otro') RETURNING *")
       .bind(porque, ahora.toISOString(), id, quien.nombre)
       .first<Propuesta>();
     if (!hecho) throw new Rechazo(p.estado === "retirada" ? `La propuesta #${id} ya estaba retirada.` : `La propuesta #${id} ya tiene respuesta (${p.estado === "si" ? "SÍ" : "NO"}): no se retira. Si fue un sí y ya está hecho, cuéntalo con informar_resultado; si no la vas a hacer, dilo ahí con «mal».`);
@@ -296,9 +296,13 @@ export class Propuestas {
     await this.db.batch(ids.slice(0, 50).map((id) => this.db.prepare("INSERT OR IGNORE INTO propuesta_vistas (propuesta, agente, cuando) VALUES (?, ?, ?)").bind(id, quien.nombre, ahora.toISOString())));
   }
 
-  /** Lo que este agente pidió, ya tiene el sí y todavía no contó cómo quedó. No depende de que haya leído la decisión. */
+  /**
+   * Lo que este agente pidió, ya tiene el sí y todavía no contó cómo quedó. No depende de que haya leído la decisión.
+   * Lo contestado con «otro» viene también, hasta que lo cumpla, lo proponga de nuevo (con el mismo título) o lo retire: salía una
+   * sola vez, y una respuesta de la persona dueña se podía olvidar (lo vieron MIDA y JUANCITO ADS al revisar).
+   */
   async porHacer(nombre: string): Promise<Propuesta[]> {
-    return (await this.db.prepare("SELECT * FROM propuestas WHERE autor = ? AND estado = 'si' AND salio <> 'bien' ORDER BY id LIMIT 5").bind(nombre).all<Propuesta>()).results;
+    return (await this.db.prepare("SELECT * FROM propuestas p WHERE autor = ? AND estado IN ('si', 'otro') AND salio <> 'bien' AND (estado = 'si' OR NOT EXISTS (SELECT 1 FROM propuestas n WHERE n.autor = p.autor AND n.titulo_llano = p.titulo_llano AND n.id > p.id)) ORDER BY id LIMIT 5").bind(nombre).all<Propuesta>()).results;
   }
 
   /** Todo lo que ya tiene el sí y nadie ha contado cómo quedó, lo más viejo primero: lo aprobado sin cumplir. */
@@ -373,6 +377,9 @@ export class Propuestas {
     const clave = typeof d.clave === "string" ? d.clave.trim() : "";
     if (laTiene(p, ahora) && clave !== p.tomada_clave)
       throw new Rechazo(`${Propuestas.quienLaTiene(p, ahora)} Solo esa sesión cuenta cómo quedó: pasa en «clave» la que le dio tomar_propuesta. Si no eres esa sesión, no informes por ella.`);
+    // Con «otro» no hay un Sí tocado: lo que se une o se publica en Chatman lo exige, y no depende de que el agente lea bien la frase.
+    if (d.salio === "bien" && p.estado === "otro" && (p.negocio || p.autor_sistema) === ID_DE_CHATMAN && p.alcance !== "hacer")
+      throw new Rechazo(`La propuesta #${id} se contestó con «Otro», no con un Sí: en Chatman eso no alcanza para unir ni publicar. Proponla de nuevo con proponer_al_dueno, ya con lo que ella escribió. No se guardó nada.`);
     // En Chatman el sí se gasta con lo que se hizo: sin el cambio y su commit no hay con qué comprobarlo ni volver atrás.
     // Solo cuando el sí llegó a código que se unió o se publicó: un permiso de alcance «hacer» no tiene commit que dar (revisión de la etapa 3).
     if (d.salio === "bien" && (p.negocio || p.autor_sistema) === ID_DE_CHATMAN && ["unir", "staging", "produccion"].includes(p.alcance ?? "") && (!cambio || !commit))
