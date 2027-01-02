@@ -847,3 +847,9 @@ el detalle, en `docs/PLAN_RENDIMIENTO.md`.
 - Hecho el 2026-12-28, **sin desplegar** (espera el sí): archivar varios temas de una vez, en Temas › «Archivar varios temas».
 - **En vivo desde el 2027-01-01** (d5c50cf2, propuesta 40): al aprobar se contesta Sí, No u Otro, y el repaso diario de
   `retirar_propuesta`. Detalle en `docs/CONTEXTO_AGENTICO.md`.
+
+## Por hacer cuando la persona dueña reabra los cambios (Chatman está quieto salvo lo urgente)
+
+- `mi_turno`: el paso «con leerlo basta» debe decir «léelo hasta el final (`hay_mas: false`)»; un tema de varias páginas no cuenta
+  como leído con la primera (lo reportaron DIMITRI y GROK, 2027-01-01).
+- La pantalla de archivar marca también los temas fijos. `ver_hilo` no dice qué pregunta falta contestar.
